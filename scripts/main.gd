@@ -1,6 +1,8 @@
 extends Node3D
 
 const Blast = preload("res://scripts/blast.gd")
+const Beam = preload("res://scripts/beam.gd")
+const Fx = preload("res://scripts/fx.gd")
 const ROOM_POS := Vector3(15, 0, 0)
 const ROOM_HALF := Vector2(4, 4)
 
@@ -23,6 +25,18 @@ var in_room := false
 var wins := 0
 var msg_timer := 0.0
 var player_dead := false
+var fx
+var locked := true
+var marker: MeshInstance3D
+var cam_focus := Vector3.ZERO
+var cam_dist := 5.0
+# choque de ondas
+var clash := false
+var clash_k := 0.5
+var clash_t := 0.0
+var beam_p: Node3D
+var beam_e: Node3D
+var clash_bar: ProgressBar
 
 var hp_bar: ProgressBar
 var ki_bar: ProgressBar
@@ -37,6 +51,8 @@ var joy_knob: Panel
 
 func _ready() -> void:
 	_build_world()
+	fx = Fx.new()
+	add_child(fx)
 	_build_ui()
 	player = CharacterBody3D.new()
 	player.set_script(load("res://scripts/player.gd"))
@@ -48,49 +64,68 @@ func _ready() -> void:
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.45, 0.7, 1.0)
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.16, 0.36, 0.72)
+	sky_mat.sky_horizon_color = Color(0.98, 0.8, 0.62)
+	sky_mat.ground_horizon_color = Color(0.9, 0.72, 0.55)
+	sky_mat.ground_bottom_color = Color(0.4, 0.33, 0.28)
+	sky_mat.sky_curve = 0.12
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	e.background_mode = Environment.BG_SKY
+	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.8, 0.8, 0.8)
+	e.ambient_light_color = Color(0.66, 0.66, 0.78)
+	e.fog_enabled = true
+	e.fog_light_color = Color(0.93, 0.78, 0.64)
+	e.fog_density = 0.0045
+	e.fog_sky_affect = 0.0
 	env.environment = e
 	add_child(env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, 30, 0)
+	sun.rotation_degrees = Vector3(-42, 35, 0)
+	sun.light_color = Color(1.0, 0.93, 0.82)
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 28.0
 	add_child(sun)
 
 	var ground_mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(200, 200)
+	plane.size = Vector2(600, 600)
 	ground_mesh.mesh = plane
 	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color(0.35, 0.6, 0.3)
+	# textura de terra e capim gerada por ruído
+	var noise := FastNoiseLite.new()
+	noise.seed = 4
+	noise.frequency = 0.02
+	noise.fractal_octaves = 4
+	var img := Image.create(256, 256, false, Image.FORMAT_RGB8)
+	var tiled := noise.get_seamless_image(256, 256)
+	for y in 256:
+		for x in 256:
+			var v := tiled.get_pixel(x, y).r
+			var c := Color(0.62, 0.44, 0.28).lerp(Color(0.42, 0.5, 0.24), smoothstep(0.42, 0.6, v))
+			img.set_pixel(x, y, c.darkened(fposmod(v * 9.0, 1.0) * 0.1 + randf() * 0.05))
+	img.generate_mipmaps()
+	gmat.albedo_texture = ImageTexture.create_from_image(img)
+	gmat.uv1_scale = Vector3(22, 22, 1)
+	gmat.roughness = 1.0
 	ground_mesh.material_override = gmat
 	add_child(ground_mesh)
 
 	var ground := StaticBody3D.new()
 	var gshape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(200, 1, 200)
+	box.size = Vector3(600, 1, 600)
 	gshape.shape = box
 	gshape.position = Vector3(0, -0.5, 0)
 	ground.add_child(gshape)
 	add_child(ground)
 
-	# Pilares em volta do mapa (só visual)
-	for i in range(12):
-		var a := TAU * float(i) / 12.0
-		var rock := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 1.5
-		cyl.bottom_radius = 2.0
-		cyl.height = 4.0
-		rock.mesh = cyl
-		var rm := StandardMaterial3D.new()
-		rm.albedo_color = Color(0.5, 0.45, 0.4)
-		rock.material_override = rm
-		rock.position = Vector3(cos(a) * 40.0, 2.0, sin(a) * 40.0)
-		add_child(rock)
+	_build_rocks()
 
 	# Sala de gravidade (visual, sem colisão)
 	var room := MeshInstance3D.new()
@@ -104,9 +139,72 @@ func _build_world() -> void:
 	room.material_override = rmat
 	add_child(room)
 
+	marker = MeshInstance3D.new()
+	var dm := SphereMesh.new()
+	dm.radius = 0.14
+	dm.height = 0.36
+	dm.radial_segments = 4
+	dm.rings = 1
+	marker.mesh = dm
+	var mm := StandardMaterial3D.new()
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.albedo_color = Color(1.0, 0.25, 0.15)
+	mm.no_depth_test = true
+	marker.material_override = mm
+	marker.visible = false
+	add_child(marker)
+
 	camera = Camera3D.new()
+	camera.fov = 65.0
 	add_child(camera)
 	camera.current = true
+
+
+# Montanhas em degraus ao longe e pedras soltas perto (só visual)
+func _build_rocks() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	var mats: Array = []
+	for c in [Color(0.6, 0.36, 0.25), Color(0.68, 0.45, 0.3), Color(0.5, 0.31, 0.25)]:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = 1.0
+		mats.append(m)
+	for i in 30:
+		var a := TAU * i / 30.0 + rng.randf_range(-0.08, 0.08)
+		var far := rng.randf_range(75.0, 150.0)
+		var w := rng.randf_range(7.0, 17.0)
+		var y := 0.0
+		for layer in rng.randi_range(2, 4):
+			var cyl := CylinderMesh.new()
+			cyl.radial_segments = 9
+			cyl.rings = 0
+			cyl.bottom_radius = w
+			cyl.top_radius = w * rng.randf_range(0.8, 0.95)
+			cyl.height = rng.randf_range(6.0, 13.0)
+			var mi := MeshInstance3D.new()
+			mi.mesh = cyl
+			mi.material_override = mats[(i + layer) % 3]
+			mi.position = Vector3(cos(a) * far, y + cyl.height * 0.5, sin(a) * far)
+			mi.rotation.y = rng.randf() * TAU
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+			y += cyl.height
+			w *= rng.randf_range(0.6, 0.82)
+	for i in 45:
+		var sm := SphereMesh.new()
+		sm.radial_segments = 6
+		sm.rings = 3
+		sm.radius = rng.randf_range(0.4, 2.2)
+		sm.height = sm.radius * rng.randf_range(1.0, 1.7)
+		var rock := MeshInstance3D.new()
+		rock.mesh = sm
+		rock.material_override = mats[i % 3]
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(24.0, 70.0)
+		rock.position = Vector3(cos(a) * r, sm.height * 0.2, sin(a) * r)
+		rock.rotation.y = rng.randf() * TAU
+		add_child(rock)
 
 
 func _build_ui() -> void:
@@ -118,6 +216,8 @@ func _build_ui() -> void:
 	ui.add_child(top)
 	status_label = Label.new()
 	status_label.add_theme_font_size_override("font_size", 20)
+	status_label.add_theme_constant_override("outline_size", 8)
+	status_label.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.1))
 	top.add_child(status_label)
 	hp_bar = _make_bar(Color(0.9, 0.2, 0.2))
 	top.add_child(hp_bar)
@@ -129,10 +229,22 @@ func _build_ui() -> void:
 	enemy_bar = _make_bar(Color(0.7, 0.3, 0.9))
 	enemy_bar.custom_minimum_size = Vector2(400, 18)
 	ui.add_child(enemy_bar)
+	clash_bar = _make_bar(Color(1.0, 0.55, 0.12))
+	clash_bar.custom_minimum_size = Vector2(560, 30)
+	var cb := StyleBoxFlat.new()
+	cb.bg_color = Color(0.6, 0.15, 0.9)
+	cb.set_corner_radius_all(6)
+	clash_bar.add_theme_stylebox_override("background", cb)
+	clash_bar.max_value = 1.0
+	clash_bar.step = 0.001
+	clash_bar.visible = false
+	ui.add_child(clash_bar)
 
 	msg_label = Label.new()
 	msg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg_label.add_theme_font_size_override("font_size", 28)
+	msg_label.add_theme_constant_override("outline_size", 8)
+	msg_label.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.1))
 	ui.add_child(msg_label)
 
 	joy_base = Panel.new()
@@ -153,6 +265,8 @@ func _build_ui() -> void:
 	buttons["fly"] = _round_button("Voar", Color(0.5, 0.3, 0.9), 96)
 	buttons["tp"] = _round_button("Teleporte", Color(0.1, 0.65, 0.7), 110)
 	buttons["blast"] = _round_button("Rajada", Color(0.2, 0.35, 0.8), 96)
+	buttons["beam"] = _round_button("Onda", Color(0.95, 0.5, 0.1), 110)
+	buttons["lock"] = _round_button("Travar", Color(0.75, 0.15, 0.2), 90)
 	for b in buttons.values():
 		ui.add_child(b)
 
@@ -163,7 +277,7 @@ func _build_ui() -> void:
 	title.text = "Escolha sua raça"
 	title.add_theme_font_size_override("font_size", 32)
 	menu.add_child(title)
-	for race_name in ["Terráqueo", "Saiyajin", "Namekuseijin"]:
+	for race_name in ["Humano", "Áureo", "Cristalino"]:
 		var rb := Button.new()
 		rb.text = race_name
 		rb.custom_minimum_size = Vector2(400, 70)
@@ -189,6 +303,9 @@ func _layout() -> void:
 	buttons["fly"].position = Vector2(s.x - 410, s.y - 150)
 	buttons["tp"].position = Vector2(s.x - 415, s.y - 285)
 	buttons["blast"].position = Vector2(s.x - 150, s.y - 415)
+	buttons["beam"].position = Vector2(s.x - 290, s.y - 410)
+	buttons["lock"].position = Vector2(s.x - 110, 20)
+	clash_bar.position = Vector2(s.x * 0.5 - 280, 170)
 
 
 func _circle(color: Color, radius: float) -> StyleBoxFlat:
@@ -233,14 +350,17 @@ func _on_race_chosen(race_name: String) -> void:
 	player.set_race(race_name)
 	started = true
 	menu.visible = false
-	_msg("Aviso amarelo: bloqueie. Vermelho: teleporte!", 5.0)
+	_msg("Amarelo: bloqueie. Vermelho: teleporte. Roxo: responda com Onda!", 5.0)
 
 
 func _on_fly_pressed() -> void:
-	if started and not player_dead:
-		player.flying = not player.flying
-		if player.flying:
-			player.takeoff = 0.5
+	if started and not player_dead and not clash:
+		player.toggle_fly()
+
+
+func _toggle_lock() -> void:
+	locked = not locked
+	_msg("Mira travada" if locked else "Câmera livre", 1.2)
 
 
 func _input(event: InputEvent) -> void:
@@ -262,8 +382,14 @@ func _press(index: int, pos: Vector2) -> void:
 		if pos.distance_to(b.position + b.size * 0.5) <= b.size.x * 0.55:
 			held[index] = key
 			b.modulate = Color(0.6, 0.6, 0.6)
-			if key == "fly":
+			if clash:
+				if key in ["atk", "beam"]:
+					clash_k += 0.05
+					fx.shake(0.12)
+			elif key == "fly":
 				_on_fly_pressed()
+			elif key == "lock":
+				_toggle_lock()
 			else:
 				if btn.has(key):
 					btn[key] = true
@@ -300,13 +426,129 @@ func _notification(what: int) -> void:
 		_release(look_touch)
 
 
-func _physics_process(_delta: float) -> void:
-	if camera and player:
-		var dist := 5.5
-		var target: Vector3 = player.global_position + Vector3(0, 1.2, 0)
-		var offset := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * dist
-		camera.global_position = target + offset
-		camera.look_at(target, Vector3.UP)
+func _physics_process(delta: float) -> void:
+	_update_clash(delta)
+	if camera == null or player == null:
+		return
+	var head: Vector3 = player.global_position + Vector3(0, 1.35, 0)
+	var focus := head
+	var want_dist := 5.0
+	var on: bool = locked and started and is_instance_valid(enemy) and not enemy.dead
+	if on:
+		# por cima do ombro, com o inimigo sempre no quadro
+		var away: Vector3 = player.global_position - enemy.global_position
+		var gap := Vector2(away.x, away.z).length()
+		if gap > 0.6:
+			cam_yaw = lerp_angle(cam_yaw, atan2(away.x, away.z) + 0.32, 1.0 - exp(-6.0 * delta))
+		cam_pitch = lerpf(cam_pitch, clampf(0.2 + away.y / maxf(gap, 3.0) * 0.6, -0.15, 1.0), 1.0 - exp(-4.0 * delta))
+		focus = head.lerp(enemy.global_position + Vector3(0, 1.2, 0), 0.35 if gap < 12.0 else 0.15)
+		want_dist = clampf(4.4 + gap * 0.25, 4.6, 7.5)
+	if clash:
+		want_dist = 11.0
+		cam_yaw += 0.9 * (1.0 - exp(-6.0 * delta))
+	cam_dist = lerpf(cam_dist, want_dist, 1.0 - exp(-5.0 * delta))
+	cam_focus = cam_focus.lerp(focus, 1.0 - exp(-14.0 * delta))
+	if cam_focus.distance_to(focus) > 9.0:
+		cam_focus = focus
+	var offset := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * cam_dist
+	var pos := cam_focus + offset
+	pos.y = maxf(pos.y, 0.35)
+	camera.global_position = pos
+	camera.look_at(cam_focus, Vector3.UP)
+	var sh: float = fx.shake_amount
+	camera.h_offset = randf_range(-sh, sh) * 0.5
+	camera.v_offset = randf_range(-sh, sh) * 0.5
+	marker.visible = on
+	if on:
+		marker.global_position = enemy.global_position + Vector3(0, 2.35 + sin(Time.get_ticks_msec() * 0.006) * 0.06, 0)
+
+
+func spawn_beam(from: Node3D, from_player: bool, damage: float) -> Node3D:
+	var b := Node3D.new()
+	b.set_script(Beam)
+	b.from_player = from_player
+	b.damage = damage
+	b.color = player.aura_color if from_player else Color(0.65, 0.15, 1.0)
+	b.origin = from.global_position + Vector3(0, 1.3, 0) - from.global_transform.basis.z * 0.9
+	var target = enemy if from_player else player
+	b.dir = -from.global_transform.basis.z
+	if is_instance_valid(target) and not target.dead:
+		b.dir = (target.global_position + Vector3(0, 1.1, 0) - b.origin).normalized()
+	add_child(b)
+	if from_player:
+		beam_p = b
+		# o inimigo já estava carregando a dele: solta na hora e as duas se chocam
+		if is_instance_valid(enemy) and enemy.move == "onda" and enemy.state == "windup":
+			enemy.t = enemy.windup
+	else:
+		beam_e = b
+	fx.sound("blast", 0.6)
+	fx.shake(0.25)
+	fx.ring(b.origin, b.color, 2.5)
+	return b
+
+
+func beam_hit(b: Node3D, target) -> void:
+	fx.explosion(target.global_position + Vector3(0, 1.0, 0), b.color, 1.3)
+	if b.from_player:
+		target.take_damage(b.damage, true)
+	else:
+		target.take_hit(b.damage, b.origin, true)
+
+
+func _update_clash(delta: float) -> void:
+	var p_on: bool = is_instance_valid(beam_p) and not beam_p.is_queued_for_deletion()
+	var e_on: bool = is_instance_valid(beam_e) and not beam_e.is_queued_for_deletion()
+	fx.loop_sound("beam", p_on or e_on)
+	if not (p_on and e_on):
+		if clash:
+			_end_clash()
+		return
+	var gap: Vector3 = beam_e.origin - beam_p.origin
+	if not clash:
+		if beam_p.hit_done or beam_e.hit_done or beam_p.length + beam_e.length < gap.length():
+			return
+		clash = true
+		clash_k = 0.5
+		clash_t = 0.0
+		beam_p.clashing = true
+		beam_e.clashing = true
+		clash_bar.visible = true
+		_msg("CHOQUE! Toque Atacar sem parar!", 9.0)
+		fx.sound("boom")
+		fx.shake(0.5)
+	clash_t += delta
+	clash_k -= (0.15 + 0.02 * wins + 0.02 * clash_t) * delta
+	beam_p.dir = gap.normalized()
+	beam_e.dir = -gap.normalized()
+	beam_p.length = gap.length() * clampf(clash_k, 0.03, 0.97)
+	beam_e.length = gap.length() * (1.0 - clampf(clash_k, 0.03, 0.97))
+	clash_bar.value = clash_k
+	fx.shake(0.1)
+	if randf() < delta * 14.0:
+		fx.impact(beam_p.origin + beam_p.dir * beam_p.length, true)
+	if clash_k >= 1.0 or clash_k <= 0.0:
+		var won := clash_k >= 1.0
+		var strong: Node3D = beam_p if won else beam_e
+		var weak: Node3D = beam_e if won else beam_p
+		weak.queue_free()
+		_end_clash()
+		strong.damage *= 1.4
+		strong.hit_done = true
+		strong.life = 0.4
+		if not won:
+			player.invul = 0.0
+		_msg("Você venceu o choque!" if won else "Você perdeu o choque!", 2.0)
+		beam_hit(strong, enemy if won else player)
+
+
+func _end_clash() -> void:
+	clash = false
+	clash_bar.visible = false
+	msg_timer = minf(msg_timer, 0.1)
+	for b in [beam_p, beam_e]:
+		if is_instance_valid(b):
+			b.clashing = false
 
 
 func _process(delta: float) -> void:
@@ -358,7 +600,7 @@ func _spawn_enemy() -> void:
 	enemy = CharacterBody3D.new()
 	enemy.set_script(load("res://scripts/enemy.gd"))
 	var angle := randf() * TAU
-	enemy.position = Vector3(cos(angle) * 9.0, 0.1, sin(angle) * 9.0)
+	enemy.position = Vector3(player.position.x + cos(angle) * 9.0, 0.1, player.position.z + sin(angle) * 9.0)
 	enemy.max_hp = 180.0 * (1.0 + 0.3 * wins)
 	enemy.hp = enemy.max_hp
 	enemy.dmg = 8.0 + 2.0 * wins
@@ -373,27 +615,6 @@ func spawn_blast(origin: Vector3, dir: Vector3, damage: float, from_player: bool
 	b.from_player = from_player
 	add_child(b)
 	b.global_position = origin
-
-
-func spawn_flash(pos: Vector3, color := Color(1, 1, 1)) -> void:
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.35
-	sm.height = 0.7
-	sm.radial_segments = 8
-	sm.rings = 4
-	mi.mesh = sm
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(color.r, color.g, color.b, 0.7)
-	mi.material_override = m
-	add_child(mi)
-	mi.global_position = pos + Vector3(0, 1.1, 0)
-	var tw := mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3(2.2, 2.2, 2.2), 0.18)
-	tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.18)
-	tw.tween_callback(mi.queue_free)
 
 
 func on_enemy_defeated(dead_enemy: Node3D) -> void:

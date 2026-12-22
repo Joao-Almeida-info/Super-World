@@ -1,67 +1,110 @@
 extends "res://scripts/fighter.gd"
 
-const SPEED := 4.2
-const YELLOW := Color(1.0, 0.9, 0.1, 0.45)  # dá para bloquear
-const RED := Color(1.0, 0.05, 0.05, 0.55)   # teleporte ou saia de perto
-# golpes: preparo (aviso), acertos, recuperação (janela para punir)
+const SPEED := 4.6
+const YELLOW := Color(1.0, 0.9, 0.1, 0.4)  # dá para bloquear
+const RED := Color(1.0, 0.05, 0.05, 0.5)   # teleporte ou saia de perto
+const VIOLET := Color(0.75, 0.2, 1.0, 0.45)  # responda com a sua onda
+const AURA_COLOR := Color(0.7, 0.2, 1.0)
+# ant = instante da animação em que o golpe está armado
 const MOVES := {
-	"sequencia": {"anims": ["Punch_Jab", "Punch_Cross"], "windup": 0.45, "swing": 0.4, "recover": 0.55, "reach": 2.3, "mult": 1.0, "red": false},
-	"gancho": {"anims": ["Melee_Hook"], "windup": 0.95, "swing": 0.35, "recover": 1.1, "reach": 2.7, "mult": 2.6, "red": true},
-	"investida": {"anims": ["Shield_Dash"], "windup": 0.6, "swing": 0.6, "recover": 0.9, "reach": 1.8, "mult": 1.8, "red": true},
-	"rajada": {"anims": ["Spell_Simple_Shoot"], "windup": 0.7, "swing": 0.35, "recover": 0.8, "reach": 60.0, "mult": 1.5, "red": false},
+	"sequencia": {"anims": ["p/jab", "p/cross"], "ant": 0.09, "windup": 0.42, "swing": 0.32, "hit": 0.08, "recover": 0.55, "reach": 2.4, "mult": 1.0, "color": YELLOW, "red": false},
+	"chute": {"anims": ["p/kick"], "ant": 0.14, "windup": 0.55, "swing": 0.45, "hit": 0.1, "recover": 0.65, "reach": 2.6, "mult": 1.5, "color": YELLOW, "red": false},
+	"martelo": {"anims": ["p/hammer"], "ant": 0.22, "windup": 0.95, "swing": 0.5, "hit": 0.09, "recover": 1.0, "reach": 2.7, "mult": 2.6, "color": RED, "red": true},
+	"investida": {"anims": ["p/fly"], "ant": 0.0, "windup": 0.6, "swing": 0.65, "hit": 0.0, "recover": 0.9, "reach": 1.9, "mult": 1.8, "color": RED, "red": true},
+	"rajada": {"anims": ["p/cross"], "ant": 0.11, "windup": 0.6, "swing": 0.35, "hit": 0.09, "recover": 0.6, "reach": 60.0, "mult": 1.2, "color": YELLOW, "red": false},
+	"onda": {"anims": ["p/beam_charge"], "ant": 0.45, "windup": 1.15, "swing": 1.4, "hit": 0.0, "recover": 1.1, "reach": 60.0, "mult": 3.2, "color": VIOLET, "red": true},
 }
 
 var max_hp := 180.0
 var hp := 180.0
 var dmg := 8.0
 var dead := false
-var state := "chase"  # chase, windup, swing, recover, stagger
+var state := "chase"  # chase, windup, swing, recover, stagger, launched
 var move := ""
 var t := 0.0
+var windup := 0.0
 var hits := 0
 var second := false
 var cooldown := 1.0
 var poise := 0.0
+var beam: Node3D
+var strafe := 1.0
+var beam_cd := 5.0
 
 
 func _ready() -> void:
 	build_body()
-	recolor(Color(0.92, 0.9, 0.95), Color(0.16, 0.13, 0.2), Color(0.55, 0.1, 0.65))
+	recolor(Color(0.62, 0.6, 0.66), Color(0.1, 0.09, 0.13), Color(0.42, 0.08, 0.5))
+	# dois chifres curvos
+	add_hair([
+		[Vector3(0.07, 1.78, 0.02), Vector3(0.7, 0.6, 0.1), Vector3(-0.1, 0.8, -0.3), 0.035, 0.2],
+		[Vector3(-0.07, 1.78, 0.02), Vector3(-0.7, 0.6, 0.1), Vector3(0.1, 0.8, -0.3), 0.035, 0.2],
+	], Color(0.16, 0.12, 0.2))
 
 
 func _set_state(s: String) -> void:
+	if state == "swing" and s != "swing" and is_instance_valid(beam):
+		beam.queue_free()
 	state = s
 	t = 0.0
 
 
-func _start(m: String) -> void:
+func _start(m: String, speed := 1.0) -> void:
 	move = m
 	hits = 0
 	second = false
 	_set_state("windup")
 	var d: Dictionary = MOVES[m]
-	flash(RED if d["red"] else YELLOW)
-	# preparo: começa a animação em câmera lenta, para dar para ler o golpe
-	play(d["anims"][0], d["windup"] * 4.0, true)
+	windup = d["windup"] / speed
+	flash(d["color"])
+	var fx = get_parent().fx
+	fx.sound("warn", 0.7 if d["red"] else 1.0)
+	if m == "onda":
+		beam_cd = 9.0
+		fx.sound("beamcharge", 0.7)
+	# arma o golpe devagar e segura; o ataque em si sai rápido
+	if m == "investida":
+		play("p/glide", 1.0, true)
+	else:
+		play(d["anims"][0], maxf(0.05, d["ant"] / windup), true)
+
+
+# o jogador começou a onda: às vezes responde, e aí acontece o choque
+func on_player_beam() -> void:
+	if not dead and state in ["chase", "recover"] and randf() < 0.65:
+		_start("onda", 1.9)
 
 
 func _choose(dist: float) -> void:
-	if dist > 9.0:
-		_start("rajada" if randf() < 0.6 else "investida")
-	elif dist > 3.5:
+	var r := randf()
+	if dist > 5.0:
+		if beam_cd <= 0.0 and r < 0.4:
+			_start("onda")
+		else:
+			_start("rajada" if r < 0.7 else "investida")
+	elif dist > 3.0:
 		_start("investida")
 	else:
-		_start("sequencia" if randf() < 0.62 else "gancho")
+		_start("sequencia" if r < 0.45 else ("chute" if r < 0.72 else "martelo"))
 
 
 func _physics_process(delta: float) -> void:
 	var main = get_parent()
-	if dead or not main.started:
+	if not main.started:
+		return
+	if dead:
+		velocity = Vector3(velocity.x * 0.94, 0.0 if is_on_floor() else velocity.y - 14.0 * delta, velocity.z * 0.94)
+		move_and_slide()
 		return
 	var p = main.player
 	if p.dead:
+		if is_instance_valid(beam):
+			beam.queue_free()
+		state = "chase"
+		cooldown = 1.5
 		play("Idle_FoldArms_Loop")
 		flash(Color(0, 0, 0, 0))
+		set_aura(false)
 		return
 
 	var to: Vector3 = p.global_position - global_position
@@ -69,72 +112,105 @@ func _physics_process(delta: float) -> void:
 	var dist := flat.length()
 	t += delta
 	cooldown -= delta
+	beam_cd -= delta
 	poise = maxf(0.0, poise - delta * 8.0)
-	velocity.x = 0.0
-	velocity.z = 0.0
-	# o inimigo também voa quando você está no alto
-	if p.global_position.y > 1.5 or global_position.y > 0.1:
-		velocity.y = clampf(to.y * 3.0, -7.0, 7.0)
-	else:
-		velocity.y = 0.0 if is_on_floor() else velocity.y - 9.8 * delta
-
+	var want := Vector3.ZERO
+	var air: bool = p.global_position.y > 1.5 or global_position.y > 0.15
 	var d: Dictionary = MOVES.get(move, {})
+
 	match state:
 		"chase":
-			face(flat)
-			if cooldown <= 0.0 and (dist < 2.6 or (randf() < delta * 1.2)):
-				_choose(dist)
-			elif dist > 2.0:
-				velocity.x = flat.normalized().x * SPEED
-				velocity.z = flat.normalized().z * SPEED
-				play("Sprint_Loop")
+			turn(flat, delta)
+			if cooldown <= 0.0 and (dist < 2.7 or randf() < delta * 1.1):
+				_choose(to.length())
+			elif dist > 2.4:
+				want = flat.normalized() * SPEED * (1.6 if air else 1.0)
+				play("p/fly" if air and dist > 5.0 else ("p/hover" if air else "Sprint_Loop"))
 			else:
-				play("Idle_Loop")
+				# circula em volta, estudando o jogador
+				if randf() < delta * 0.7:
+					strafe = -strafe
+				want = flat.normalized().cross(Vector3.UP) * strafe * 1.8
+				play("p/hover" if air else "p/glide", 1.0, false, 0.25)
 		"windup":
-			# para de mirar no fim do preparo: dá para esquivar
-			if t < d["windup"] * 0.75:
-				face(flat)
-			if t >= d["windup"]:
+			if t < windup * 0.8:
+				turn(flat, delta, 9.0)
+			if t >= windup:
 				_set_state("swing")
 				flash(Color(0, 0, 0, 0))
-				play(d["anims"][0], d["swing"], true)
+				if move == "onda":
+					play("p/beam_fire", 1.0, true, 0.06)
+					face(flat)
+					beam = main.spawn_beam(self, false, dmg * d["mult"])
+				elif move == "investida":
+					play("p/fly", 1.5, true, 0.08)
+					main.fx.sound("teleport", 0.6, -4.0)
+				else:
+					# solta o golpe na velocidade cheia, a partir da pose armada
+					anim.play(anim.assigned_animation, -1, 1.0)
+					main.fx.sound("whoosh", 0.9)
 		"swing":
-			if move == "investida":
-				velocity = -global_transform.basis.z * 14.0
-				if dist < 1.0:
-					velocity.x = 0.0
-					velocity.z = 0.0
+			if move == "onda":
+				if main.clash:
+					t = 0.1
+				elif not is_instance_valid(beam) and t > 0.1:
+					_set_state("recover")
+			elif move == "investida":
+				if dist > 1.0:
+					want = -global_transform.basis.z * 17.0
 				if hits == 0:
 					_strike(p, d)
-			elif hits == 0 and t >= d["swing"] * 0.5:
+			elif hits == 0 and t >= d["hit"]:
 				hits = 1
 				if move == "rajada":
-					var origin := global_position + Vector3(0, 1.2, 0) - global_transform.basis.z * 0.8
+					var origin := global_position + Vector3(0, 1.3, 0) - global_transform.basis.z * 0.8
 					main.spawn_blast(origin, (p.global_position + Vector3(0, 1.1, 0) - origin).normalized(), dmg * d["mult"], false)
+					main.fx.sound("blast", 0.8)
 				else:
 					_strike(p, d)
-			if t >= d["swing"]:
+			if state == "swing" and t >= d["swing"]:
 				if move == "sequencia" and not second:
-					# segundo soco da sequência
 					second = true
 					hits = 0
-					_set_state("swing")
+					t = -0.11
 					face(flat)
-					play(d["anims"][1], d["swing"], true)
+					play("p/cross", 1.0, true, 0.06)
+					main.fx.sound("whoosh", 0.9)
 				else:
 					_set_state("recover")
-					play("Idle_Loop")
 		"recover":
-			if t >= d["recover"]:
-				cooldown = randf_range(0.3, 1.2)
+			if t > 0.2:
+				play("p/hover" if air else "p/idle", 1.0, false, 0.3)
+			if t >= d.get("recover", 0.5):
+				cooldown = randf_range(0.3, 1.1)
 				_set_state("chase")
 		"stagger":
-			if t >= 0.6:
-				cooldown = 0.4
+			if t >= 0.5:
+				cooldown = 0.35
 				_set_state("chase")
+		"launched":
+			# arremessado: voa para trás e abre um buraco ao cair
+			velocity.y -= 16.0 * delta
+			if t > 0.15 and (is_on_floor() or t > 1.4):
+				main.fx.smash_ground(global_position, 1.8)
+				velocity = Vector3.ZERO
+				move = ""
+				_set_state("stagger")
+				t = -0.5
 
-	aura.visible = state == "windup" and move == "rajada"
+	if state != "launched":
+		var k := 1.0 - exp(-(14.0 if move == "investida" else 9.0) * delta)
+		velocity.x = lerpf(velocity.x, want.x, k)
+		velocity.z = lerpf(velocity.z, want.z, k)
+		if move == "onda" and state in ["windup", "swing"]:
+			velocity.y = 0.0
+		elif air:
+			velocity.y = clampf(to.y * 3.0, -8.0, 8.0)
+		else:
+			velocity.y = 0.0 if is_on_floor() else velocity.y - 14.0 * delta
+	set_aura((move == "onda" and state in ["windup", "swing"]) or (move == "investida" and state == "swing"), AURA_COLOR, 0.95)
 	move_and_slide()
+	apply_lean(delta, 0.4 if air else 1.0)
 
 
 func _strike(p, d: Dictionary) -> void:
@@ -148,28 +224,43 @@ func _strike(p, d: Dictionary) -> void:
 	hits = 1
 
 
-func take_damage(amount: float, heavy: bool) -> void:
+func take_damage(amount: float, smash: bool) -> void:
 	if dead:
 		return
 	var main = get_parent()
-	# golpear na recuperação dá dano extra
 	if state == "recover":
-		amount *= 1.5
+		amount *= 1.5  # punir na recuperação dá mais dano
 	hp -= amount
 	poise += amount
-	main.spawn_flash(global_position, Color(1.0, 0.8, 0.3))
+	var chest := global_position + Vector3(0, 1.2, 0)
+	main.fx.impact(chest, smash)
+	main.fx.sound("heavy" if smash else "hit")
+	main.fx.shake(0.3 if smash else 0.08)
+	main.fx.hitstop(0.12 if smash else 0.045)
+	var away: Vector3 = global_position - main.player.global_position
+	away.y = 0.0
+	away = away.normalized()
 	if hp <= 0.0:
 		dead = true
+		if is_instance_valid(beam):
+			beam.queue_free()
+		velocity = away * 9.0 + Vector3(0, 4, 0)
 		flash(Color(0, 0, 0, 0))
-		aura.visible = false
-		play("Death01", 0.0, true)
+		set_aura(false)
+		play("Death01", 1.0, true)
 		main.on_enemy_defeated(self)
 		return
-	# só interrompe se o golpe for forte o bastante; o gancho e a investida aguentam
-	var armored := state in ["windup", "swing"] and move in ["gancho", "investida"]
-	if not armored and (heavy or poise > 30.0 or state in ["chase", "stagger"]):
-		poise = 0.0
-		flash(Color(0, 0, 0, 0))
+	var armored := state in ["windup", "swing"] and move in ["martelo", "investida", "onda"]
+	if smash:
 		move = ""
+		flash(Color(0, 0, 0, 0))
+		_set_state("launched")
+		velocity = away * 17.0 + Vector3(0, 5.0, 0)
+		play("Hit_Knockback", 0.8, true, 0.04)
+	elif not armored and state != "launched" and (poise > 30.0 or state in ["chase", "stagger", "recover"]):
+		poise = 0.0
+		move = ""
+		flash(Color(0, 0, 0, 0))
 		_set_state("stagger")
-		play("Hit_Knockback" if heavy else "Hit_Chest", 0.6, true)
+		velocity = away * 3.0
+		play("Hit_Chest", 1.0, true, 0.04)

@@ -1,9 +1,6 @@
-# Super World (fatia vertical)
+# Super World
 
-Fan game pessoal em Godot 4 para Android.
+Jogo de luta 3D original para Android, em Godot 4.3. Projeto pessoal.
 
-## Como gerar o APK pelo celular
-1. Faça a alteração no projeto (ou peça ao Claude).
-2. Ao enviar para a branch `main`, o GitHub Actions gera o APK automaticamente.
-3. Abra a aba **Actions** do repositório, entre na execução mais recente e baixe o artefato `dbz-fatia-apk`.
-4. Instale o APK no celular (é preciso permitir "instalar apps desconhecidos").
+- O APK é exportado com o preset "Android" (a versão web é publicada pelo workflow "Deploy Web").
+- Boneco base e parte das animações: Quaternius (CC0). Demais animações, efeitos e sons são do próprio projeto.

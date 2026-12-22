@@ -1,0 +1,236 @@
+extends Node3D
+# Efeitos visuais e sons.
+
+var shake_amount := 0.0
+var streams := {}
+var pool: Array = []
+var loops := {}
+var debris_list: Array = []
+var craters: Array = []
+var next := 0
+
+
+func _ready() -> void:
+	for n in ["hit", "heavy", "whoosh", "teleport", "blast", "boom", "crack", "charge", "wind", "beam", "beamcharge", "block", "warn"]:
+		streams[n] = load("res://sounds/%s.wav" % n)
+	for i in 10:
+		var a := AudioStreamPlayer.new()
+		add_child(a)
+		pool.append(a)
+	for n in ["charge", "wind", "beam"]:
+		var s: AudioStreamWAV = streams[n]
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_end = int(s.get_length() * s.mix_rate)
+		var a := AudioStreamPlayer.new()
+		a.stream = s
+		a.volume_db = -5.0
+		add_child(a)
+		loops[n] = a
+
+
+func sound(n: String, pitch := 1.0, volume := 0.0) -> void:
+	var a: AudioStreamPlayer = pool[next]
+	next = (next + 1) % pool.size()
+	a.stream = streams[n]
+	a.pitch_scale = pitch * randf_range(0.93, 1.07)
+	a.volume_db = volume
+	a.play()
+
+
+func loop_sound(n: String, on: bool) -> void:
+	var a: AudioStreamPlayer = loops[n]
+	if on and not a.playing:
+		a.play()
+	elif not on and a.playing:
+		a.stop()
+
+
+func shake(v: float) -> void:
+	shake_amount = maxf(shake_amount, v)
+
+
+# pausa curtíssima no impacto: é o que dá peso ao golpe
+func hitstop(d: float) -> void:
+	Engine.time_scale = 0.05
+	get_tree().create_timer(d, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+
+
+func _mat(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = color
+	return m
+
+
+func _spawn(mesh: Mesh, mat: Material, pos: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	add_child(mi)
+	mi.global_position = pos
+	return mi
+
+
+func _sphere(r: float) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = r * 2.0
+	s.radial_segments = 10
+	s.rings = 5
+	return s
+
+
+func _fade(mi: MeshInstance3D, mat: StandardMaterial3D, to_scale: float, time: float) -> void:
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE * to_scale, time).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.parallel().tween_property(mat, "albedo_color:a", 0.0, time)
+	tw.tween_callback(mi.queue_free)
+
+
+func flash(pos: Vector3, color := Color.WHITE, size := 1.0) -> void:
+	var m := _mat(Color(color.r, color.g, color.b, 0.8))
+	_fade(_spawn(_sphere(0.3 * size), m, pos), m, 2.4, 0.18)
+
+
+# faíscas de impacto em estrela
+func impact(pos: Vector3, heavy := false) -> void:
+	flash(pos, Color(1.0, 0.9, 0.4), 1.3 if heavy else 0.7)
+	var line := BoxMesh.new()
+	line.size = Vector3(0.05, 0.05, 0.7)
+	for i in (10 if heavy else 6):
+		var dir := Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized()
+		var m := _mat(Color(1, 1, 0.8, 0.95))
+		var mi := _spawn(line, m, pos + dir * 0.3)
+		mi.look_at(pos + dir * 3.0, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT)
+		var tw := mi.create_tween()
+		tw.tween_property(mi, "global_position", pos + dir * (1.8 if heavy else 1.1), 0.16)
+		tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.16)
+		tw.tween_callback(mi.queue_free)
+
+
+func ring(pos: Vector3, color: Color, size: float, time := 0.4) -> void:
+	var t := TorusMesh.new()
+	t.inner_radius = 0.88
+	t.outer_radius = 1.0
+	t.rings = 32
+	t.ring_segments = 6
+	var m := _mat(color)
+	var mi := _spawn(t, m, pos)
+	mi.scale = Vector3.ONE * 0.3
+	_fade(mi, m, size, time)
+
+
+func dust(pos: Vector3, count: int, spread: float) -> void:
+	for i in count:
+		var a := TAU * i / count + randf()
+		var dir := Vector3(cos(a), 0, sin(a))
+		var m := _mat(Color(0.72, 0.64, 0.5, 0.55))
+		var mi := _spawn(_sphere(randf_range(0.2, 0.45)), m, pos + dir * 0.4 + Vector3(0, 0.2, 0))
+		var tw := mi.create_tween()
+		tw.tween_property(mi, "global_position", pos + dir * spread * randf_range(0.6, 1.2) + Vector3(0, randf_range(0.3, 1.2), 0), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tw.parallel().tween_property(mi, "scale", Vector3.ONE * 2.2, 0.7)
+		tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.7)
+		tw.tween_callback(mi.queue_free)
+
+
+func debris(pos: Vector3, count: int, power: float, spread := 0.8) -> void:
+	for i in count:
+		if debris_list.size() > 70:
+			return
+		var b := BoxMesh.new()
+		var s := randf_range(0.08, 0.28)
+		b.size = Vector3(s, s * randf_range(0.6, 1.4), s)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.45, 0.36, 0.26).darkened(randf() * 0.35)
+		var mi := _spawn(b, m, pos + Vector3(randf_range(-spread, spread), 0.1, randf_range(-spread, spread)))
+		var v := Vector3(randf_range(-0.5, 0.5), randf_range(0.6, 1.2), randf_range(-0.5, 0.5)) * power
+		debris_list.append({"n": mi, "v": v, "life": randf_range(1.0, 1.8)})
+
+
+# chão quebrado: buraco escuro, borda de pedras e rachaduras
+func crater(pos: Vector3, size: float) -> void:
+	var ground := Vector3(pos.x, 0.02 + craters.size() * 0.001, pos.z)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 18
+	var edge: Array = []
+	for i in n:
+		var a := TAU * i / n
+		var r := size * randf_range(0.55, 1.0)
+		edge.append(Vector3(cos(a) * r, 0, sin(a) * r))
+	for i in n:
+		for v in [Vector3.ZERO, edge[i], edge[(i + 1) % n]]:
+			st.set_color(Color(0.16, 0.12, 0.08) if v == Vector3.ZERO else Color(0.36, 0.28, 0.17))
+			st.add_vertex(v)
+	for i in 9:
+		var a := TAU * i / 9.0 + randf_range(-0.2, 0.2)
+		var from := Vector3(cos(a), 0, sin(a)) * size * 0.7
+		var width := 0.09 * size
+		for seg in 3:
+			a += randf_range(-0.45, 0.45)
+			var to := from + Vector3(cos(a), 0, sin(a)) * size * 0.45
+			var side := (to - from).cross(Vector3.UP).normalized() * width
+			width *= 0.55
+			for v in [from - side, from + side, to, from + side, to + side * 0.5, to]:
+				st.set_color(Color(0.12, 0.09, 0.06))
+				st.add_vertex(v + Vector3(0, 0.004, 0))
+			from = to
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := _spawn(st.commit(), m, ground)
+	for i in 10:
+		var a := TAU * i / 10.0 + randf()
+		var rock := BoxMesh.new()
+		rock.size = Vector3(randf_range(0.2, 0.45), randf_range(0.2, 0.55), 0.18) * size * 0.55
+		var rm := StandardMaterial3D.new()
+		rm.albedo_color = Color(0.42, 0.33, 0.22)
+		var r := MeshInstance3D.new()
+		r.mesh = rock
+		r.material_override = rm
+		r.position = Vector3(cos(a), 0, sin(a)) * size * 0.85
+		r.rotation = Vector3(randf_range(-0.6, 0.6), -a + PI * 0.5, randf_range(-0.4, 0.4))
+		mi.add_child(r)
+	craters.append(mi)
+	if craters.size() > 7:
+		craters.pop_front().queue_free()
+
+
+func smash_ground(pos: Vector3, size: float) -> void:
+	var g := Vector3(pos.x, 0.1, pos.z)
+	crater(g, size)
+	debris(g, int(size * 7.0), 5.0 + size, size * 0.6)
+	dust(g, 12, size * 2.0)
+	ring(g, Color(1, 1, 1, 0.7), size * 2.6)
+	sound("crack")
+	sound("boom", 1.3, -4.0)
+	shake(0.25)
+
+
+func explosion(pos: Vector3, color: Color, size := 1.0) -> void:
+	flash(pos, Color.WHITE, 2.0 * size)
+	flash(pos, color, 3.5 * size)
+	ring(pos, color, 3.5 * size, 0.5)
+	if pos.y < 2.0 and size > 0.8:
+		smash_ground(pos, 1.8 * size)
+	sound("boom", 1.0 if size > 0.8 else 1.6)
+	shake(0.35 * size)
+
+
+func _process(delta: float) -> void:
+	shake_amount = move_toward(shake_amount, 0.0, delta * 1.3)
+	for i in range(debris_list.size() - 1, -1, -1):
+		var d: Dictionary = debris_list[i]
+		var n: MeshInstance3D = d["n"]
+		d["v"].y -= 14.0 * delta
+		n.global_position += d["v"] * delta
+		n.rotation += Vector3(3, 5, 2) * delta
+		if n.global_position.y < 0.08 and d["v"].y < 0.0:
+			n.global_position.y = 0.08
+			d["v"] *= 0.0
+		d["life"] -= delta
+		if d["life"] <= 0.0:
+			n.queue_free()
+			debris_list.remove_at(i)
