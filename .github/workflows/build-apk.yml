@@ -16,12 +16,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
       - name: Instalar ferramentas do Android
         run: |
-          yes | sdkmanager --licenses > /dev/null
-          sdkmanager "platforms;android-33" "build-tools;33.0.2" "platform-tools"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-33" "build-tools;33.0.2" "platform-tools"
+          echo "GODOT_ANDROID_SDK_PATH=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "GODOT_JAVA_SDK_PATH=$JAVA_HOME" >> "$GITHUB_ENV"
 
       - name: Instalar Godot 4.3
         run: |
@@ -48,8 +48,6 @@ jobs:
 
       - name: Exportar APK
         env:
-          GODOT_ANDROID_SDK_PATH: ${{ env.ANDROID_HOME }}
-          GODOT_JAVA_SDK_PATH: ${{ env.JAVA_HOME }}
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/debug.keystore
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
