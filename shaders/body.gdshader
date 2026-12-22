@@ -8,11 +8,22 @@ uniform float pattern = 0.0; // 1 pedra, 2 metal, 3 escamas
 uniform vec4 glow : source_color = vec4(0.0);
 varying vec3 p;
 varying float head;
+varying float hid;
 #include "res://shaders/bulk.gdshaderinc"
-void vertex() { p = vec3(UV, UV2.x); head = UV2.y; VERTEX += NORMAL * bulk * bulk_mask(p, head); }
+#include "res://shaders/coberto.gdshaderinc"
+void vertex() { p = vec3(UV, UV2.x); head = UV2.y; hid = covered(p, head, int(cut + 0.5)); VERTEX += NORMAL * bulk * bulk_mask(p, head) - NORMAL * SHRINK * hid; }
 void fragment() {
+	if (hid > 0.75) discard; // escondido pela roupa: some de vez
 	float ax = abs(p.x);
 	vec3 c = cut_color(p, head);
+	// por baixo da manga solta e da gola aparece a pele
+	int kk = int(cut + 0.5);
+	if (kk == 0 || kk == 3 || kk == 6) {
+		if (p.y > 1.2 && ax > 0.225 && ax < 0.3) c = skin;
+		if (kk != 6 && ax < 0.085 && p.y > 1.44) c = skin;
+	}
+	if (kk == 1 && p.y > 1.2 && ax > 0.2 && ax < 0.3) c = skin;
+	if (kk == 2 && p.y > 1.36 && ax < 0.13) c = skin;
 	if (c == skin && pattern > 0.5) {
 		vec2 q = ax > 0.2 && p.y > 1.2 ? p.xz * vec2(1.0, 1.6) : p.xy;
 		if (pattern < 1.5) {

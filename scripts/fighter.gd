@@ -14,7 +14,6 @@ const S_HAIR = preload("res://shaders/cabelo.gdshader")
 const S_HAIR_LINE = preload("res://shaders/cabelo_traco.gdshader")
 const S_CLOTH = preload("res://shaders/roupa.gdshader")
 const S_CLOTH_LINE = preload("res://shaders/roupa_traco.gdshader")
-const CLOTH_MESH := [preload("res://models/roupa_cima.res"), preload("res://models/roupa_baixo.res")]
 const Hair = preload("res://scripts/hair.gd")
 const Pano = preload("res://scripts/pano.gd")
 const Ki = preload("res://scripts/ki.gd")
@@ -99,16 +98,13 @@ func build_body() -> void:
 	var body: MeshInstance3D = model.find_child("SuperHero_Male", true, false)
 	for i in 2:
 		var c := MeshInstance3D.new()
-		c.mesh = CLOTH_MESH[i]
 		c.skin = body.skin
 		c.extra_cull_margin = 0.5
 		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var m := ShaderMaterial.new()
 		m.shader = S_CLOTH
-		m.set_shader_parameter("part", float(i))
 		var l := ShaderMaterial.new()
 		l.shader = S_CLOTH_LINE
-		l.set_shader_parameter("part", float(i))
 		m.next_pass = l
 		c.material_override = m
 		body.get_parent().add_child(c)
@@ -206,6 +202,8 @@ func apply_look(d: Dictionary) -> void:
 	face_mat.set_shader_parameter("marks", float(d["marks"]))
 	face_mat.set_shader_parameter("mark_color", suit[2] if d["marks"] in [3, 5] else skin.darkened(0.7) if d["marks"] == 9 else Color(0.72, 0.36, 0.34).lerp(skin, 0.25) if d["marks"] in [1, 6, 7, 8] else skin.darkened(0.45))
 	for i in 2:
+		if i == 1 or d["cut"] != 5:
+			cloth[i].mesh = load("res://models/roupas/%d_%s.res" % [d["cut"], ["cima", "baixo"][i]])
 		var m: ShaderMaterial = cloth[i].material_override
 		for x in [m, m.next_pass]:
 			x.set_shader_parameter("cut", float(d["cut"]))
@@ -219,11 +217,12 @@ func apply_look(d: Dictionary) -> void:
 	var bulk: float = Look.BUILD_BULK[d["build"]]
 	body_mat.set_shader_parameter("bulk", bulk)
 	line_mat.set_shader_parameter("bulk", bulk)
+	line_mat.set_shader_parameter("cut", float(d["cut"]))
 	model.scale = Vector3.ONE * float(Look.BUILD_SIZE[d["build"]]) * float([0.93, 1.0, 1.07][d["height"]])
 	body_mat.set_shader_parameter("pattern", {"Rochoso": 1.0, "Autômato": 2.0, "Abissal": 3.0}.get(d["race"], 0.0))
 	var style: String = Look.HAIRS[d["hair"]]
-	thick = [0.016, 0.030, 0.026, 0.012, 0.009, 0.0, 0.026, 0.028][d["cut"]] * 0.8 + 0.012 + maxf(bulk, 0.0)
-	leg_thick = [0.022, 0.044, 0.036, 0.020, 0.012, 0.055, 0.048, 0.034][d["cut"]] * 1.15 + 0.008 + maxf(bulk, 0.0)
+	thick = [0.024, 0.032, 0.024, 0.017, 0.014, 0.0, 0.032, 0.028][d["cut"]] * 0.9 + 0.012 + maxf(bulk, 0.0)
+	leg_thick = [0.050, 0.062, 0.052, 0.036, 0.024, 0.078, 0.062, 0.050][d["cut"]] * 0.85 + 0.008 + maxf(bulk, 0.0)
 	_hanging(d["cut"], suit)
 	if style != "Careca":
 		var tc: int = d.get("tipc", 0)
@@ -328,7 +327,7 @@ func _ribbon(bone: String, at: Vector3, out: Vector3, side: Vector3, length: flo
 		var w := side * width * 0.5 * (0.7 + 0.5 * t)
 		rows.append([c - w, c + w])
 	var p = _pano(bone, rows, false, color, trim)
-	p.stiff = 0.0
+	p.stiff = 0.035
 	p.mat.set_shader_parameter("ink_w", 0.55)
 	p.pad = 0.03 if bone == "pelvis" else 0.012
 
@@ -337,37 +336,29 @@ func _ribbon(bone: String, at: Vector3, out: Vector3, side: Vector3, length: flo
 func _hanging(cut: int, suit: Array) -> void:
 	var hip := maxf(0.0, thick - 0.012)       # cintura mais larga em porte maior
 	var out := Vector3(0, 0, hip)
-	var skirt := func(y: float, length: float, flare: float, slit: float, color: Color, trim: Color, k: float):
+	# aba reta: tira larga que cai do cinto, com os lados abertos
+	var flap := func(y: float, length: float, w0: float, w1: float, back: float, color: Color, trim: Color):
 		var rows: Array = []
-		for j in 5:
-			var t := j / 4.0
+		for j in 7:
+			var t := j / 6.0
 			var row: Array = []
-			for i in 12:
-				var a := TAU * i / 12.0
-				var r := Vector3(0.178, 0, 0.142) * k + Vector3(1, 0, 1) * (flare * t + hip + leg_thick * 0.8 * minf(t * 3.0, 1.0))
-				row.append(Vector3(sin(a) * r.x, y - length * t, cos(a) * r.z - 0.027))
+			for i in 5:
+				var x := lerpf(-1.0, 1.0, i / 4.0) * lerpf(w0, w1, t) * back
+				var z := sqrt(maxf(0.0, 1.0 - pow(x / 0.215, 2.0))) * (0.142 + hip + 0.012 + 0.02 * minf(t * 4.0, 1.0))
+				row.append(Vector3(x, y - length * t, z * back - 0.027))
 			rows.append(row)
-		var p = _pano("pelvis", rows, true, color, trim, slit)
-		p.stiff = 0.045
-		p.pad = 0.012
+		var p = _pano("pelvis", rows, false, color, trim)
+		p.stiff = 0.11
+		p.light = 0.3
+		p.shrink = 0.97
+		p.pad = 0.006
 	match cut:
 		0:
 			_ribbon("pelvis", Vector3(0.11, 0.99, 0.115) + out, Vector3(0.3, 0, 1).normalized(), Vector3(1, 0, -0.3).normalized(), 0.36, 0.055, suit[1], suit[2])
 			_ribbon("pelvis", Vector3(0.145, 0.99, 0.09) + out, Vector3(0.5, 0, 1).normalized(), Vector3(1, 0, -0.5).normalized(), 0.28, 0.05, suit[1], suit[2])
 		1:
-			# abas do colete: abertas na frente, compridas atrás
-			var rows: Array = []
-			for j in 6:
-				var t := j / 5.0
-				var row: Array = []
-				for i in 10:
-					var a := lerpf(1.05, TAU - 1.05, i / 9.0)
-					var long := 0.42 + 0.12 * (0.5 - 0.5 * cos(a))
-					row.append(Vector3(sin(a) * (0.20 + hip + 0.06 * t), 0.94 - long * t, cos(a) * (0.172 + hip + 0.06 * t) - 0.027))
-				rows.append(row)
-			var v = _pano("pelvis", rows, false, suit[0], suit[2])
-			v.stiff = 0.085
-			v.pad = 0.012
+			# cauda do colete: uma aba comprida atrás, saindo de dentro da barra
+			flap.call(0.93, 0.50, 0.150, 0.165, -1.0, suit[0], suit[2])
 		3:
 			for s in [1.0, -1.0]:
 				var rows: Array = []
@@ -379,7 +370,8 @@ func _hanging(cut: int, suit: Array) -> void:
 			_ribbon("pelvis", Vector3(0.12, 1.0, 0.105) + out, Vector3(0.3, 0, 1).normalized(), Vector3(1, 0, -0.3).normalized(), 0.46, 0.07, suit[2], suit[1])
 			_ribbon("pelvis", Vector3(0.155, 1.0, 0.075) + out, Vector3(0.6, 0, 1).normalized(), Vector3(1, 0, -0.6).normalized(), 0.36, 0.06, suit[2], suit[1])
 		6:
-			skirt.call(0.985, 0.50, 0.09, 0.055, suit[0], suit[2], 1.0)
+			flap.call(0.965, 0.52, 0.105, 0.125, 1.0, suit[0], suit[2])
+			flap.call(0.965, 0.54, 0.125, 0.145, -1.0, suit[0], suit[2])
 			_ribbon("pelvis", Vector3(-0.05, 0.99, 0.15) + out, Vector3(0, 0, 1), Vector3(1, 0, 0), 0.42, 0.055, suit[1], suit[2])
 			panos[-1].pad = 0.075
 

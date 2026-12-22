@@ -6,8 +6,11 @@ uniform float sway = 0.0;
 uniform float taper = 0.0; // afina o traço na ponta das mechas
 uniform float bulk = 0.0;
 #include "res://shaders/bulk.gdshaderinc"
+#include "res://shaders/coberto.gdshaderinc"
+uniform float cut = -1.0; // só o corpo: roupa que está por cima
 void vertex() {
 	if (bulk != 0.0) VERTEX += NORMAL * bulk * bulk_mask(vec3(UV, UV2.x), UV2.y);
+	if (cut > -0.5) VERTEX -= NORMAL * 0.05 * covered(vec3(UV, UV2.x), UV2.y, int(cut + 0.5));
 	float k = UV.x * UV.x * sway;
 	VERTEX.x += sin(TIME * 3.2 - UV.x * 4.0) * k;
 	VERTEX.y += cos(TIME * 2.5 - UV.x * 5.0) * k * 0.4;
