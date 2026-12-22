@@ -17,6 +17,7 @@ var cam_pitch := 0.5
 var chosen_race := ""
 var btn := {"atk": false, "blk": false, "pulo": false, "ki": false}
 var buttons := {}
+var held := {}
 var gravity_level := 1.0
 var in_room := false
 var wins := 0
@@ -145,12 +146,11 @@ func _build_ui() -> void:
 	joy_knob.add_theme_stylebox_override("panel", _circle(Color(1, 1, 1, 0.5), 35))
 	ui.add_child(joy_knob)
 
-	buttons["atk"] = _make_hold("Atacar", Color(0.95, 0.35, 0.15), "atk", 120)
-	buttons["blk"] = _make_hold("Bloquear", Color(0.2, 0.5, 0.95), "blk", 96)
-	buttons["pulo"] = _make_hold("Pular", Color(0.3, 0.8, 0.4), "pulo", 96)
-	buttons["ki"] = _make_hold("Ki", Color(1, 0.8, 0.1), "ki", 96)
+	buttons["atk"] = _round_button("Atacar", Color(0.95, 0.35, 0.15), 120)
+	buttons["blk"] = _round_button("Bloquear", Color(0.2, 0.5, 0.95), 96)
+	buttons["pulo"] = _round_button("Pular", Color(0.3, 0.8, 0.4), 96)
+	buttons["ki"] = _round_button("Ki", Color(1, 0.8, 0.1), 96)
 	buttons["fly"] = _round_button("Voar", Color(0.5, 0.3, 0.9), 96)
-	buttons["fly"].pressed.connect(_on_fly_pressed)
 	for b in buttons.values():
 		ui.add_child(b)
 
@@ -209,22 +209,18 @@ func _make_bar(color: Color) -> ProgressBar:
 	return b
 
 
-func _round_button(text: String, color: Color, px: float) -> Button:
-	var b := Button.new()
-	b.text = text
+func _round_button(text: String, color: Color, px: float) -> Panel:
+	var b := Panel.new()
 	b.size = Vector2(px, px)
-	b.custom_minimum_size = Vector2(px, px)
-	b.add_theme_stylebox_override("normal", _circle(color, px * 0.5))
-	b.add_theme_stylebox_override("hover", _circle(color, px * 0.5))
-	b.add_theme_stylebox_override("pressed", _circle(color.darkened(0.3), px * 0.5))
-	b.add_theme_font_size_override("font_size", 18)
-	return b
-
-
-func _make_hold(text: String, color: Color, key: String, px: float) -> Button:
-	var b := _round_button(text, color, px)
-	b.button_down.connect(func(): btn[key] = true)
-	b.button_up.connect(func(): btn[key] = false)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_theme_stylebox_override("panel", _circle(color, px * 0.5))
+	var l := Label.new()
+	l.text = text
+	l.size = Vector2(px, px)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 18)
+	b.add_child(l)
 	return b
 
 
@@ -240,37 +236,62 @@ func _on_fly_pressed() -> void:
 	if started and not player_dead:
 		player.flying = not player.flying
 		if player.flying:
-			player.velocity.y = 6.0
+			player.takeoff = 0.5
 
 
 func _input(event: InputEvent) -> void:
-	var s := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
-		if event.pressed:
-			# Número de dedo reaproveitado: um toque novo com o mesmo índice
-			# significa que o aviso de soltar anterior se perdeu.
-			if event.index == joy_touch:
-				joy_touch = -1
-				joy_vec = Vector2.ZERO
-			if event.index == look_touch:
-				look_touch = -1
-			if event.position.x < s.x * 0.5 and joy_touch == -1:
-				joy_touch = event.index
-				joy_origin = event.position
-			elif event.position.x >= s.x * 0.5 and event.position.y < s.y * 0.6 and look_touch == -1:
-				look_touch = event.index
-		else:
-			if event.index == joy_touch:
-				joy_touch = -1
-				joy_vec = Vector2.ZERO
-			if event.index == look_touch:
-				look_touch = -1
+		_release(event.index)
+		if event.pressed and started:
+			_press(event.index, event.position)
 	elif event is InputEventScreenDrag:
 		if event.index == joy_touch:
 			joy_vec = ((event.position - joy_origin) / 80.0).limit_length(1.0)
 		elif event.index == look_touch:
 			cam_yaw -= event.relative.x * 0.008
-			cam_pitch = clamp(cam_pitch + event.relative.y * 0.005, 0.05, 1.2)
+			cam_pitch = clampf(cam_pitch + event.relative.y * 0.005, 0.05, 1.2)
+
+
+func _press(index: int, pos: Vector2) -> void:
+	for key in buttons:
+		var b: Panel = buttons[key]
+		if pos.distance_to(b.position + b.size * 0.5) <= b.size.x * 0.55:
+			held[index] = key
+			b.modulate = Color(0.6, 0.6, 0.6)
+			if key == "fly":
+				_on_fly_pressed()
+			else:
+				btn[key] = true
+			return
+	if pos.x < get_viewport().get_visible_rect().size.x * 0.45:
+		if joy_touch == -1:
+			joy_touch = index
+			joy_origin = pos
+	elif look_touch == -1:
+		look_touch = index
+
+
+func _release(index: int) -> void:
+	if index == joy_touch:
+		joy_touch = -1
+		joy_vec = Vector2.ZERO
+	if index == look_touch:
+		look_touch = -1
+	if held.has(index):
+		var key: String = held[index]
+		held.erase(index)
+		buttons[key].modulate = Color.WHITE
+		if btn.has(key):
+			btn[key] = false
+
+
+func _notification(what: int) -> void:
+	# Ao sair do jogo, solta tudo para não ficar toque preso
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		for index in held.keys():
+			_release(index)
+		_release(joy_touch)
+		_release(look_touch)
 
 
 func _physics_process(_delta: float) -> void:

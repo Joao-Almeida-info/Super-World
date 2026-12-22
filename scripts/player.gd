@@ -23,6 +23,7 @@ var dead := false
 var legs: Array = []
 var arms: Array = []
 var anim_t := 0.0
+var takeoff := 0.0
 
 
 func _ready() -> void:
@@ -60,11 +61,11 @@ func take_hit(amount: float) -> void:
 
 func _animate(delta: float, moving_speed: float, blocking: bool) -> void:
 	anim_t += delta * 10.0
-	var swing := sin(anim_t) * clamp(moving_speed / SPEED, 0.0, 1.0) * 0.8
+	var swing: float = sin(anim_t) * clampf(moving_speed / SPEED, 0.0, 1.0) * 0.8
 	legs[0].rotation.x = swing
 	legs[1].rotation.x = -swing
-	var target_l := -swing
-	var target_r := swing
+	var target_l: float = -swing
+	var target_r: float = swing
 	if blocking:
 		target_l = 1.2
 		target_r = 1.2
@@ -115,7 +116,13 @@ func _physics_process(delta: float) -> void:
 		if ki > 0.0:
 			ki -= 6.0 * gravity_mult * delta
 			# Segurar Pular sobe; soltar faz ele flutuar
-			velocity.y = (FLY_SPEED / gravity_mult) if main.btn["pulo"] else 0.0
+			takeoff -= delta
+			if main.btn["pulo"]:
+				velocity.y = FLY_SPEED / gravity_mult
+			elif takeoff > 0.0:
+				velocity.y = 6.0
+			else:
+				velocity.y = 0.0
 		else:
 			flying = false
 	elif is_on_floor():
