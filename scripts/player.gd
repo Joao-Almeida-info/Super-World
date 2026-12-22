@@ -639,7 +639,8 @@ func _impeto(main) -> void:
 	impeto = 22.0
 	main.fx.voice("voz_impeto", tone, 2.0)
 	main.fx.sound("boom")
-	main.fx.explosion(global_position + Vector3(0, 1.0, 0), aura_color, 1.5)
+	main.fx.explosion(global_position + Vector3(0, 0.6, 0), aura_color, 0.6)
+	main.fx.smash_ground(global_position, 2.4)
 	main.fx.ring(global_position + Vector3(0, 0.3, 0), Color(1, 1, 1, 0.9), 11.0, 0.6)
 	main.fx.shake(0.8)
 	hair_glow(Color(0.82, 0.95, 1.0, 0.4))

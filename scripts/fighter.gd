@@ -444,7 +444,8 @@ func update_aura(delta: float) -> void:
 	var axis := Vector3.UP
 	if anim.assigned_animation in ["p/fly", "p/fly_fast", "p/fly_up"] and velocity.length() > 3.0:
 		axis = -velocity.normalized()
-	var mid := global_position + Vector3(0, 1.0, 0)
+	# presa ao quadril do esqueleto: acompanha o corpo quando ele deita ou inclina na curva
+	var mid := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("pelvis")).origin
 	var to_cam := (cam.global_position - mid).normalized()
 	# vista por trás ou de frente, a chama vira um halo em volta do corpo
 	var along := absf(axis.dot(to_cam))

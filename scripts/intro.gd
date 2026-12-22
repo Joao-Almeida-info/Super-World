@@ -292,7 +292,7 @@ func _process(delta: float) -> void:
 			if u > 2.4:
 				logo.visible = true
 				logo.k = clampf((u - 2.4) * 2.5, 0.0, 1.0)
-				logo.position = Vector2(size.x * 0.5 - 400, size.y * 0.5 - 120)
+				logo.position = Vector2(size.x * 0.5 - 420, size.y - 260)
 				if beat == 1:
 					beat = 2
 					main.fx.sound("boom")
