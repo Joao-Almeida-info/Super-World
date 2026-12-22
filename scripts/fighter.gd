@@ -961,11 +961,30 @@ const TOUCH := {
 	"p/hip": ["l", "pelvis", Vector3(0.205, 1.075, -0.070), Vector3(-0.15, -0.45, 0.88), Vector3(0.95, 0.15, 0.22), 0.30, 4.70],
 }
 var touch_w := 0.0
+var fold_w := 0.0
+var cast_t := 9.0                 # tempo desde a última rajada de ki
+var cast_side := "r"
+var cast_dir := Vector3.FORWARD
 var touch_a := ""
 var clear := {"l": Vector3.ZERO, "r": Vector3.ZERO}
 
 
 func _hands(delta: float) -> void:
+	if cast_t < 0.55:
+		# braço da rajada: vai ao alvo, dá o coice e volta, por cima de qualquer movimento
+		var w := smoothstep(0.0, 0.09, cast_t) * (1.0 - smoothstep(0.30, 0.55, cast_t))
+		var aim := (skeleton.global_transform.basis.orthonormalized().inverse() * cast_dir).normalized()
+		var ch := skeleton.find_bone("spine_03")
+		var G := skeleton.get_bone_global_pose(ch).basis.orthonormalized()
+		var up := G * skeleton.get_bone_global_rest(ch).basis.orthonormalized().inverse() * Vector3.UP
+		var fw := G * skeleton.get_bone_global_rest(ch).basis.orthonormalized().inverse() * Vector3(0, 0, 1)
+		var fl := aim - up * aim.dot(up)
+		var yaw := clampf(fw.signed_angle_to(fl, up), -0.95, 0.95) if fl.length() > 0.2 else 0.0
+		var par := skeleton.get_bone_global_pose(skeleton.get_bone_parent(ch)).basis.orthonormalized()
+		skeleton.set_bone_pose_rotation(ch, (par.inverse() * Basis(up, yaw * 0.7 * w) * G).orthonormalized().get_rotation_quaternion())
+		var sh := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + cast_side)).origin
+		var kick := 0.09 * smoothstep(0.09, 0.13, cast_t) * (1.0 - smoothstep(0.13, 0.28, cast_t))
+		_arm(cast_side, sh + aim * (0.475 - kick), w, _palm(cast_side, (up + aim * 0.15).normalized(), -aim))
 	var a := String(anim.assigned_animation)
 	var on := false
 	if TOUCH.has(a):
@@ -981,11 +1000,21 @@ func _hands(delta: float) -> void:
 		if c[1] == "pelvis":
 			p += Vector3(0.022 + leg_thick * 0.45, 0, 0)
 		_arm(c[0], m * p, touch_w * touch_w * (3.0 - 2.0 * touch_w), m.basis.orthonormalized() * _palm(c[0], c[3], c[4]))
+	# braços cruzados: a direita entra debaixo do braço esquerdo, a esquerda pousa no bíceps direito
+	fold_w = move_toward(fold_w, 1.0 if a == "p/fold" and cast_t > 0.55 else 0.0, delta * 3.0)
+	if fold_w > 0.0:
+		var fw := fold_w * fold_w * (3.0 - 2.0 * fold_w)
+		var cb := skeleton.find_bone("spine_03")
+		var m := skeleton.get_bone_global_pose(cb).basis.orthonormalized() * skeleton.get_bone_global_rest(cb).basis.orthonormalized().inverse()
+		var at := func(sd: String, k: float) -> Vector3:
+			return skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin.lerp(skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin, k)
+		_arm("r", at.call("l", 0.74) + m * Vector3(-0.115, -0.035, 0.050 + thick), fw, m * _palm("r", Vector3(0.88, -0.05, -0.46), Vector3(0.42, 0.15, 0.90)))
+		_arm("l", at.call("r", 0.66) + m * Vector3(0.090, 0.010, 0.088 + thick * 1.6), fw, m * _palm("l", Vector3(-0.93, 0.10, -0.34), Vector3(-0.32, 0.12, 0.94)))
 	# fora dos golpes, a mão nunca entra na perna, no quadril nem na calça larga
 	var busy_now: bool = String(get("action")) in ["atk", "flurry", "pursue", "beam", "dash"] if get("action") != null else false
 	for sd in ["l", "r"]:
 		var push := Vector3.ZERO
-		if not busy_now and not (touch_w > 0.3 and TOUCH[touch_a][0] == sd):
+		if fold_w < 0.3 and not busy_now and not (touch_w > 0.3 and TOUCH[touch_a][0] == sd) and not (cast_t < 0.5 and cast_side == sd):
 			var h := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
 			var k := h + (h - skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin).normalized() * 0.09
 			for q in [["thigh_" + sd, "calf_" + sd, 0.092 + leg_thick * 0.8], ["pelvis", "spine_02", 0.150 + thick]]:
@@ -1046,6 +1075,11 @@ func _arm(sd: String, goal: Vector3, w: float, hand) -> void:
 	var bh := gh.basis.orthonormalized()
 	if hand != null:
 		bh = Basis(bh.get_rotation_quaternion().slerp((hand as Basis).orthonormalized().get_rotation_quaternion(), w))
+		# o antebraço acompanha metade do giro da mão, para o punho não torcer sozinho
+		var ax := (H2 - E2).normalized()
+		var q := (bh * (bl * skeleton.get_bone_rest(hi).basis.orthonormalized()).inverse()).orthonormalized().get_rotation_quaternion()
+		var tw := wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(ax), q.w), -PI, PI)
+		bl = Basis(ax, tw * 0.5) * bl
 	skeleton.set_bone_pose_rotation(ui, (par.inverse() * bu).orthonormalized().get_rotation_quaternion())
 	skeleton.set_bone_pose_rotation(li, (bu.inverse() * bl).orthonormalized().get_rotation_quaternion())
 	skeleton.set_bone_pose_rotation(hi, (bl.inverse() * bh).orthonormalized().get_rotation_quaternion())
@@ -1125,7 +1159,7 @@ func _soft(delta: float) -> void:
 		floor_y += 0.03
 	# o ar que chega no pano cresce com a velocidade, mas satura: disparar não vira prancha
 	var air := -last_vel.normalized() * 6.5 * (1.0 - exp(-sp / 9.0)) if sp > 0.05 else Vector3.ZERO
-	air += Vector3(0.35 * sin(gust * 0.31), 0.0, 0.3 * cos(gust * 0.23)) + Vector3.UP * aura_size * (3.4 if sp < 4.0 else 0.8)
+	air += Vector3(0.35 * sin(gust * 0.31), 0.0, 0.3 * cos(gust * 0.23)) + Vector3.UP * aura_size * (3.4 if sp < 1.5 else 0.3)
 	var push := (-acc * 0.07).limit_length(3.0)
 	if grounded:            # subir e descer morro não sopra o pano
 		air.y = maxf(air.y, 0.0) if aura_size > 0.1 else air.y * 0.2
@@ -1139,7 +1173,7 @@ func _soft(delta: float) -> void:
 			chest_caps += x.caps(sc)
 	for sd in ["l", "r"]:      # os braços também empurram a capa
 		chest_caps.append([at.call("upperarm_" + sd), at.call("lowerarm_" + sd), 0.052 * sc])
-	var hang := 0.38 if grounded and aura_size < 0.3 else -9.0
+	var hang := 0.55 if grounded and (aura_size < 0.3 or sp > 1.5) else -9.0
 	for x in panos:
 		x.step(delta, chest_caps if x.chest else leg_caps, air, push, gust, floor_y, hang, gn)
 

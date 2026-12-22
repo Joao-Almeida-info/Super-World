@@ -8,6 +8,7 @@ var panel: PanelContainer
 var text: Label
 var running := false
 var t := 0.0
+var clock_us := 0
 var times: Array = []
 var waits := 0
 var peak_mem := 0.0
@@ -62,7 +63,10 @@ func start() -> void:
 
 func _process(_delta: float) -> void:
 	var real := 1.0 / maxf(1.0, Engine.get_frames_per_second())
-	var dt := get_process_delta_time() / maxf(Engine.time_scale, 0.01)
+	# relógio de verdade: a câmera lenta do impacto não conta como travada
+	var now := Time.get_ticks_usec()
+	var dt := (now - clock_us) / 1000000.0 if clock_us > 0 else 0.016
+	clock_us = now
 	recent.append(dt)
 	if recent.size() > 60:
 		recent.pop_front()

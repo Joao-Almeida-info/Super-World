@@ -59,6 +59,7 @@ var combo := 0
 var queued := false
 var stored := ""            # esquiva pedida no meio do golpe: sai assim que o corpo solta
 var falling := false
+var cast_shot := true
 var did_hit := false
 var invul := 0.0
 var tp_cd := 0.0
@@ -166,7 +167,6 @@ var wooshed := false
 var hold_t := 0.0            # atacar segurado
 var flurry_n := 0
 var pursuits := 0
-var blast_side := false
 var warned := {}
 
 
@@ -244,14 +244,16 @@ func on_button(key: String) -> void:
 				else:
 					_start_hit(0)
 		"blast":
-			if (not busy() or (action == "blast" and t > 0.2)) and ki >= 8.0:
+			# sai só do braço: andar, correr, pular e voar continuam
+			if action in ["", "brake", "land"] and cast_t > 0.17 and ki >= 8.0:
 				ki -= 8.0
-				start_action("blast", 0.36)
-				var e := _target(60.0)
-				if e:
-					face(e.global_position - global_position)
-				blast_side = not blast_side
-				play("p/blast_l" if blast_side else "p/blast_r", 1.0, true, 0.06)
+				cast_side = "l" if cast_side == "r" else "r"
+				cast_t = 0.0
+				cast_shot = false
+				rest_pick = ""
+				idle_t = 0.0
+				if anim.assigned_animation in rests:
+					play("p/hover" if flying else "Idle_Loop", 1.0, false, 0.12)
 		"beam":
 			if not busy() and ki >= 35.0:
 				ki -= 35.0
@@ -391,18 +393,30 @@ func revive() -> void:
 	play("Idle_Loop", 1.0, true)
 
 
+# rajada de ki: aponta o braço e solta a esfera sem interromper o que as pernas estão fazendo
+func _cast(delta: float) -> void:
+	cast_t += delta
+	if cast_t > 0.6:
+		return
+	var main = get_parent()
+	var foe := _target(70.0)
+	var from := global_position + Vector3(0, 1.35, 0)
+	var c: Basis = main.camera.global_transform.basis
+	cast_dir = (foe.global_position + Vector3(0, 1.1, 0) - from).normalized() if foe else (-c.z if flying else (-global_transform.basis.z))
+	if foe and main.joy_vec.length() < 0.15 and not flying and action == "":
+		turn(foe.global_position - global_position, delta)
+	if not cast_shot and cast_t >= 0.10:
+		cast_shot = true
+		var hand: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + cast_side)).origin
+		# sai um pouco aberta para o lado da mão e faz a curva até o alvo
+		var out := (cast_dir + global_transform.basis.x * (-0.22 if cast_side == "l" else 0.22) + Vector3(0, 0.06, 0)).normalized() if foe else cast_dir
+		main.spawn_blast(hand + cast_dir * 0.25, out, dmg * 0.6 * power(), true)
+		main.fx.sound("blast", 1.2)
+
+
 func _do_hit() -> void:
 	did_hit = true
 	var main = get_parent()
-	if action == "blast":
-		var origin := global_position + Vector3(0, 1.3, 0) - global_transform.basis.z * 0.8 + global_transform.basis.x * (-0.2 if blast_side else 0.2)
-		var dir := -global_transform.basis.z
-		var foe := _target(60.0)
-		if foe:
-			dir = (foe.global_position + Vector3(0, 1.1, 0) - origin).normalized()
-		main.spawn_blast(origin, dir, dmg * 0.6 * power(), true)
-		main.fx.sound("blast", 1.2)
-		return
 	var target := _target(2.6)
 	if target:
 		var to: Vector3 = target.global_position - global_position
@@ -515,9 +529,6 @@ func _update_action(delta: float) -> void:
 			if did_hit and t >= 0.13 + (Poses.times["upper" if pursuits % 2 == 1 else "hammer"][2]) / 1.35 + 0.05:
 				action = ""
 				return
-		"blast":
-			if not did_hit and t >= 0.14:
-				_do_hit()
 		"dash":
 			var e := _target(60.0)
 			if e == null:
@@ -723,6 +734,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y = maxf(velocity.y - GRAV * delta, -70.0)
 
+	_cast(delta)
 	push = push.lerp(Vector3.ZERO, 1.0 - exp(-7.0 * delta))
 	velocity.x += push.x
 	velocity.z += push.z

@@ -119,6 +119,12 @@ func update(delta: float, s: float, grounded: bool, slope: Vector3) -> void:
 	var sp: float = f.velocity.length()
 	# parado sobe; em movimento o fluxo fica para trás, com atraso nas curvas
 	var want: Vector3 = (Vector3.UP * maxf(0.12, 1.0 - sp / 9.0) - f.velocity / maxf(sp, 0.01) * minf(sp / 7.0, 1.6)).normalized()
+	var on_foot: bool = grounded or (f.get("flying") != null and not f.flying and sp < 14.0)
+	if on_foot:
+		# no chão a chama sobe; correndo, só se inclina um pouco para trás
+		var flat := Vector3(f.velocity.x, 0, f.velocity.z)
+		want = (Vector3.UP - flat.limit_length(12.0) * 0.032).normalized()
+		sp = minf(sp, 3.5)
 	dir = dir.lerp(want, 1.0 - exp(-11.0 * delta))
 	if dir.length() < 0.1:
 		dir = want

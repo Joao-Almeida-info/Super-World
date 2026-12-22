@@ -984,8 +984,8 @@ func advance(delta: float) -> void:
 	var dusk := clampf(1.0 - absf(up - 0.08) * 4.0, 0.0, 1.0)
 	var a := (clock - 0.25) * 180.0 / 0.5
 	sun.rotation_degrees = Vector3(-clampf(12.0 + 60.0 * absf(up), 14.0, 68.0), 35.0 + a * 0.35, 0)
-	sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(1.0, 0.68, 0.42), dusk).lerp(Color(0.5, 0.62, 1.0), night)
-	sun.light_energy = lerpf(1.0, 0.72, night)
+	sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(1.0, 0.68, 0.42), dusk).lerp(Color(0.62, 0.72, 1.0), night)
+	sun.light_energy = lerpf(1.0, 0.95, night)
 	var top: Color = data["top"]
 	var hor: Color = data["hor"]
 	top = top.lerp(Color(0.02, 0.03, 0.1), night * 0.92)
