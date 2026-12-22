@@ -1,0 +1,106 @@
+extends Control
+# Contador de desempenho e teste automático de voo pelo mapa.
+
+const SECONDS := 40.0
+var main
+var label: Label
+var panel: PanelContainer
+var text: Label
+var running := false
+var t := 0.0
+var times: Array = []
+var waits := 0
+var peak_mem := 0.0
+var tick := 0.0
+var recent: Array = []
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	label = Label.new()
+	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_constant_override("outline_size", 6)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(label)
+	label.set_anchors_preset(PRESET_CENTER_TOP)
+	label.offset_top = 40
+	label.offset_left = -200
+	label.offset_right = 200
+	panel = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.06, 0.13, 0.95)
+	sb.set_content_margin_all(24)
+	sb.set_corner_radius_all(14)
+	panel.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	text = Label.new()
+	text.add_theme_font_size_override("font_size", 22)
+	v.add_child(text)
+	var b := Button.new()
+	b.text = "Fechar"
+	b.custom_minimum_size = Vector2(200, 60)
+	b.pressed.connect(func(): panel.visible = false)
+	v.add_child(b)
+	panel.add_child(v)
+	panel.visible = false
+	var mid := CenterContainer.new()
+	mid.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(mid)
+	mid.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mid.add_child(panel)
+
+
+func start() -> void:
+	running = true
+	t = -3.0  # primeiros segundos não contam
+	times.clear()
+	waits = 0
+	peak_mem = 0.0
+
+
+func _process(_delta: float) -> void:
+	var real := 1.0 / maxf(1.0, Engine.get_frames_per_second())
+	var dt := get_process_delta_time() / maxf(Engine.time_scale, 0.01)
+	recent.append(dt)
+	if recent.size() > 60:
+		recent.pop_front()
+	tick += dt
+	if tick > 0.5:
+		tick = 0.0
+		label.text = "%d FPS  |  pior %.0f ms  |  %d MB" % [roundi(1.0 / real), recent.max() * 1000.0, OS.get_static_memory_usage() / 1048576.0]
+	if not running:
+		return
+	t += dt
+	if t < 0.0:
+		return
+	times.append(dt)
+	waits = maxi(waits, main.world.missing())
+	peak_mem = maxf(peak_mem, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
+	if t >= SECONDS:
+		_finish()
+
+
+func _finish() -> void:
+	running = false
+	var total := 0.0
+	for x in times:
+		total += x
+	var avg := times.size() / total
+	var s := times.duplicate()
+	s.sort()
+	var slow := 0.0
+	var n := maxi(1, s.size() / 100)
+	for i in n:
+		slow += s[s.size() - 1 - i]
+	var low := n / slow
+	var verdict := "FOLGA: dá para aumentar detalhes e distância."
+	if avg < 28.0 or low < 14.0:
+		verdict = "PESADO: use gráficos no Baixo antes de crescer."
+	elif avg < 50.0 or low < 24.0:
+		verdict = "NO LIMITE: roda bem assim, sem aumentar detalhes."
+	text.text = "RESULTADO DO TESTE\n\nMédia: %.0f FPS\n1%% piores: %.0f FPS\nPior quadro: %.0f ms\nMemória de vídeo: %.0f MB\nObjetos desenhados: %d\nTriângulos: %d mil\nGráficos: %s\n\n%s\n" % [avg, low, s[-1] * 1000.0, peak_mem, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0, ["Baixo", "Médio", "Alto"][main.gfx], verdict]
+	panel.visible = true
+	print(text.text)
+	main.test_done()

@@ -1,0 +1,537 @@
+extends Node3D
+# Mundo gigante gerado por fórmula. Só existe na memória o que está perto do jogador.
+# Coordenadas "abs" são do planeta; a cena é reposicionada para não perder precisão longe do centro.
+
+const Planets = preload("res://scripts/planets.gd")
+const CELL := 8.0
+const N := 16
+const CHUNK := 128.0
+const HALF := 2000000.0  # 4.000 km de lado
+const FAR_CELL := 160.0
+const FAR_N := 56
+
+var planet := 0
+var data: Dictionary = Planets.LIST[0]
+var ox := 0.0
+var oz := 0.0
+var spawn := Vector2.ZERO
+var spawn_h := 0.0
+var radius := 3
+
+var n_cont := FastNoiseLite.new()
+var n_reg := FastNoiseLite.new()
+var n_ridge := FastNoiseLite.new()
+var n_hill := FastNoiseLite.new()
+var n_biome := FastNoiseLite.new()
+var n_clim := FastNoiseLite.new()
+
+var chunks := {}     # Vector2i -> Node3D
+var pending := {}    # Vector2i -> id da tarefa
+var ready_list: Array = []
+var lock := Mutex.new()
+var epoch := 0
+var far_mesh := MeshInstance3D.new()
+var far_center := Vector2(INF, INF)
+var far_task := -1
+var far_result: Dictionary = {}
+var sea := MeshInstance3D.new()
+var sea_mat := ShaderMaterial.new()
+var ground_mat := ShaderMaterial.new()
+var sky_mat := ProceduralSkyMaterial.new()
+var env := Environment.new()
+var sun := DirectionalLight3D.new()
+var prop_mesh: Array = []
+var prop_mat := ShaderMaterial.new()
+var cache := {}
+
+
+func _ready() -> void:
+	var gn := FastNoiseLite.new()
+	gn.frequency = 0.035
+	var gimg := gn.get_seamless_image(128, 128)
+	gimg.generate_mipmaps()
+	var grain := ImageTexture.create_from_image(gimg)
+	ground_mat.shader = load("res://shaders/ground.gdshader")
+	ground_mat.set_shader_parameter("grain", grain)
+	sea_mat.shader = load("res://shaders/sea.gdshader")
+	sea_mat.set_shader_parameter("grain", grain)
+	prop_mat.shader = load("res://shaders/ground.gdshader")
+	prop_mat.set_shader_parameter("grain", grain)
+
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(12000, 12000)
+	sea.mesh = pm
+	sea.material_override = sea_mat
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sea)
+	far_mesh.material_override = ground_mat
+	far_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(far_mesh)
+
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky_mat.sky_curve = 0.1
+	sky_mat.sun_angle_max = 6.0
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.6, 0.6, 0.7)
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.fog_enabled = true
+	env.fog_density = 0.00026
+	env.fog_sky_affect = 0.0
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	sun.rotation_degrees = Vector3(-42, 35, 0)
+	sun.light_color = Color(1.0, 0.96, 0.88)
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 30.0
+	add_child(sun)
+
+
+func set_quality(q: int) -> void:
+	radius = [2, 3, 5][q]
+	sun.shadow_enabled = q > 0
+	get_viewport().scaling_3d_scale = [0.7, 0.85, 1.0][q]
+
+
+func load_planet(i: int) -> void:
+	_drain()
+	epoch += 1
+	planet = i
+	data = Planets.LIST[i]
+	cache.clear()
+	for k in chunks:
+		chunks[k].queue_free()
+	chunks.clear()
+	var s: int = data["seed"]
+	_noise(n_cont, s, 1.3e-6, 6, FastNoiseLite.FRACTAL_FBM)
+	_noise(n_reg, s + 1, 1.6e-5, 3, FastNoiseLite.FRACTAL_FBM)
+	_noise(n_ridge, s + 2, 1.0 / 2600.0, 4, FastNoiseLite.FRACTAL_RIDGED)
+	_noise(n_hill, s + 3, 1.0 / 420.0, 3, FastNoiseLite.FRACTAL_FBM)
+	_noise(n_biome, s + 4, 1.0 / 5200.0, 3, FastNoiseLite.FRACTAL_FBM)
+	_noise(n_clim, s + 5, 3.2e-6, 4, FastNoiseLite.FRACTAL_FBM)
+	env.fog_light_color = data["hor"]
+	sky_mat.sky_top_color = data["top"]
+	sky_mat.sky_horizon_color = data["hor"]
+	sky_mat.ground_horizon_color = data["hor"]
+	sky_mat.ground_bottom_color = data["hor"].darkened(0.3)
+	sea_mat.set_shader_parameter("color", data["sea"])
+	_make_props()
+	# procura um lugar plano em terra firme para começar
+	spawn = Vector2(INF, INF)
+	for k in 9000:
+		var a := k * 2.4
+		var r := 2400.0 * sqrt(float(k))
+		var p := Vector2(snappedf(cos(a) * r, CHUNK), snappedf(sin(a) * r, CHUNK))
+		var h := height(p.x, p.y)
+		var near_mountains := n_reg.get_noise_2d(p.x, p.y)
+		if h > 9.0 and h < 70.0 and near_mountains > 0.05 and near_mountains < 0.2 and absf(height(p.x + 400.0, p.y) - h) < 30.0 and absf(height(p.x, p.y - 400.0) - h) < 30.0:
+			spawn = p
+			spawn_h = h
+			break
+	if spawn.x == INF:
+		spawn = Vector2.ZERO
+		spawn_h = maxf(height(0, 0), 8.0)
+	cache.clear()
+	go_to(spawn)
+
+
+func _noise(n: FastNoiseLite, s: int, f: float, o: int, type: int) -> void:
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH if type == FastNoiseLite.FRACTAL_FBM else FastNoiseLite.TYPE_PERLIN
+	n.seed = s
+	n.frequency = f
+	n.fractal_octaves = o
+	n.fractal_type = type
+
+
+# centraliza a cena num ponto do planeta
+func go_to(p: Vector2) -> void:
+	ox = snappedf(clampf(p.x, -HALF, HALF), CHUNK)
+	oz = snappedf(clampf(p.y, -HALF, HALF), CHUNK)
+	_place_all()
+	far_center = Vector2(INF, INF)
+
+
+func shift(dx: float, dz: float) -> void:
+	ox += dx
+	oz += dz
+	_place_all()
+
+
+func _place_all() -> void:
+	for k in chunks:
+		chunks[k].position = Vector3(k.x * CHUNK - ox, 0, k.y * CHUNK - oz)
+	if far_center.x != INF:
+		far_mesh.position = Vector3(far_center.x - ox, 0, far_center.y - oz)
+
+
+func to_abs(p: Vector3) -> Vector2:
+	return Vector2(p.x + ox, p.z + oz)
+
+
+# altura do relevo (x e z do planeta, em metros)
+func height(x: float, z: float) -> float:
+	var c: float = n_cont.get_noise_2d(x, z) + float(data["land"])
+	var land := smoothstep(-0.015, 0.03, c)
+	if land <= 0.0:
+		return -40.0
+	var reg := smoothstep(-0.02, 0.38, n_reg.get_noise_2d(x, z))
+	var hill := n_hill.get_noise_2d(x, z) * 0.5 + 0.5
+	var h := lerpf(-40.0, 5.0, land) + land * hill * hill * 34.0 * (0.5 + reg)
+	if reg > 0.0:
+		var r := n_ridge.get_noise_2d(x, z) * 0.5 + 0.5
+		h += land * reg * r * r * r * 520.0 * float(data["mount"])
+	if spawn.x != INF:
+		var d := Vector2(x - spawn.x, z - spawn.y).length()
+		if d < 320.0:
+			h = lerpf(spawn_h, h, smoothstep(110.0, 320.0, d))
+	return h
+
+
+# clima da região: seco de um lado, gelado perto dos polos
+func _climate(c: Color, x: float, z: float) -> Color:
+	var k := n_clim.get_noise_2d(x, z)
+	c = c.lerp(data["beach"].lerp(data["alt"], 0.35), smoothstep(0.1, 0.2, k) * 0.85)
+	c = c.lerp(data["low"].darkened(0.3), smoothstep(0.1, 0.22, -k))
+	return c.lerp(data["peak"], smoothstep(0.8, 0.86, absf(z) / HALF + k * 0.25))
+
+
+func color_at(x: float, z: float, h: float, flat: float) -> Color:
+	var b := n_biome.get_noise_2d(x, z)
+	var c := _climate(data["low"].lerp(data["alt"], smoothstep(-0.12, 0.12, b)), x, z)
+	c = c.lerp(data["beach"], 1.0 - smoothstep(1.5, 5.0, h))
+	c = c.lerp(data["rock"], maxf(smoothstep(110.0, 190.0, h), 1.0 - smoothstep(0.72, 0.86, flat)))
+	c = c.lerp(data["peak"], smoothstep(250.0, 310.0, h) * smoothstep(0.5, 0.7, flat))
+	return c
+
+
+# cor para o mapa
+func map_color(x: float, z: float, coarse := false) -> Color:
+	if absf(x) > HALF or absf(z) > HALF:
+		return Color(0.03, 0.03, 0.07)
+	if coarse:
+		# de muito longe só importam continentes, climas e cordilheiras
+		var c: float = n_cont.get_noise_2d(x, z) + float(data["land"])
+		if c < 0.0:
+			return data["sea"].darkened(clampf(-c * 3.0, 0.0, 0.4))
+		var reg := smoothstep(0.0, 0.36, n_reg.get_noise_2d(x, z))
+		var col := _climate(data["low"], x, z)
+		col = col.lerp(data["rock"], reg * 0.85)
+		col = col.lerp(data["peak"], smoothstep(0.75, 1.0, reg) * 0.8)
+		return col if c > 0.006 else data["beach"]
+	var h := height(x, z)
+	if h < 0.0:
+		return data["sea"].darkened(clampf(-h / 40.0, 0.0, 1.0) * 0.35)
+	return color_at(x, z, h, 1.0).darkened(0.12 * float(int(h / 40.0) % 2))
+
+
+func _corner(ix: int, iz: int) -> float:
+	var k := Vector2i(ix, iz)
+	if cache.has(k):
+		return cache[k]
+	if cache.size() > 6000:
+		cache.clear()
+	var h := height(ix * CELL, iz * CELL)
+	cache[k] = h
+	return h
+
+
+# chão exatamente igual aos triângulos desenhados (posição da cena)
+func ground(x: float, z: float) -> float:
+	return maxf(_terrain(x, z), -0.7)
+
+
+func _terrain(x: float, z: float) -> float:
+	var ax := (x + ox) / CELL
+	var az := (z + oz) / CELL
+	var ix := int(floor(ax))
+	var iz := int(floor(az))
+	var fx := ax - ix
+	var fz := az - iz
+	var h10 := _corner(ix + 1, iz)
+	var h01 := _corner(ix, iz + 1)
+	if fx + fz <= 1.0:
+		var h00 := _corner(ix, iz)
+		return h00 + (h10 - h00) * fx + (h01 - h00) * fz
+	var h11 := _corner(ix + 1, iz + 1)
+	return h11 + (h01 - h11) * (1.0 - fx) + (h10 - h11) * (1.0 - fz)
+
+
+func is_water(x: float, z: float) -> bool:
+	return _terrain(x, z) < -0.1
+
+
+func normal(x: float, z: float) -> Vector3:
+	var e := 2.0
+	return Vector3(ground(x - e, z) - ground(x + e, z), e * 2.0, ground(x, z - e) - ground(x, z + e)).normalized()
+
+
+# ---------- blocos ----------
+func _build_chunk(k: Vector2i, ep: int) -> void:
+	var x0 := k.x * CHUNK
+	var z0 := k.y * CHUNK
+	var w := N + 3
+	var hs := PackedFloat32Array()
+	hs.resize(w * w)
+	for j in w:
+		for i in w:
+			hs[j * w + i] = height(x0 + (i - 1) * CELL, z0 + (j - 1) * CELL)
+	var r := _grid(N, CELL, hs, x0, z0, 0.0, UVS_NEAR)
+	# vegetação e pedras
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3i(k.x, k.y, planet))
+	var props: Array = [[], []]
+	var density := int(9.0 + 16.0 * clampf(n_biome.get_noise_2d(x0, z0) * 2.0 + 0.4, 0.0, 1.0))
+	for q in density:
+		var px := rng.randf() * CHUNK
+		var pz := rng.randf() * CHUNK
+		var i := int(px / CELL) + 1
+		var j := int(pz / CELL) + 1
+		var h := minf(minf(hs[j * w + i], hs[j * w + i + 1]), minf(hs[(j + 1) * w + i], hs[(j + 1) * w + i + 1]))
+		var big := maxf(maxf(hs[j * w + i], hs[j * w + i + 1]), maxf(hs[(j + 1) * w + i], hs[(j + 1) * w + i + 1]))
+		var kind := 1 if rng.randf() < 0.3 or big - h > 5.0 else 0
+		if h < 3.0 or (kind == 0 and h > 170.0):
+			continue
+		if Vector2(x0 + px - spawn.x, z0 + pz - spawn.y).length() < 45.0:
+			continue
+		var s := rng.randf_range(0.8, 1.7)
+		props[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.85, 1.25), s)), Vector3(px, h - 0.1, pz)))
+	r["props"] = props
+	r["k"] = k
+	r["ep"] = ep
+	lock.lock()
+	ready_list.append(r)
+	lock.unlock()
+
+
+const UVS_NEAR := 0.07
+
+func _grid(n: int, cell: float, hs: PackedFloat32Array, x0: float, z0: float, drop: float, uvs: float) -> Dictionary:
+	var w := n + 3
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var c := (n + 1) * (n + 1)
+	verts.resize(c)
+	norms.resize(c)
+	cols.resize(c)
+	uv.resize(c)
+	var q := 0
+	for j in n + 1:
+		for i in n + 1:
+			var o := (j + 1) * w + i + 1
+			var h := hs[o]
+			var nn := Vector3(hs[o - 1] - hs[o + 1], 2.0 * cell, hs[o - w] - hs[o + w]).normalized()
+			verts[q] = Vector3(i * cell, h - drop, j * cell)
+			norms[q] = nn
+			cols[q] = color_at(x0 + i * cell, z0 + j * cell, h, nn.y)
+			uv[q] = Vector2(fposmod(x0, 12800.0) + i * cell, fposmod(z0, 12800.0) + j * cell) * uvs
+			q += 1
+	idx.resize(n * n * 6)
+	q = 0
+	for j in n:
+		for i in n:
+			var a := j * (n + 1) + i
+			for v in [a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1]:
+				idx[q] = v
+				q += 1
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = idx
+	return {"arr": arr}
+
+
+# horizonte: malha grossa de 9 km, rebaixada onde os blocos detalhados cobrem
+func _build_far(cx: float, cz: float, ep: int, near: float) -> void:
+	var x0 := cx - FAR_CELL * FAR_N * 0.5
+	var z0 := cz - FAR_CELL * FAR_N * 0.5
+	var w := FAR_N + 3
+	var hs := PackedFloat32Array()
+	hs.resize(w * w)
+	for j in w:
+		for i in w:
+			hs[j * w + i] = height(x0 + (i - 1) * FAR_CELL, z0 + (j - 1) * FAR_CELL)
+	var r := _grid(FAR_N, FAR_CELL, hs, x0, z0, 4.0, 0.02)
+	var v: PackedVector3Array = r["arr"][Mesh.ARRAY_VERTEX]
+	for i in v.size():
+		var dx := absf(v[i].x + x0 - cx)
+		var dz := absf(v[i].z + z0 - cz)
+		if maxf(dx, dz) < near:
+			v[i].y -= 60.0
+	r["arr"][Mesh.ARRAY_VERTEX] = v
+	r["c"] = Vector2(x0, z0)
+	r["ep"] = ep
+	lock.lock()
+	far_result = r
+	lock.unlock()
+
+
+func _drain() -> void:
+	for k in pending:
+		WorkerThreadPool.wait_for_task_completion(pending[k])
+	pending.clear()
+	if far_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(far_task)
+		far_task = -1
+	ready_list.clear()
+	far_result = {}
+
+
+func _exit_tree() -> void:
+	_drain()
+
+
+# chamado a cada quadro com a posição do jogador
+func update(pos: Vector3) -> void:
+	var a := to_abs(pos)
+	var c := Vector2i(int(floor(a.x / CHUNK)), int(floor(a.y / CHUNK)))
+	sea.position = Vector3(pos.x, 0, pos.z)
+	sea_mat.set_shader_parameter("offset", Vector2(fposmod(ox, 100000.0), fposmod(oz, 100000.0)))
+	# recebe o que ficou pronto (no máximo 2 por quadro, para não engasgar)
+	for q in 2:
+		lock.lock()
+		var r: Dictionary = ready_list.pop_front() if not ready_list.is_empty() else {}
+		lock.unlock()
+		if r.is_empty():
+			break
+		var k: Vector2i = r["k"]
+		if pending.has(k):
+			WorkerThreadPool.wait_for_task_completion(pending[k])
+			pending.erase(k)
+		if r["ep"] == epoch and not chunks.has(k) and maxi(absi(k.x - c.x), absi(k.y - c.y)) <= radius + 1:
+			_commit(r)
+	# descarta blocos distantes
+	for k in chunks.keys():
+		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > radius + 1:
+			chunks[k].queue_free()
+			chunks.erase(k)
+	# pede os que faltam, do mais perto para o mais longe
+	if pending.size() < 4:
+		for ring in radius + 1:
+			for dz in range(-ring, ring + 1):
+				for dx in range(-ring, ring + 1):
+					if maxi(absi(dx), absi(dz)) != ring or pending.size() >= 4:
+						continue
+					var k := c + Vector2i(dx, dz)
+					if not chunks.has(k) and not pending.has(k):
+						pending[k] = WorkerThreadPool.add_task(_build_chunk.bind(k, epoch))
+	# horizonte
+	lock.lock()
+	var fr := far_result
+	far_result = {}
+	lock.unlock()
+	if not fr.is_empty():
+		if far_task >= 0:
+			WorkerThreadPool.wait_for_task_completion(far_task)
+			far_task = -1
+		if fr["ep"] == epoch:
+			var m := ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fr["arr"])
+			far_mesh.mesh = m
+			far_center = fr["c"]
+			far_mesh.position = Vector3(far_center.x - ox, 0, far_center.y - oz)
+	var mid := far_center + Vector2.ONE * FAR_CELL * FAR_N * 0.5
+	if far_task < 0 and (far_center.x == INF or maxf(absf(mid.x - a.x), absf(mid.y - a.y)) > FAR_CELL):
+		far_task = WorkerThreadPool.add_task(_build_far.bind(snappedf(a.x, FAR_CELL), snappedf(a.y, FAR_CELL), epoch, (radius - 1.3) * CHUNK - FAR_CELL * 0.5))
+
+
+func missing() -> int:
+	return pending.size()
+
+
+func _commit(r: Dictionary) -> void:
+	var k: Vector2i = r["k"]
+	var node := Node3D.new()
+	var mi := MeshInstance3D.new()
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r["arr"])
+	mi.mesh = m
+	mi.material_override = ground_mat
+	node.add_child(mi)
+	for t in 2:
+		var list: Array = r["props"][t]
+		if list.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = prop_mesh[t]
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = prop_mat
+		node.add_child(mmi)
+	node.position = Vector3(k.x * CHUNK - ox, 0, k.y * CHUNK - oz)
+	add_child(node)
+	chunks[k] = node
+
+
+# ---------- árvores, pinheiros, pedras e cristais ----------
+func _blob(st: SurfaceTool, c: Vector3, r: Vector3, col: Color, sides: int, rows: int) -> void:
+	for j in rows:
+		for i in sides:
+			var q: Array = []
+			for e in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]:
+				var a: float = TAU * e[0] / sides + (e[1] % 2) * 0.4
+				var b: float = PI * e[1] / rows
+				q.append(Vector3(sin(b) * cos(a), cos(b), sin(b) * sin(a)))
+			for t in [0, 1, 2, 0, 2, 3]:
+				var d: Vector3 = q[t]
+				st.set_color(col)
+				st.set_normal(d)
+				st.set_uv(Vector2(d.x, d.y))
+				st.add_vertex(c + d * r)
+
+
+func _cone(st: SurfaceTool, y0: float, y1: float, r0: float, r1: float, col: Color, sides: int) -> void:
+	for i in sides:
+		var a := TAU * i / sides
+		var b := TAU * (i + 1) / sides
+		var p := [Vector3(cos(a) * r0, y0, sin(a) * r0), Vector3(cos(a) * r1, y1, sin(a) * r1), Vector3(cos(b) * r1, y1, sin(b) * r1), Vector3(cos(b) * r0, y0, sin(b) * r0)]
+		for t in [0, 1, 2, 0, 2, 3]:
+			st.set_color(col)
+			st.set_normal(Vector3(p[t].x, (r0 - r1) * 0.5, p[t].z).normalized() if r0 + r1 > 0.0 else Vector3.UP)
+			st.set_uv(Vector2(i, y0))
+			st.add_vertex(p[t])
+
+
+func _make_props() -> void:
+	var leaf: Color = data["leaf"]
+	var trunk := Color(0.42, 0.28, 0.2)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	match int(data["prop"]):
+		0:  # árvore de copa redonda
+			_cone(st, 0.0, 3.4, 0.3, 0.2, trunk, 6)
+			_blob(st, Vector3(0, 4.6, 0), Vector3(2.1, 1.7, 2.1), leaf, 7, 4)
+			_blob(st, Vector3(1.1, 3.8, 0.4), Vector3(1.3, 1.0, 1.3), leaf.lightened(0.12), 6, 3)
+			_blob(st, Vector3(-0.9, 4.0, -0.7), Vector3(1.3, 1.0, 1.3), leaf.darkened(0.1), 6, 3)
+		1:  # pinheiro com neve
+			_cone(st, 0.0, 1.4, 0.28, 0.24, trunk, 6)
+			_cone(st, 1.1, 3.4, 1.9, 0.5, leaf, 8)
+			_cone(st, 2.6, 4.9, 1.45, 0.35, leaf.lightened(0.1), 8)
+			_cone(st, 4.1, 6.4, 1.0, 0.0, Color(0.95, 0.98, 1.0), 8)
+		2:  # torre de pedra
+			_cone(st, 0.0, 3.0, 2.2, 1.8, data["rock"], 7)
+			_cone(st, 3.0, 6.5, 1.75, 1.5, data["alt"], 7)
+			_cone(st, 6.5, 9.0, 1.9, 1.3, data["rock"].lightened(0.1), 7)
+			_cone(st, 9.0, 9.1, 1.3, 0.0, data["low"], 7)
+		_:  # cristais
+			_cone(st, 0.0, 4.6, 0.8, 0.0, leaf, 5)
+			_blob(st, Vector3(1.0, 1.0, 0.3), Vector3(0.5, 1.7, 0.5), leaf.lightened(0.25), 5, 3)
+			_blob(st, Vector3(-0.8, 0.8, -0.5), Vector3(0.45, 1.3, 0.45), leaf.darkened(0.15), 5, 3)
+	var rock := SurfaceTool.new()
+	rock.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_blob(rock, Vector3(0, 0.5, 0), Vector3(1.5, 1.1, 1.2), data["rock"].lightened(0.08), 6, 3)
+	_blob(rock, Vector3(1.2, 0.3, 0.7), Vector3(0.7, 0.6, 0.7), data["rock"].darkened(0.08), 5, 3)
+	prop_mesh = [st.commit(), rock.commit()]

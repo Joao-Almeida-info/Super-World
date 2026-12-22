@@ -1,0 +1,17 @@
+shader_type spatial;
+render_mode unshaded, cull_front, shadows_disabled;
+uniform vec3 ink : source_color = vec3(0.05, 0.03, 0.07);
+uniform float width = 0.006;
+uniform float sway = 0.0;
+uniform float taper = 0.0; // afina o traço na ponta das mechas
+uniform float bulk = 0.0;
+#include "res://shaders/bulk.gdshaderinc"
+void vertex() {
+	if (bulk != 0.0) VERTEX += NORMAL * bulk * bulk_mask(vec3(UV, UV2.x), UV2.y);
+	float k = UV.x * UV.x * sway;
+	VERTEX.x += sin(TIME * 3.2 - UV.x * 4.0) * k;
+	VERTEX.y += cos(TIME * 2.5 - UV.x * 5.0) * k * 0.4;
+	float d = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+	VERTEX += NORMAL * width * (1.0 - 0.72 * step(0.5, UV2.y)) * (1.0 - taper * smoothstep(0.55, 1.0, UV.x)) * clamp(d * 0.22, 0.55, 2.5);
+}
+void fragment() { ALBEDO = ink; }

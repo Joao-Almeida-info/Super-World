@@ -34,12 +34,14 @@ var beam_cd := 5.0
 
 func _ready() -> void:
 	build_body()
-	recolor(Color(0.62, 0.6, 0.66), Color(0.1, 0.09, 0.13), Color(0.42, 0.08, 0.5))
-	# dois chifres curvos
-	add_hair([
-		[Vector3(0.07, 1.78, 0.02), Vector3(0.7, 0.6, 0.1), Vector3(-0.1, 0.8, -0.3), 0.035, 0.2],
-		[Vector3(-0.07, 1.78, 0.02), Vector3(-0.7, 0.6, 0.1), Vector3(0.1, 0.8, -0.3), 0.035, 0.2],
-	], Color(0.16, 0.12, 0.2))
+	var d := Look.random()
+	d["eyes"] = [1, 2, 4, 5][randi() % 4]
+	d["suit"] = 4 if randf() < 0.5 else d["suit"]
+	apply_look(d)
+
+
+func altitude() -> float:
+	return global_position.y - float(get_parent().world.ground(global_position.x, global_position.z))
 
 
 func _set_state(s: String) -> void:
@@ -90,11 +92,12 @@ func _choose(dist: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	var main = get_parent()
-	if not main.started:
+	if not main.started or main.map_open:
 		return
 	if dead:
-		velocity = Vector3(velocity.x * 0.94, 0.0 if is_on_floor() else velocity.y - 14.0 * delta, velocity.z * 0.94)
-		move_and_slide()
+		velocity = Vector3(velocity.x * 0.94, 0.0 if grounded else velocity.y - 14.0 * delta, velocity.z * 0.94)
+		move_on_world(main.world)
+		update_aura(delta)
 		return
 	var p = main.player
 	if p.dead:
@@ -105,6 +108,7 @@ func _physics_process(delta: float) -> void:
 		play("Idle_FoldArms_Loop")
 		flash(Color(0, 0, 0, 0))
 		set_aura(false)
+		update_aura(delta)
 		return
 
 	var to: Vector3 = p.global_position - global_position
@@ -115,7 +119,7 @@ func _physics_process(delta: float) -> void:
 	beam_cd -= delta
 	poise = maxf(0.0, poise - delta * 8.0)
 	var want := Vector3.ZERO
-	var air: bool = p.global_position.y > 1.5 or global_position.y > 0.15
+	var air: bool = p.altitude() > 1.5 or altitude() > 1.0
 	var d: Dictionary = MOVES.get(move, {})
 
 	match state:
@@ -131,7 +135,10 @@ func _physics_process(delta: float) -> void:
 				if randf() < delta * 0.7:
 					strafe = -strafe
 				want = flat.normalized().cross(Vector3.UP) * strafe * 1.8
-				play("p/hover" if air else "p/glide", 1.0, false, 0.25)
+				if air:
+					play("p/hover", 1.0, false, 0.25)
+				else:
+					play_guard_step()
 		"windup":
 			if t < windup * 0.8:
 				turn(flat, delta, 9.0)
@@ -191,7 +198,7 @@ func _physics_process(delta: float) -> void:
 		"launched":
 			# arremessado: voa para trás e abre um buraco ao cair
 			velocity.y -= 16.0 * delta
-			if t > 0.15 and (is_on_floor() or t > 1.4):
+			if t > 0.15 and (grounded or t > 1.4):
 				main.fx.smash_ground(global_position, 1.8)
 				velocity = Vector3.ZERO
 				move = ""
@@ -207,9 +214,11 @@ func _physics_process(delta: float) -> void:
 		elif air:
 			velocity.y = clampf(to.y * 3.0, -8.0, 8.0)
 		else:
-			velocity.y = 0.0 if is_on_floor() else velocity.y - 14.0 * delta
+			velocity.y = 0.0 if grounded else velocity.y - 14.0 * delta
 	set_aura((move == "onda" and state in ["windup", "swing"]) or (move == "investida" and state == "swing"), AURA_COLOR, 0.95)
-	move_and_slide()
+	effort(state in ["windup", "swing", "stagger", "launched"])
+	move_on_world(main.world)
+	update_aura(delta)
 	apply_lean(delta, 0.4 if air else 1.0)
 
 

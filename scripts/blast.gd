@@ -57,7 +57,7 @@ func _physics_process(delta: float) -> void:
 			main.fx.explosion(global_position, Color(1.0, 0.7, 0.3), 0.4)
 			queue_free()
 			return
-	if life <= 0.0 or global_position.y < 0.0:
-		if global_position.y < 0.0:
+	if life <= 0.0 or global_position.y < main.world.ground(global_position.x, global_position.z):
+		if life > 0.0:
 			main.fx.smash_ground(global_position, 0.8)
 		queue_free()

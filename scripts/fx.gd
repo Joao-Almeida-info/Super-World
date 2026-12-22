@@ -8,10 +8,11 @@ var loops := {}
 var debris_list: Array = []
 var craters: Array = []
 var next := 0
+var world
 
 
 func _ready() -> void:
-	for n in ["hit", "heavy", "whoosh", "teleport", "blast", "boom", "crack", "charge", "wind", "beam", "beamcharge", "block", "warn"]:
+	for n in ["hit", "heavy", "whoosh", "teleport", "blast", "boom", "crack", "charge", "wind", "beam", "beamcharge", "block", "warn", "kistart", "dodge"]:
 		streams[n] = load("res://sounds/%s.wav" % n)
 	for i in 10:
 		var a := AudioStreamPlayer.new()
@@ -121,11 +122,11 @@ func ring(pos: Vector3, color: Color, size: float, time := 0.4) -> void:
 	_fade(mi, m, size, time)
 
 
-func dust(pos: Vector3, count: int, spread: float) -> void:
+func dust(pos: Vector3, count: int, spread: float, color := Color(0.72, 0.64, 0.5, 0.55)) -> void:
 	for i in count:
 		var a := TAU * i / count + randf()
 		var dir := Vector3(cos(a), 0, sin(a))
-		var m := _mat(Color(0.72, 0.64, 0.5, 0.55))
+		var m := _mat(color)
 		var mi := _spawn(_sphere(randf_range(0.2, 0.45)), m, pos + dir * 0.4 + Vector3(0, 0.2, 0))
 		var tw := mi.create_tween()
 		tw.tween_property(mi, "global_position", pos + dir * spread * randf_range(0.6, 1.2) + Vector3(0, randf_range(0.3, 1.2), 0), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
@@ -150,7 +151,7 @@ func debris(pos: Vector3, count: int, power: float, spread := 0.8) -> void:
 
 # chão quebrado: buraco escuro, borda de pedras e rachaduras
 func crater(pos: Vector3, size: float) -> void:
-	var ground := Vector3(pos.x, 0.02 + craters.size() * 0.001, pos.z)
+	var ground := Vector3(pos.x, world.ground(pos.x, pos.z) + 0.05 + craters.size() * 0.002, pos.z)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 18
@@ -181,6 +182,7 @@ func crater(pos: Vector3, size: float) -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mi := _spawn(st.commit(), m, ground)
+	mi.quaternion = Quaternion(Vector3.UP, world.normal(pos.x, pos.z))
 	for i in 10:
 		var a := TAU * i / 10.0 + randf()
 		var rock := BoxMesh.new()
@@ -199,7 +201,14 @@ func crater(pos: Vector3, size: float) -> void:
 
 
 func smash_ground(pos: Vector3, size: float) -> void:
-	var g := Vector3(pos.x, 0.1, pos.z)
+	var gy: float = world.ground(pos.x, pos.z)
+	var g := Vector3(pos.x, gy + 0.1, pos.z)
+	if world.is_water(pos.x, pos.z):
+		g.y = 0.1
+		dust(g, 14, size * 2.0, Color(0.9, 0.97, 1.0, 0.7))
+		ring(g, Color(1, 1, 1, 0.8), size * 3.0)
+		sound("boom", 1.6, -6.0)
+		return
 	crater(g, size)
 	debris(g, int(size * 7.0), 5.0 + size, size * 0.6)
 	dust(g, 12, size * 2.0)
@@ -213,7 +222,7 @@ func explosion(pos: Vector3, color: Color, size := 1.0) -> void:
 	flash(pos, Color.WHITE, 2.0 * size)
 	flash(pos, color, 3.5 * size)
 	ring(pos, color, 3.5 * size, 0.5)
-	if pos.y < 2.0 and size > 0.8:
+	if pos.y - world.ground(pos.x, pos.z) < 2.0 and size > 0.8:
 		smash_ground(pos, 1.8 * size)
 	sound("boom", 1.0 if size > 0.8 else 1.6)
 	shake(0.35 * size)
@@ -227,8 +236,9 @@ func _process(delta: float) -> void:
 		d["v"].y -= 14.0 * delta
 		n.global_position += d["v"] * delta
 		n.rotation += Vector3(3, 5, 2) * delta
-		if n.global_position.y < 0.08 and d["v"].y < 0.0:
-			n.global_position.y = 0.08
+		var gy: float = world.ground(n.global_position.x, n.global_position.z) + 0.08
+		if n.global_position.y < gy and d["v"].y < 0.0:
+			n.global_position.y = gy
 			d["v"] *= 0.0
 		d["life"] -= delta
 		if d["life"] <= 0.0:

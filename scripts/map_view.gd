@@ -1,0 +1,157 @@
+extends Control
+# Plano do mapa: pequeno no canto (mini) ou tela cheia (arrasta, aproxima, escolhe destino).
+
+var world
+var main
+var mini := true
+var center := Vector2.ZERO
+var span := 1800.0
+var target := Vector2(INF, INF)
+var tex: ImageTexture
+var tex_center := Vector2(INF, INF)
+var tex_span := 0.0
+var tex_planet := -1
+var task := -1
+var result: Dictionary = {}
+var lock := Mutex.new()
+var dragged := 0.0
+var pressing := false
+
+
+func _ready() -> void:
+	clip_contents = true
+	mouse_filter = MOUSE_FILTER_IGNORE if mini else MOUSE_FILTER_STOP
+
+
+# usada também para gerar a foto do mapa
+static func render(w, c: Vector2, sp: float, px: int, py: int) -> Image:
+	var img := Image.create(px, py, false, Image.FORMAT_RGB8)
+	for y in py:
+		for x in px:
+			var ax := c.x + ((x + 0.5) / px - 0.5) * sp
+			var ay := c.y + ((y + 0.5) / py - 0.5) * sp * py / px
+			if sp > 150000.0:
+				# média de 5 amostras: tira o granulado visto de longe
+				var o := sp / px * 0.33
+				var v: Color = w.map_color(ax, ay, true)
+				for q in [Vector2(o, o * 0.4), Vector2(-o, -o * 0.4), Vector2(-o * 0.4, o), Vector2(o * 0.4, -o)]:
+					v += w.map_color(ax + q.x, ay + q.y, true)
+				img.set_pixel(x, y, v / 5.0)
+			else:
+				img.set_pixel(x, y, w.map_color(ax, ay))
+	return img
+
+
+func _job(c: Vector2, sp: float, px: int, py: int, pl: int) -> void:
+	var img := render(world, c, sp, px, py)
+	lock.lock()
+	result = {"img": img, "c": c, "s": sp, "p": pl}
+	lock.unlock()
+
+
+func finish() -> void:
+	if task >= 0:
+		WorkerThreadPool.wait_for_task_completion(task)
+		task = -1
+	result = {}
+	tex = null
+	tex_planet = -1
+
+
+func _exit_tree() -> void:
+	finish()
+
+
+func _process(_d: float) -> void:
+	if not is_visible_in_tree():
+		return
+	if mini and main.player:
+		center = world.to_abs(main.player.global_position)
+		span = 900.0 if main.player.velocity.length() < 40.0 else 3600.0
+	lock.lock()
+	var r := result
+	result = {}
+	lock.unlock()
+	if not r.is_empty():
+		WorkerThreadPool.wait_for_task_completion(task)
+		task = -1
+		if r["p"] == world.planet:
+			tex = ImageTexture.create_from_image(r["img"])
+			tex_center = r["c"]
+			tex_span = r["s"]
+			tex_planet = r["p"]
+	var grow := 1.5 if mini else 1.0
+	var stale: bool = tex == null or tex_planet != world.planet or absf(tex_span - span * grow) > 1.0
+	if not stale:
+		stale = tex_center.distance_to(center) > span * (0.2 if mini else 0.002)
+	if stale and task < 0 and not pressing:
+		var px := 96 if mini else (360 if span > 150000.0 else 240)
+		task = WorkerThreadPool.add_task(_job.bind(center, span * grow, px, px if mini else int(px * size.y / size.x), world.planet))
+	queue_redraw()
+
+
+func _to_px(a: Vector2) -> Vector2:
+	return size * 0.5 + (a - center) * size.x / span
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.14, 0.9))
+	if tex:
+		var w := tex_span * size.x / span
+		var h := w * tex.get_height() / tex.get_width()
+		draw_texture_rect(tex, Rect2(_to_px(tex_center) - Vector2(w, h) * 0.5, Vector2(w, h)), false)
+	var font := get_theme_default_font()
+	if main.player:
+		var p := _to_px(world.to_abs(main.player.global_position))
+		_dot(_to_px(world.spawn), Color(1.0, 0.85, 0.2), "Início" if not mini else "")
+		_dot(_to_px(main.room_abs()), Color(1.0, 0.5, 0.15), "Sala de gravidade" if not mini and span < 9000.0 else "")
+		if target.x != INF:
+			draw_line(p, _to_px(target), Color(1, 1, 1, 0.5), 2.0)
+			_dot(_to_px(target), Color(0.3, 1.0, 0.6), "Destino" if not mini else "")
+		if mini and is_instance_valid(main.enemy) and not main.enemy.dead:
+			_dot(_to_px(world.to_abs(main.enemy.global_position)), Color(1.0, 0.15, 0.2), "")
+		var f: Vector3 = -main.player.global_transform.basis.z
+		var d := Vector2(f.x, f.z).normalized()
+		var s := Vector2(-d.y, d.x)
+		var pts := PackedVector2Array([p + d * 12.0, p - d * 8.0 + s * 8.0, p - d * 3.0, p - d * 8.0 - s * 8.0])
+		if Rect2(Vector2.ZERO, size).has_point(p) and d.length() > 0.5:
+			draw_colored_polygon(pts, Color.WHITE)
+			draw_polyline(pts + PackedVector2Array([pts[0]]), Color.BLACK, 2.0)
+	if not mini:
+		var bar := size.x * 0.2
+		var km := span * 0.2 / 1000.0
+		draw_line(Vector2(20, size.y - 20), Vector2(20 + bar, size.y - 20), Color.WHITE, 4.0)
+		draw_string_outline(font, Vector2(20, size.y - 30), "%s km" % (snappedf(km, 0.1) if km < 10.0 else roundf(km)), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color.BLACK)
+		draw_string(font, Vector2(20, size.y - 30), "%s km" % (snappedf(km, 0.1) if km < 10.0 else roundf(km)), HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
+		if task >= 0:
+			draw_string(font, Vector2(size.x - 150, size.y - 20), "Desenhando...", HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.95, 0.75, 0.3), false, 4.0)
+
+
+func _dot(p: Vector2, c: Color, text: String) -> void:
+	p = p.clamp(Vector2(7, 7), size - Vector2(7, 7))
+	draw_circle(p, 7.0, Color.BLACK)
+	draw_circle(p, 5.0, c)
+	if text != "":
+		var font := get_theme_default_font()
+		draw_string_outline(font, p + Vector2(11, 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color.BLACK)
+		draw_string(font, p + Vector2(11, 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
+
+
+func zoom(f: float) -> void:
+	span = clampf(span * f, 1200.0, world.HALF * 4.0)
+
+
+func _gui_input(e: InputEvent) -> void:
+	if mini:
+		return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		pressing = e.pressed
+		if e.pressed:
+			dragged = 0.0
+		elif dragged < 14.0:
+			target = (center + (e.position - size * 0.5) * span / size.x).clamp(Vector2.ONE * -world.HALF, Vector2.ONE * world.HALF)
+	elif e is InputEventMouseMotion and pressing:
+		dragged += e.relative.length()
+		center -= e.relative * span / size.x
+		center = center.clamp(Vector2.ONE * -world.HALF, Vector2.ONE * world.HALF)

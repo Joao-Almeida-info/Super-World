@@ -22,6 +22,14 @@ static func p(base: Dictionary, changes: Dictionary) -> Dictionary:
 	return d
 
 
+static func mirror(d: Dictionary) -> Dictionary:
+	var f := Vector3(-1, 1, 1)
+	var r := Vector3(1, -1, -1)
+	return {"y": d["y"], "hip": d["hip"] * r, "spine": d["spine"] * r, "head": d["head"] * r,
+		"al": [d["ar"][0] * f, d["ar"][1] * f], "ar": [d["al"][0] * f, d["al"][1] * f],
+		"ll": [d["lr"][0] * f, d["lr"][1] * f], "lr": [d["ll"][0] * f, d["ll"][1] * f]}
+
+
 static func library(sk: Skeleton3D) -> AnimationLibrary:
 	if cache:
 		return cache
@@ -101,6 +109,29 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	var glide := p(g, {"y": -0.18, "spine": Vector3(20, 0, 0), "ll": [Vector3(0.4, -0.85, 0.3), Vector3(0.1, -0.9, -0.4)],
 		"lr": [Vector3(-0.4, -0.85, -0.25), Vector3(-0.15, -0.75, -0.65)]})
 	_add(sk, "glide", [[0.0, glide], [0.3, p(glide, {"y": -0.15})], [0.6, glide]], true)
+
+	# passos de guarda: para o lado e para trás, sempre encarando o inimigo
+	var arms := {"hip": Vector3(8, 0, 0), "spine": Vector3(12, 0, 0), "head": Vector3(-8, 0, 0)}
+	var s0 := p(p(g, arms), {"y": -0.15, "ll": [Vector3(0.5, -0.85, 0.1), Vector3(0.2, -0.95, -0.2)], "lr": [Vector3(-0.42, -0.88, 0.05), Vector3(-0.3, -0.9, -0.25)]})
+	var s1 := p(s0, {"y": -0.09, "ll": [Vector3(0.2, -0.97, 0.1), Vector3(0.1, -0.98, -0.15)], "lr": [Vector3(-0.1, -0.8, 0.5), Vector3(-0.05, -0.8, -0.6)]})
+	var s2 := p(s0, {"y": -0.12, "ll": [Vector3(-0.05, -0.97, 0.1), Vector3(-0.15, -0.95, -0.15)], "lr": [Vector3(0.05, -0.95, 0.25), Vector3(0.05, -0.98, -0.1)]})
+	var s3 := p(s0, {"y": -0.08, "ll": [Vector3(0.45, -0.75, 0.45), Vector3(0.2, -0.85, -0.5)], "lr": [Vector3(-0.15, -0.97, 0.1), Vector3(-0.2, -0.95, -0.15)]})
+	_add(sk, "side_l", [[0.0, s0], [0.13, s1], [0.26, s2], [0.39, s3], [0.52, s0]], true)
+	_add(sk, "side_r", [[0.0, mirror(s0)], [0.13, mirror(s1)], [0.26, mirror(s2)], [0.39, mirror(s3)], [0.52, mirror(s0)]], true)
+	var b0 := p(p(g, arms), {"y": -0.14, "ll": [Vector3(0.15, -0.88, 0.45), Vector3(0.08, -0.98, -0.05)], "lr": [Vector3(-0.15, -0.9, -0.4), Vector3(-0.1, -0.85, -0.5)]})
+	var b1 := p(b0, {"y": -0.08, "ll": [Vector3(0.12, -0.85, 0.5), Vector3(0.05, -0.75, -0.65)], "lr": [Vector3(-0.12, -0.99, 0.0), Vector3(-0.1, -0.98, -0.15)]})
+	var c0 := p(b0, {"ll": mirror(b0)["ll"], "lr": mirror(b0)["lr"]})
+	var c1 := p(b1, {"ll": mirror(b1)["ll"], "lr": mirror(b1)["lr"]})
+	_add(sk, "back", [[0.0, b0], [0.14, b1], [0.28, c0], [0.42, c1], [0.56, b0]], true)
+
+	# esquiva lateral: agacha, salta de lado com o corpo inclinado e pousa
+	var d0 := p(g, {"y": -0.26, "hip": Vector3(14, 0, 12), "spine": Vector3(18, 0, 8), "ll": [Vector3(0.35, -0.75, 0.5), Vector3(0.1, -0.85, -0.5)], "lr": [Vector3(-0.5, -0.8, 0.2), Vector3(-0.4, -0.85, -0.3)]})
+	var d1 := p(g, {"y": -0.02, "hip": Vector3(10, 0, -30), "spine": Vector3(16, 0, -16), "head": Vector3(-8, 0, 24),
+		"ll": [Vector3(0.3, -0.7, 0.6), Vector3(0.1, -0.7, -0.7)], "lr": [Vector3(-0.25, -0.95, 0.0), Vector3(-0.2, -0.95, -0.2)],
+		"al": [Vector3(0.7, -0.5, 0.3), Vector3(0.1, 0.4, 0.9)], "ar": [Vector3(-0.85, -0.3, 0.0), Vector3(-0.5, 0.2, 0.8)]})
+	var d2 := p(g, {"y": -0.3, "hip": Vector3(16, 0, 8), "spine": Vector3(20, 0, 8), "ll": [Vector3(0.6, -0.72, 0.3), Vector3(0.25, -0.9, -0.35)], "lr": [Vector3(-0.35, -0.7, 0.45), Vector3(-0.15, -0.8, -0.6)]})
+	_add(sk, "dodge_l", [[0.0, g], [0.06, d0, "out"], [0.18, d1, "out"], [0.34, d2, "io"], [0.5, g, "io"]])
+	_add(sk, "dodge_r", [[0.0, g], [0.06, mirror(d0), "out"], [0.18, mirror(d1), "out"], [0.34, mirror(d2), "io"], [0.5, g, "io"]])
 	return cache
 
 

@@ -24,7 +24,13 @@ var dmg_bonus := 0.0
 var gravity_mult := 1.0
 var flying := false
 var dead := false
-var aura_color := Color(1.0, 0.55, 0.15)
+var aura_color := Color(1.0, 0.8, 0.12)
+var run := 1.0
+var dodge_cost := 18.0
+var dodge_dir := Vector3.ZERO
+var turbo := 0.0
+var was_charging := false
+var look := {}
 
 var action := ""  # atk, blast, beam, hurt, teleport, takeoff, dash
 var t := 0.0
@@ -35,67 +41,29 @@ var did_hit := false
 var invul := 0.0
 var tp_cd := 0.0
 var beam: Node3D
-var original_mesh: Mesh
 var push := Vector3.ZERO
 var charge_t := 0.0
 
 
 func _ready() -> void:
 	build_body()
-	original_mesh = body_mesh.mesh
-	set_race("Humano")
+	set_look(Look.load_saved())
 
 
-func set_race(r: String) -> void:
-	race = r
-	for c in skeleton.get_children():
-		if c is BoneAttachment3D:
-			c.queue_free()
-	body_mesh.mesh = original_mesh
-	max_hp = 100.0
-	dmg = 10.0
-	ki_charge_rate = 24.0
-	match r:
-		"Áureo":
-			dmg = 13.0
-			aura_color = Color(1.0, 0.35, 0.2)
-			recolor(Color(0.72, 0.47, 0.33), Color(0.5, 0.06, 0.12), Color(0.14, 0.13, 0.17))
-			# cabelo longo jogado para trás
-			add_hair([
-				[Vector3(0, 1.80, 0.05), Vector3(0, 0.45, -0.9), Vector3(0, -0.15, -0.25), 0.075, 0.30],
-				[Vector3(0.05, 1.79, 0.03), Vector3(0.3, 0.3, -0.9), Vector3(0.05, -0.3, -0.1), 0.065, 0.32],
-				[Vector3(-0.05, 1.79, 0.03), Vector3(-0.3, 0.3, -0.9), Vector3(-0.05, -0.3, -0.1), 0.065, 0.32],
-				[Vector3(0.08, 1.74, -0.01), Vector3(0.3, 0.0, -0.95), Vector3(0.0, -0.4, 0.05), 0.055, 0.30],
-				[Vector3(-0.08, 1.74, -0.01), Vector3(-0.3, 0.0, -0.95), Vector3(0.0, -0.4, 0.05), 0.055, 0.30],
-				[Vector3(0, 1.76, -0.08), Vector3(0, -0.2, -0.95), Vector3(0, -0.6, 0.15), 0.085, 0.38],
-				[Vector3(0.05, 1.70, -0.09), Vector3(0.15, -0.6, -0.7), Vector3(0, -0.4, 0.2), 0.06, 0.32],
-				[Vector3(-0.05, 1.70, -0.09), Vector3(-0.15, -0.6, -0.7), Vector3(0, -0.4, 0.2), 0.06, 0.32],
-			], Color(0.88, 0.88, 0.92))
-			add_scarf(Color(0.95, 0.75, 0.25))
-		"Cristalino":
-			max_hp = 115.0
-			ki_charge_rate = 34.0
-			aura_color = Color(0.3, 0.9, 0.85)
-			recolor(Color(0.35, 0.5, 0.68), Color(0.12, 0.16, 0.24), Color(0.3, 0.8, 0.78))
-			# crista de cristal
-			add_hair([
-				[Vector3(0, 1.80, 0.03), Vector3(0, 0.9, -0.3), Vector3.ZERO, 0.035, 0.16],
-				[Vector3(0, 1.80, -0.05), Vector3(0, 0.8, -0.6), Vector3.ZERO, 0.045, 0.22],
-				[Vector3(0, 1.76, -0.1), Vector3(0, 0.4, -0.9), Vector3.ZERO, 0.04, 0.18],
-			], Color(0.35, 0.9, 0.88))
-			add_scarf(Color(0.9, 0.9, 0.95))
-		_:
-			aura_color = Color(0.35, 0.65, 1.0)
-			recolor(Color(0.93, 0.7, 0.54), Color(0.06, 0.36, 0.4), Color(0.12, 0.13, 0.2))
-			# cabelo curto de lado
-			add_hair([
-				[Vector3(-0.04, 1.80, 0.04), Vector3(0.8, 0.35, 0.35), Vector3(0.1, -0.35, 0), 0.055, 0.17],
-				[Vector3(-0.03, 1.81, 0.0), Vector3(0.85, 0.35, 0.0), Vector3(0.1, -0.35, 0), 0.055, 0.17],
-				[Vector3(-0.02, 1.80, -0.05), Vector3(0.7, 0.2, -0.5), Vector3(0, -0.35, 0), 0.055, 0.16],
-				[Vector3(-0.06, 1.78, 0.0), Vector3(-0.5, 0.1, -0.4), Vector3(0, -0.5, 0), 0.05, 0.12],
-			], Color(0.24, 0.11, 0.06))
-			add_scarf(Color(0.95, 0.45, 0.15))
+func set_look(d: Dictionary) -> void:
+	look = d
+	race = d["race"]
+	var st: Array = Look.STATS[race]
+	max_hp = st[0]
+	max_stamina = st[1]
+	dmg = st[2]
+	ki_charge_rate = st[3]
+	run = st[4]
+	dodge_cost = st[5]
+	aura_color = Look.AURAS[d["aura"]]
+	apply_look(d)
 	hp = max_hp
+	stamina = max_stamina
 
 
 func busy() -> bool:
@@ -141,7 +109,8 @@ func toggle_fly() -> void:
 		return
 	if flying:
 		flying = false
-	elif ki > 10.0:
+		turbo = 0.0
+	else:
 		start_action("takeoff", 0.45)
 		play("p/takeoff", 1.0, true, 0.08)
 
@@ -184,6 +153,35 @@ func on_button(key: String) -> void:
 					main.enemy.on_player_beam()
 		"tp":
 			_teleport()
+		"dodge":
+			_dodge()
+
+
+# esquiva: lado do direcional; no meio dela nenhum golpe acerta
+func _dodge() -> void:
+	if stamina < dodge_cost or action in ["hurt", "beam", "dodge", "takeoff"]:
+		return
+	var main = get_parent()
+	stamina -= dodge_cost
+	var h: Vector3 = main.move_dir()
+	h.y = 0.0
+	if h.length() < 0.2:
+		h = global_transform.basis.z  # sem direção: pula para trás
+	dodge_dir = h.normalized()
+	invul = maxf(invul, 0.36)
+	start_action("dodge", 0.48)
+	main.fx.sound("dodge")
+	if not flying:
+		main.fx.dust(global_position, 5, 1.0)
+	var lv := global_transform.basis.inverse() * dodge_dir
+	if flying or absf(lv.x) > absf(lv.z) * 0.9 or lv.z > 0.0:
+		if lv.z > absf(lv.x):
+			play("p/dodge_l" if randf() < 0.5 else "p/dodge_r", 1.0, true, 0.04)
+		else:
+			play("p/dodge_r" if lv.x > 0.0 else "p/dodge_l", 1.0, true, 0.04)
+	else:
+		face(dodge_dir)
+		play("Roll", anim.get_animation("Roll").length / 0.55, true, 0.05)
 
 
 func _teleport() -> void:
@@ -197,9 +195,8 @@ func _teleport() -> void:
 	var e := _target(18.0)
 	if e:
 		global_position = e.global_position + e.global_transform.basis.z * 1.5
-		global_position.y = maxf(global_position.y, 0.0)
 		face(e.global_position - global_position)
-		if e.global_position.y > 1.0:
+		if e.altitude() > 1.0:
 			flying = true
 	else:
 		global_position -= global_transform.basis.z * 6.0
@@ -272,6 +269,8 @@ func _update_action(delta: float) -> void:
 	t += delta
 	velocity = Vector3(0, velocity.y, 0)
 	match action:
+		"dodge":
+			velocity += dodge_dir * lerpf(13.0, 1.5, smoothstep(0.1, 1.0, t / dur)) * run
 		"atk":
 			var c: Array = COMBO[combo]
 			if t < c[2] and _target(1.3) == null:
@@ -293,7 +292,7 @@ func _update_action(delta: float) -> void:
 			velocity = to.normalized() * 30.0
 			if to.length() < 2.0:
 				velocity = Vector3.ZERO
-				if e.global_position.y > 1.0:
+				if e.altitude() > 1.0:
 					flying = true
 				_start_hit(0)
 				return
@@ -319,19 +318,26 @@ func _update_action(delta: float) -> void:
 		action = ""
 
 
+func altitude() -> float:
+	return global_position.y - float(get_parent().world.ground(global_position.x, global_position.z))
+
+
 func _physics_process(delta: float) -> void:
 	var main = get_parent()
-	if not main.started:
+	if not main.started or main.map_open:
+		update_aura(delta)
 		return
 	if dead:
-		velocity = Vector3(0, 0.0 if is_on_floor() else velocity.y - GRAV * delta, 0)
-		move_and_slide()
+		velocity = Vector3(0, 0.0 if grounded else velocity.y - GRAV * delta, 0)
+		move_on_world(main.world)
+		update_aura(delta)
 		return
 	if hp <= 0.0:
 		dead = true
 		_stop_beam()
 		flash(Color(0, 0, 0, 0))
 		set_aura(false)
+		effort(false)
 		main.fx.loop_sound("charge", false)
 		main.fx.loop_sound("wind", false)
 		play("Death01", 1.0, true)
@@ -340,104 +346,141 @@ func _physics_process(delta: float) -> void:
 
 	invul = maxf(0.0, invul - delta)
 	tp_cd = maxf(0.0, tp_cd - delta)
-	var j: Vector2 = main.joy_vec
-	var h: Vector3 = Basis(Vector3.UP, main.cam_yaw) * Vector3(j.x, 0, j.y)
+	var h: Vector3 = main.move_dir()
+	var stick: float = main.joy_vec.length()
 	var free := not busy()
-	var charging: bool = main.btn["ki"] and free and (flying or is_on_floor()) and not main.clash
-	var blocking: bool = main.btn["blk"] and stamina > 0.0 and free and not charging
+	var charging: bool = main.btn["ki"] and free and not main.clash
 	var foe: Node3D = _target(60.0) if main.locked else null
-	var was_air := not is_on_floor()
+	# no ar, sem inimigo na mira, Bloquear serve para descer
+	var blocking: bool = main.btn["blk"] and stamina > 0.0 and free and not charging and not (flying and foe == null)
+	var was_air := not grounded
 	var fall := velocity.y
-	pitch_extra = lerpf(pitch_extra, 0.0, 1.0 - exp(-10.0 * delta))
+	var pitch_goal := 0.0
 
 	if not free:
+		turbo = maxf(0.0, turbo - delta)
 		_update_action(delta)
+	elif flying:
+		_fly(main, delta, h, stick, foe, charging, blocking)
+		if anim.assigned_animation == "p/fly" and velocity.length() > 1.0:
+			pitch_goal = -asin(clampf(velocity.y / velocity.length(), -0.95, 0.95)) * 0.9
 	else:
-		var speed := (FLY_SPEED if flying else SPEED) / gravity_mult * (0.35 if blocking else 1.0)
+		var speed := SPEED * run / gravity_mult * (0.35 if blocking else 1.0)
 		if charging:
 			speed = 0.0
 		# acelera e freia aos poucos, dá peso ao corpo
-		var want := h * speed
-		var k := 1.0 - exp(-(5.0 if flying else 12.0) * delta)
-		velocity.x = lerpf(velocity.x, want.x, k)
-		velocity.z = lerpf(velocity.z, want.z, k)
-		if foe and not (flying and h.length() > 0.5 and j.y < 0.3):
+		var k := 1.0 - exp(-12.0 * delta)
+		velocity.x = lerpf(velocity.x, h.x * speed, k)
+		velocity.z = lerpf(velocity.z, h.z * speed, k)
+		if foe:
 			turn(foe.global_position - global_position, delta)
 		else:
-			turn(h, delta, 7.0 if flying else 14.0)
-
+			turn(h, delta)
 		if charging:
 			ki = minf(max_ki, ki + ki_charge_rate * delta)
 			play("p/charge")
 		elif blocking:
 			play("p/block")
-		elif flying:
-			if h.length() > 0.35 and (foe == null or j.y < 0.3):
-				play("p/fly", 1.0, false, 0.3)
-				pitch_extra = lerpf(pitch_extra, -velocity.y * 0.04, 0.2)
-			else:
-				play("p/hover", 1.0, false, 0.3)
-		elif not is_on_floor():
+		elif not grounded:
 			play("Jump_Loop")
-		elif h.length() > 0.15:
-			var fwd := -global_transform.basis.z.dot(h)
-			play("Sprint_Loop" if fwd < 0.0 or foe == null else "p/glide")
-			if anim.assigned_animation == "Sprint_Loop":
-				anim.speed_scale = clampf(h.length() / gravity_mult, 0.5, 1.0)
+		elif foe:
+			play_guard_step()
+		elif stick > 0.15:
+			play("Sprint_Loop" if stick > 0.6 else "Jog_Fwd_Loop", 1.0, false, 0.2)
 		else:
 			play("p/idle", 1.0, false, 0.22)
-	if anim.assigned_animation != "Sprint_Loop":
-		anim.speed_scale = 1.0
+	pitch_extra = lerpf(pitch_extra, pitch_goal, 1.0 - exp(-8.0 * delta))
 
-	# altura
-	if action == "beam" or action == "dash" or action == "takeoff":
+	if action in ["beam", "dash", "takeoff"] or (flying and free):
 		pass
 	elif flying:
-		ki -= 3.5 * gravity_mult * delta
-		var up := 0.0
-		if main.btn["pulo"]:
-			up = 9.0 / gravity_mult
-		elif foe and main.btn["atk"] == false and absf(foe.global_position.y - global_position.y) > 0.6:
-			up = clampf((foe.global_position.y - global_position.y) * 1.5, -6.0, 6.0) if h.length() > 0.35 else 0.0
-		velocity.y = lerpf(velocity.y, up, 1.0 - exp(-7.0 * delta))
-		if ki <= 0.0:
-			ki = 0.0
-			flying = false
-	elif is_on_floor():
+		velocity.y = lerpf(velocity.y, 0.0, 1.0 - exp(-7.0 * delta))
+	elif grounded:
 		velocity.y = 0.0
 		if main.btn["pulo"] and free and not charging:
 			velocity.y = 8.0 / sqrt(gravity_mult)
+			grounded = false
 	else:
-		velocity.y -= GRAV * delta
+		velocity.y = maxf(velocity.y - GRAV * delta, -70.0)
 
 	push = push.lerp(Vector3.ZERO, 1.0 - exp(-7.0 * delta))
 	velocity.x += push.x
 	velocity.z += push.z
-	move_and_slide()
+	move_on_world(main.world)
 	velocity.x -= push.x
 	velocity.z -= push.z
 
 	# aterrissagem forte quebra o chão
-	if was_air and is_on_floor() and fall < -13.0:
-		main.fx.smash_ground(global_position, 1.3)
-	if flying and is_on_floor() and action == "" and velocity.y <= 0.0 and not main.btn["pulo"] and h.length() < 0.1:
-		flying = false
+	if was_air and grounded:
+		if fall < -13.0:
+			main.fx.smash_ground(global_position, 1.3 if fall > -35.0 else 2.4)
+			play("Jump_Land", 1.4, true, 0.05)
+		if flying and action == "" and not main.btn["pulo"] and (fall < -2.0 or stick < 0.1):
+			flying = false
+			turbo = 0.0
 
+	if charging and not was_charging:
+		main.fx.sound("kistart")
+		main.fx.ring(global_position + Vector3(0, 0.3, 0), aura_color, 4.5, 0.5)
+		main.fx.shake(0.3)
+	was_charging = charging
 	if charging:
 		charge_t += delta
 		if charge_t > 0.35:
 			charge_t = 0.0
-			if is_on_floor():
+			if grounded:
 				main.fx.debris(global_position, 4, 5.0, 1.4)
 				main.fx.dust(global_position, 4, 1.8)
 			main.fx.shake(0.05)
-	var fast := flying and velocity.length() > 5.0
-	set_aura(charging or fast or action in ["dash", "beam", "takeoff"], aura_color, 1.15 if charging else 0.85)
+	var fast := flying and velocity.length() > 7.0
+	set_aura(charging or fast or action in ["dash", "beam", "takeoff"], aura_color, 1.0 if charging else 0.72)
+	effort(charging or action in ["beam", "atk", "hurt", "takeoff"])
 	main.fx.loop_sound("charge", charging)
 	main.fx.loop_sound("wind", fast or action == "dash")
-	apply_lean(delta, 0.3 if flying else 1.0)
+	apply_lean(delta, 0.2 if flying else 1.0)
+	update_aura(delta)
 
 	if not charging:
 		ki = minf(max_ki, ki + 2.5 * delta)
-	if not blocking and action != "atk":
-		stamina = minf(max_stamina, stamina + 20.0 * delta)
+	if not blocking and not action in ["atk", "dodge"]:
+		stamina = minf(max_stamina, stamina + 24.0 * delta)
+
+
+# voo livre: não gasta ki e não tem teto; segue para onde a câmera aponta
+func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: bool, blocking: bool) -> void:
+	var want := Vector3.ZERO
+	var j: Vector2 = main.joy_vec
+	if charging:
+		ki = minf(max_ki, ki + ki_charge_rate * delta)
+		play("p/charge")
+		turbo = 0.0
+	elif foe:
+		turbo = 0.0
+		want = h * FLY_SPEED * (0.4 if blocking else 1.0)
+		var dy: float = foe.global_position.y - global_position.y
+		if j.y < -0.4 and absf(dy) > 0.5:
+			want.y = clampf(dy * 1.5, -9.0, 9.0)
+		turn(foe.global_position - global_position, delta)
+	else:
+		if stick > 0.15:
+			var c: Basis = main.camera.global_transform.basis
+			var dir := (c.z * j.y + c.x * j.x)
+			# direcional todo para a frente por um tempo liga o turbo
+			turbo = minf(1.0, turbo + delta * 0.3) if stick > 0.9 and j.y < -0.5 else maxf(0.0, turbo - delta * 1.5)
+			want = dir * lerpf(FLY_SPEED, main.TURBO_SPEED, turbo * turbo)
+			turn(dir, delta, 7.0)
+		else:
+			turbo = maxf(0.0, turbo - delta * 2.0)
+	if main.btn["pulo"]:
+		want.y += lerpf(11.0, 60.0, turbo)
+	if main.btn["blk"] and foe == null:
+		want.y -= lerpf(13.0, 60.0, turbo)
+	velocity = velocity.lerp(want, 1.0 - exp(-4.5 * delta))
+	if charging:
+		return
+	if blocking:
+		play("p/block")
+	elif velocity.length() > 5.0 and (foe == null or j.y < 0.3) and stick > 0.3:
+		play("p/fly", 1.0, false, 0.3)
+	else:
+		play("p/hover", 1.0, false, 0.3)

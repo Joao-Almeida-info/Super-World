@@ -3,8 +3,12 @@ extends Node3D
 const Blast = preload("res://scripts/blast.gd")
 const Beam = preload("res://scripts/beam.gd")
 const Fx = preload("res://scripts/fx.gd")
-const ROOM_POS := Vector3(15, 0, 0)
-const ROOM_HALF := Vector2(4, 4)
+const World = preload("res://scripts/world.gd")
+const MapView = preload("res://scripts/map_view.gd")
+const Creator = preload("res://scripts/creator.gd")
+const Perf = preload("res://scripts/perf.gd")
+const Look = preload("res://scripts/look.gd")
+const TURBO_SPEED := 170.0
 
 var player
 var enemy
@@ -16,7 +20,6 @@ var joy_origin := Vector2.ZERO
 var look_touch := -1
 var cam_yaw := 0.0
 var cam_pitch := 0.3
-var chosen_race := ""
 var btn := {"atk": false, "blk": false, "pulo": false, "ki": false}
 var buttons := {}
 var held := {}
@@ -26,6 +29,20 @@ var wins := 0
 var msg_timer := 0.0
 var player_dead := false
 var fx
+var world
+var gfx := 1
+var minimap
+var bigmap
+var map_panel: Control
+var map_info: Label
+var map_open := false
+var creator
+var perf
+var testing := false
+var room: MeshInstance3D
+var calm := 0.0
+var ui: CanvasLayer
+var hud: Control
 var locked := true
 var marker: MeshInstance3D
 var cam_focus := Vector3.ZERO
@@ -44,97 +61,37 @@ var sta_bar: ProgressBar
 var enemy_bar: ProgressBar
 var status_label: Label
 var msg_label: Label
-var menu: VBoxContainer
 var joy_base: Panel
 var joy_knob: Panel
 
 
 func _ready() -> void:
-	_build_world()
+	if FileAccess.file_exists("user://graficos.txt"):
+		gfx = clampi(FileAccess.get_file_as_string("user://graficos.txt").to_int(), 0, 2)
+	world = World.new()
+	add_child(world)
+	world.set_quality(gfx)
+	world.load_planet(0)
 	fx = Fx.new()
+	fx.world = world
 	add_child(fx)
-	_build_ui()
+	_build_world()
 	player = CharacterBody3D.new()
 	player.set_script(load("res://scripts/player.gd"))
-	player.position = Vector3(0, 1, 0)
 	add_child(player)
-	_spawn_enemy()
+	_build_ui()
+	_to_spawn()
 
 
 func _build_world() -> void:
-	var env := WorldEnvironment.new()
-	var e := Environment.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.16, 0.36, 0.72)
-	sky_mat.sky_horizon_color = Color(0.98, 0.8, 0.62)
-	sky_mat.ground_horizon_color = Color(0.9, 0.72, 0.55)
-	sky_mat.ground_bottom_color = Color(0.4, 0.33, 0.28)
-	sky_mat.sky_curve = 0.12
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	e.background_mode = Environment.BG_SKY
-	e.sky = sky
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.66, 0.66, 0.78)
-	e.fog_enabled = true
-	e.fog_light_color = Color(0.93, 0.78, 0.64)
-	e.fog_density = 0.0045
-	e.fog_sky_affect = 0.0
-	env.environment = e
-	add_child(env)
-
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-42, 35, 0)
-	sun.light_color = Color(1.0, 0.93, 0.82)
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 28.0
-	add_child(sun)
-
-	var ground_mesh := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(600, 600)
-	ground_mesh.mesh = plane
-	var gmat := StandardMaterial3D.new()
-	# textura de terra e capim gerada por ruído
-	var noise := FastNoiseLite.new()
-	noise.seed = 4
-	noise.frequency = 0.02
-	noise.fractal_octaves = 4
-	var img := Image.create(256, 256, false, Image.FORMAT_RGB8)
-	var tiled := noise.get_seamless_image(256, 256)
-	for y in 256:
-		for x in 256:
-			var v := tiled.get_pixel(x, y).r
-			var c := Color(0.62, 0.44, 0.28).lerp(Color(0.42, 0.5, 0.24), smoothstep(0.42, 0.6, v))
-			img.set_pixel(x, y, c.darkened(fposmod(v * 9.0, 1.0) * 0.1 + randf() * 0.05))
-	img.generate_mipmaps()
-	gmat.albedo_texture = ImageTexture.create_from_image(img)
-	gmat.uv1_scale = Vector3(22, 22, 1)
-	gmat.roughness = 1.0
-	ground_mesh.material_override = gmat
-	add_child(ground_mesh)
-
-	var ground := StaticBody3D.new()
-	var gshape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(600, 1, 600)
-	gshape.shape = box
-	gshape.position = Vector3(0, -0.5, 0)
-	ground.add_child(gshape)
-	add_child(ground)
-
-	_build_rocks()
-
-	# Sala de gravidade (visual, sem colisão)
-	var room := MeshInstance3D.new()
-	var rbox := BoxMesh.new()
-	rbox.size = Vector3(8, 4, 8)
-	room.mesh = rbox
-	room.position = Vector3(ROOM_POS.x, 2, ROOM_POS.z)
+	room = MeshInstance3D.new()
+	var dome := SphereMesh.new()
+	dome.radius = 5.0
+	dome.height = 7.0
+	room.mesh = dome
 	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(1, 0.5, 0.1, 0.3)
+	rmat.albedo_color = Color(1, 0.55, 0.15, 0.28)
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	room.material_override = rmat
 	add_child(room)
@@ -156,64 +113,99 @@ func _build_world() -> void:
 
 	camera = Camera3D.new()
 	camera.fov = 65.0
+	camera.near = 0.1
+	camera.far = 7000.0
 	add_child(camera)
 	camera.current = true
 
 
-# Montanhas em degraus ao longe e pedras soltas perto (só visual)
-func _build_rocks() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 12
-	var mats: Array = []
-	for c in [Color(0.6, 0.36, 0.25), Color(0.68, 0.45, 0.3), Color(0.5, 0.31, 0.25)]:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.roughness = 1.0
-		mats.append(m)
-	for i in 30:
-		var a := TAU * i / 30.0 + rng.randf_range(-0.08, 0.08)
-		var far := rng.randf_range(75.0, 150.0)
-		var w := rng.randf_range(7.0, 17.0)
-		var y := 0.0
-		for layer in rng.randi_range(2, 4):
-			var cyl := CylinderMesh.new()
-			cyl.radial_segments = 9
-			cyl.rings = 0
-			cyl.bottom_radius = w
-			cyl.top_radius = w * rng.randf_range(0.8, 0.95)
-			cyl.height = rng.randf_range(6.0, 13.0)
-			var mi := MeshInstance3D.new()
-			mi.mesh = cyl
-			mi.material_override = mats[(i + layer) % 3]
-			mi.position = Vector3(cos(a) * far, y + cyl.height * 0.5, sin(a) * far)
-			mi.rotation.y = rng.randf() * TAU
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(mi)
-			y += cyl.height
-			w *= rng.randf_range(0.6, 0.82)
-	for i in 45:
-		var sm := SphereMesh.new()
-		sm.radial_segments = 6
-		sm.rings = 3
-		sm.radius = rng.randf_range(0.4, 2.2)
-		sm.height = sm.radius * rng.randf_range(1.0, 1.7)
-		var rock := MeshInstance3D.new()
-		rock.mesh = sm
-		rock.material_override = mats[i % 3]
-		var a := rng.randf() * TAU
-		var r := rng.randf_range(24.0, 70.0)
-		rock.position = Vector3(cos(a) * r, sm.height * 0.2, sin(a) * r)
-		rock.rotation.y = rng.randf() * TAU
-		add_child(rock)
+# sala de gravidade: 40 m ao lado do ponto inicial de cada planeta
+func room_abs() -> Vector2:
+	return world.spawn + Vector2(40, 0)
+
+
+func set_gfx(q: int) -> void:
+	gfx = q
+	world.set_quality(q)
+	var f := FileAccess.open("user://graficos.txt", FileAccess.WRITE)
+	if f:
+		f.store_string(str(q))
+
+
+func change_planet(i: int) -> void:
+	for m in [minimap, bigmap]:
+		m.finish()
+	world.load_planet(i)
+	bigmap.target = Vector2(INF, INF)
+	_to_spawn()
+
+
+func _to_spawn() -> void:
+	travel(world.spawn)
+
+
+# leva o jogador a qualquer ponto do planeta
+func travel(p: Vector2) -> void:
+	_remove_enemy()
+	for b in get_tree().get_nodes_in_group("blast"):
+		b.queue_free()
+	for c in fx.craters:
+		c.queue_free()
+	fx.craters.clear()
+	world.go_to(p)
+	var x: float = p.x - world.ox
+	var z: float = p.y - world.oz
+	player.global_position = Vector3(x, world.ground(x, z), z)
+	player.velocity = Vector3.ZERO
+	player.flying = world.is_water(x, z)
+	if player.flying:
+		player.global_position.y = 6.0
+	player.action = ""
+	cam_focus = player.global_position + Vector3(0, 1.4, 0)
+	calm = 0.0
+
+
+# mantém a cena perto da origem: números pequenos = sem tremedeira
+func _recenter() -> void:
+	var p: Vector3 = player.global_position
+	if maxf(absf(p.x), absf(p.z)) < 1500.0:
+		return
+	var d := Vector3(snappedf(p.x, 128.0), 0, snappedf(p.z, 128.0))
+	world.shift(d.x, d.z)
+	cam_focus -= d
+	for c in get_children():
+		if c is Node3D and c != world and c != fx:
+			c.global_position -= d
+			if c == beam_p or c == beam_e:
+				c.origin -= d
+	for c in fx.get_children():
+		if c is Node3D:
+			c.global_position -= d
+
+
+# direção do direcional no chão, girada pela câmera
+func move_dir() -> Vector3:
+	return Basis(Vector3.UP, cam_yaw) * Vector3(joy_vec.x, 0, joy_vec.y)
 
 
 func _build_ui() -> void:
-	var ui := CanvasLayer.new()
+	ui = CanvasLayer.new()
 	add_child(ui)
+	hud = Control.new()
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.visible = false
+	ui.add_child(hud)
+	minimap = MapView.new()
+	minimap.world = world
+	minimap.main = self
+	minimap.position = Vector2(16, 14)
+	minimap.size = Vector2(170, 170)
+	hud.add_child(minimap)
 
 	var top := VBoxContainer.new()
-	top.position = Vector2(20, 16)
-	ui.add_child(top)
+	top.position = Vector2(200, 12)
+	hud.add_child(top)
 	status_label = Label.new()
 	status_label.add_theme_font_size_override("font_size", 20)
 	status_label.add_theme_constant_override("outline_size", 8)
@@ -228,7 +220,7 @@ func _build_ui() -> void:
 
 	enemy_bar = _make_bar(Color(0.7, 0.3, 0.9))
 	enemy_bar.custom_minimum_size = Vector2(400, 18)
-	ui.add_child(enemy_bar)
+	hud.add_child(enemy_bar)
 	clash_bar = _make_bar(Color(1.0, 0.55, 0.12))
 	clash_bar.custom_minimum_size = Vector2(560, 30)
 	var cb := StyleBoxFlat.new()
@@ -238,25 +230,25 @@ func _build_ui() -> void:
 	clash_bar.max_value = 1.0
 	clash_bar.step = 0.001
 	clash_bar.visible = false
-	ui.add_child(clash_bar)
+	hud.add_child(clash_bar)
 
 	msg_label = Label.new()
 	msg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg_label.add_theme_font_size_override("font_size", 28)
 	msg_label.add_theme_constant_override("outline_size", 8)
 	msg_label.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.1))
-	ui.add_child(msg_label)
+	hud.add_child(msg_label)
 
 	joy_base = Panel.new()
 	joy_base.custom_minimum_size = Vector2(180, 180)
 	joy_base.size = Vector2(180, 180)
 	joy_base.add_theme_stylebox_override("panel", _circle(Color(1, 1, 1, 0.15), 90))
-	ui.add_child(joy_base)
+	hud.add_child(joy_base)
 	joy_knob = Panel.new()
 	joy_knob.custom_minimum_size = Vector2(70, 70)
 	joy_knob.size = Vector2(70, 70)
 	joy_knob.add_theme_stylebox_override("panel", _circle(Color(1, 1, 1, 0.5), 35))
-	ui.add_child(joy_knob)
+	hud.add_child(joy_knob)
 
 	buttons["atk"] = _round_button("Atacar", Color(0.95, 0.35, 0.15), 120)
 	buttons["blk"] = _round_button("Bloquear", Color(0.2, 0.5, 0.95), 96)
@@ -267,23 +259,20 @@ func _build_ui() -> void:
 	buttons["blast"] = _round_button("Rajada", Color(0.2, 0.35, 0.8), 96)
 	buttons["beam"] = _round_button("Onda", Color(0.95, 0.5, 0.1), 110)
 	buttons["lock"] = _round_button("Travar", Color(0.75, 0.15, 0.2), 90)
+	buttons["dodge"] = _round_button("Esquiva", Color(0.15, 0.7, 0.55), 110)
+	buttons["menu"] = _round_button("Menu", Color(0.25, 0.28, 0.42), 74)
 	for b in buttons.values():
-		ui.add_child(b)
+		hud.add_child(b)
 
-	menu = VBoxContainer.new()
-	menu.add_theme_constant_override("separation", 16)
-	ui.add_child(menu)
-	var title := Label.new()
-	title.text = "Escolha sua raça"
-	title.add_theme_font_size_override("font_size", 32)
-	menu.add_child(title)
-	for race_name in ["Humano", "Áureo", "Cristalino"]:
-		var rb := Button.new()
-		rb.text = race_name
-		rb.custom_minimum_size = Vector2(400, 70)
-		var nm: String = race_name
-		rb.pressed.connect(func(): _on_race_chosen(nm))
-		menu.add_child(rb)
+	_build_map()
+	perf = Perf.new()
+	perf.main = self
+	creator = Creator.new()
+	creator.main = self
+	ui.add_child(creator)
+	ui.add_child(perf)
+	creator.play_pressed.connect(func(): _begin(false))
+	creator.test_pressed.connect(func(): _begin(true))
 
 	_layout()
 	get_viewport().size_changed.connect(_layout)
@@ -294,17 +283,18 @@ func _layout() -> void:
 	msg_label.position = Vector2(0, 110)
 	msg_label.size = Vector2(s.x, 40)
 	enemy_bar.position = Vector2(s.x * 0.5 - 200, 16)
-	menu.position = Vector2(s.x * 0.5 - 200, s.y * 0.5 - 170)
 	joy_base.position = Vector2(40, s.y - 220)
 	buttons["atk"].position = Vector2(s.x - 160, s.y - 160)
-	buttons["pulo"].position = Vector2(s.x - 150, s.y - 290)
-	buttons["blk"].position = Vector2(s.x - 290, s.y - 150)
-	buttons["ki"].position = Vector2(s.x - 280, s.y - 280)
-	buttons["fly"].position = Vector2(s.x - 410, s.y - 150)
-	buttons["tp"].position = Vector2(s.x - 415, s.y - 285)
-	buttons["blast"].position = Vector2(s.x - 150, s.y - 415)
-	buttons["beam"].position = Vector2(s.x - 290, s.y - 410)
-	buttons["lock"].position = Vector2(s.x - 110, 20)
+	buttons["dodge"].position = Vector2(s.x - 285, s.y - 135)
+	buttons["blk"].position = Vector2(s.x - 395, s.y - 125)
+	buttons["pulo"].position = Vector2(s.x - 125, s.y - 270)
+	buttons["ki"].position = Vector2(s.x - 240, s.y - 250)
+	buttons["tp"].position = Vector2(s.x - 365, s.y - 250)
+	buttons["fly"].position = Vector2(s.x - 125, s.y - 378)
+	buttons["beam"].position = Vector2(s.x - 250, s.y - 370)
+	buttons["blast"].position = Vector2(s.x - 360, s.y - 358)
+	buttons["lock"].position = Vector2(s.x - 104, 16)
+	buttons["menu"].position = Vector2(s.x - 190, 22)
 	clash_bar.position = Vector2(s.x * 0.5 - 280, 170)
 
 
@@ -345,12 +335,128 @@ func _round_button(text: String, color: Color, px: float) -> Panel:
 	return b
 
 
-func _on_race_chosen(race_name: String) -> void:
-	chosen_race = race_name
-	player.set_race(race_name)
+func _build_map() -> void:
+	map_panel = Control.new()
+	map_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	map_panel.visible = false
+	ui.add_child(map_panel)
+	bigmap = MapView.new()
+	bigmap.mini = false
+	bigmap.world = world
+	bigmap.main = self
+	bigmap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	map_panel.add_child(bigmap)
+	map_info = Label.new()
+	map_info.position = Vector2(20, 14)
+	map_info.add_theme_font_size_override("font_size", 22)
+	map_info.add_theme_constant_override("outline_size", 9)
+	map_info.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.1))
+	map_panel.add_child(map_info)
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	col.grow_vertical = Control.GROW_DIRECTION_BOTH
+	col.offset_right = -16
+	col.add_theme_constant_override("separation", 7)
+	map_panel.add_child(col)
+	for b in [["Fechar", func(): _open_map(false)], ["Aproximar", func(): bigmap.zoom(0.35)], ["Afastar", func(): bigmap.zoom(2.86)], ["Planeta todo", _map_all], ["Onde estou", _map_here], ["IR ATÉ O DESTINO", _map_go]]:
+		col.add_child(creator_button(b[0], b[1]))
+	for i in 5:
+		col.add_child(creator_button("Planeta " + World.Planets.LIST[i]["name"], func():
+			change_planet(i)
+			_map_all()))
+
+
+func creator_button(t: String, f: Callable) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.custom_minimum_size = Vector2(210, 53)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_stylebox_override("normal", _circle(Color(0.12, 0.15, 0.3, 0.92), 10))
+	b.add_theme_stylebox_override("hover", _circle(Color(0.12, 0.15, 0.3, 0.92), 10))
+	b.add_theme_stylebox_override("pressed", _circle(Color(0.95, 0.55, 0.15), 10))
+	b.pressed.connect(f)
+	return b
+
+
+func _open_map(on: bool) -> void:
+	if clash or testing:
+		return
+	map_open = on
+	map_panel.visible = on
+	hud.visible = not on
+	for index in held.keys():
+		_release(index)
+	_release(joy_touch)
+	_release(look_touch)
+	fx.loop_sound("charge", false)
+	fx.loop_sound("wind", false)
+	if on:
+		_map_here()
+
+
+func _map_all() -> void:
+	bigmap.center = Vector2.ZERO
+	bigmap.span = world.HALF * 2.0 * get_viewport().get_visible_rect().size.aspect()
+
+
+func _map_here() -> void:
+	bigmap.center = world.to_abs(player.global_position)
+	bigmap.span = 24000.0
+
+
+func _map_go() -> void:
+	if bigmap.target.x == INF:
+		return
+	travel(bigmap.target)
+	bigmap.target = Vector2(INF, INF)
+	_open_map(false)
+	fx.sound("teleport")
+	fx.flash(player.global_position + Vector3(0, 1, 0), player.aura_color, 3.0)
+
+
+func _begin(test: bool) -> void:
 	started = true
-	menu.visible = false
-	_msg("Amarelo: bloqueie. Vermelho: teleporte. Roxo: responda com Onda!", 5.0)
+	testing = test
+	creator.visible = false
+	hud.visible = not test
+	cam_yaw = 0.0
+	calm = 0.0
+	_to_spawn()
+	if test:
+		locked = false
+		player.flying = true
+		player.global_position.y += 90.0
+		perf.start()
+	else:
+		_msg("Amarelo: bloqueie. Vermelho: esquive. Roxo: responda com Onda!", 6.0)
+
+
+func test_done() -> void:
+	testing = false
+	joy_vec = Vector2.ZERO
+	_to_menu()
+
+
+func _to_menu() -> void:
+	started = false
+	locked = true
+	joy_vec = Vector2.ZERO
+	player.revive()
+	player_dead = false
+	clash = false
+	clash_bar.visible = false
+	for b in [beam_p, beam_e]:
+		if is_instance_valid(b):
+			b.queue_free()
+	for n in ["charge", "wind", "beam"]:
+		fx.loop_sound(n, false)
+	player.set_aura(false)
+	hud.visible = false
+	creator.visible = true
+	creator._refresh(false)
+	_to_spawn()
 
 
 func _on_fly_pressed() -> void:
@@ -364,19 +470,24 @@ func _toggle_lock() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if map_open:
+		return
 	if event is InputEventScreenTouch:
 		_release(event.index)
-		if event.pressed and started:
+		if event.pressed and started and not map_open and not testing:
 			_press(event.index, event.position)
 	elif event is InputEventScreenDrag:
 		if event.index == joy_touch:
 			joy_vec = ((event.position - joy_origin) / 80.0).limit_length(1.0)
 		elif event.index == look_touch:
 			cam_yaw -= event.relative.x * 0.008
-			cam_pitch = clampf(cam_pitch + event.relative.y * 0.005, 0.05, 1.2)
+			cam_pitch = clampf(cam_pitch + event.relative.y * 0.005, -1.25 if player.flying else -0.3, 1.3)
 
 
 func _press(index: int, pos: Vector2) -> void:
+	if Rect2(minimap.position, minimap.size).has_point(pos):
+		_open_map(true)
+		return
 	for key in buttons:
 		var b: Panel = buttons[key]
 		if pos.distance_to(b.position + b.size * 0.5) <= b.size.x * 0.55:
@@ -388,6 +499,9 @@ func _press(index: int, pos: Vector2) -> void:
 					fx.shake(0.12)
 			elif key == "fly":
 				_on_fly_pressed()
+			elif key == "menu":
+				_release(index)
+				_to_menu()
 			elif key == "lock":
 				_toggle_lock()
 			else:
@@ -430,9 +544,32 @@ func _physics_process(delta: float) -> void:
 	_update_clash(delta)
 	if camera == null or player == null:
 		return
+	_recenter()
+	var rp: Vector2 = room_abs() - Vector2(world.ox, world.oz)
+	room.visible = rp.length() < 4000.0
+	room.global_position = Vector3(rp.x, world.spawn_h, rp.y)
+	if not started:
+		# menu: câmera de frente para o boneco
+		player.rotation.y = PI + creator.spin
+		player.anim.play("p/idle") if player.anim.assigned_animation != "p/idle" else null
+		var side := get_viewport().get_visible_rect().size.aspect() * 0.32
+		camera.global_position = player.global_position + Vector3(0.0 + side, 1.15, 3.0)
+		camera.look_at(player.global_position + Vector3(side, 0.98, 0))
+		camera.fov = 45.0
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
+		marker.visible = false
+		world.update(player.global_position)
+		return
+	if testing:
+		# voo automático em curva por cima do relevo
+		joy_vec = Vector2(0, -1)
+		cam_yaw += delta * 0.05
+		cam_pitch = clampf((player.altitude() - 90.0) * 0.006, -0.5, 0.5)
+	_spawn_logic(delta)
 	var head: Vector3 = player.global_position + Vector3(0, 1.35, 0)
 	var focus := head
-	var want_dist := 5.0
+	var want_dist: float = 5.0 + player.turbo * 1.2
 	var on: bool = locked and started and is_instance_valid(enemy) and not enemy.dead
 	if on:
 		# por cima do ombro, com o inimigo sempre no quadro
@@ -440,21 +577,23 @@ func _physics_process(delta: float) -> void:
 		var gap := Vector2(away.x, away.z).length()
 		if gap > 0.6:
 			cam_yaw = lerp_angle(cam_yaw, atan2(away.x, away.z) + 0.32, 1.0 - exp(-6.0 * delta))
-		cam_pitch = lerpf(cam_pitch, clampf(0.2 + away.y / maxf(gap, 3.0) * 0.6, -0.15, 1.0), 1.0 - exp(-4.0 * delta))
+		cam_pitch = lerpf(cam_pitch, clampf(0.2 + away.y / maxf(gap, 3.0) * 0.6, -0.6, 1.0), 1.0 - exp(-4.0 * delta))
 		focus = head.lerp(enemy.global_position + Vector3(0, 1.2, 0), 0.35 if gap < 12.0 else 0.15)
 		want_dist = clampf(4.4 + gap * 0.25, 4.6, 7.5)
 	if clash:
 		want_dist = 11.0
 		cam_yaw += 0.9 * (1.0 - exp(-6.0 * delta))
 	cam_dist = lerpf(cam_dist, want_dist, 1.0 - exp(-5.0 * delta))
-	cam_focus = cam_focus.lerp(focus, 1.0 - exp(-14.0 * delta))
+	cam_focus = cam_focus.lerp(focus, 1.0 - exp(-(14.0 + player.velocity.length() * 0.6) * delta))
 	if cam_focus.distance_to(focus) > 9.0:
 		cam_focus = focus
 	var offset := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * cam_dist
 	var pos := cam_focus + offset
-	pos.y = maxf(pos.y, 0.35)
+	pos.y = maxf(pos.y, world.ground(pos.x, pos.z) + 0.35)
 	camera.global_position = pos
 	camera.look_at(cam_focus, Vector3.UP)
+	camera.fov = lerpf(camera.fov, 65.0 + 13.0 * player.turbo, 1.0 - exp(-4.0 * delta))
+	world.update(player.global_position)
 	var sh: float = fx.shake_amount
 	camera.h_offset = randf_range(-sh, sh) * 0.5
 	camera.v_offset = randf_range(-sh, sh) * 0.5
@@ -554,9 +693,8 @@ func _end_clash() -> void:
 func _process(delta: float) -> void:
 	joy_knob.position = joy_base.position + Vector2(55, 55) + joy_vec * 60.0
 
-	if started and player and not player_dead:
-		var d: Vector3 = player.global_position - ROOM_POS
-		in_room = abs(d.x) < ROOM_HALF.x and abs(d.z) < ROOM_HALF.y
+	if started and not testing and player and not player_dead:
+		in_room = player.global_position.distance_to(room.global_position) < 4.8
 		if in_room:
 			gravity_level = min(5.0, gravity_level + 0.3 * delta)
 			player.ki -= 4.0 * gravity_level * delta
@@ -581,9 +719,16 @@ func _process(delta: float) -> void:
 		ki_bar.value = player.ki
 		sta_bar.max_value = player.max_stamina
 		sta_bar.value = player.stamina
-		status_label.text = "%s  |  Vitórias: %d" % [chosen_race, wins]
+		status_label.text = "%s  |  Vitórias: %d" % [player.race, wins]
 		if in_room:
 			status_label.text += "  |  Gravidade x%.1f" % gravity_level
+		if player.flying:
+			status_label.text += "\n%d km/h  |  %d m de altura" % [int(player.velocity.length() * 3.6), int(player.altitude())]
+	if map_open:
+		var side: float = world.HALF * 2.0 / 1000.0
+		map_info.text = "%s  -  %d x %d km\nToque para marcar o destino. Arraste para mover." % [world.data["name"], int(side), int(side)]
+		if bigmap.target.x != INF:
+			map_info.text += "\nDestino a %d km" % int(bigmap.target.distance_to(world.to_abs(player.global_position)) / 1000.0)
 
 	enemy_bar.visible = is_instance_valid(enemy)
 	if is_instance_valid(enemy):
@@ -596,15 +741,40 @@ func _msg(text: String, seconds: float) -> void:
 	msg_timer = seconds
 
 
+func _remove_enemy() -> void:
+	if is_instance_valid(enemy):
+		enemy.queue_free()
+	enemy = null
+
+
+# inimigos só aparecem quando você para um pouco; explorando em velocidade, ninguém atrapalha
+func _spawn_logic(delta: float) -> void:
+	if testing or player_dead or map_open:
+		return
+	if is_instance_valid(enemy):
+		if not enemy.dead and enemy.global_position.distance_to(player.global_position) > 130.0:
+			_remove_enemy()
+			calm = 0.0
+		return
+	calm = calm + delta if player.velocity.length() < 16.0 and player.altitude() < 25.0 and not in_room else 0.0
+	if calm > 5.0:
+		calm = 0.0
+		_spawn_enemy()
+
+
 func _spawn_enemy() -> void:
 	enemy = CharacterBody3D.new()
 	enemy.set_script(load("res://scripts/enemy.gd"))
-	var angle := randf() * TAU
-	enemy.position = Vector3(player.position.x + cos(angle) * 9.0, 0.1, player.position.z + sin(angle) * 9.0)
-	enemy.max_hp = 180.0 * (1.0 + 0.3 * wins)
+	enemy.max_hp = 180.0 * (1.0 + 0.2 * wins)
 	enemy.hp = enemy.max_hp
-	enemy.dmg = 8.0 + 2.0 * wins
+	enemy.dmg = 8.0 + 1.5 * wins
 	add_child(enemy)
+	var a := randf() * TAU
+	var x: float = player.global_position.x + cos(a) * 13.0
+	var z: float = player.global_position.z + sin(a) * 13.0
+	enemy.global_position = Vector3(x, maxf(world.ground(x, z), player.global_position.y if player.flying else -9.0), z)
+	fx.flash(enemy.global_position + Vector3(0, 1, 0), Color(0.7, 0.3, 1.0), 3.0)
+	fx.sound("teleport", 0.7)
 
 
 func spawn_blast(origin: Vector3, dir: Vector3, damage: float, from_player: bool) -> void:
@@ -620,10 +790,10 @@ func spawn_blast(origin: Vector3, dir: Vector3, damage: float, from_player: bool
 func on_enemy_defeated(dead_enemy: Node3D) -> void:
 	wins += 1
 	enemy = null
-	_msg("Inimigo derrotado! Outro chegando...", 3.0)
+	_msg("Inimigo derrotado!", 2.5)
 	get_tree().create_timer(3.0).timeout.connect(func():
-		dead_enemy.queue_free()
-		_spawn_enemy())
+		if is_instance_valid(dead_enemy):
+			dead_enemy.queue_free())
 
 
 func on_player_defeated() -> void:
@@ -635,6 +805,8 @@ func on_player_defeated() -> void:
 
 
 func _respawn_player() -> void:
-	player.position = Vector3(0, 0.1, 0)
+	if not started:
+		return
+	player.global_position.y = world.ground(player.global_position.x, player.global_position.z)
 	player.revive()
 	player_dead = false
