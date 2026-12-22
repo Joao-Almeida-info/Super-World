@@ -34,6 +34,7 @@ var pull_v := Vector3.ZERO
 var pull_b := Vector3.DOWN  # segunda mola, mais lenta, para as mechas não andarem juntas
 var pull_bv := Vector3.ZERO
 var wind := 0.0
+var gust := 0.0
 var last_pos := Vector3.INF
 var last_vel := Vector3.ZERO
 var skip := 0
@@ -351,6 +352,9 @@ func _hanging(cut: int, suit: Array) -> void:
 		p.stiff = 0.11
 		p.light = 0.3
 		p.shrink = 0.97
+		p.side = back
+		p.wall = 0.115
+		p.roof = y
 		p.pad = 0.006
 	match cut:
 		0:
@@ -397,7 +401,9 @@ func _cape(color: Color, trim: Color, x0: float, x1: float, length: float) -> vo
 	p.chest = true
 	p.fix = 2
 	p.light = 0.9
-	p.plane = -back + 0.012
+	p.side = -1.0
+	p.wall = back - 0.012
+	p.roof = 1.47
 	p.shrink = 0.86
 
 
@@ -823,6 +829,8 @@ func _soft(delta: float) -> void:
 	last_vel = last_vel.lerp(vel, 1.0 - exp(-14.0 * delta))
 	var sp := last_vel.length()
 	wind = lerpf(wind, clampf(sp / 13.0, 0.0, 1.8) + aura_size * 0.55, 1.0 - exp(-6.0 * delta))
+	# fase acumulada: se fosse tempo x vento, cada mudança de velocidade dava um tranco no pano
+	gust = fmod(gust + minf(delta, 0.05) * (2.2 + 5.5 * minf(wind, 1.6)), TAU * 100.0)
 	var goal := Vector3.DOWN / (1.0 + sp * 0.03) - last_vel.limit_length(26.0) * 0.05 - acc * 0.011
 	# o ki empurra tudo para cima
 	goal += Vector3.UP * aura_size * (1.75 if sp < 4.0 else 0.4)
@@ -838,6 +846,7 @@ func _soft(delta: float) -> void:
 		for x in [m, m.next_pass]:
 			x.set_shader_parameter("pull", to_model * pull)
 			x.set_shader_parameter("wind", wind)
+			x.set_shader_parameter("gust", gust)
 	skip += 1
 	if far > 14.0 and skip % 3 != 0:
 		return
@@ -848,6 +857,7 @@ func _soft(delta: float) -> void:
 			x.set_shader_parameter("flow", head * pull - Vector3.DOWN)
 			x.set_shader_parameter("flow2", head * pull_b - Vector3.DOWN)
 			x.set_shader_parameter("air", wind)
+			x.set_shader_parameter("gust", gust)
 	if panos.is_empty():
 		return
 	# longe, a conta roda a cada poucos quadros
@@ -866,10 +876,16 @@ func _soft(delta: float) -> void:
 	var floor_y := -0.0 if grounded else -50.0
 	if floor_y > -1.0:
 		floor_y += 0.03
+	# o ar que chega no pano cresce com a velocidade, mas satura: disparar não vira prancha
+	var air := -last_vel.normalized() * 6.5 * (1.0 - exp(-sp / 9.0)) if sp > 0.05 else Vector3.ZERO
+	air += Vector3(0.35 * sin(gust * 0.31), 0.0, 0.3 * cos(gust * 0.23)) + Vector3.UP * aura_size * (3.4 if sp < 4.0 else 0.8)
+	var push := (-acc * 0.07).limit_length(3.0)
+	if grounded:            # subir e descer morro não sopra o pano
+		air.y = maxf(air.y, 0.0) if aura_size > 0.1 else air.y * 0.2
+		push.y *= 0.2
+	var hang := 0.38 if grounded and aura_size < 0.3 else -9.0
 	for x in panos:
-		# saia infla com o ki, mas não vira do avesso
-		var pl := Vector3(pull.x, minf(pull.y, 0.25 if x.chest or x.bone == hb else -0.12), pull.z)
-		x.step(delta, chest_caps if x.chest else leg_caps, pl, wind, floor_y)
+		x.step(delta, chest_caps if x.chest else leg_caps, air, push, gust, floor_y, hang)
 
 
 var airy := 0.0

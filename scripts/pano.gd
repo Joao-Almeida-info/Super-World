@@ -19,7 +19,9 @@ var stiff := 0.05
 var light := 1.0            # 1 = tecido leve, voa mais
 var legs := true
 var chest := false
-var plane := 1.0            # capa: nunca passa deste plano atrás das costas
+var side := 0.0             # -1 fica sempre atrás do corpo, 1 sempre na frente
+var wall := 0.0             # distância mínima até o meio do corpo
+var roof := 9.0             # altura que nunca passa
 var shrink := 0.55          # quanto pode franzir de lado
 var fix := 1               # fileiras presas
 var pad := 0.0             # folga a mais por cima da calça e da saia
@@ -83,29 +85,71 @@ static func _grid(nx: int, ny: int) -> ArrayMesh:
 	return m
 
 
-# caps: cápsulas do corpo [a, b, raio] em volta do lutador; pull: direção do pano, no mundo
-func step(delta: float, caps: Array, pull: Vector3, wind: float, floor_y: float) -> void:
-	var dt := clampf(delta, 0.004, 0.033)
+# caps: cápsulas do corpo [a, b, raio] em volta do lutador
+# air: ar que passa pelo lutador; push: tranco de quando ele acelera ou freia; gust: fase das ondas
+# O ar só empurra a FACE do pano (força na normal), como em tecido de verdade: quando ele se
+# alinha com o vento, para de subir. O peso puxa de volta e o próprio ar freia o balanço.
+var dt := 0.0167
+var span := PackedFloat32Array()    # comprimento máximo até onde está preso
+
+
+func step(delta: float, caps: Array, air: Vector3, push: Vector3, gust: float, floor_y: float, hang := -9.0) -> void:
 	var basis_f: Basis = f.global_transform.basis
 	var xf: Transform3D = Transform3D(basis_f, Vector3.ZERO) * f.model.transform * f.skeleton.transform * f.skeleton.get_bone_global_pose(bone)
-	var acc := pull * (9.0 + 9.0 * light) * dt * dt
-	var t := Time.get_ticks_msec() * 0.001
-	var damp := pow(0.12, dt * (1.0 + wind))
+	# com FPS baixo faz duas contas menores em vez de uma grande, para o pano não endurecer nem explodir
+	var n := 2 if delta > 0.024 or fresh else 1
+	var was := dt
+	dt = clampf(delta / n, 0.004, 0.022)
+	if absf(was - dt) > 0.0001:           # mantém a velocidade quando o tempo do quadro muda
+		for k in q.size():
+			old[k] = q[k] - (q[k] - old[k]) * (dt / was)
+	for i in n:
+		_solve(xf, caps, air, push, gust, floor_y, hang)
+	# a parte presa acompanha o corpo em todo quadro
+	for k in gw * fix:
+		q[k] = xf * rest[k]
+	send(basis_f)
+
+
+func _solve(xf: Transform3D, caps: Array, air: Vector3, push: Vector3, gust: float, floor_y: float, hang: float) -> void:
 	var total := q.size()
+	if span.is_empty():
+		for k in total:
+			span.append(0.0 if k < gw else span[k - gw] + len_v[k])
+	var speed := air.length()
+	var weight := Vector3.DOWN * (15.0 - 3.0 * light) + push
+	var catch := 1.3 + 1.0 * light         # quanto o pano pega de vento
+	var top := maxf(float(gh - fix), 1.0)
+	# velocidade média de cada fileira: o pano balança inteiro, sem torcer como fita
+	var mean := PackedVector3Array()
+	mean.resize(gh)
+	for k in total:
+		mean[k / gw] += (q[k] - old[k]) / (dt * gw)
 	for k in total:
 		var home: Vector3 = xf * rest[k]
 		if k < gw * fix or fresh:
 			q[k] = home
 			old[k] = home
 			continue
+		var i := k % gw
 		var j := k / gw
+		var low := float(j - fix + 1) / top
 		var p := q[k]
-		var v := (p - old[k]) * damp
-		var fl := sin(t * (7.0 + 5.0 * wind) - j * 1.1 + (k % gw) * 0.9) * wind * 0.55 * light
+		var v := ((p - old[k]) / dt).lerp(mean[j], 0.3)
+		# lado para onde este pedaço do pano está virado
+		var l := k - 1 if i > 0 else (k + gw - 1 if ring else k)
+		var r := k + 1 if i < gw - 1 else (k - gw + 1 if ring else k)
+		var d := k + gw if k + gw < total else k
+		var nn := (q[r] - q[l]).cross(q[d] - q[k - gw])
+		nn = nn.normalized() if nn.length_squared() > 0.0000001 else Vector3.ZERO
+		var rel := air * (0.55 + 0.45 * low) - v
+		var acc := weight + nn * rel.dot(nn) * catch + rel * 0.35 - v * 0.9
+		# ondas compridas que descem pelo pano, maiores na ponta e com mais vento
+		acc += nn * sin(gust - j * 0.95 + i * 0.35) * (0.25 + speed * 0.42) * low * (0.5 + light)
 		old[k] = p
-		p += v.limit_length(0.2) + acc + basis_f.x * fl * dt * dt * 9.0 + Vector3(0, 1, 0) * fl * dt * dt * 5.0
-		# memória da costura: volta devagar ao formato, mais perto da cintura
-		q[k] = p.lerp(home, stiff / float(j))
+		v = (v + acc * dt).limit_length(9.0)
+		# memória da costura: mais firme perto de onde está presa
+		q[k] = (p + v * dt).lerp(home, stiff / float(j))
 	fresh = false
 	for it in 2:
 		for k in range(gw * fix, total):
@@ -113,13 +157,18 @@ func step(delta: float, caps: Array, pull: Vector3, wind: float, floor_y: float)
 			var d := q[k] - up
 			var l := d.length()
 			if l > 0.0001:
+				# resiste a dobrar de repente: segue um pouco a direção de cima
+				if k >= gw * (fix + 1):
+					var dir := (up - q[k - gw * 2]).normalized()
+					d = d.lerp(dir * l, 0.10)
+					l = maxf(d.length(), 0.0001)
 				q[k] = up + d * (len_v[k] / l)
 			var i := k % gw
 			if ring or i < gw - 1:
 				var b := k + 1 if i < gw - 1 else k - gw + 1
 				var e := q[b] - q[k]
 				var el := e.length()
-				var want := clampf(el, len_h[k] * shrink, len_h[k] * 1.12)
+				var want := clampf(el, len_h[k] * shrink, len_h[k] * 1.06)
 				if el > 0.0001 and want != el:
 					var c := e * ((el - want) / el * 0.5)
 					q[k] += c
@@ -128,30 +177,41 @@ func step(delta: float, caps: Array, pull: Vector3, wind: float, floor_y: float)
 	var back_inv := back_xf.affine_inverse()
 	for k in range(gw * fix, total):
 		var p := q[k]
+		var row := k / gw
+		var hit := false
 		for c in caps:
 			var a: Vector3 = c[0]
 			var ab: Vector3 = c[1] - a
 			var s := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
 			var o := p - (a + ab * s)
 			var ol := o.length()
-			var rr: float = c[2] + pad * minf(1.0, float(k / gw) * 0.4)
+			var rr: float = c[2] + pad * minf(1.0, float(row) * 0.4)
 			if ol < rr and ol > 0.0001:
 				p = a + ab * s + o * (rr / ol)
-		if plane < 0.0:
-			# no espaço das costas: sempre atrás, nunca por cima do ombro
+				hit = true
+		if side != 0.0:
+			# no espaço do corpo: fica do lado dele, não passa por cima de onde está preso nem dá a volta
 			var lc := back_inv * p
-			var row := k / gw
-			var lim := plane - 0.012 * row
-			if lc.z > lim:
-				lc.z = lim
-			var roof: float = 1.47 - 0.055 * row
-			if lc.y > roof:
-				lc.y = roof
+			lc.z = minf(lc.z, -wall - 0.012 * row) if side < 0.0 else maxf(lc.z, wall)
+			lc.y = minf(lc.y, roof - 0.045 * row)
+			var hx := (back_inv * (xf * rest[k])).x
+			lc.x = clampf(lc.x, hx - 0.05 - 0.035 * row, hx + 0.05 + 0.035 * row)
 			p = back_xf * lc
+		# nunca mais longe de onde está preso do que o próprio comprimento
+		var root := q[k % gw]
+		var far := p - root
+		if far.length() > span[k]:
+			p = root + far.limit_length(span[k])
+		# no chão o peso vence: nunca vira prancha
+		var lid := root.y - span[k] * hang
+		if p.y > lid:
+			p.y = lerpf(p.y, lid, 0.4)
 		if p.y < floor_y:
 			p.y = floor_y
+			hit = true
+		if hit:
+			old[k] = old[k].lerp(p, 0.35)   # atrito no corpo
 		q[k] = p
-	send(basis_f)
 
 
 func send(basis_f: Basis) -> void:

@@ -2,6 +2,7 @@
 // UV.x distância até a barra, UV.y folga em metros, UV2 e COLOR.g posição de repouso, COLOR.r dobra, COLOR.b tipo de peça, COLOR.a 0 no avesso
 uniform vec3 pull = vec3(0.0, -1.0, 0.0); // para onde o pano é puxado, no espaço do modelo
 uniform float wind = 0.0;
+uniform float gust = 0.0; // fase acumulada das ondas
 uniform float bulk = 0.0;
 #include "res://shaders/bulk.gdshaderinc"
 void drape(inout vec3 vert, inout vec3 nor, vec3 q, float ease, float edge, float outer) {
@@ -16,7 +17,7 @@ void drape(inout vec3 vert, inout vec3 nor, vec3 q, float ease, float edge, floa
 	// ondas que correm pelo pano com o vento
 	float w = min(wind, 2.0);
 	float ph = q.y * 30.0 + q.x * 24.0 + q.z * 20.0;
-	float wave = sin(ph + TIME * (2.0 + 15.0 * w)) + 0.5 * sin(ph * 1.7 + TIME * (3.0 + 22.0 * w));
+	float wave = sin(ph + gust * 2.0) + 0.5 * sin(ph * 1.7 + gust * 3.0);
 	vert += nor * wave * ease * 0.10 * w * smoothstep(-0.7, 0.5, along);
 	nor = normalize(nor + vec3(0.0, wave * 0.12 * w * min(ease * 20.0, 1.0), 0.0)) * (outer > 0.5 ? 1.0 : -1.0);
 }
