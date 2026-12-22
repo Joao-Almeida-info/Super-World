@@ -66,7 +66,6 @@ vec3 cut_color(vec3 p, float head) {
 		if (k == 3) { c = detail; if (p.y < 0.92 && p.y > 0.6 && front) c = suit; if (abs(p.y - 0.53) < 0.05 && front) c = accent; }
 		if (k == 2) c = detail;
 		if (k == 4) { if (abs(ax - 0.17) < 0.006) c = accent; }
-		if ((k == 0 || k == 7) && ax > 0.185) c = detail;
 		if (p.y > 0.985) { c = k == 6 || k == 1 ? accent * 0.85 : detail * 0.9; if (ax < 0.035 && front) c = accent; }
 		float top = k == 5 ? 0.0 : (k == 6 ? 0.24 : (k == 2 ? 0.2 : 0.4));
 		if (p.y < top) c = k == 2 ? vec3(0.93) : (k == 1 ? suit * 0.7 : detail * 0.85);

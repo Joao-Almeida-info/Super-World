@@ -10,16 +10,16 @@ vec3 turn_by(vec3 v, vec3 ax, float a) {
 }
 void bend(inout vec3 vert, inout vec3 nor, vec4 root, float t, float rnd) {
 	if (root.w <= 0.001 || t <= 0.0) return;
-	vec3 f = mix(flow, flow2, rnd);
-	float tw = TIME * (5.0 + 6.0 * min(air, 1.6)) + rnd * 6.28;
-	f += vec3(sin(tw - t * 3.0), cos(tw * 0.8 - t * 2.5) * 0.6, sin(tw * 1.27 - t * 3.0)) * (0.035 + 0.13 * min(air, 2.0));
+	vec3 f = mix(flow, flow2, rnd * 0.45); // vizinhas andam quase juntas
+	float tw = TIME * (4.0 + 4.0 * min(air, 1.6)) + root.x * 9.0 + root.z * 7.0 + rnd * 0.9;
+	f += vec3(sin(tw - t * 3.0), cos(tw * 0.8 - t * 2.5) * 0.6, sin(tw * 1.27 - t * 3.0)) * (0.02 + 0.055 * min(air, 2.0));
 	vec3 r = vert - root.xyz;
 	float l = length(r);
 	if (l < 0.0005) return;
 	vec3 ax = cross(r / l, f);
 	float s = length(ax);
 	if (s < 0.0005) return;
-	float ang = min(s * 1.35, 1.9) * root.w * pow(t, 0.85);
+	float ang = min(s * 0.95, 1.15) * root.w * pow(t, 0.85);
 	vert = root.xyz + turn_by(r, ax / s, ang);
 	nor = turn_by(nor, ax / s, ang);
 	vec3 q = (vert - HC) / HR;

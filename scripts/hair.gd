@@ -157,10 +157,10 @@ static func _row(o: Dictionary, row: Dictionary, rng: RandomNumberGenerator) -> 
 		var nor := _out(root)
 		var tan := (at(a, phi + 4.0) - root).normalized()
 		var dir: Vector3 = row.get("dir", Vector3.ZERO)
-		var d := tan * float(row.get("tan", 1.0)) + dir + Vector3(rng.randf_range(-0.14, 0.14), rng.randf_range(-0.08, 0.08), rng.randf_range(-0.14, 0.14))
+		var d := tan * float(row.get("tan", 1.0)) + dir + Vector3(rng.randf_range(-0.09, 0.09), rng.randf_range(-0.05, 0.05), rng.randf_range(-0.09, 0.09))
 		d = d - nor * minf(d.dot(nor), 0.0) + nor * float(row.get("lift", 0.0))
 		var ln := float(row["len"]) * rng.randf_range(0.84, 1.16)
-		_emit(o, _path(root - nor * 0.004, d.normalized(), row, ln, 5 if ln < 0.12 else (7 if ln < 0.26 else 10), rng.randf() * TAU), float(row["w"]) * rng.randf_range(0.88, 1.14), float(row.get("flex", 0.5)), rng.randf())
+		_emit(o, _path(root - nor * 0.004, d.normalized(), row, ln, 5 if ln < 0.12 else (7 if ln < 0.26 else 10), rng.randf() * TAU), float(row["w"]) * 1.3 * rng.randf_range(0.92, 1.12), float(row.get("flex", 0.5)), rng.randf())
 
 
 # cabelo preso: penteado rente até o elástico
@@ -180,7 +180,7 @@ static func _pulled(o: Dictionary, tie: Vector3, rng: RandomNumberGenerator, a_m
 static func _tuft(o: Dictionary, root: Vector3, dir: Vector3, n: int, length: float, w: float, spread: float, droop: float, flex: float, rng: RandomNumberGenerator, curl := 0.0) -> void:
 	for i in n:
 		var d := (dir + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * spread).normalized()
-		_emit(o, _path(root + d * 0.006, d, {"droop": droop, "curl": curl}, length * rng.randf_range(0.8, 1.1), 10, rng.randf() * TAU), w * rng.randf_range(0.85, 1.15), flex, rng.randf(), 0.6, 1.4, 0.5)
+		_emit(o, _path(root + d * 0.006, d, {"droop": droop, "curl": curl}, length * rng.randf_range(0.8, 1.1), 10, rng.randf() * TAU), w * 1.35 * rng.randf_range(0.9, 1.1), flex, rng.randf(), 0.6, 1.9, 0.6)
 
 
 static func _fringe(o: Dictionary, rng: RandomNumberGenerator) -> void:
@@ -201,7 +201,7 @@ static func mesh(style: String) -> ArrayMesh:
 		"Rabo de cavalo":
 			var tie := at(180, 42) + Vector3(0, 0.018, -0.022)
 			_pulled(o, tie, rng)
-			_tuft(o, tie, Vector3(0, 0.45, -0.9), 11, 0.42, 0.03, 0.2, 0.42, 1.0, rng, 0.12)
+			_tuft(o, tie, Vector3(0, 0.45, -0.9), 13, 0.42, 0.03, 0.1, 0.62, 0.85, rng, 0.08)
 			_fringe(o, rng)
 		"Dois rabos":
 			for s in [1.0, -1.0]:
@@ -214,7 +214,7 @@ static func mesh(style: String) -> ArrayMesh:
 					for k in 7:
 						pts.append(C + ((from.lerp(tie, k / 6.0) - C) / R).normalized() * R * (1.03 + 0.05 * sin(k / 6.0 * PI)))
 					_emit(o, pts, 0.02, 0.0, rng.randf(), 0.35, 5.0, 0.9)
-				_tuft(o, tie, Vector3(0.9 * s, 0.3, -0.25), 8, 0.4, 0.028, 0.2, 0.45, 1.0, rng, 0.2)
+				_tuft(o, tie, Vector3(0.9 * s, 0.3, -0.25), 10, 0.38, 0.028, 0.1, 0.66, 0.85, rng, 0.1)
 			_fringe(o, rng)
 		"Coque":
 			var tie := at(180, 22) + Vector3(0, 0.03, -0.012)

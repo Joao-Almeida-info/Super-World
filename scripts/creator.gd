@@ -12,9 +12,9 @@ var spin := 0.0
 var hero_i := -1
 const TABS := [
 	["HERÓI", [["hero", "Herói pronto"], ["race", "Raça"], ["build", "Porte"], ["height", "Altura"], ["skin", "Pele"], ["voice", "Voz"], ["aura", "Aura"]]],
-	["ROSTO", [["eyes", "Olhos"], ["iris", "Cor dos olhos"], ["marks", "Marcas"], ["beard", "Barba"], ["hair", "Cabelo"], ["hairc", "Cor do cabelo"]]],
-	["ROUPA", [["cut", "Modelo"], ["c1", "Cor principal"], ["c2", "Cor secundária"], ["c3", "Detalhes"], ["acc", "Acessório"]]],
-	["EXTRAS", [["extra", "Cabeça"], ["tail", "Rabo"]]],
+	["ROSTO", [["mood", "Jeito"], ["eyes", "Olhos"], ["iris", "Cor dos olhos"], ["brows", "Sobrancelha"], ["nose", "Nariz"], ["mouth", "Boca"], ["marks", "Cicatriz e marca"]]],
+	["CABELO", [["hair", "Penteado"], ["hairc", "Cor"], ["beard", "Barba"], ["extra", "Na cabeça"]]],
+	["ROUPA", [["cut", "Modelo"], ["c1", "Cor principal"], ["c2", "Cor secundária"], ["c3", "Detalhes"], ["acc", "Acessório"], ["tail", "Rabo"]]],
 ]
 const HAIRC := ["Preto", "Castanho", "Loiro", "Prata", "Vermelho", "Azul", "Turquesa", "Rosa", "Verde", "Roxo", "Laranja", "Cinza"]
 const SKIN := ["Clara", "Bege", "Morena", "Parda", "Marrom", "Negra", "Azul", "Verde-água", "Lilás", "Vermelha", "Pedra", "Branca"]
@@ -111,13 +111,27 @@ static func btn(t: String, size_min: Vector2, f: Callable) -> Button:
 	return b
 
 
+# onde a câmera olha em cada parte: altura, distância, giro
+const FOCUS := {"mood": [1.665, 0.62, 0.0], "eyes": [1.69, 0.5, 0.0], "iris": [1.69, 0.42, 0.0], "brows": [1.70, 0.5, 0.0], "nose": [1.66, 0.5, 0.3], "mouth": [1.65, 0.5, 0.0], "marks": [1.675, 0.6, 0.0], "beard": [1.65, 0.65, 0.2], "hair": [1.68, 1.0, 0.45], "hairc": [1.68, 1.0, 0.45], "extra": [1.72, 1.1, 0.3], "acc": [1.35, 1.7, 0.35], "tail": [0.95, 2.6, 2.4]}
+var focus := [1.12, 3.1, 0.0]
+
+
+func _aim(k: String) -> void:
+	var f: Array = FOCUS.get(k, [1.12, 3.1, 0.0])
+	if f != focus:
+		focus = f
+		spin = f[2]
+
+
 func _tab(i: int) -> void:
+	_aim(TABS[i][1][0][0])
 	for k in pages.size():
 		pages[k].visible = k == i
 		tab_btns[k].add_theme_stylebox_override("normal", style(Color(0.85, 0.42, 0.12) if k == i else Color(0.16, 0.2, 0.36)))
 
 
 func _step(k: String, by: int) -> void:
+	_aim(k)
 	if k == "hero":
 		hero_i = posmod(hero_i + by, Look.HEROES.size()) if hero_i >= 0 else (0 if by > 0 else Look.HEROES.size() - 1)
 		d = Look.hero(hero_i)
@@ -132,7 +146,7 @@ func _step(k: String, by: int) -> void:
 
 
 func _refresh(apply: bool) -> void:
-	var names := {"build": Look.BUILDS, "height": Look.HEIGHTS, "skin": SKIN, "voice": Look.VOICES, "aura": AURA, "eyes": Look.EYES, "iris": IRISN, "marks": Look.MARKS, "beard": Look.BEARDS, "hair": Look.HAIRS, "hairc": HAIRC, "cut": Look.CUTS, "c1": Look.CLOTHN, "c2": Look.CLOTHN, "c3": Look.CLOTHN, "acc": Look.ACCS, "extra": Look.EXTRAS, "tail": Look.TAILS}
+	var names := {"build": Look.BUILDS, "height": Look.HEIGHTS, "skin": SKIN, "voice": Look.VOICES, "aura": AURA, "eyes": Look.EYES, "brows": Look.BROWS, "nose": Look.NOSES, "mouth": Look.MOUTHS, "mood": Look.MOODS, "iris": IRISN, "marks": Look.MARKS, "beard": Look.BEARDS, "hair": Look.HAIRS, "hairc": HAIRC, "cut": Look.CUTS, "c1": Look.CLOTHN, "c2": Look.CLOTHN, "c3": Look.CLOTHN, "acc": Look.ACCS, "extra": Look.EXTRAS, "tail": Look.TAILS}
 	for k in names:
 		values[k].text = names[k][d[k]]
 	values["race"].text = Look.RACE_NAME[d["race"]]

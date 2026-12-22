@@ -27,7 +27,7 @@ float loose_at(vec3 q, int k) {
 	}
 	if (q.y > 1.2 && ax > 0.2) {
 		float u = clamp((ax - 0.2) / max(top.y - 0.2, 0.05), 0.0, 1.0);
-		float l = mix(0.012, top.z, smoothstep(0.0, 0.7, u));
+		float l = mix(top.x * smoothstep(1.46, 1.28, q.y), top.z, smoothstep(0.0, 0.7, u)); // sem degrau no ombro
 		if (k == 7 || k == 4) l *= mix(0.35, 1.0, smoothstep(1.0, 0.86, u));  // punho
 		return l;
 	}

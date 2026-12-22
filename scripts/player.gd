@@ -37,6 +37,9 @@ var dodge_cost := 18.0
 var dodge_dir := Vector3.ZERO
 var turbo := 0.0
 var top_speed := 0.0
+var rush := 0.0              # 0 corrida normal, 1 disparada
+var step_t := 0.0
+var spin_t := 1.0
 var was_charging := false
 var look := {}
 
@@ -137,6 +140,10 @@ func _start_hit(i: int) -> void:
 		fx.voice("voz_golpe3", tone)
 	elif randf() < 0.45:
 		fx.voice("voz_golpe%d" % randi_range(1, 2), tone, -3.0)
+
+
+func in_air() -> bool:
+	return flying and not dead
 
 
 func toggle_fly() -> void:
@@ -440,6 +447,14 @@ func _physics_process(delta: float) -> void:
 			pitch_goal = -asin(clampf(velocity.y / velocity.length(), -0.95, 0.95)) * 0.9
 	else:
 		var speed := SPEED * run / gravity_mult * (0.35 if blocking else 1.0)
+		# correndo reto por um tempo ele dispara
+		rush = move_toward(rush, 1.0 if stick > 0.9 and foe == null and grounded and not charging and not blocking and velocity.length() > 5.5 else 0.0, delta * (0.9 if stick > 0.9 else 3.0))
+		speed *= 1.0 + 0.75 * smoothstep(0.35, 1.0, rush)
+		if grounded and Vector2(velocity.x, velocity.z).length() > 7.5:
+			step_t -= delta
+			if step_t <= 0.0:
+				step_t = 0.17
+				main.fx.dust(global_position - velocity * 0.03, 1, 0.5, Color(0.72, 0.64, 0.5, 0.28))
 		if charging:
 			speed = 0.0
 		# acelera e freia aos poucos, dá peso ao corpo
@@ -475,10 +490,10 @@ func _physics_process(delta: float) -> void:
 			idle_t = 0.0
 			rest_pick = ""
 			walk_anim(Vector2(velocity.x, velocity.z).length())
-		elif anim.assigned_animation in ["Sprint_Loop", "Jog_Fwd_Loop", "Walk_Loop"] and flat.length() > 0.9:
+		elif anim.assigned_animation in STRIDE and flat.length() > 0.9:
 			top_speed = maxf(top_speed, flat.length())
 			walk_anim(flat.length(), 0.24)
-		elif anim.assigned_animation in ["Sprint_Loop", "Jog_Fwd_Loop", "Walk_Loop"]:
+		elif anim.assigned_animation in STRIDE:
 			# assenta em cima do pé que ficou na frente; quem vinha correndo balança mais
 			anim.speed_scale = 1.0
 			var side := "l" if foot_ahead() else "r"
@@ -521,9 +536,21 @@ func _physics_process(delta: float) -> void:
 			main.fx.smash_ground(global_position, 1.3 if fall > -35.0 else 2.4)
 			play("p/land", 1.0, true, 0.04)
 			start_action("land", 0.3)
-		if flying and action == "" and not main.btn["pulo"] and (fall < -2.0 or stick < 0.1):
+		# tocou o chão, acabou o voo: em velocidade ele sai correndo; devagar, assenta o corpo
+		if flying and action != "takeoff":
 			flying = false
 			turbo = 0.0
+			var out := Vector2(velocity.x, velocity.z)
+			rush = 1.0 if out.length() > 9.0 else 0.0
+			if out.length() > 12.0:
+				out = out.normalized() * 12.0
+				velocity.x = out.x
+				velocity.z = out.y
+			main.fx.dust(global_position, 6, 1.8)
+			if fall >= -13.0:
+				main.fx.sound("dodge", 0.7, -5.0)
+				if out.length() < 3.0:
+					play("p/settle_" + ("l" if foot_ahead() else "r"), 1.0, true, 0.14)
 
 	if charging and not was_charging:
 		charge_time = 0.0
@@ -554,7 +581,7 @@ func _physics_process(delta: float) -> void:
 		impeto -= delta
 		if impeto <= 0.0:
 			hair_glow(Color(0, 0, 0, 0))
-			face_mat.set_shader_parameter("eye_style", float(look.get("eyes", 0)))
+			face_mat.set_shader_parameter("shine", 1.0 if eyes_lit else 0.0)
 			main._msg("O ímpeto acabou", 1.5)
 	var fast := flying and velocity.length() > 7.0
 	var size := 0.72
@@ -562,8 +589,10 @@ func _physics_process(delta: float) -> void:
 		size = 0.0 if charge_time < 0.2 else 0.95 + 0.35 * strength
 	elif impeto > 0.0:
 		size = 0.4 if not fast else 0.7
-	set_aura(size > 0.0 and (charging or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff"]), aura_color, size)
-	effort(charging or action in ["beam", "atk", "hurt", "takeoff"])
+	elif rush > 0.75 and not flying:
+		size = 0.38
+	set_aura(size > 0.0 and (charging or fast or (rush > 0.75 and grounded and not flying) or impeto > 0.0 or action in ["dash", "beam", "takeoff"]), aura_color, size)
+	feel = "hurt" if action == "hurt" else ("shout" if action == "beam" or (charging and charge_time > 0.2 and charge_time < 1.5) else ("effort" if charging or action in ["atk", "takeoff"] else ("focus" if foe else "")))
 	main.fx.loop_sound("charge", charging and charge_time > 0.2)
 	main.fx.loop_sound("wind", fast or action == "dash")
 	# no voo o corpo deita para dentro da curva
@@ -571,6 +600,9 @@ func _physics_process(delta: float) -> void:
 	last_yaw = rotation.y
 	var bank_goal := clampf(-yaw_rate * lerpf(0.22, 0.55, turbo), -1.0, 1.0) if flying and fast else 0.0
 	bank = lerpf(bank, bank_goal, 1.0 - exp(-5.0 * delta))
+	# rolo: uma volta inteira, rápida no meio
+	spin_t = minf(1.0, spin_t + delta / 0.62)
+	spin = TAU * smoothstep(0.0, 1.0, spin_t) if spin_t < 1.0 and flying else 0.0
 	apply_lean(delta, 0.25 if flying else 1.0)
 	update_aura(delta)
 
@@ -608,7 +640,13 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 		want.y += lerpf(11.0, 60.0, turbo)
 	if main.btn["blk"] and foe == null:
 		want.y -= lerpf(13.0, 60.0, turbo)
-	velocity = velocity.lerp(want, 1.0 - exp(-4.5 * delta))
+	# arco: a velocidade gira para o novo rumo em vez de cortar caminho, e solta devagar
+	var sp0 := velocity.length()
+	if sp0 > 4.0 and want.length() > 4.0 and velocity.normalized().dot(want.normalized()) > -0.6 and foe == null:
+		var w := 1.0 - exp(-lerpf(4.2, 2.6, turbo) * delta)
+		velocity = velocity.normalized().slerp(want.normalized(), w) * lerpf(sp0, want.length(), 1.0 - exp(-3.6 * delta))
+	else:
+		velocity = velocity.lerp(want, 1.0 - exp(-(4.5 if want.length() > 1.0 else 2.6) * delta))
 	if charging:
 		return
 	# estouro sônico quando o turbo enche; onda de choque ao passar rente ao chão
@@ -617,6 +655,8 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 		main.fx.sound("sonic")
 		main.fx.shake(0.5)
 		main.fx.ring_facing(global_position + Vector3(0, 1, 0), velocity.normalized(), Color(1, 1, 1, 0.8), 7.0)
+		spin_t = 0.0
+		play("p/fly_spin", 1.0, true, 0.12)
 	elif turbo < 0.4 and was_turbo:
 		was_turbo = false
 		if stick < 0.3:
@@ -634,7 +674,12 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 	elif sp > 5.0 and velocity.y > sp * 0.75:
 		play("p/fly_up", 1.0, false, 0.25)
 	elif sp > 5.0 and (foe == null or j.y < 0.3) and stick > 0.3:
-		play("p/fly_fast" if turbo > 0.35 else "p/fly", 1.0, false, 0.35)
+		if anim.assigned_animation in ["p/hover", "p/takeoff", "p/fly_brake"]:
+			play("p/fly_go", 1.0, true, 0.14)
+		elif anim.assigned_animation in ["p/fly_go", "p/fly_spin"] and anim.is_playing():
+			pass
+		else:
+			play("p/fly_fast" if turbo > 0.35 else "p/fly", 1.0, false, 0.45)
 	else:
 		play("p/hover", 1.0, false, 0.35)
 
@@ -661,5 +706,5 @@ func _impeto(main) -> void:
 	main.fx.ring(global_position + Vector3(0, 0.3, 0), Color(1, 1, 1, 0.9), 11.0, 0.6)
 	main.fx.shake(0.8)
 	hair_glow(Color(0.82, 0.95, 1.0, 0.4))
-	face_mat.set_shader_parameter("eye_style", 2.0)
+	face_mat.set_shader_parameter("shine", 1.0)
 	main._msg("ÍMPETO! Golpes 35% mais fortes", 2.5)

@@ -717,9 +717,12 @@ func _physics_process(delta: float) -> void:
 		camera.fov = lerpf(camera.fov, 45.0 if mode == "criar" else 40.0, 0.2)
 		if mode == "criar":
 			player.rotation.y = lerp_angle(player.rotation.y, PI + creator.spin, 0.3)
-			var side := asp * 0.36
-			camera.global_position = camera.global_position.lerp(player.global_position + Vector3(side, 1.12, 3.1) * player.model.scale.y, 0.18)
-			camera.look_at(camera.global_position + Vector3(0, -0.055, -1))
+			# aproxima da parte que está sendo escolhida
+			var fc: Array = creator.focus
+			var near: float = fc[1]
+			var side := asp * 0.116 * near
+			camera.global_position = camera.global_position.lerp(player.global_position + Vector3(side, fc[0] + near * 0.02, near) * player.model.scale.y, 0.14)
+			camera.look_at(camera.global_position + Vector3(0, -0.055 if near > 3.0 else -0.02, -1))
 		else:
 			player.rotation.y = lerp_angle(player.rotation.y, PI - 0.35, 0.1)
 			var side := -asp * 0.36

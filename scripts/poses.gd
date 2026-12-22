@@ -6,7 +6,7 @@ const FINGERS := ["index", "middle", "ring", "pinky"]
 
 static var cache: AnimationLibrary
 # poses que não tocam o chão
-const AIR := ["hover", "fly", "fly_fast", "fly_up", "fly_brake"]
+const AIR := ["hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin"]
 # golpes: o pé de apoio fica cravado e o quadril passa por cima dele
 const PIN := ["jab", "cross", "hook", "kick", "knee", "upper", "palm", "spin", "hammer", "slam", "settle_l", "settle_r", "rest_l", "rest_r"]
 # atraso de cada junta em segundos: o quadril puxa, a mão chega por último
@@ -186,6 +186,56 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 		"lr": [Vector3(-0.4, -0.85, -0.25), Vector3(-0.15, -0.75, -0.65)]})
 	_add(sk, "glide", [[0.0, glide], [0.3, p(glide, {"y": -0.15})], [0.6, glide]], true)
 
+	# corrida de herói: cada perna passa por contato, apoio, impulso, recolhe e joga o joelho
+	var LEG := [[0.0, Vector3(0, -0.78, 0.62), Vector3(0, -0.99, 0.05)], [0.12, Vector3(0, -0.96, 0.28), Vector3(0, -0.88, -0.48)], [0.32, Vector3(0, -0.76, -0.65), Vector3(0, -0.72, -0.70)],
+		[0.46, Vector3(0, -0.86, -0.50), Vector3(0, 0.12, -0.99)], [0.66, Vector3(0, -0.86, 0.50), Vector3(0, -0.12, -0.99)], [0.84, Vector3(0, -0.30, 0.95), Vector3(0, -0.93, -0.36)], [1.0, Vector3(0, -0.78, 0.62), Vector3(0, -0.99, 0.05)]]
+	var leg_at := func(ph: float, side: float, pitch: float) -> Array:
+		var t := fposmod(ph, 1.0)
+		var i := 0
+		while t > LEG[i + 1][0]:
+			i += 1
+		var w: float = smoothstep(0.0, 1.0, (t - LEG[i][0]) / (LEG[i + 1][0] - LEG[i][0]))
+		var res: Array = []
+		for c in [1, 2]:
+			var v: Vector3 = LEG[i][c].lerp(LEG[i + 1][c], w)
+			# as pernas são relativas ao quadril inclinado: desfaz a inclinação
+			res.append((Basis(Vector3.RIGHT, -deg_to_rad(pitch)) * v.normalized() + Vector3(0.05 * side, 0, 0)).normalized())
+		return res
+	for kind in ["run", "rush"]:
+		var rush: bool = kind == "rush"
+		var rk: Array = []
+		var pitch := 30.0 if rush else 17.0
+		for n in 13:
+			var ph := n / 12.0
+			var sw := cos(ph * TAU)              # 1 = perna esquerda na frente
+			var hop := absf(sin(ph * TAU + 0.35))
+			var po := {"fist": 0.75, "y": 0.0, "lift": (0.10 if rush else 0.075) * pow(clampf(sin(ph * TAU * 2.0 - 1.9), 0.0, 1.0), 1.0),
+				"hip": Vector3(pitch, -13.0 * sw, 5.0 * sin(ph * TAU)), "spine": Vector3(8.0 + 4.0 * hop, 24.0 * sw, -4.0 * sin(ph * TAU)), "head": Vector3(-pitch - 6.0 - 4.0 * hop, -11.0 * sw, 0),
+				"ll": leg_at.call(ph, 1.0, pitch), "lr": leg_at.call(ph + 0.5, -1.0, pitch)}
+			if rush:
+				# braços para trás, abertos pelo vento, com um tranco a cada passo
+				var j := 0.10 * sin(ph * TAU * 2.0)
+				po["fist"] = 0.45
+				po["al"] = [Vector3(0.40, -0.72 + j, -0.56), Vector3(0.20, -0.62 + j, -0.76)]
+				po["ar"] = [Vector3(-0.40, -0.72 - j, -0.56), Vector3(-0.20, -0.62 - j, -0.76)]
+			else:
+				# braços em L, cotovelo sobe atrás e o punho chega na altura do queixo
+				po["al"] = [Vector3(0.26, -0.82, -0.62 * sw - 0.06), Vector3(-0.12, 0.30 - 0.35 * sw, 0.92)]
+				po["ar"] = [Vector3(-0.26, -0.82, 0.62 * sw - 0.06), Vector3(0.12, 0.30 + 0.35 * sw, 0.92)]
+			rk.append([ph * (0.42 if rush else 0.56), po])
+		_add(sk, kind, rk, true)
+	# partida no ar: encolhe, dispara esticado e assenta no cruzeiro
+	var zcoil := p(hover, {"hip": Vector3(20, 0, 0), "spine": Vector3(26, 0, 0), "head": Vector3(-30, 0, 0), "fist": 0.9,
+		"al": [Vector3(0.45, -0.7, 0.4), Vector3(-0.1, 0.1, 1.0)], "ar": [Vector3(-0.45, -0.7, 0.4), Vector3(0.1, 0.1, 1.0)],
+		"ll": [Vector3(0.16, -0.45, 0.88), Vector3(0.05, -0.85, -0.52)], "lr": [Vector3(-0.16, -0.35, 0.93), Vector3(-0.05, -0.75, -0.66)]})
+	var zshoot := p(fly, {"hip": Vector3(66, 0, 0), "spine": Vector3(-26, 0, 0), "head": Vector3(-38, 0, 0), "fist": 0.6,
+		"al": [Vector3(0.55, -0.6, -0.6), Vector3(0.4, -0.7, -0.6)], "ar": [Vector3(-0.55, -0.6, -0.6), Vector3(-0.4, -0.7, -0.6)],
+		"ll": [Vector3(0.05, -0.99, -0.12), Vector3(0.02, -0.98, -0.18)], "lr": [Vector3(-0.05, -0.99, -0.12), Vector3(-0.02, -0.98, -0.18)]})
+	_add(sk, "fly_go", [[0.0, hover], [0.14, zcoil, "out"], [0.30, zshoot, "out"], [0.42, zshoot], [0.75, fly, "io"]])
+	# giro no ar quando o turbo enche
+	var ztuck := p(fly, {"hip": Vector3(74, 0, 0), "spine": Vector3(-4, 0, 0), "head": Vector3(-46, 0, 0), "fist": 1.0,
+		"al": [Vector3(0.12, -0.8, 0.55), Vector3(-0.75, 0.3, 0.55)], "ar": [Vector3(-0.12, -0.8, 0.55), Vector3(0.75, 0.3, 0.55)], "ll": [Vector3(0.02, -1, 0), Vector3(0, -1, -0.05)], "lr": [Vector3(-0.02, -1, 0.04), Vector3(0, -1, -0.08)]})
+	_add(sk, "fly_spin", [[0.0, fly], [0.12, ztuck, "out"], [0.42, ztuck], [0.6, zshoot, "out"], [0.85, fast, "io"]])
 	# ---- gestos de gente
 	var stand := {"y": 0.0, "fist": 0.35, "hip": Vector3(0, 0, 3), "spine": Vector3(1, 0, -4), "head": Vector3(0, 0, 1),
 		"al": [Vector3(0.24, -0.97, 0.0), Vector3(0.08, -0.97, 0.2)], "ar": [Vector3(-0.22, -0.97, -0.02), Vector3(-0.06, -0.97, 0.22)],

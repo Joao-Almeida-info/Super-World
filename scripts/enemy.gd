@@ -44,7 +44,8 @@ func _ready() -> void:
 		model.scale = Vector3.ONE * 1.38
 		return
 	var d := Look.random()
-	d["eyes"] = [1, 2, 4, 5][randi() % 4]
+	d["eyes"] = [1, 2, 4, 5, 8][randi() % 5]
+	d["mood"] = [2, 4, 5, 7][randi() % 4]
 	if randf() < 0.6:
 		d["c1"] = 6
 		d["c2"] = 4
@@ -243,7 +244,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			velocity.y = 0.0 if grounded else velocity.y - 14.0 * delta
 	set_aura(phase == 2 or (move == "onda" and state in ["windup", "swing"]) or (move == "investida" and state == "swing"), AURA_COLOR, 0.95)
-	effort(state in ["windup", "swing", "stagger", "launched"])
+	feel = "hurt" if state in ["stagger", "launched"] else ("shout" if state == "swing" else ("effort" if state == "windup" else "focus"))
 	move_on_world(main.world)
 	update_aura(delta)
 	apply_lean(delta, 0.4 if air else 1.0)

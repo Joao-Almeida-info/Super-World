@@ -17,11 +17,11 @@ void fragment() {
 	float t = UV.x;
 	vec3 deep = color * vec3(0.5, 0.45, 0.6);
 	vec3 c = mix(deep, color, smoothstep(0.0, 0.42, t));
-	c *= 0.9 + 0.2 * tint.r;
+	c *= 0.95 + 0.1 * tint.r;
 	c = mix(c, min(color * 1.18 + 0.05, vec3(1.0)), smoothstep(0.7, 1.0, t) * 0.6);
 	// sulcos finos entre os fios
 	float s = abs(fract(UV.y * 3.0 + tint.r * 2.0) - 0.5);
-	c *= 1.0 - 0.2 * smoothstep(0.13, 0.04, s) * smoothstep(0.08, 0.3, t) * smoothstep(1.0, 0.75, t);
+	c *= 1.0 - 0.09 * smoothstep(0.13, 0.04, s) * smoothstep(0.08, 0.3, t) * smoothstep(1.0, 0.75, t);
 	// anel de brilho em zigue-zague, como cabelo de desenho
 	float z = abs(fract(UV.y * 2.0 + tint.r) - 0.5) * 0.16;
 	float ny = NORMAL.y + z - 0.04 * tint.r;

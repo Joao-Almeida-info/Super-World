@@ -18,6 +18,7 @@ var stiff := 0.05
 var light := 1.0            # 1 = tecido leve, voa mais
 var legs := true
 var chest := false
+var fix := 1               # fileiras presas
 var pad := 0.0             # folga a mais por cima da calça e da saia
 var fresh := true
 var mat := ShaderMaterial.new()
@@ -89,7 +90,7 @@ func step(delta: float, caps: Array, pull: Vector3, wind: float, floor_y: float)
 	var total := q.size()
 	for k in total:
 		var home: Vector3 = xf * rest[k]
-		if k < gw or fresh:
+		if k < gw * fix or fresh:
 			q[k] = home
 			old[k] = home
 			continue
@@ -103,7 +104,7 @@ func step(delta: float, caps: Array, pull: Vector3, wind: float, floor_y: float)
 		q[k] = p.lerp(home, stiff / float(j))
 	fresh = false
 	for it in 2:
-		for k in range(gw, total):
+		for k in range(gw * fix, total):
 			var up := q[k - gw]
 			var d := q[k] - up
 			var l := d.length()
@@ -119,7 +120,7 @@ func step(delta: float, caps: Array, pull: Vector3, wind: float, floor_y: float)
 					var c := e * ((el - want) / el * 0.5)
 					q[k] += c
 					q[b] -= c
-	for k in range(gw, total):
+	for k in range(gw * fix, total):
 		var p := q[k]
 		for c in caps:
 			var a: Vector3 = c[0]

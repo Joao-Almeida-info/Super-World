@@ -31,9 +31,39 @@ const BUILD_SIZE := [0.97, 1.0, 1.03, 1.14]
 const HAIRS := ["Curto", "Juba", "Ventania", "Moicano", "Longo", "Rabo de cavalo", "Cristais", "Careca", "Franja", "Ondulado", "Coque", "Tranças", "Chama", "Topete", "Dois rabos", "Raspado"]
 const TAILS := ["Sem rabo", "Felino", "Raposa", "Réptil", "Dragão", "Curto", "Dois rabos"]
 const EXTRAS := ["Nada", "Orelhas", "Chifres curvos", "Chifres retos", "Barbatanas", "Coroa de pedra"]
-const EYES := ["Calmo", "Bravo", "Brilhante", "Gentil", "Fera", "Frio"]
+const EYES := ["Marcante", "Afiado", "Aceso", "Grande e doce", "Fera", "Frio", "Delicado", "Cansado", "Raposa", "Anel"]
+# meia largura, altura de cima, de baixo, inclinação | íris larga, íris alta, pupila, cílio
+const EYE_SHAPE := [
+	[Vector4(0.0205, 0.0170, 0.0135, 0.14), Vector4(0.0114, 0.0152, 0, 1.0)],
+	[Vector4(0.0222, 0.0128, 0.0098, 0.34), Vector4(0.0098, 0.0122, 0, 1.1)],
+	[Vector4(0.0212, 0.0150, 0.0112, 0.24), Vector4(0.0105, 0.0135, 0, 1.0)],
+	[Vector4(0.0205, 0.0205, 0.0160, 0.02), Vector4(0.0134, 0.0180, 0, 1.0)],
+	[Vector4(0.0218, 0.0150, 0.0112, 0.40), Vector4(0.0112, 0.0134, 1, 1.15)],
+	[Vector4(0.0225, 0.0106, 0.0092, 0.20), Vector4(0.0092, 0.0112, 0, 1.0)],
+	[Vector4(0.0208, 0.0190, 0.0142, 0.16), Vector4(0.0126, 0.0166, 0, 1.55)],
+	[Vector4(0.0212, 0.0112, 0.0132, -0.06), Vector4(0.0108, 0.0136, 0, 0.9)],
+	[Vector4(0.0236, 0.0118, 0.0090, 0.46), Vector4(0.0098, 0.0118, 1, 1.45)],
+	[Vector4(0.0205, 0.0168, 0.0132, 0.18), Vector4(0.0118, 0.0150, 2, 1.0)],
+]
+const BROWS := ["Natural", "Grossa", "Fina", "Arqueada", "Reta", "Curta", "Pesada"]
+# grossura, arco, distância do olho, comprimento
+const BROW_SHAPE := [Vector4(0.0038, 0.35, 0.0255, 1.0), Vector4(0.0060, 0.25, 0.0262, 1.02), Vector4(0.0023, 0.7, 0.0268, 1.0), Vector4(0.0036, 1.7, 0.0272, 1.05), Vector4(0.0046, -0.25, 0.0240, 1.05), Vector4(0.0056, 0.2, 0.0262, 0.6), Vector4(0.0070, 0.0, 0.0232, 1.12)]
+const NOSES := ["Sutil", "Reto", "Largo", "Anguloso", "Quebrado"]
+const MOUTHS := ["Natural", "Lábio cheio", "Pequena", "Larga"]
+const MOODS := ["Sereno", "Confiante", "Bravo", "Alegre", "Frio", "Travesso", "Tímido", "Feroz"]
+# pálpebra, aperto, sobrancelha (altura, raiva, uma só), boca (largura, sorriso, abertura, torta), presa, corado
+const MOOD := [
+	[1.0, 0.0, 0.0, 0.05, 0.0, 1.0, 0.25, 0.0, 0.0, 0.0, 0.0],
+	[0.90, 0.15, 0.0, 0.42, 0.75, 1.1, 0.45, 0.0, 0.75, 0.0, 0.0],
+	[0.86, 0.25, -0.55, 0.95, 0.0, 1.0, -0.6, 0.0, 0.0, 0.0, 0.0],
+	[1.04, 0.2, 0.55, -0.12, 0.0, 1.2, 1.0, 0.55, 0.0, 0.0, 0.25],
+	[0.68, 0.0, -0.15, 0.3, 0.0, 0.85, -0.12, 0.0, 0.0, 0.0, 0.0],
+	[0.82, 0.35, 0.15, 0.4, 1.0, 1.2, 0.75, 0.0, 1.1, 1.0, 0.0],
+	[0.96, 0.0, 0.45, -0.55, 0.0, 0.62, -0.2, 0.0, 0.0, 0.0, 1.0],
+	[1.02, 0.15, -0.4, 1.05, 0.0, 1.25, 0.35, 0.5, 0.0, 1.0, 0.0],
+]
 const IRIS := [Color(0.35, 0.22, 0.12), Color(0.2, 0.45, 0.9), Color(0.25, 0.7, 0.3), Color(0.95, 0.65, 0.12), Color(0.9, 0.15, 0.15), Color(0.6, 0.3, 0.9), Color(0.35, 0.95, 0.95), Color(0.1, 0.1, 0.13)]
-const MARKS := ["Nenhuma", "Cicatriz no olho", "Listras", "Pintura de guerra", "Sardas", "Símbolo na testa"]
+const MARKS := ["Nenhuma", "Cicatriz no olho", "Listras", "Pintura de guerra", "Sardas", "Símbolo na testa", "Corte no nariz", "Garras na bochecha", "Corte na sobrancelha", "Pinta"]
 const SKINS := [Color(0.98, 0.8, 0.67), Color(0.94, 0.7, 0.53), Color(0.82, 0.57, 0.4), Color(0.63, 0.41, 0.28), Color(0.45, 0.29, 0.2), Color(0.3, 0.19, 0.14), Color(0.42, 0.64, 0.85), Color(0.35, 0.68, 0.62), Color(0.76, 0.66, 0.92), Color(0.86, 0.4, 0.36), Color(0.6, 0.6, 0.64), Color(0.93, 0.93, 0.97)]
 const HAIRC := [Color(0.1, 0.09, 0.13), Color(0.36, 0.18, 0.1), Color(0.92, 0.75, 0.3), Color(0.9, 0.9, 0.96), Color(0.75, 0.15, 0.16), Color(0.2, 0.42, 0.85), Color(0.25, 0.85, 0.8), Color(0.9, 0.45, 0.7), Color(0.3, 0.65, 0.25), Color(0.5, 0.25, 0.75), Color(0.95, 0.5, 0.15), Color(0.5, 0.5, 0.55)]
 const CUTS := ["Malha de faixa", "Colete aberto", "Regata", "Placas leves", "Traje de linhas", "Peito nu", "Túnica cruzada", "Macacão de viagem"]
@@ -56,14 +86,14 @@ const DEFAULTS := {
 }
 # heróis originais, prontos para jogar
 const HEROES := [
-	{"name": "Kairo", "bio": "Mensageiro das estradas altas. Rápido, teimoso, ri na hora errada.", "race": "Humano", "build": 1, "height": 1, "hair": 13, "hairc": 5, "skin": 2, "eyes": 0, "iris": 1, "marks": 0, "beard": 0, "extra": 0, "cut": 1, "c1": 2, "c2": 6, "c3": 10, "tail": 0, "acc": 4, "aura": 1, "voice": 1},
-	{"name": "Nara", "bio": "Rastreadora do deserto de Rubra. Nunca perdeu uma trilha.", "race": "Ferino", "build": 1, "height": 0, "hair": 14, "hairc": 7, "skin": 3, "eyes": 4, "iris": 3, "marks": 3, "beard": 0, "extra": 1, "cut": 2, "c1": 12, "c2": 7, "c3": 8, "tail": 1, "acc": 0, "aura": 2, "voice": 2},
-	{"name": "Dorn", "bio": "Pedreiro que derrubou uma avalanche com os ombros.", "race": "Rochoso", "build": 3, "height": 2, "hair": 7, "hairc": 11, "skin": 10, "eyes": 3, "iris": 0, "marks": 0, "beard": 0, "extra": 5, "cut": 5, "c1": 7, "c2": 11, "c3": 3, "tail": 0, "acc": 3, "aura": 3, "voice": 0},
-	{"name": "Lyss", "bio": "Cartógrafa. Desenha estrelas que ainda não nasceram.", "race": "Astral", "build": 0, "height": 2, "hair": 9, "hairc": 9, "skin": 8, "eyes": 3, "iris": 5, "marks": 4, "beard": 0, "extra": 2, "cut": 6, "c1": 4, "c2": 3, "c3": 8, "tail": 0, "acc": 5, "aura": 4, "voice": 2},
-	{"name": "Bento", "bio": "Ferreiro aposentado. Voltou por causa da neta.", "race": "Humano", "build": 2, "height": 1, "hair": 3, "hairc": 3, "skin": 4, "eyes": 1, "iris": 3, "marks": 1, "beard": 3, "extra": 0, "cut": 3, "c1": 11, "c2": 7, "c3": 1, "tail": 0, "acc": 0, "aura": 0, "voice": 0},
-	{"name": "Iara-7", "bio": "Acordou numa oficina vazia, com uma flor na mão.", "race": "Autômato", "build": 1, "height": 1, "hair": 8, "hairc": 6, "skin": 11, "eyes": 2, "iris": 6, "marks": 1, "beard": 0, "extra": 0, "cut": 4, "c1": 3, "c2": 9, "c3": 6, "tail": 0, "acc": 6, "aura": 1, "voice": 2},
+	{"name": "Kairo", "bio": "Mensageiro das estradas altas. Rápido, teimoso, ri na hora errada.", "race": "Humano", "brows": 0, "nose": 1, "mouth": 3, "mood": 5, "build": 1, "height": 1, "hair": 13, "hairc": 5, "skin": 2, "eyes": 1, "iris": 1, "marks": 0, "beard": 0, "extra": 0, "cut": 1, "c1": 2, "c2": 6, "c3": 10, "tail": 0, "acc": 4, "aura": 1, "voice": 1},
+	{"name": "Nara", "bio": "Rastreadora do deserto de Rubra. Nunca perdeu uma trilha.", "race": "Ferino", "brows": 3, "nose": 0, "mouth": 1, "mood": 1, "build": 1, "height": 0, "hair": 14, "hairc": 7, "skin": 3, "eyes": 4, "iris": 3, "marks": 3, "beard": 0, "extra": 1, "cut": 2, "c1": 12, "c2": 7, "c3": 8, "tail": 1, "acc": 0, "aura": 2, "voice": 2},
+	{"name": "Dorn", "bio": "Pedreiro que derrubou uma avalanche com os ombros.", "race": "Rochoso", "brows": 6, "nose": 2, "mouth": 3, "mood": 3, "build": 3, "height": 2, "hair": 7, "hairc": 11, "skin": 10, "eyes": 3, "iris": 0, "marks": 0, "beard": 0, "extra": 5, "cut": 5, "c1": 7, "c2": 11, "c3": 3, "tail": 0, "acc": 3, "aura": 3, "voice": 0},
+	{"name": "Lyss", "bio": "Cartógrafa. Desenha estrelas que ainda não nasceram.", "race": "Astral", "brows": 2, "nose": 0, "mouth": 1, "mood": 0, "build": 0, "height": 2, "hair": 9, "hairc": 9, "skin": 8, "eyes": 6, "iris": 5, "marks": 9, "beard": 0, "extra": 2, "cut": 6, "c1": 4, "c2": 3, "c3": 8, "tail": 0, "acc": 5, "aura": 4, "voice": 2},
+	{"name": "Bento", "bio": "Ferreiro aposentado. Voltou por causa da neta.", "race": "Humano", "brows": 1, "nose": 4, "mouth": 0, "mood": 2, "build": 2, "height": 1, "hair": 3, "hairc": 3, "skin": 4, "eyes": 1, "iris": 3, "marks": 1, "beard": 3, "extra": 0, "cut": 3, "c1": 11, "c2": 7, "c3": 1, "tail": 0, "acc": 0, "aura": 0, "voice": 0},
+	{"name": "Iara-7", "bio": "Acordou numa oficina vazia, com uma flor na mão.", "race": "Autômato", "brows": 5, "nose": 0, "mouth": 2, "mood": 6, "build": 1, "height": 1, "hair": 8, "hairc": 6, "skin": 11, "eyes": 2, "iris": 6, "marks": 1, "beard": 0, "extra": 0, "cut": 4, "c1": 3, "c2": 9, "c3": 6, "tail": 0, "acc": 6, "aura": 1, "voice": 2},
 ]
-const SIZES := {"build": 4, "height": 3, "hair": 16, "hairc": 12, "skin": 12, "eyes": 6, "iris": 8, "marks": 6, "beard": 5, "extra": 6, "cut": 8, "c1": 14, "c2": 14, "c3": 14, "tail": 7, "acc": 7, "aura": 5, "voice": 3}
+const SIZES := {"build": 4, "height": 3, "hair": 16, "hairc": 12, "skin": 12, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 8, "marks": 10, "beard": 5, "extra": 6, "cut": 8, "c1": 14, "c2": 14, "c3": 14, "tail": 7, "acc": 7, "aura": 5, "voice": 3}
 
 
 # mecha: [raiz, direção, curvatura, largura, comprimento]; coordenadas da cabeça sem escala
@@ -206,11 +236,22 @@ static func hair(style: String) -> Array:
 	return []
 
 
+# completa o rosto de quem não escolheu cada parte (personagens antigos, moradores, chefes)
+static func full(d: Dictionary) -> Dictionary:
+	var by_race: Dictionary = {"Humano": [0, 1, 0, 0], "Áureo": [1, 3, 0, 1], "Cristalino": [2, 1, 2, 4], "Ferino": [1, 0, 3, 5], "Rochoso": [6, 2, 3, 2], "Abissal": [3, 0, 1, 0], "Astral": [2, 1, 2, 4], "Autômato": [4, 0, 2, 4]}
+	var v: Array = by_race.get(d.get("race", "Humano"), [0, 1, 0, 0])
+	for i in 4:
+		var k: String = ["brows", "nose", "mouth", "mood"][i]
+		if not d.has(k):
+			d[k] = v[i]
+	return d
+
+
 static func load_saved() -> Dictionary:
 	if FileAccess.file_exists("user://personagem.json"):
 		var d = JSON.parse_string(FileAccess.get_file_as_string("user://personagem.json"))
 		if d is Dictionary and d.get("race", "") in RACES:
-			var out: Dictionary = DEFAULTS[d["race"]].duplicate()
+			var out: Dictionary = full(DEFAULTS[d["race"]].duplicate())
 			for k in out:
 				out[k] = posmod(int(d.get(k, out[k])), int(SIZES[k]))
 			out["race"] = d["race"]
@@ -221,14 +262,14 @@ static func load_saved() -> Dictionary:
 static func preset(race: String) -> Dictionary:
 	var d: Dictionary = DEFAULTS[race].duplicate()
 	d["race"] = race
-	return d
+	return full(d)
 
 
 static func hero(i: int) -> Dictionary:
 	var h: Dictionary = HEROES[i].duplicate()
 	h.erase("name")
 	h.erase("bio")
-	return h
+	return full(h)
 
 
 static func random() -> Dictionary:

@@ -18,10 +18,11 @@ func _ready() -> void:
 	var d: Dictionary = fixed
 	if d.is_empty():
 		d = Look.preset(Look.RACES[rng.randi() % Look.RACES.size()])
-		for k in ["hair", "hairc", "cut", "c1", "c2", "c3", "iris", "height", "beard"]:
+		for k in ["hair", "hairc", "cut", "c1", "c2", "c3", "iris", "height", "beard", "brows", "nose", "mouth"]:
 			d[k] = rng.randi() % int(Look.SIZES[k])
 		d["build"] = rng.randi() % 2
-		d["eyes"] = [0, 3][rng.randi() % 2]
+		d["eyes"] = [0, 3, 6, 7][rng.randi() % 4]
+		d["mood"] = [0, 0, 1, 3, 6][rng.randi() % 5]
 		d["marks"] = [0, 0, 4][rng.randi() % 3]
 		if d["cut"] == 5:
 			d["cut"] = 7
@@ -43,6 +44,7 @@ func _physics_process(delta: float) -> void:
 	var p: Vector3 = main.player.global_position - global_position
 	velocity = Vector3.ZERO
 	gaze = Vector3.INF
+	feel = "happy" if anim.assigned_animation == "p/wave" else ("talk" if anim.assigned_animation == "Idle_Talking_Loop" else "")
 	if p.length() > 90.0:
 		anim.pause()
 		return

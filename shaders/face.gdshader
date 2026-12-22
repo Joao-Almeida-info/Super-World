@@ -1,57 +1,45 @@
 shader_type spatial;
 render_mode specular_disabled, ambient_light_disabled, cull_disabled;
 #include "res://shaders/toon.gdshaderinc"
+// rosto desenhado: cada parte tem formato próprio e é movida pela expressão
 uniform vec3 iris : source_color = vec3(0.2, 0.45, 0.8);
 uniform vec3 brow : source_color = vec3(0.15, 0.08, 0.05);
-uniform float eye_style = 0.0; // 0 calmo, 1 bravo, 2 brilhante
-uniform float marks = 0.0;
-uniform vec3 mark_color : source_color = vec3(0.6, 0.2, 0.2);
-uniform float beard = 0.0;
 uniform vec3 skin : source_color = vec3(0.9, 0.7, 0.55);
-uniform float effort = 0.0;    // boca aberta ao fazer forca
-uniform float seed = 0.0;
-void vertex() {}
+uniform vec3 mark_color : source_color = vec3(0.6, 0.2, 0.2);
+uniform float marks = 0.0;
+uniform float beard = 0.0;
+uniform float shine = 0.0;      // olhos acesos
+// formato
+uniform vec4 eye_a = vec4(0.0205, 0.0165, 0.0135, 0.16); // meia largura, altura de cima, de baixo, inclinação
+uniform vec4 eye_b = vec4(0.0112, 0.0150, 0.0, 1.0);     // íris larga, íris alta, pupila (0 redonda 1 fenda 2 anel), cílio
+uniform vec4 brow_a = vec4(0.0040, 0.0, 0.0245, 1.0);    // grossura, arco, distância do olho, comprimento
+uniform float nose = 0.0;
+uniform float lips = 0.0;       // 0 traço, 1 lábio cheio, 2 fina, 3 larga
+// expressão, animada quadro a quadro
+uniform vec2 open = vec2(1.0);  // pálpebra direita e esquerda
+uniform float squint = 0.0;
+uniform vec2 look = vec2(0.0);
+uniform vec3 brow_e = vec3(0.0); // altura, raiva, uma mais alta
+uniform vec4 mouth = vec4(1.0, 0.15, 0.0, 0.0); // largura, sorriso, abertura, torta
+uniform float teeth = 0.0;      // 1 dentes cerrados
+uniform float fang = 0.0;
+uniform float blush = 0.0;
+uniform vec4 ki : source_color = vec4(0.0);
+
+void put(inout vec3 c, inout float a, vec3 col, float k) { c = mix(c, col, k); a = max(a, k); }
+float inside(float d, float w) { return smoothstep(-w, w, d); }
+
 void fragment() {
 	vec2 q = UV;
-	float side = sign(q.x);
-	vec2 e = vec2(abs(q.x) - 0.0315, q.y - 1.692) / 1.16; // olho
+	float px = max(fwidth(q.y), fwidth(q.x)) * 0.7 + 0.00012;
+	float side = q.x >= 0.0 ? 1.0 : -1.0;
+	vec3 c = skin;
 	float a = 0.0;
-	vec3 c = vec3(1.0);
-	float blink = step(0.965, fract(TIME * 0.27 + seed)) * (1.0 - effort);
-	int st = int(eye_style + 0.5);
-	float slant = st == 1 ? 0.42 : (st == 3 ? 0.02 : (st == 4 ? 0.5 : (st == 5 ? 0.3 : 0.2)));
-	float tall = st == 3 ? 1.2 : (st == 5 ? 0.68 : (st == 4 ? 0.88 : 1.0));
-	float u = e.x / 0.0185;
-	float top = 0.0135 * tall * (1.0 - pow(abs(u), 2.6)) + e.x * slant;
-	float bot = -0.0125 * (1.0 - pow(abs(u * 0.95), 2.2)) + e.x * slant * 0.6;
-	top = mix(top, bot + 0.002, blink);
-	if (abs(u) < 1.0 && e.y < top && e.y > bot) {
-		a = 1.0;
-		c = vec3(0.97, 0.97, 1.0) * mix(1.0, 0.78, step(top - 0.004, e.y));
-		if (st == 2) {
-			c = mix(iris, vec3(1.0), 0.35);
-		} else {
-			vec2 i = vec2(e.x + 0.002, e.y + 0.0) / vec2(0.0088, 0.0118);
-			float r = length(i);
-			if (r < 1.0) {
-				c = mix(iris * 0.45, iris * 1.35, smoothstep(0.6, -0.9, i.y));
-				if (r > 0.86) c = iris * 0.25;
-				if (st == 4 ? abs(i.x) < 0.17 * (1.0 - i.y * i.y) : length(i * vec2(1.0, 0.9)) < 0.42) c = vec3(0.02, 0.02, 0.04);
-				if (length(vec2(i.x * side + 0.32, i.y - 0.42)) < 0.27) c = vec3(1.0);
-				if (length(vec2(i.x * side - 0.35, i.y + 0.45)) < 0.14) c = vec3(0.9);
-			}
-		}
-	}
-	// cilios: traco grosso em cima, fino embaixo
-	float lash = 0.0034 + 0.0016 * clamp(u, -0.5, 1.0);
-	if (abs(u) < 1.14 && e.y >= top - 0.0004 && e.y < top + lash) { a = 1.0; c = vec3(0.03, 0.02, 0.04); }
-	if (u > -0.2 && u < 0.95 && abs(e.y - bot) < 0.0009) { a = 1.0; c = vec3(0.12, 0.07, 0.08); }
-	// sobrancelha
-	float bs = st == 3 ? 0.05 : (st == 0 ? 0.26 : 0.42);
-	bs += effort * 0.15;
-	float by = e.y - 0.0245 + effort * 0.003 - (e.x) * bs + e.x * e.x * 9.0;
-	float bw = 0.0036 * smoothstep(-1.25, -0.9, u) * (1.0 - smoothstep(0.4, 1.35, u) * 0.85);
-	if (u > -1.2 && u < 1.35 && abs(by) < bw) { a = 1.0; c = brow; }
+	float glow = 0.0;
+	// bochecha corada
+	float bl = blush * smoothstep(0.013, 0.004, length(vec2(abs(q.x) - 0.043, (q.y - 1.655) * 1.7)));
+	put(c, a, mix(skin, vec3(0.95, 0.35, 0.33), 0.5), bl * 0.8);
+	if (bl > 0.1) { float ln = step(abs(fract((q.x * side - q.y * 0.5) * 210.0) - 0.5), 0.13) * step(length(vec2(abs(q.x) - 0.043, q.y - 1.655)), 0.007); put(c, a, vec3(0.8, 0.25, 0.25), ln * blush * 0.7); }
 	// barba
 	int bd = int(beard + 0.5);
 	if (a < 0.5 && bd > 0) {
@@ -59,10 +47,10 @@ void fragment() {
 		bool jaw = q.y < 1.655 - 0.010 * cos(q.x * 60.0) && (abs(q.x) > 0.026 || ch < -0.007 || (ch > 0.005 && ch < 0.017));
 		bool chin = abs(q.x) < 0.017 && ch < -0.007;
 		bool mus = abs(q.x) < 0.027 && ch > 0.0045 + abs(q.x) * 0.05 && ch < 0.0145 - abs(q.x) * 0.28;
-		if (bd == 1 && jaw) { a = 1.0; c = mix(skin, brow, 0.3); }
-		if (bd == 2 && (chin || (mus && abs(q.x) < 0.022))) { a = 1.0; c = brow; }
-		if (bd == 3 && (jaw || mus)) { a = 1.0; c = brow; }
-		if (bd == 4 && mus) { a = 1.0; c = brow; }
+		if (bd == 1 && jaw) { put(c, a, mix(skin, brow, 0.3), 1.0); }
+		if (bd == 2 && (chin || (mus && abs(q.x) < 0.022))) { put(c, a, brow, 1.0); }
+		if (bd == 3 && (jaw || mus)) { put(c, a, brow, 1.0); }
+		if (bd == 4 && mus) { put(c, a, brow, 1.0); }
 	}
 	// marcas do rosto
 	int mk = int(marks + 0.5);
@@ -73,26 +61,129 @@ void fragment() {
 		if (mk == 3) on = abs(q.x) > 0.02 && abs(q.x) < 0.052 && abs(q.y - 1.663 + abs(q.x) * 0.2) < 0.0042;
 		if (mk == 4) { vec2 g = q * 170.0; on = abs(q.x) > 0.01 && abs(q.x) < 0.048 && abs(q.y - 1.66) < 0.009 && length(fract(g) - 0.5) < 0.23 && fract(sin(dot(floor(g), vec2(12.9, 78.2))) * 43758.5) > 0.45; }
 		if (mk == 5) { vec2 g = vec2(abs(q.x), q.y - 1.738); on = (g.x + abs(g.y) * 0.6 < 0.0085 && g.x + abs(g.y) * 0.6 > 0.005) || length(g) < 0.0022; }
-		if (on) { a = 1.0; c = mark_color; }
+		if (mk == 6) on = abs(q.x) < 0.024 && abs(q.y - 1.668 - q.x * 0.1) < 0.0014 || (abs(q.y - 1.668) < 0.005 && abs(abs(q.x) - 0.012) < 0.0011); // corte no nariz
+		if (mk == 7) on = abs(q.x + 0.047 - (q.y - 1.65) * 0.5) < 0.0014 && abs(q.y - 1.645) < 0.02 || abs(q.x + 0.039 - (q.y - 1.65) * 0.5) < 0.0012 && abs(q.y - 1.642) < 0.013; // garra na bochecha
+		if (mk == 8) on = q.x < 0.0 && abs(q.x + 0.036 + (q.y - 1.725) * 0.4) < 0.0013 && abs(q.y - 1.722) < 0.012; // corte na sobrancelha
+		if (mk == 9) on = length(vec2(q.x + 0.030, q.y - 1.664)) < 0.0017; // pinta
+		if (on) { put(c, a, mark_color, 1.0); }
 	}
-	// nariz: so uma sombrinha
-	if (q.x > -0.0012 && q.x < 0.0035 && q.y < 1.6485 && q.y > 1.6462) { a = 1.0; c = vec3(0.45, 0.24, 0.2); }
-	// boca
+	// ---- olho
+	vec2 e = vec2(abs(q.x) - 0.0335, q.y - 1.6915);
+	float op = side > 0.0 ? open.y : open.x;
+	float W = eye_a.x;
+	float u = e.x / W;
+	float sl = e.x * eye_a.w;
+	// curva de cima com o pico para dentro, como olho desenhado; embaixo mais chata
+	float cu = clamp(u + 0.12, -1.2, 1.2);
+	float arc_t = 1.0 - pow(min(abs(cu) / 1.1, 1.0), 2.4);
+	float arc_b = 1.0 - pow(min(abs(u), 1.0), 3.0);
+	float top = eye_a.y * arc_t * op + sl;
+	float bot = -eye_a.z * arc_b * (1.0 - 0.75 * squint) * mix(0.55, 1.0, min(op, 1.0)) + sl * 0.7;
+	top = max(top, bot + 0.0006);
+	float in_eye = inside(top - e.y, px) * inside(e.y - bot, px) * inside(W - abs(e.x), px);
+	float shut = smoothstep(0.22, 0.08, op);
+	if (in_eye > 0.0 && shut < 1.0) {
+		vec3 w = vec3(0.97, 0.975, 1.0);
+		w = mix(w, vec3(0.70, 0.72, 0.86), smoothstep(-0.0065, -0.001, e.y - top)); // sombra da pálpebra
+		vec2 i = vec2(e.x * side - look.x * W * 0.34 + 0.0012 * side, e.y - look.y * 0.004 - sl * 0.4 - (eye_a.y - eye_a.z) * 0.32) / eye_b.xy;
+		float r = length(i);
+		float ip = px / eye_b.x;
+		vec3 ic = mix(iris * 0.32, iris * 1.05, smoothstep(0.75, -0.55, i.y));
+		ic = mix(ic, min(iris * 1.7 + 0.18, vec3(1.0)), smoothstep(-0.25, -0.75, i.y) * smoothstep(1.0, 0.7, r)); // luz embaixo
+		ic *= 0.92 + 0.16 * step(0.0, sin(atan(i.y, i.x) * 17.0)) * smoothstep(0.45, 0.75, r);  // raios da íris
+		ic = mix(ic, iris * 0.16, smoothstep(0.80, 0.90, r));
+		float pup;
+		if (eye_b.z < 0.5) pup = inside(0.40 - length(i * vec2(1.0, 0.82)), ip);
+		else if (eye_b.z < 1.5) pup = inside(0.19 * (1.0 - i.y * i.y * 0.9) - abs(i.x), ip);
+		else pup = inside(0.10 - abs(r - 0.42), ip) + inside(0.13 - r, ip);
+		ic = mix(ic, iris * 0.05 + 0.01, clamp(pup, 0.0, 1.0));
+		// brilhos: um grande em cima, um pequeno embaixo, sempre do mesmo lado
+		ic = mix(ic, vec3(1.0), inside(0.27 - length((i - vec2(-0.34, 0.42)) * vec2(1.0, 0.85)), ip));
+		ic = mix(ic, vec3(1.0), inside(0.13 - length(i - vec2(0.36, -0.46)), ip) * 0.9);
+		w = mix(w, ic, inside(1.0 - r, ip));
+		w = mix(w, w * vec3(0.55, 0.52, 0.7), smoothstep(-0.0042, -0.0012, e.y - top) * 0.75);
+		w = mix(w, mix(iris, vec3(1.0), 0.45), shine);
+		put(c, a, w, in_eye * (1.0 - shut));
+		glow = in_eye * shine;
+	}
+	// cílio de cima: engrossa para fora e termina em ponta
+	float ltop = mix(top, bot + 0.0012 - 0.0018 * arc_b, shut);
+	float lw = (0.0021 + 0.0019 * smoothstep(-0.9, 0.9, u)) * eye_b.w;
+	float tail = smoothstep(1.24, 0.86, u) * smoothstep(-1.12, -0.86, u);
+	float lift = max(u - 0.8, 0.0) * 0.011 * eye_b.w;
+	put(c, a, vec3(0.045, 0.03, 0.05), inside(ltop + lift + lw * tail - e.y, px) * inside(e.y - ltop - lift + 0.0006, px) * step(0.02, tail));
+	if (eye_b.w > 1.25) for (int k = 0; k < 2; k++) {
+		vec2 o = e - vec2(W * (0.86 + 0.13 * float(k)), sl + eye_a.y * (0.36 - 0.24 * float(k)));
+		put(c, a, vec3(0.045, 0.03, 0.05), inside(0.0009 * (1.0 - o.x / 0.0065) - abs(o.y - o.x * 0.75), px) * step(0.0, o.x) * step(o.x, 0.0065));
+	}
+	// dobra da pálpebra e linha de baixo
+	float fold = top + lw + 0.0032 * op;
+	put(c, a, skin * vec3(0.62, 0.48, 0.46), inside(0.00055 - abs(e.y - fold), px) * step(abs(u - 0.08), 0.68) * step(0.5, op) * 0.8);
+	put(c, a, vec3(0.25, 0.13, 0.14), inside(0.0006 - abs(e.y - bot), px) * smoothstep(-0.35, 0.1, u) * step(u, 0.96) * (1.0 - shut) * 0.9);
+	put(c, a, skin * vec3(0.72, 0.56, 0.55), inside(0.0005 - abs(e.y - bot + 0.0042 - 0.002 * u * u), px) * step(abs(u), 0.55) * squint);
+	// ---- sobrancelha
+	float ub = (e.x + 0.001) / (0.0225 * brow_a.w);
+	float up = side > 0.0 ? 1.0 : 0.0;
+	float bh = brow_a.z + brow_e.x * 0.0055 + brow_e.z * up * 0.0062 + (eye_a.y - 0.0165) * 0.7;
+	float by = e.y - bh - e.x * (0.14 + brow_e.y * 0.62) + brow_a.y * (e.x * e.x * 24.0 - 0.0022) + e.x * e.x * 5.0;
+	float bt = brow_a.x * smoothstep(-1.12, -0.72, ub) * (1.0 - 0.82 * smoothstep(0.05, 1.12, ub));
+	put(c, a, brow, inside(bt - abs(by), px) * step(abs(ub), 1.12));
+	// vinco de raiva entre as sobrancelhas
+	put(c, a, skin * vec3(0.66, 0.5, 0.48), inside(0.0006 - abs(abs(q.x) - 0.0052 - (q.y - 1.712) * 0.18), px) * step(abs(q.y - 1.709), 0.0058) * smoothstep(0.55, 0.9, brow_e.y));
+	// ---- nariz
+	vec3 ns = skin * vec3(0.6, 0.42, 0.4);
+	vec2 np = vec2(q.x, q.y - 1.6465);
+	int nk = int(nose + 0.5);
+	if (nk == 0) put(c, a, ns, inside(0.0011 - length(np * vec2(0.45, 1.0)), px));
+	if (nk == 1) { put(c, a, ns, inside(0.0008 - abs(np.x - 0.0035 + np.y * 0.16), px) * step(-0.001, np.y) * step(np.y, 0.021)); put(c, a, ns, inside(0.0009 - abs(np.y + 0.0004), px) * step(abs(np.x - 0.0005), 0.0034)); }
+	if (nk == 2) { float ay = np.y + 0.0006 - np.x * np.x * 75.0; put(c, a, ns, inside(0.0009 - abs(ay), px) * step(abs(np.x), 0.0062)); put(c, a, ns * 0.8, inside(0.0011 - length((vec2(abs(np.x) - 0.0043, np.y - 0.0004)) * vec2(0.6, 1.0)), px)); }
+	if (nk == 3) { put(c, a, mix(skin, ns, 0.55), inside(0.0052 - abs(np.x) * 1.5 - abs(np.y - 0.0008), px) * step(np.x * 0.4, np.y + 0.0026) * step(0.0, np.x)); put(c, a, ns, inside(0.0008 - abs(np.y + 0.0012), px) * step(abs(np.x), 0.0036)); }
+	if (nk == 4) { put(c, a, ns, inside(0.0008 - abs(np.x + 0.0032 - sin(np.y * 260.0) * 0.0009), px) * step(0.001, np.y) * step(np.y, 0.026)); put(c, a, ns, inside(0.0010 - abs(np.y + 0.0004 - abs(np.x) * 0.25), px) * step(abs(np.x), 0.0056)); }
+	// ---- boca
+	int lk = int(lips + 0.5);
 	vec2 m = vec2(q.x, q.y - 1.6185);
-	if (effort > 0.5) {
-		float mw = 0.0165;
-		float mt = 0.0055 * (1.0 - pow(abs(m.x) / mw, 3.0));
-		float mb = -0.0085 * (1.0 - pow(abs(m.x) / mw, 3.0));
-		if (abs(m.x) < mw && m.y < mt + 0.0012 && m.y > mb - 0.0012) { a = 1.0; c = vec3(0.12, 0.03, 0.04); }
-		if (abs(m.x) < mw * 0.92 && m.y < mt && m.y > mb) c = abs(m.y + 0.0012) < 0.0008 ? vec3(0.25, 0.1, 0.1) : vec3(0.96);
+	float mw = 0.0165 * mouth.x * (lk == 3 ? 1.28 : (lk == 2 ? 0.82 : 1.0));
+	float mu = m.x / mw;
+	float cor = mouth.y * 0.0062 * (mu * mu) + mouth.w * 0.0042 * mu;   // cantos sobem ou descem; torta = meio sorriso
+	float line = m.y - cor + mouth.y * 0.0018;
+	float lim = step(abs(mu), 1.0);
+	float cap = 1.0 - pow(min(abs(mu), 1.0), 2.6);
+	float op_m = mouth.z;
+	if (op_m > 0.04) {
+		float mt = 0.0042 * op_m * cap * (0.55 + 0.45 * teeth);
+		float mb = -0.0155 * op_m * cap * mix(1.0, 0.62, teeth);
+		float in_m = inside(mt - line, px) * inside(line - mb, px) * lim;
+		vec3 mc = vec3(0.30, 0.06, 0.08);
+		float tg = inside(0.0062 * op_m + 0.001 - length(vec2(m.x * 0.62, line - mb - 0.0014)), px);
+		mc = mix(mc, vec3(0.86, 0.36, 0.38), tg * (1.0 - teeth));
+		float up_t = mt - 0.0033 - 0.0012 * op_m;
+		float tt = max(step(up_t, line), teeth);
+		vec3 tc = vec3(0.97, 0.965, 0.95);
+		if (teeth > 0.5) tc = mix(tc, vec3(0.5, 0.42, 0.45), inside(0.0005 - abs(line - (mt + mb) * 0.5), px) + 0.6 * step(abs(fract(mu * 3.5) - 0.5), 0.04));
+		mc = mix(mc, tc, tt);
+		if (fang > 0.5) mc = mix(mc, tc, inside(0.0026 - abs(abs(m.x) - mw * 0.52) * 1.6 - (up_t - line) * 0.55, px) * step(line, up_t + 0.0005));
+		put(c, a, mc, in_m);
+		put(c, a, vec3(0.2, 0.07, 0.08), max(inside(0.0009 - abs(line - mt), px), inside(0.0007 - abs(line - mb), px)) * lim);
 	} else {
-		float ml = m.y + 26.0 * (0.00006 - m.x * m.x * 0.25);
-		if (abs(m.x) < 0.0155 && abs(ml) < 0.00095) { a = 1.0; c = vec3(0.32, 0.13, 0.12); }
+		float th = (lk == 2 ? 0.0008 : 0.0011) * (1.0 - 0.55 * mu * mu);
+		put(c, a, vec3(0.32, 0.12, 0.12), inside(th - abs(line), px) * lim);
+		if (fang > 0.5) put(c, a, vec3(0.97), inside(0.0024 - abs(m.x - mw * 0.5) * 1.9 + line * 0.75, px) * step(line, -0.0002) * step(-0.0036, line));
+		// canto marcado de quem sorri de lado
+		put(c, a, skin * vec3(0.66, 0.5, 0.48), inside(0.0006 - abs(abs(mu) - 1.09 + abs(line) * 14.0), px) * step(abs(line), 0.0032) * clamp(mouth.y + abs(mouth.w), 0.0, 1.0));
 	}
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	if (lk == 1) {
+		vec3 lc = mix(skin, vec3(0.78, 0.25, 0.27), 0.5);
+		float o2 = op_m > 0.04 ? 0.0155 * op_m * cap : 0.0;
+		float o1 = op_m > 0.04 ? 0.0042 * op_m * cap : 0.0;
+		put(c, a, lc, inside(0.0027 * cap - abs(line - o1 - 0.0022 * cap), px) * lim * step(o1 + 0.0009, line));
+		put(c, a, mix(lc, vec3(1.0, 0.8, 0.78), 0.18), inside(0.0033 * cap * step(abs(mu), 0.84) - abs(line + o2 + 0.0027 * cap), px) * lim * step(line, -o2 - 0.0009));
+	} else {
+		put(c, a, skin * vec3(0.76, 0.6, 0.58), inside(0.0006 - abs(m.y + 0.0072 + 0.0155 * op_m), px) * step(abs(m.x), 0.0046) * 0.8);
+	}
+	ALPHA_SCISSOR_THRESHOLD = 0.04;
 	ALPHA = a;
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
-	EMISSION = st == 2 && abs(u) < 1.0 && e.y < top && e.y > bot ? c * 0.4 : vec3(0.0);
+	EMISSION = iris * glow * 0.55 + ki.rgb * ki.a * pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 2.0);
 }
 void light() { toon_light(NORMAL, LIGHT, VIEW, 1.0, LIGHT_COLOR, DIFFUSE_LIGHT); }
