@@ -37,6 +37,7 @@ var dodge_cost := 18.0
 var dodge_dir := Vector3.ZERO
 var turbo := 0.0
 var top_speed := 0.0
+var yell_t := 0.0            # grito ao soltar o ki
 var rush := 0.0              # 0 corrida normal, 1 disparada
 var step_t := 0.0
 var spin_t := 1.0
@@ -430,6 +431,8 @@ func _physics_process(delta: float) -> void:
 	var h: Vector3 = main.move_dir()
 	var stick: float = main.joy_vec.length()
 	var free := not busy()
+	# qualquer comando corta o grito
+	yell_t = maxf(0.0, yell_t - delta) if free and stick < 0.15 and not main.btn["blk"] and not main.btn["pulo"] and not main.btn["ki"] else 0.0
 	var charging: bool = main.btn["ki"] and free and not main.clash
 	var foe: Node3D = _target(60.0) if main.locked else null
 	# no ar, sem inimigo na mira, Bloquear serve para descer
@@ -484,6 +487,8 @@ func _physics_process(delta: float) -> void:
 			play("p/block")
 		elif not grounded:
 			play("Jump_Loop")
+		elif yell_t > 0.0:
+			pass
 		elif foe and (strafe or stick < 0.15):
 			play_guard_step()
 		elif stick > 0.15:
@@ -505,6 +510,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			play_rest(delta)
 	gaze = foe.global_position + Vector3(0, 1.4, 0) if foe else (main.camera.global_position - main.camera.global_transform.basis.z * 30.0 if not flying else Vector3.INF)
+	if charging or yell_t > 0.0:
+		gaze = Vector3.INF   # cabeça baixa: quem encara são os olhos
 	pitch_extra = lerpf(pitch_extra, pitch_goal, 1.0 - exp(-8.0 * delta))
 
 	if not free or flying or charging or blocking or not grounded:
@@ -552,6 +559,16 @@ func _physics_process(delta: float) -> void:
 				if out.length() < 3.0:
 					play("p/settle_" + ("l" if foot_ahead() else "r"), 1.0, true, 0.14)
 
+	if was_charging and not charging and charge_time > 0.6 and free and stick < 0.15:
+		# terminou: levanta gritando para o céu
+		yell_t = 1.4
+		play("p/charge_out", 1.0, true, 0.08)
+		main.fx.voice("voz_ki", tone, 1.0)
+		get_tree().create_timer(0.24).timeout.connect(func():
+			if yell_t > 0.0:
+				main.fx.sound("kistart", 1.1)
+				main.fx.ring(global_position + Vector3(0, 0.3, 0), aura_color, 7.0, 0.5)
+				main.fx.shake(0.5))
 	if charging and not was_charging:
 		charge_time = 0.0
 	if charging:
@@ -560,7 +577,7 @@ func _physics_process(delta: float) -> void:
 		if before < 0.2 and charge_time >= 0.2:
 			# a aura abre no instante em que o corpo se abre
 			main.fx.sound("kistart")
-			main.fx.voice("voz_ki", tone, -1.0)
+			main.fx.voice("voz_golpe3", tone * 0.9)
 			main.fx.ring(global_position + Vector3(0, 0.2, 0), aura_color, 5.5, 0.45)
 			main.fx.shake(0.4)
 			if grounded:
@@ -591,8 +608,10 @@ func _physics_process(delta: float) -> void:
 		size = 0.4 if not fast else 0.7
 	elif rush > 0.75 and not flying:
 		size = 0.38
-	set_aura(size > 0.0 and (charging or fast or (rush > 0.75 and grounded and not flying) or impeto > 0.0 or action in ["dash", "beam", "takeoff"]), aura_color, size)
-	feel = "hurt" if action == "hurt" else ("shout" if action == "beam" or (charging and charge_time > 0.2 and charge_time < 1.5) else ("effort" if charging or action in ["atk", "takeoff"] else ("focus" if foe else "")))
+	if yell_t > 0.3:
+		size = 1.35
+	set_aura(size > 0.0 and (yell_t > 0.3 or charging or fast or (rush > 0.75 and grounded and not flying) or impeto > 0.0 or action in ["dash", "beam", "takeoff"]), aura_color, size)
+	feel = "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff"] else ("focus" if foe else "")))
 	main.fx.loop_sound("charge", charging and charge_time > 0.2)
 	main.fx.loop_sound("wind", fast or action == "dash")
 	# no voo o corpo deita para dentro da curva
@@ -669,7 +688,9 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 	if turbo > 0.45 and Engine.get_physics_frames() % 2 == 0:
 		main.fx.streak(global_position, velocity)
 	var sp := velocity.length()
-	if blocking:
+	if yell_t > 0.0:
+		pass
+	elif blocking:
 		play("p/block")
 	elif sp > 5.0 and velocity.y > sp * 0.75:
 		play("p/fly_up", 1.0, false, 0.25)

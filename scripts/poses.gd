@@ -80,24 +80,39 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 		"al": [Vector3(0.15, -0.6, 0.75), Vector3(-0.85, 0.25, 0.4)], "ar": [Vector3(-0.15, -0.6, 0.75), Vector3(0.85, 0.3, 0.45)],
 		"ll": [Vector3(0.45, -0.75, 0.45), Vector3(0.1, -0.9, -0.4)], "lr": [Vector3(-0.45, -0.75, 0.45), Vector3(-0.1, -0.9, -0.4)]}
 	# de pé e aberto: coluna reta, peito para fora, cotovelos afastados e punhos cerrados na altura da cintura
-	var chg := {"y": 0.0, "hip": Vector3(-3, -10, 0), "spine": Vector3(-10, 5, 0), "head": Vector3(6, 5, 0),
+	var chg := {"y": 0.0, "hip": Vector3(-3, -10, 0), "spine": Vector3(3, 5, 0), "head": Vector3(25, 5, 0),
 		"al": [Vector3(0.60, -0.75, -0.30), Vector3(0.36, -0.50, 0.79)], "ar": [Vector3(-0.60, -0.75, -0.30), Vector3(-0.36, -0.50, 0.79)],
 		"ll": [Vector3(0.34, -0.88, 0.36), Vector3(0.10, -0.96, -0.26)], "lr": [Vector3(-0.38, -0.92, 0.04), Vector3(-0.12, -0.90, -0.42)]}
-	var burst := p(chg, {"hip": Vector3(-8, -10, 0), "spine": Vector3(-24, 4, 0), "head": Vector3(-26, 4, 0),
+	var burst := p(chg, {"hip": Vector3(-8, -10, 0), "spine": Vector3(-14, 4, 0), "head": Vector3(20, 4, 0),
 		"al": [Vector3(0.86, -0.42, -0.30), Vector3(0.62, -0.42, 0.66)], "ar": [Vector3(-0.86, -0.42, -0.30), Vector3(-0.62, -0.42, 0.66)]})
 	_add(sk, "charge_in", [[0.0, g], [0.16, gather, "io"], [0.27, burst, "out"], [0.42, burst], [0.62, chg, "io"]])
 	var keys: Array = []
 	for i in 33:
-		# respiração pesada: o peito enche, os ombros sobem, a cabeça levanta para gritar; tremor por cima
+		# respiração pesada: o peito enche e os ombros sobem, a cabeça fica baixa, com raiva; tremor por cima
 		var w := i / 32.0 * TAU
 		var q := 1.0 if i % 2 == 0 else -1.0
 		var br := sin(w)
-		var up := maxf(0.0, br)
-		keys.append([i * 0.06, p(chg, {"hip": Vector3(-3 - 1.5 * br, -10, 0.5 * q), "spine": Vector3(-10 - 6 * br, 5 + 1.1 * q, 0.7 * q), "head": Vector3(6 - 20 * up, 5 - 1.4 * q, 0),
+		keys.append([i * 0.06, p(chg, {"hip": Vector3(-3 - 1.5 * br, -10, 0.5 * q), "spine": Vector3(3 - 6 * br, 5 + 1.1 * q, 0.7 * q), "head": Vector3(25 + 4 * br, 5 - 1.4 * q, 0),
 			"al": [Vector3(0.60 + 0.06 * br, -0.75 + 0.05 * br, -0.30), Vector3(0.36 + 0.03 * q, -0.50 + 0.07 * br, 0.79)],
 			"ar": [Vector3(-0.60 - 0.06 * br, -0.75 + 0.05 * br, -0.30), Vector3(-0.36 + 0.03 * q, -0.50 + 0.07 * br, 0.79)]})])
 	keys[32][1] = keys[0][1]
 	_add(sk, "charge", keys, true)
+	# soltando o ki: encolhe, explode para cima, fica de pé e grita para o céu
+	var dip := p(chg, {"hip": Vector3(16, -8, 0), "spine": Vector3(22, 4, 0), "head": Vector3(30, 4, 0),
+		"al": [Vector3(0.42, -0.72, 0.42), Vector3(-0.30, 0.30, 0.90)], "ar": [Vector3(-0.42, -0.72, 0.42), Vector3(0.30, 0.30, 0.90)],
+		"ll": [Vector3(0.40, -0.66, 0.64), Vector3(0.10, -0.90, -0.42)], "lr": [Vector3(-0.42, -0.72, 0.42), Vector3(-0.12, -0.82, -0.56)]})
+	var yell := p(chg, {"hip": Vector3(-3, -8, 0), "spine": Vector3(-15, 3, 0), "head": Vector3(-44, 2, 0),
+		"al": [Vector3(0.70, -0.62, -0.34), Vector3(0.62, -0.62, 0.40)], "ar": [Vector3(-0.70, -0.62, -0.34), Vector3(-0.62, -0.62, 0.40)],
+		"ll": [Vector3(0.24, -0.97, 0.12), Vector3(0.12, -0.99, -0.06)], "lr": [Vector3(-0.28, -0.96, -0.02), Vector3(-0.14, -0.98, -0.14)]})
+	var ok: Array = [[0.0, chg], [0.13, dip, "io"], [0.27, yell, "out"]]
+	for i in 11:
+		var q := 1.0 if i % 2 == 0 else -1.0
+		ok.append([0.33 + i * 0.06, p(yell, {"spine": Vector3(-15 - 0.25 * i, 3 + 1.2 * q, 0.8 * q), "head": Vector3(-44 - 0.4 * i, 2 - 1.8 * q, 0),
+			"al": [Vector3(0.70 + 0.03 * q, -0.62, -0.34), Vector3(0.62, -0.62 + 0.05 * q, 0.40)], "ar": [Vector3(-0.70 + 0.03 * q, -0.62, -0.34), Vector3(-0.62, -0.62 - 0.05 * q, 0.40)]})])
+	ok.append([1.45, p(chg, {"hip": Vector3(1, -4, 0), "spine": Vector3(6, 2, 0), "head": Vector3(6, 2, 0), "fist": 0.6,
+		"al": [Vector3(0.30, -0.95, 0.0), Vector3(0.12, -0.94, 0.30)], "ar": [Vector3(-0.30, -0.95, 0.0), Vector3(-0.12, -0.94, 0.30)],
+		"ll": [Vector3(0.14, -0.99, 0.06), Vector3(0.06, -0.99, -0.06)], "lr": [Vector3(-0.18, -0.98, 0.02), Vector3(-0.08, -0.99, -0.10)]}), "io"])
+	_add(sk, "charge_out", ok)
 
 	# onda: energia reunida acima da cabeça, depois empurrada com as duas palmas
 	var kc := {"y": -0.1, "hip": Vector3(-4, 0, 0), "spine": Vector3(-20, 0, 0), "head": Vector3(8, 0, 0),

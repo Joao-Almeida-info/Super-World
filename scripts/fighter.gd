@@ -606,6 +606,10 @@ func _face(delta: float) -> void:
 	match feel:
 		"effort":
 			want = [0.92, 0.86, 0.55, -0.7, 1.15, 0.0, 1.25, -0.25, 0.62 + 0.05 * sin(clock * 40.0), 0.0, 1.0, 0.0]
+		"rage":
+			want = [0.80, 0.74, 0.7, -1.0, 1.45, 0.0, 1.2, -0.45, 0.6 + 0.06 * sin(clock * 38.0), 0.0, 1.0, 0.0]
+		"yell":
+			want = [0.62, 0.55, 0.85, -0.5, 1.2, 0.0, 1.25, 0.05, 1.45 + 0.07 * sin(clock * 36.0), 0.0, 0.0, 0.0]
 		"shout":
 			want = [1.0, 0.94, 0.4, -0.6, 1.2, 0.0, 1.3, 0.1, 1.25 + 0.08 * sin(clock * 34.0), 0.0, 0.0, 0.0]
 		"hurt":
@@ -648,7 +652,7 @@ func _face(delta: float) -> void:
 			want[8] = 0.35 + 0.2 * sin(breath)
 	if face_now.is_empty():
 		face_now = want.duplicate()
-	var k := 1.0 - exp(-(22.0 if feel in ["hurt", "effort", "shout"] else 11.0) * delta)
+	var k := 1.0 - exp(-(22.0 if feel in ["hurt", "effort", "shout", "rage", "yell"] else 11.0) * delta)
 	for i in want.size():
 		face_now[i] = lerpf(face_now[i], want[i], k)
 	# piscada: fecha rápido, abre mais devagar; às vezes pisca duas vezes
@@ -656,7 +660,7 @@ func _face(delta: float) -> void:
 	if blink_t < -0.2:
 		blink_t = 0.12 if randf() < 0.18 else randf_range(1.6, 5.0)
 	var b := 1.0
-	if blink_t < 0.0 and feel != "effort" and feel != "shout":
+	if blink_t < 0.0 and not feel in ["effort", "shout", "rage", "yell"]:
 		b = smoothstep(0.0, 1.0, absf(blink_t + 0.07) / (0.07 if blink_t > -0.07 else 0.13))
 	var n := face_now
 	face_mat.set_shader_parameter("open", Vector2(n[0], n[1]) * b)
@@ -666,7 +670,7 @@ func _face(delta: float) -> void:
 	face_mat.set_shader_parameter("teeth", n[10])
 	face_mat.set_shader_parameter("fang", m[9])
 	face_mat.set_shader_parameter("blush", n[11])
-	look_now = look_now.lerp((micro[3] if feel == "" else Vector2.ZERO) + Vector2(clampf(gaze_now.x * 1.1, -1.0, 1.0), clampf(-gaze_now.y, -0.8, 0.8)), 1.0 - exp(-24.0 * delta))
+	look_now = look_now.lerp((micro[3] if feel == "" else (Vector2(0, 0.95) if feel == "rage" else Vector2.ZERO)) + Vector2(clampf(gaze_now.x * 1.1, -1.0, 1.0), clampf(-gaze_now.y, -0.8, 0.8)), 1.0 - exp(-24.0 * delta))
 	face_mat.set_shader_parameter("look", look_now)
 
 var look_now := Vector2.ZERO
