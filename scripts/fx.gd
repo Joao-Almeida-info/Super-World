@@ -12,13 +12,13 @@ var world
 
 
 func _ready() -> void:
-	for n in ["hit", "heavy", "whoosh", "teleport", "blast", "boom", "crack", "charge", "wind", "beam", "beamcharge", "block", "warn", "kistart", "dodge"]:
+	for n in ["hit", "heavy", "whoosh", "teleport", "blast", "boom", "crack", "charge", "wind", "beam", "beamcharge", "block", "warn", "kistart", "dodge", "hit2", "zap", "sonic", "rest", "quest", "fire", "voz_golpe1", "voz_golpe2", "voz_golpe3", "voz_dor1", "voz_dor2", "voz_ki", "voz_impeto", "voz_onda"]:
 		streams[n] = load("res://sounds/%s.wav" % n)
-	for i in 10:
+	for i in 14:
 		var a := AudioStreamPlayer.new()
 		add_child(a)
 		pool.append(a)
-	for n in ["charge", "wind", "beam"]:
+	for n in ["charge", "wind", "beam", "fire"]:
 		var s: AudioStreamWAV = streams[n]
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_end = int(s.get_length() * s.mix_rate)
@@ -244,3 +244,194 @@ func _process(delta: float) -> void:
 		if d["life"] <= 0.0:
 			n.queue_free()
 			debris_list.remove_at(i)
+
+
+# voz de um lutador, no tom dele
+func voice(n: String, tone: float, volume := 0.0) -> void:
+	sound(n, tone, volume)
+
+
+# rastro em arco do golpe
+func slash(at: Transform3D, color: Color, size: float, tilt: float, sweep := 2.4) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 17:
+		var k := i / 16.0
+		var a := (k - 0.5) * sweep - PI * 0.5
+		var w := sin(k * PI) * 0.3 * size
+		for r in [size, size - w]:
+			st.set_color(Color(color.r, color.g, color.b, k * 0.9))
+			st.add_vertex(Vector3(cos(a) * r, 0, sin(a) * r))
+	var m := _mat(Color.WHITE)
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := _spawn(st.commit(), m, at.origin)
+	mi.global_transform = at * Transform3D(Basis(Vector3.BACK, tilt), Vector3.ZERO)
+	var tw := mi.create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.17).set_delay(0.03)
+	tw.parallel().tween_property(mi, "scale", Vector3.ONE * 1.18, 0.2)
+	tw.tween_callback(mi.queue_free)
+
+
+# riscos verticais de tinta no sumiço e na chegada
+func ink(pos: Vector3, color: Color) -> void:
+	for i in 14:
+		var b := BoxMesh.new()
+		b.size = Vector3(0.025, randf_range(0.5, 1.5), 0.025)
+		var m := _mat(color if i % 3 == 0 else Color(0.04, 0.03, 0.08, 0.95))
+		var a := randf() * TAU
+		var mi := _spawn(b, m, pos + Vector3(cos(a) * randf_range(0.1, 0.55), randf_range(0.3, 1.8), sin(a) * randf_range(0.1, 0.55)))
+		var tw := mi.create_tween()
+		tw.tween_property(mi, "global_position:y", mi.global_position.y + randf_range(-0.7, 0.9), 0.2)
+		tw.parallel().tween_property(mi, "scale", Vector3(0.2, 1.5, 0.2), 0.2)
+		tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.2)
+		tw.tween_callback(mi.queue_free)
+
+
+# cópia congelada do lutador que some: rastro de velocidade
+func ghost(f, color: Color, time := 0.28) -> void:
+	var m := _mat(Color(color.r, color.g, color.b, 0.5))
+	var copy: Node3D = f.BODY.instantiate()
+	add_child(copy)
+	copy.global_transform = f.model.global_transform
+	var sk: Skeleton3D = copy.find_children("*", "Skeleton3D", true, false)[0]
+	for i in sk.get_bone_count():
+		sk.set_bone_pose(i, f.skeleton.get_bone_pose(i))
+	for mi in copy.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var tw := copy.create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.0, time)
+	tw.tween_callback(copy.queue_free)
+
+
+# ---------- carga de ki: pedras em órbita, raios e faíscas ----------
+var rocks: Array = []
+var bolt := MeshInstance3D.new()
+var bolt_mat: StandardMaterial3D
+var sparks: CPUParticles3D
+var bolt_t := 0.0
+
+
+func _setup_charge() -> void:
+	bolt.mesh = ImmediateMesh.new()
+	bolt_mat = _mat(Color.WHITE)
+	bolt_mat.vertex_color_use_as_albedo = true
+	bolt_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bolt.material_override = bolt_mat
+	add_child(bolt)
+	sparks = CPUParticles3D.new()
+	sparks.amount = 46
+	sparks.lifetime = 1.0
+	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	sparks.emission_sphere_radius = 1.5
+	sparks.direction = Vector3.UP
+	sparks.spread = 12.0
+	sparks.gravity = Vector3(0, 3, 0)
+	sparks.initial_velocity_min = 1.5
+	sparks.initial_velocity_max = 5.0
+	sparks.scale_amount_min = 0.4
+	sparks.scale_amount_max = 1.2
+	var q := BoxMesh.new()
+	q.size = Vector3(0.05, 0.05, 0.05)
+	var sm := _mat(Color.WHITE)
+	sm.vertex_color_use_as_albedo = true
+	q.material = sm
+	sparks.mesh = q
+	sparks.emitting = false
+	add_child(sparks)
+
+
+# chamado a cada quadro por quem carrega; força de 0 a 1
+func charging(pos: Vector3, power: float, color: Color, delta: float) -> void:
+	if sparks == null:
+		_setup_charge()
+	sparks.global_position = pos + Vector3(0, 0.6, 0)
+	sparks.color = color.lightened(0.5)
+	sparks.emitting = power > 0.0
+	if power <= 0.0:
+		(bolt.mesh as ImmediateMesh).clear_surfaces()
+		if not rocks.is_empty():
+			# solta: as pedras caem espalhadas
+			for r in rocks:
+				var n: MeshInstance3D = r["n"]
+				debris_list.append({"n": n, "v": (n.global_position - pos).normalized() * 4.0 + Vector3(0, 2, 0), "life": 1.4})
+			rocks.clear()
+		return
+	var g: float = world.ground(pos.x, pos.z)
+	if rocks.size() < int(5 + power * 13.0) and randf() < delta * 16.0 and pos.y - g < 6.0:
+		var b := BoxMesh.new()
+		var s := randf_range(0.1, 0.36) * (0.7 + power * 0.6)
+		b.size = Vector3(s, s * randf_range(0.7, 1.3), s * randf_range(0.7, 1.2))
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.47, 0.38, 0.28).darkened(randf() * 0.3)
+		var a := randf() * TAU
+		var r := randf_range(1.3, 3.4)
+		rocks.append({"n": _spawn(b, m, Vector3(pos.x + cos(a) * r, g, pos.z + sin(a) * r)), "a": a, "r": r, "h": randf_range(0.5, 3.4), "y": 0.0, "s": randf_range(0.4, 1.3)})
+	for r in rocks:
+		r["a"] += delta * r["s"] * (0.6 + power)
+		r["y"] = lerpf(r["y"], r["h"], 1.0 - exp(-1.6 * delta))
+		var n: MeshInstance3D = r["n"]
+		n.global_position = Vector3(pos.x + cos(r["a"]) * r["r"], maxf(g, pos.y - 1.0) + r["y"] + sin(r["a"] * 5.0) * 0.08, pos.z + sin(r["a"]) * r["r"])
+		n.rotation += Vector3(1.3, 0.9, 0.7) * delta * r["s"]
+	bolt_t -= delta
+	if bolt_t <= 0.0:
+		bolt_t = 0.055
+		var im: ImmediateMesh = bolt.mesh
+		im.clear_surfaces()
+		if randf() < 0.35 + power * 0.55:
+			bolt.global_position = pos
+			for i in randi_range(1, 1 + int(power * 3.0)):
+				_arc(im, color)
+			if randf() < 0.16:
+				sound("zap", 1.0, -9.0)
+
+
+func _arc(im: ImmediateMesh, color: Color) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var side: Vector3 = cam.global_transform.basis.x if cam else Vector3.RIGHT
+	var a := randf() * TAU
+	var from := Vector3(cos(a) * 0.4, randf_range(0.2, 1.9), sin(a) * 0.4)
+	var b := a + randf_range(-1.6, 1.6)
+	var to := Vector3(cos(b) * randf_range(0.9, 2.1), randf_range(0.0, 2.7), sin(b) * randf_range(0.9, 2.1))
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 9:
+		var k := i / 8.0
+		var p := from.lerp(to, k)
+		if i > 0 and i < 8:
+			p += Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * 0.45
+		var w := 0.03 * (1.0 - absf(k - 0.4))
+		im.surface_set_color(color.lightened(0.75))
+		im.surface_add_vertex(p - side * w)
+		im.surface_set_color(color.lightened(0.75))
+		im.surface_add_vertex(p + side * w)
+	im.surface_end()
+
+
+func ring_facing(pos: Vector3, dir: Vector3, color: Color, size: float) -> void:
+	var t := TorusMesh.new()
+	t.inner_radius = 0.9
+	t.outer_radius = 1.0
+	t.rings = 32
+	t.ring_segments = 6
+	var m := _mat(color)
+	var mi := _spawn(t, m, pos)
+	mi.quaternion = Quaternion(Vector3.UP, dir) if dir.dot(Vector3.UP) > -0.99 else Quaternion.IDENTITY
+	mi.scale = Vector3.ONE * 0.3
+	_fade(mi, m, size, 0.55)
+
+
+# risco de vento que fica parado no ar enquanto o jogador passa
+func streak(pos: Vector3, vel: Vector3) -> void:
+	var d := vel.normalized()
+	var side := d.cross(Vector3.UP).normalized() if absf(d.y) < 0.95 else Vector3.RIGHT
+	var a := randf() * TAU
+	var r := randf_range(2.2, 7.0)
+	var b := BoxMesh.new()
+	b.size = Vector3(0.025, 0.025, randf_range(4.0, 11.0))
+	var m := _mat(Color(1, 1, 1, 0.55))
+	var mi := _spawn(b, m, pos + vel * randf_range(0.08, 0.22) + side * cos(a) * r + side.cross(d) * sin(a) * r)
+	mi.look_at(mi.global_position + d, Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT)
+	var tw := mi.create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.32)
+	tw.tween_callback(mi.queue_free)

@@ -12,6 +12,9 @@ const MOVES := {
 	"martelo": {"anims": ["p/hammer"], "ant": 0.22, "windup": 0.95, "swing": 0.5, "hit": 0.09, "recover": 1.0, "reach": 2.7, "mult": 2.6, "color": RED, "red": true},
 	"investida": {"anims": ["p/fly"], "ant": 0.0, "windup": 0.6, "swing": 0.65, "hit": 0.0, "recover": 0.9, "reach": 1.9, "mult": 1.8, "color": RED, "red": true},
 	"rajada": {"anims": ["p/cross"], "ant": 0.11, "windup": 0.6, "swing": 0.35, "hit": 0.09, "recover": 0.6, "reach": 60.0, "mult": 1.2, "color": YELLOW, "red": false},
+	"estouro": {"anims": ["p/slam"], "ant": 0.3, "windup": 1.0, "swing": 0.55, "hit": 0.1, "recover": 1.1, "reach": 6.0, "mult": 2.2, "color": RED, "red": true},
+	"giro": {"anims": ["p/spin"], "ant": 0.1, "windup": 0.5, "swing": 0.5, "hit": 0.17, "recover": 0.6, "reach": 3.0, "mult": 1.6, "color": YELLOW, "red": false},
+	"gancho": {"anims": ["p/hook", "p/upper"], "ant": 0.1, "windup": 0.45, "swing": 0.36, "hit": 0.09, "recover": 0.6, "reach": 2.5, "mult": 1.2, "color": YELLOW, "red": false},
 	"onda": {"anims": ["p/beam_charge"], "ant": 0.45, "windup": 1.15, "swing": 1.4, "hit": 0.0, "recover": 1.1, "reach": 60.0, "mult": 3.2, "color": VIOLET, "red": true},
 }
 
@@ -30,10 +33,16 @@ var poise := 0.0
 var beam: Node3D
 var strafe := 1.0
 var beam_cd := 5.0
+var boss := {}       # nome, look, tamanho; vazio para inimigos comuns
+var phase := 1
 
 
 func _ready() -> void:
 	build_body()
+	if not boss.is_empty():
+		apply_look(boss["look"])
+		model.scale = Vector3.ONE * 1.38
+		return
 	var d := Look.random()
 	d["eyes"] = [1, 2, 4, 5][randi() % 4]
 	d["suit"] = 4 if randf() < 0.5 else d["suit"]
@@ -57,7 +66,7 @@ func _start(m: String, speed := 1.0) -> void:
 	second = false
 	_set_state("windup")
 	var d: Dictionary = MOVES[m]
-	windup = d["windup"] / speed
+	windup = d["windup"] / speed / (1.0 if phase == 1 else 1.22)
 	flash(d["color"])
 	var fx = get_parent().fx
 	fx.sound("warn", 0.7 if d["red"] else 1.0)
@@ -87,12 +96,15 @@ func _choose(dist: float) -> void:
 	elif dist > 3.0:
 		_start("investida")
 	else:
-		_start("sequencia" if r < 0.45 else ("chute" if r < 0.72 else "martelo"))
+		if not boss.is_empty() and r < (0.16 if phase == 1 else 0.34):
+			_start("estouro")
+		else:
+			_start(["sequencia", "gancho", "chute", "giro", "martelo"][randi() % 5])
 
 
 func _physics_process(delta: float) -> void:
 	var main = get_parent()
-	if not main.started or main.map_open:
+	if not main.started or main.map_open or main.talking:
 		return
 	if dead:
 		velocity = Vector3(velocity.x * 0.94, 0.0 if grounded else velocity.y - 14.0 * delta, velocity.z * 0.94)
@@ -173,15 +185,22 @@ func _physics_process(delta: float) -> void:
 					var origin := global_position + Vector3(0, 1.3, 0) - global_transform.basis.z * 0.8
 					main.spawn_blast(origin, (p.global_position + Vector3(0, 1.1, 0) - origin).normalized(), dmg * d["mult"], false)
 					main.fx.sound("blast", 0.8)
+				elif move == "estouro":
+					main.fx.smash_ground(global_position, 3.4)
+					main.fx.ring(global_position + Vector3(0, 0.4, 0), Color(1.0, 0.3, 0.2, 0.9), 8.0, 0.4)
+					main.fx.shake(0.6)
+					if to.length() < d["reach"] and p.altitude() < 2.5:
+						p.take_hit(dmg * d["mult"], global_position, true)
 				else:
+					main.fx.slash(global_transform.translated(Vector3(0, 1.15, 0)), Color(1.0, 0.75, 0.85), 1.3, 0.2)
 					_strike(p, d)
 			if state == "swing" and t >= d["swing"]:
-				if move == "sequencia" and not second:
+				if d["anims"].size() > 1 and not second:
 					second = true
 					hits = 0
 					t = -0.11
 					face(flat)
-					play("p/cross", 1.0, true, 0.06)
+					play(d["anims"][1], 1.0, true, 0.06)
 					main.fx.sound("whoosh", 0.9)
 				else:
 					_set_state("recover")
@@ -215,7 +234,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y = clampf(to.y * 3.0, -8.0, 8.0)
 		else:
 			velocity.y = 0.0 if grounded else velocity.y - 14.0 * delta
-	set_aura((move == "onda" and state in ["windup", "swing"]) or (move == "investida" and state == "swing"), AURA_COLOR, 0.95)
+	set_aura(phase == 2 or (move == "onda" and state in ["windup", "swing"]) or (move == "investida" and state == "swing"), AURA_COLOR, 0.95)
 	effort(state in ["windup", "swing", "stagger", "launched"])
 	move_on_world(main.world)
 	update_aura(delta)
@@ -243,7 +262,15 @@ func take_damage(amount: float, smash: bool) -> void:
 	poise += amount
 	var chest := global_position + Vector3(0, 1.2, 0)
 	main.fx.impact(chest, smash)
-	main.fx.sound("heavy" if smash else "hit")
+	main.fx.sound("heavy" if smash else ("hit" if randf() < 0.5 else "hit2"))
+	if randf() < 0.3:
+		main.fx.voice("voz_dor1", tone * 0.85, -5.0)
+	# metade da vida: o chefe muda de ritmo
+	if not boss.is_empty() and phase == 1 and hp < max_hp * 0.5 and hp > 0.0:
+		phase = 2
+		main.boss_phase(self)
+		_start("estouro")
+		return
 	main.fx.shake(0.3 if smash else 0.08)
 	main.fx.hitstop(0.12 if smash else 0.045)
 	var away: Vector3 = global_position - main.player.global_position
@@ -259,7 +286,14 @@ func take_damage(amount: float, smash: bool) -> void:
 		play("Death01", 1.0, true)
 		main.on_enemy_defeated(self)
 		return
-	var armored := state in ["windup", "swing"] and move in ["martelo", "investida", "onda"]
+	var armored := state in ["windup", "swing"] and move in ["martelo", "investida", "onda", "estouro"]
+	if not boss.is_empty():
+		# chefe só cambaleia quando a postura quebra
+		if poise < 95.0 or armored:
+			return
+		smash = false
+		state = "chase"
+		main._msg("POSTURA QUEBRADA!", 1.2)
 	if smash:
 		move = ""
 		flash(Color(0, 0, 0, 0))

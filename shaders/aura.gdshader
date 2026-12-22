@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 // Chama de desenho: silhueta cheia de pontas que muda aos saltos, como animação feita à mão
 uniform vec3 color : source_color = vec3(1.0, 0.82, 0.15);
+uniform vec3 color2 : source_color = vec3(0.8, 0.2, 0.1);
 uniform float fill = 0.75;
 uniform float seed = 0.0;
 uniform float power = 1.0;
@@ -30,7 +31,11 @@ void fragment() {
 	float edge = 1.0 - smoothstep(0.03, 0.42, e);
 	float halo = exp(min(e, 0.0) * 6.0) * 0.4;
 	vec3 hot = mix(color, vec3(1.0, 1.0, 0.94), 0.72);
-	ALBEDO = mix(color * 0.95, mix(hot, color, edge * edge), inside);
+	// três camadas recortadas: borda escura, cor viva e miolo claro
+	float rag = spikes(a, 12.0, t * 3.3, 71.0) * 0.55 + spikes(a, 21.0, t * 5.0, 13.0) * 0.25;
+	vec3 c = mix(color2, color, step(0.16 + rag * 0.45, e));
+	c = mix(c, hot, step(0.62 + rag * 0.8, e));
+	ALBEDO = mix(color * 0.95, c, inside);
 	float base = smoothstep(-1.3, -0.95, P.y);
 	float al = mix(halo, mix(fill, min(1.0, fill * 1.15 + 0.1), edge), inside);
 	ALPHA = clamp(al * base, 0.0, 1.0);

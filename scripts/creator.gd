@@ -15,7 +15,7 @@ var http: HTTPRequest
 var spin := 0.0
 const TABS := [
 	["CORPO", [["race", "Raça"], ["build", "Porte"], ["skin", "Pele"], ["eyes", "Olhos"], ["iris", "Cor dos olhos"], ["marks", "Marcas"], ["extra", "Cabeça"], ["tail", "Rabo"]]],
-	["ESTILO", [["hair", "Cabelo"], ["hairc", "Cor do cabelo"], ["suit", "Uniforme"], ["scarf", "Cachecol"], ["aura", "Aura"], ["planet", "Planeta"], ["gfx", "Gráficos"]]],
+	["ESTILO", [["hair", "Cabelo"], ["hairc", "Cor do cabelo"], ["suit", "Uniforme"], ["scarf", "Cachecol"], ["aura", "Aura"], ["planet", "Planeta"], ["gfx", "Gráficos"], ["save", "História"]]],
 ]
 const HAIRC := ["Preto", "Castanho", "Loiro", "Prata", "Vermelho", "Azul", "Turquesa", "Rosa", "Verde", "Roxo", "Laranja", "Cinza"]
 const SKIN := ["Clara", "Bege", "Morena", "Parda", "Marrom", "Negra", "Azul", "Verde-água", "Lilás", "Vermelha", "Pedra", "Branca"]
@@ -78,14 +78,14 @@ func _ready() -> void:
 			l.custom_minimum_size.x = 145
 			l.add_theme_font_size_override("font_size", 20)
 			row.add_child(l)
-			row.add_child(_btn("<", Vector2(64, 56), _step.bind(r[0], -1)))
+			row.add_child(_btn("<", Vector2(64, 52), _step.bind(r[0], -1)))
 			var v := Label.new()
 			v.custom_minimum_size.x = 182
 			v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			v.add_theme_font_size_override("font_size", 19)
 			row.add_child(v)
 			values[r[0]] = v
-			row.add_child(_btn(">", Vector2(64, 56), _step.bind(r[0], 1)))
+			row.add_child(_btn(">", Vector2(64, 52), _step.bind(r[0], 1)))
 			page.add_child(row)
 	_tab(0)
 	var end := HBoxContainer.new()
@@ -176,6 +176,14 @@ func _step(k: String, by: int) -> void:
 		d = Look.preset(Look.RACES[posmod(Look.RACES.find(d["race"]) + by, Look.RACES.size())])
 	elif k == "planet":
 		main.change_planet(posmod(main.world.planet + by, 5))
+	elif k == "save":
+		if values["save"].text == "Toque de novo":
+			main.progress.reset()
+			main.goal_key = ""
+			values["save"].text = "Do começo"
+		else:
+			values["save"].text = "Toque de novo"
+		return
 	elif k == "gfx":
 		main.set_gfx(posmod(main.gfx + by, 3))
 	else:
@@ -199,6 +207,7 @@ func _refresh(apply: bool) -> void:
 	values["aura"].text = AURA[d["aura"]]
 	values["planet"].text = Planets.LIST[main.world.planet]["name"]
 	values["gfx"].text = ["Baixo", "Médio", "Alto"][main.gfx]
+	values["save"].text = "Capítulo %d" % (main.progress.chapter + 1) if main.progress.ended == "" else "Concluída"
 	info.text = d["race"] + ": " + Look.RACE_INFO[d["race"]] + "\nArraste para girar o personagem"
 	if apply:
 		main.player.set_look(d)

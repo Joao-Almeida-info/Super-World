@@ -3,12 +3,19 @@ extends "res://scripts/fighter.gd"
 const SPEED := 6.5
 const FLY_SPEED := 14.0
 const GRAV := 16.0
-# combo: animação, duração, momento do acerto, dano, avanço
-const COMBO := [
-	["p/jab", 0.36, 0.15, 1.0, 4.0],
-	["p/cross", 0.42, 0.19, 1.2, 4.0],
-	["p/kick", 0.52, 0.23, 1.5, 4.0],
-	["p/hammer", 0.66, 0.30, 2.4, 5.0],
+# golpe: animação, duração, momento do acerto, dano, avanço, inclinação do rastro
+const HITS := {
+	"jab": ["p/jab", 0.34, 0.15, 1.0, 4.0, 0.1], "cross": ["p/cross", 0.40, 0.19, 1.15, 4.0, -0.1],
+	"hook": ["p/hook", 0.42, 0.17, 1.25, 3.5, 0.0], "knee": ["p/knee", 0.44, 0.19, 1.3, 5.0, 1.4],
+	"kick": ["p/kick", 0.48, 0.23, 1.4, 4.0, 0.5], "spin": ["p/spin", 0.58, 0.27, 1.6, 4.5, 0.15],
+	"upper": ["p/upper", 0.54, 0.23, 1.6, 4.0, 1.5], "hammer": ["p/hammer", 0.66, 0.30, 2.5, 5.0, 1.4],
+	"palm": ["p/palm", 0.64, 0.26, 2.5, 6.0, 0.0],
+}
+# três sequências que se alternam; o último golpe arremessa
+const COMBOS := [
+	["jab", "cross", "hook", "kick", "hammer"],
+	["cross", "knee", "upper", "spin", "palm"],
+	["jab", "hook", "spin", "knee", "upper", "hammer"],
 ]
 
 var race := ""
@@ -43,6 +50,14 @@ var tp_cd := 0.0
 var beam: Node3D
 var push := Vector3.ZERO
 var charge_t := 0.0
+var chain: Array = COMBOS[0]
+var chain_i := 0
+var charge_time := 0.0
+var impeto := 0.0      # segundos restantes do estado de ímpeto
+var tp_to := Vector3.ZERO
+var last_yaw := 0.0
+var was_turbo := false
+var ghost_t := 0.0
 
 
 func _ready() -> void:
@@ -60,6 +75,12 @@ func set_look(d: Dictionary) -> void:
 	ki_charge_rate = st[3]
 	run = st[4]
 	dodge_cost = st[5]
+	var pr = get_parent().progress if get_parent() else null
+	if pr:
+		max_hp += pr.lv["vida"] * 12.0
+		max_stamina += pr.lv["stamina"] * 8.0
+		dmg *= 1.0 + pr.lv["forca"] * 0.08
+		max_ki = 100.0 + pr.lv["ki"] * 10.0
 	aura_color = Look.AURAS[d["aura"]]
 	apply_look(d)
 	hp = max_hp
@@ -93,15 +114,28 @@ func _target(radius: float) -> Node3D:
 	return null
 
 
+func power() -> float:
+	return (1.0 + dmg_bonus) * (1.35 if impeto > 0.0 else 1.0)
+
+
 func _start_hit(i: int) -> void:
+	if i == 0:
+		chain_i = (chain_i + 1) % COMBOS.size()
+		chain = COMBOS[chain_i]
 	combo = i
-	stamina = maxf(0.0, stamina - 7.0)
-	start_action("atk", COMBO[i][1])
+	stamina = maxf(0.0, stamina - 6.0)
+	var c: Array = HITS[chain[i]]
+	start_action("atk", c[1])
 	var e := _target(6.0)
 	if e:
 		face(e.global_position - global_position)
-	play(COMBO[i][0], 1.0, true, 0.07)
-	get_parent().fx.sound("whoosh", 1.2 - i * 0.12)
+	play(c[0], 1.0, true, 0.06)
+	var fx = get_parent().fx
+	fx.sound("whoosh", 1.25 - i * 0.09)
+	if i == chain.size() - 1:
+		fx.voice("voz_golpe3", tone)
+	elif randf() < 0.45:
+		fx.voice("voz_golpe%d" % randi_range(1, 2), tone, -3.0)
 
 
 func toggle_fly() -> void:
@@ -111,7 +145,7 @@ func toggle_fly() -> void:
 		flying = false
 		turbo = 0.0
 	else:
-		start_action("takeoff", 0.45)
+		start_action("takeoff", 0.5)
 		play("p/takeoff", 1.0, true, 0.08)
 
 
@@ -129,7 +163,7 @@ func on_button(key: String) -> void:
 					# investida até o inimigo travado
 					ki -= 6.0
 					start_action("dash", 1.2)
-					play("p/fly", 1.4, true, 0.1)
+					play("p/fly_fast", 1.0, true, 0.1)
 					main.fx.sound("teleport", 0.6, -4.0)
 					main.fx.ring(global_position + Vector3(0, 1, 0), aura_color, 2.0)
 				else:
@@ -148,6 +182,7 @@ func on_button(key: String) -> void:
 				start_action("beam", 1.9)
 				play("p/beam_charge", 0.85, true, 0.12)
 				main.fx.sound("beamcharge")
+				main.fx.voice("voz_onda", tone)
 				if is_instance_valid(main.enemy):
 					face(main.enemy.global_position - global_position)
 					main.enemy.on_player_beam()
@@ -184,26 +219,34 @@ func _dodge() -> void:
 		play("Roll", anim.get_animation("Roll").length / 0.55, true, 0.05)
 
 
+# some com um gesto seco e reaparece atrás do inimigo (ou alguns metros à frente)
 func _teleport() -> void:
-	if ki < 15.0 or tp_cd > 0.0 or action in ["hurt", "beam"]:
+	if ki < 15.0 or tp_cd > 0.0 or action in ["hurt", "beam", "vanish"]:
 		return
 	ki -= 15.0
-	tp_cd = 0.9
-	invul = 0.45
+	tp_cd = 1.0
+	invul = 0.6
+	start_action("vanish", 0.17)
+	play("p/vanish", 1.0, true, 0.03)
+	get_parent().fx.sound("teleport")
+
+
+func _reappear() -> void:
 	var fx = get_parent().fx
-	fx.flash(global_position + Vector3(0, 1, 0), aura_color, 2.0)
-	var e := _target(18.0)
+	fx.ghost(self, aura_color, 0.3)
+	fx.ink(global_position, aura_color)
+	var e := _target(22.0)
 	if e:
 		global_position = e.global_position + e.global_transform.basis.z * 1.5
 		face(e.global_position - global_position)
 		if e.altitude() > 1.0:
 			flying = true
 	else:
-		global_position -= global_transform.basis.z * 6.0
-	fx.flash(global_position + Vector3(0, 1, 0), aura_color, 2.0)
-	fx.sound("teleport")
-	start_action("teleport", 0.14)
-	play("p/glide", 1.0, true, 0.03)
+		global_position -= global_transform.basis.z * 7.0
+	fx.ink(global_position, aura_color)
+	fx.ring(global_position + Vector3(0, 0.2, 0), aura_color, 1.8, 0.25)
+	start_action("appear", 0.14)
+	play("p/appear", 1.0, true, 0.0)
 
 
 func take_hit(amount: float, from: Vector3, unblockable: bool) -> void:
@@ -227,6 +270,7 @@ func take_hit(amount: float, from: Vector3, unblockable: bool) -> void:
 	main.fx.sound("heavy" if heavy else "hit")
 	main.fx.shake(0.3 if heavy else 0.12)
 	main.fx.hitstop(0.1 if heavy else 0.05)
+	main.fx.voice("voz_dor2" if heavy else "voz_dor1", tone, -2.0)
 	push = -to * (13.0 if heavy else 4.0)
 	start_action("hurt", 0.6 if heavy else 0.3)
 	play("Hit_Knockback" if heavy else "Hit_Chest", 1.3, true, 0.05)
@@ -241,6 +285,9 @@ func revive() -> void:
 	flying = false
 	dead = false
 	action = ""
+	impeto = 0.0
+	hair_glow(Color(0, 0, 0, 0))
+	face_mat.set_shader_parameter("eye_style", float(look["eyes"]))
 	play("p/idle", 1.0, true)
 
 
@@ -253,7 +300,7 @@ func _do_hit() -> void:
 		var foe := _target(60.0)
 		if foe:
 			dir = (foe.global_position + Vector3(0, 1.1, 0) - origin).normalized()
-		main.spawn_blast(origin, dir, dmg * 0.9 * (1.0 + dmg_bonus), true)
+		main.spawn_blast(origin, dir, dmg * 0.9 * power(), true)
 		main.fx.sound("blast", 1.2)
 		return
 	var target := _target(2.6)
@@ -261,7 +308,7 @@ func _do_hit() -> void:
 		var to: Vector3 = target.global_position - global_position
 		to.y = 0.0
 		if (-global_transform.basis.z).dot(to.normalized()) > 0.2:
-			target.take_damage(dmg * COMBO[combo][3] * (1.0 + dmg_bonus), combo == 3)
+			target.take_damage(dmg * HITS[chain[combo]][3] * power(), combo == chain.size() - 1)
 
 
 func _update_action(delta: float) -> void:
@@ -269,15 +316,26 @@ func _update_action(delta: float) -> void:
 	t += delta
 	velocity = Vector3(0, velocity.y, 0)
 	match action:
+		"vanish":
+			velocity = Vector3.ZERO
+			if t >= dur:
+				_reappear()
+				return
 		"dodge":
+			ghost_t -= delta
+			if ghost_t <= 0.0:
+				ghost_t = 0.09
+				main.fx.ghost(self, aura_color, 0.22)
 			velocity += dodge_dir * lerpf(13.0, 1.5, smoothstep(0.1, 1.0, t / dur)) * run
 		"atk":
-			var c: Array = COMBO[combo]
+			var c: Array = HITS[chain[combo]]
 			if t < c[2] and _target(1.3) == null:
 				velocity += -global_transform.basis.z * float(c[4])
 			if not did_hit and t >= c[2]:
+				var arc := global_transform.translated(Vector3(0, 1.15, 0))
+				main.fx.slash(arc, aura_color.lightened(0.45), 1.25, c[5])
 				_do_hit()
-			if queued and t >= c[2] + 0.1 and combo < 3 and stamina >= 7.0:
+			if queued and t >= c[2] + 0.09 and combo < chain.size() - 1 and stamina >= 6.0:
 				_start_hit(combo + 1)
 		"blast":
 			if not did_hit and t >= 0.14:
@@ -289,7 +347,11 @@ func _update_action(delta: float) -> void:
 				return
 			var to: Vector3 = e.global_position - global_position
 			face(to)
-			velocity = to.normalized() * 30.0
+			velocity = to.normalized() * 34.0
+			ghost_t -= delta
+			if ghost_t <= 0.0:
+				ghost_t = 0.07
+				main.fx.ghost(self, aura_color, 0.25)
 			if to.length() < 2.0:
 				velocity = Vector3.ZERO
 				if e.altitude() > 1.0:
@@ -297,18 +359,19 @@ func _update_action(delta: float) -> void:
 				_start_hit(0)
 				return
 		"takeoff":
-			if not did_hit and t >= 0.2:
+			if not did_hit and t >= 0.24:
 				did_hit = true
 				flying = true
-				main.fx.smash_ground(global_position, 1.7)
+				main.fx.smash_ground(global_position, 1.9)
+				main.fx.sound("sonic", 1.2, -3.0)
 			if did_hit:
-				velocity.y = lerpf(16.0, 3.0, clampf((t - 0.2) / 0.25, 0.0, 1.0))
+				velocity.y = lerpf(24.0, 4.0, clampf((t - 0.24) / 0.26, 0.0, 1.0))
 		"beam":
 			velocity = Vector3.ZERO
 			if not did_hit and t >= 0.55:
 				did_hit = true
 				play("p/beam_fire", 1.0, true, 0.06)
-				beam = main.spawn_beam(self, true, dmg * 3.6 * (1.0 + dmg_bonus))
+				beam = main.spawn_beam(self, true, dmg * 3.6 * power())
 			if main.clash:
 				t = 0.6  # a disputa segura os dois no lugar
 			elif did_hit and not is_instance_valid(beam):
@@ -324,7 +387,14 @@ func altitude() -> float:
 
 func _physics_process(delta: float) -> void:
 	var main = get_parent()
-	if not main.started or main.map_open:
+	if not main.started or main.map_open or main.talking:
+		if main.talking and not dead:
+			velocity = Vector3.ZERO
+			play("p/hover" if flying else "p/idle", 1.0, false, 0.25)
+			set_aura(false)
+			main.fx.charging(global_position, 0.0, aura_color, delta)
+			main.fx.loop_sound("charge", false)
+			main.fx.loop_sound("wind", false)
 		update_aura(delta)
 		return
 	if dead:
@@ -338,6 +408,7 @@ func _physics_process(delta: float) -> void:
 		flash(Color(0, 0, 0, 0))
 		set_aura(false)
 		effort(false)
+		main.fx.charging(global_position, 0.0, aura_color, delta)
 		main.fx.loop_sound("charge", false)
 		main.fx.loop_sound("wind", false)
 		play("Death01", 1.0, true)
@@ -362,7 +433,7 @@ func _physics_process(delta: float) -> void:
 		_update_action(delta)
 	elif flying:
 		_fly(main, delta, h, stick, foe, charging, blocking)
-		if anim.assigned_animation == "p/fly" and velocity.length() > 1.0:
+		if anim.assigned_animation in ["p/fly", "p/fly_fast"] and velocity.length() > 1.0:
 			pitch_goal = -asin(clampf(velocity.y / velocity.length(), -0.95, 0.95)) * 0.9
 	else:
 		var speed := SPEED * run / gravity_mult * (0.35 if blocking else 1.0)
@@ -377,8 +448,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			turn(h, delta)
 		if charging:
-			ki = minf(max_ki, ki + ki_charge_rate * delta)
-			play("p/charge")
+			_charge_pose(delta)
 		elif blocking:
 			play("p/block")
 		elif not grounded:
@@ -414,30 +484,59 @@ func _physics_process(delta: float) -> void:
 	if was_air and grounded:
 		if fall < -13.0:
 			main.fx.smash_ground(global_position, 1.3 if fall > -35.0 else 2.4)
-			play("Jump_Land", 1.4, true, 0.05)
+			play("p/land", 1.0, true, 0.04)
+			start_action("land", 0.3)
 		if flying and action == "" and not main.btn["pulo"] and (fall < -2.0 or stick < 0.1):
 			flying = false
 			turbo = 0.0
 
 	if charging and not was_charging:
-		main.fx.sound("kistart")
-		main.fx.ring(global_position + Vector3(0, 0.3, 0), aura_color, 4.5, 0.5)
-		main.fx.shake(0.3)
-	was_charging = charging
+		charge_time = 0.0
 	if charging:
+		var before := charge_time
+		charge_time += delta
+		if before < 0.2 and charge_time >= 0.2:
+			# a aura abre no instante em que o corpo se abre
+			main.fx.sound("kistart")
+			main.fx.voice("voz_ki", tone, -1.0)
+			main.fx.ring(global_position + Vector3(0, 0.2, 0), aura_color, 5.5, 0.45)
+			main.fx.shake(0.4)
+			if grounded:
+				main.fx.smash_ground(global_position, 1.5)
+		if ki >= max_ki and impeto <= 0.0 and charge_time > 1.6:
+			_impeto(main)
 		charge_t += delta
-		if charge_t > 0.35:
+		if charge_t > 0.3:
 			charge_t = 0.0
 			if grounded:
-				main.fx.debris(global_position, 4, 5.0, 1.4)
-				main.fx.dust(global_position, 4, 1.8)
-			main.fx.shake(0.05)
+				main.fx.debris(global_position, 3, 5.0, 1.6)
+				main.fx.dust(global_position, 4, 2.4)
+			main.fx.shake(0.07)
+	var strength := clampf((charge_time - 0.2) / 1.6, 0.15, 1.0) if charging and charge_time > 0.2 else 0.0
+	main.fx.charging(global_position, strength, aura_color, delta)
+	was_charging = charging
+	if impeto > 0.0:
+		impeto -= delta
+		if impeto <= 0.0:
+			hair_glow(Color(0, 0, 0, 0))
+			face_mat.set_shader_parameter("eye_style", float(look["eyes"]))
+			main._msg("O ímpeto acabou", 1.5)
 	var fast := flying and velocity.length() > 7.0
-	set_aura(charging or fast or action in ["dash", "beam", "takeoff"], aura_color, 1.0 if charging else 0.72)
+	var size := 0.72
+	if charging:
+		size = 0.0 if charge_time < 0.2 else 0.95 + 0.35 * strength
+	elif impeto > 0.0:
+		size = 0.4 if not fast else 0.7
+	set_aura(size > 0.0 and (charging or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff"]), aura_color, size)
 	effort(charging or action in ["beam", "atk", "hurt", "takeoff"])
-	main.fx.loop_sound("charge", charging)
+	main.fx.loop_sound("charge", charging and charge_time > 0.2)
 	main.fx.loop_sound("wind", fast or action == "dash")
-	apply_lean(delta, 0.2 if flying else 1.0)
+	# no voo o corpo deita para dentro da curva
+	var yaw_rate := wrapf(rotation.y - last_yaw, -PI, PI) / maxf(delta, 0.001)
+	last_yaw = rotation.y
+	var bank_goal := clampf(-yaw_rate * lerpf(0.22, 0.55, turbo), -1.0, 1.0) if flying and fast else 0.0
+	bank = lerpf(bank, bank_goal, 1.0 - exp(-5.0 * delta))
+	apply_lean(delta, 0.25 if flying else 1.0)
 	update_aura(delta)
 
 	if not charging:
@@ -451,8 +550,7 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 	var want := Vector3.ZERO
 	var j: Vector2 = main.joy_vec
 	if charging:
-		ki = minf(max_ki, ki + ki_charge_rate * delta)
-		play("p/charge")
+		_charge_pose(delta)
 		turbo = 0.0
 	elif foe:
 		turbo = 0.0
@@ -478,9 +576,54 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 	velocity = velocity.lerp(want, 1.0 - exp(-4.5 * delta))
 	if charging:
 		return
+	# estouro sônico quando o turbo enche; onda de choque ao passar rente ao chão
+	if turbo > 0.85 and not was_turbo:
+		was_turbo = true
+		main.fx.sound("sonic")
+		main.fx.shake(0.5)
+		main.fx.ring_facing(global_position + Vector3(0, 1, 0), velocity.normalized(), Color(1, 1, 1, 0.8), 7.0)
+	elif turbo < 0.4 and was_turbo:
+		was_turbo = false
+		if stick < 0.3:
+			play("p/fly_brake", 1.0, true, 0.1)
+			start_action("brake", 0.42)
+			main.fx.sound("dodge", 0.7)
+			return
+	if turbo > 0.5 and altitude() < 7.0 and Engine.get_physics_frames() % 5 == 0:
+		main.fx.dust(Vector3(global_position.x, main.world.ground(global_position.x, global_position.z), global_position.z), 4, 4.0, Color(0.9, 0.97, 1.0, 0.6) if main.world.is_water(global_position.x, global_position.z) else Color(0.72, 0.64, 0.5, 0.55))
+	if turbo > 0.45 and Engine.get_physics_frames() % 2 == 0:
+		main.fx.streak(global_position, velocity)
+	var sp := velocity.length()
 	if blocking:
 		play("p/block")
-	elif velocity.length() > 5.0 and (foe == null or j.y < 0.3) and stick > 0.3:
-		play("p/fly", 1.0, false, 0.3)
+	elif sp > 5.0 and velocity.y > sp * 0.75:
+		play("p/fly_up", 1.0, false, 0.25)
+	elif sp > 5.0 and (foe == null or j.y < 0.3) and stick > 0.3:
+		play("p/fly_fast" if turbo > 0.35 else "p/fly", 1.0, false, 0.35)
 	else:
-		play("p/hover", 1.0, false, 0.3)
+		play("p/hover", 1.0, false, 0.35)
+
+
+# junta, abre e segura; na pose de segurar o corpo treme sem parar
+func _charge_pose(delta: float) -> void:
+	if charge_time > 0.2 or was_charging == false:
+		ki = minf(max_ki, ki + ki_charge_rate * delta * (1.0 if charge_time > 0.2 else 0.0))
+	if not was_charging:
+		play("p/charge_in", 1.0, true, 0.06)
+	elif anim.assigned_animation == "p/charge_in" and anim.is_playing():
+		pass
+	else:
+		play("p/charge", 1.0, false, 0.12)
+
+
+# ímpeto: ki cheio e ainda carregando. Mais dano por alguns segundos
+func _impeto(main) -> void:
+	impeto = 22.0
+	main.fx.voice("voz_impeto", tone, 2.0)
+	main.fx.sound("boom")
+	main.fx.explosion(global_position + Vector3(0, 1.0, 0), aura_color, 1.5)
+	main.fx.ring(global_position + Vector3(0, 0.3, 0), Color(1, 1, 1, 0.9), 11.0, 0.6)
+	main.fx.shake(0.8)
+	hair_glow(Color(0.82, 0.95, 1.0, 0.4))
+	face_mat.set_shader_parameter("eye_style", 2.0)
+	main._msg("ÍMPETO! Golpes 35% mais fortes", 2.5)

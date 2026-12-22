@@ -105,6 +105,18 @@ func _draw() -> void:
 		var p := _to_px(world.to_abs(main.player.global_position))
 		_dot(_to_px(world.spawn), Color(1.0, 0.85, 0.2), "Início" if not mini else "")
 		_dot(_to_px(main.room_abs()), Color(1.0, 0.5, 0.15), "Sala de gravidade" if not mini and span < 9000.0 else "")
+		if span < 16000.0:
+			var cell: float = world.POI
+			var a := Vector2i(int(floor((center.x - span * 0.5) / cell)), int(floor((center.y - span * 0.5) / cell)))
+			var b := Vector2i(int(floor((center.x + span * 0.5) / cell)), int(floor((center.y + span * 0.5) / cell)))
+			for cy in range(a.y, b.y + 1):
+				for cx in range(a.x, b.x + 1):
+					var pl: Dictionary = world.place(Vector2i(cx, cy))
+					if not pl.is_empty():
+						_place(_to_px(pl["pos"]), pl)
+		var goal: Vector2 = main.goal_abs()
+		if goal.x != INF:
+			_star(_to_px(goal).clamp(Vector2(14, 14), size - Vector2(14, 14)))
 		if target.x != INF:
 			draw_line(p, _to_px(target), Color(1, 1, 1, 0.5), 2.0)
 			_dot(_to_px(target), Color(0.3, 1.0, 0.6), "Destino" if not mini else "")
@@ -155,3 +167,42 @@ func _gui_input(e: InputEvent) -> void:
 		dragged += e.relative.length()
 		center -= e.relative * span / size.x
 		center = center.clamp(Vector2.ONE * -world.HALF, Vector2.ONE * world.HALF)
+
+
+func _place(q: Vector2, pl: Dictionary) -> void:
+	if not Rect2(Vector2.ZERO, size).grow(-6.0).has_point(q):
+		return
+	var done: bool = main.progress.cleared.has(pl["id"])
+	var c: Color = {"vila": Color(0.45, 0.85, 1.0), "acampamento": Color(1.0, 0.35, 0.3), "santuario": Color(1.0, 0.95, 0.6), "ruina": Color(0.75, 0.6, 1.0), "arena": Color(1.0, 0.55, 0.1)}[pl["kind"]]
+	if done:
+		c = Color(0.5, 0.5, 0.55)
+	var r := 5.0 if mini else 9.0
+	var pts: PackedVector2Array
+	match pl["kind"]:
+		"vila":
+			pts = PackedVector2Array([q + Vector2(-r, r), q + Vector2(-r, -r * 0.2), q + Vector2(0, -r * 1.2), q + Vector2(r, -r * 0.2), q + Vector2(r, r)])
+		"acampamento":
+			pts = PackedVector2Array([q + Vector2(-r, r), q + Vector2(0, -r), q + Vector2(r, r)])
+		"santuario":
+			pts = PackedVector2Array([q + Vector2(0, -r * 1.3), q + Vector2(r * 0.7, 0), q + Vector2(0, r * 1.3), q + Vector2(-r * 0.7, 0)])
+		"arena":
+			for i in 6:
+				pts.append(q + Vector2(cos(TAU * i / 6.0), sin(TAU * i / 6.0)) * r)
+		_:
+			pts = PackedVector2Array([q + Vector2(-r, r), q + Vector2(-r, -r), q + Vector2(r * 0.4, -r), q + Vector2(r, r)])
+	draw_colored_polygon(pts, c)
+	draw_polyline(pts + PackedVector2Array([pts[0]]), Color.BLACK, 2.0)
+	if not mini and span < 9000.0:
+		var font := get_theme_default_font()
+		var nm: String = {"vila": "Vila", "acampamento": "Acampamento", "santuario": "Santuário", "ruina": "Ruína", "arena": "Arena"}[pl["kind"]]
+		draw_string_outline(font, q + Vector2(13, 6), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color.BLACK)
+		draw_string(font, q + Vector2(13, 6), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
+
+
+func _star(q: Vector2) -> void:
+	var pts := PackedVector2Array()
+	for i in 10:
+		var a := TAU * i / 10.0 - PI * 0.5
+		pts.append(q + Vector2(cos(a), sin(a)) * ((9.0 if mini else 15.0) if i % 2 == 0 else (4.0 if mini else 6.5)))
+	draw_colored_polygon(pts, Color(1.0, 0.85, 0.1))
+	draw_polyline(pts + PackedVector2Array([pts[0]]), Color.BLACK, 2.0)

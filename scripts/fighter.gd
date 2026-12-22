@@ -26,6 +26,9 @@ var aura_goal := 0.0
 var lean := Vector2.ZERO
 var pitch_extra := 0.0
 var grounded := true
+var bank := 0.0
+var hair_mats: Array = []
+var tone := 1.0
 
 
 func build_body() -> void:
@@ -116,6 +119,8 @@ func apply_look(d: Dictionary) -> void:
 	for c in skeleton.get_children():
 		if c is BoneAttachment3D and not c.has_meta("fixed"):
 			c.queue_free()
+	hair_mats.clear()
+	tone = [1.12, 1.0, 0.92, 0.8][d["build"]] * float({"Rochoso": 0.85, "Autômato": 0.88, "Astral": 1.1, "Ferino": 1.05}.get(d["race"], 1.0))
 	var hairc: Color = Look.HAIRC[d["hairc"]]
 	var skin: Color = Look.SKINS[d["skin"]]
 	var suit: Array = Look.SUITS[d["suit"]]
@@ -150,14 +155,17 @@ func apply_look(d: Dictionary) -> void:
 
 func _hair(locks: Array, color: Color, cap: bool) -> void:
 	var mat := _plain(color, 0.0, true)
+	hair_mats.append(mat)
 	var h := _locks_on("Head", locks, mat, true)
 	if cap:
+		var cap_mat := _plain(color, 0.0, false, 0.0)
+		hair_mats.append(cap_mat)
 		var s := SphereMesh.new()
 		s.radius = 0.103
 		s.height = 0.178
 		s.radial_segments = 20
 		s.rings = 10
-		_part(h, s, _plain(color, 0.0, false, 0.0)).position = Vector3(0, 1.757, -0.03)
+		_part(h, s, cap_mat).position = Vector3(0, 1.757, -0.03)
 
 
 func _locks_on(bone: String, locks: Array, mat: Material, head := false) -> Node3D:
@@ -320,11 +328,19 @@ func _lock(st: SurfaceTool, root: Vector3, dir: Vector3, bend: Vector3, width: f
 		prev = cur
 
 
+func hair_glow(c: Color) -> void:
+	for m in hair_mats:
+		m.set_shader_parameter("glow", c)
+
+
 func set_aura(on: bool, color := Color(1.0, 0.8, 0.12), size := 1.0) -> void:
 	aura_goal = size if on else 0.0
 	if on:
 		aura_back.material_override.set_shader_parameter("color", color)
 		aura_front.material_override.set_shader_parameter("color", color)
+		var c2 := Color.from_hsv(fposmod(color.h - 0.07, 1.0), minf(1.0, color.s * 1.25), color.v * 0.72)
+		aura_back.material_override.set_shader_parameter("color2", c2)
+		aura_front.material_override.set_shader_parameter("color2", c2)
 
 
 # a chama fica atrás do corpo e aponta para cima; no voo, vira um cometa
@@ -337,7 +353,7 @@ func update_aura(delta: float) -> void:
 	if not on or cam == null:
 		return
 	var axis := Vector3.UP
-	if anim.assigned_animation == "p/fly" and velocity.length() > 3.0:
+	if anim.assigned_animation in ["p/fly", "p/fly_fast", "p/fly_up"] and velocity.length() > 3.0:
 		axis = (Vector3.UP * 0.12 - velocity.normalized()).normalized()
 	var mid := global_position + Vector3(0, 1.0, 0)
 	var to_cam := (cam.global_position - mid).normalized()
@@ -372,7 +388,7 @@ func apply_lean(delta: float, strength := 1.0) -> void:
 	var lv := global_transform.basis.inverse() * velocity
 	var want := Vector2(clampf(-lv.z * 0.018, -0.25, 0.25), clampf(lv.x * 0.022, -0.3, 0.3)) * strength
 	lean = lean.lerp(want, 1.0 - exp(-10.0 * delta))
-	model.rotation = Vector3(lean.x + pitch_extra, PI, lean.y)
+	model.rotation = Vector3(lean.x + pitch_extra, PI, lean.y + bank)
 
 
 func face(dir: Vector3) -> void:
@@ -404,6 +420,7 @@ func play_guard_step() -> void:
 
 # move e encosta no relevo
 func move_on_world(world) -> void:
+	var fall := velocity.y
 	move_and_slide()
 	var g: float = world.ground(global_position.x, global_position.z)
 	var was := grounded
@@ -411,6 +428,17 @@ func move_on_world(world) -> void:
 	if global_position.y <= g + 0.02:
 		global_position.y = g
 		grounded = velocity.y <= 0.5
+	elif fall <= 0.0 and _on_top():
+		grounded = true  # em cima de casa, muro ou pedra
+		velocity.y = 0.0
 	elif was and velocity.y <= 0.1 and global_position.y - g < 0.9:
 		global_position.y = g
 		grounded = true
+
+
+func _on_top() -> bool:
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		if c.get_normal().y > 0.6 and c.get_collider() is StaticBody3D:
+			return true
+	return false

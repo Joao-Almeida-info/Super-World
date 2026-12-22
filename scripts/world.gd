@@ -17,6 +17,7 @@ var oz := 0.0
 var spawn := Vector2.ZERO
 var spawn_h := 0.0
 var radius := 3
+var grass := true
 
 var n_cont := FastNoiseLite.new()
 var n_reg := FastNoiseLite.new()
@@ -43,6 +44,10 @@ var sun := DirectionalLight3D.new()
 var prop_mesh: Array = []
 var prop_mat := ShaderMaterial.new()
 var cache := {}
+var clock := 0.32      # hora do dia, de 0 a 1
+var night := 0.0
+const POI := 900.0     # um lugar a cada quadrado de 900 m
+const KINDS := ["vila", "acampamento", "acampamento", "santuario", "ruina", "arena"]
 
 
 func _ready() -> void:
@@ -93,6 +98,7 @@ func _ready() -> void:
 
 func set_quality(q: int) -> void:
 	radius = [2, 3, 5][q]
+	grass = q > 0
 	sun.shadow_enabled = q > 0
 	get_viewport().scaling_3d_scale = [0.7, 0.85, 1.0][q]
 
@@ -174,6 +180,62 @@ func to_abs(p: Vector3) -> Vector2:
 
 # altura do relevo (x e z do planeta, em metros)
 func height(x: float, z: float) -> float:
+	var h := _raw(x, z)
+	# aplaina o terreno em volta dos lugares
+	var c := Vector2i(int(floor(x / POI)), int(floor(z / POI)))
+	var p := _poi_pos(c)
+	var d := Vector2(x - p.x, z - p.y).length()
+	if d < 130.0 and _poi_free(c):
+		var base := _raw(p.x, p.y)
+		if base > 5.0 and base < 170.0:
+			h = lerpf(base, h, smoothstep(48.0, 130.0, d))
+	return h
+
+
+func _poi_pos(c: Vector2i) -> Vector2:
+	var r := hash(Vector3i(c.x, c.y, planet * 7 + 3))
+	return Vector2((c.x + 0.5) * POI + float(r % 401) - 200.0, (c.y + 0.5) * POI + float((r / 401) % 401) - 200.0)
+
+
+func _poi_free(c: Vector2i) -> bool:
+	return spawn.x == INF or Vector2((c.x + 0.5) * POI - spawn.x, (c.y + 0.5) * POI - spawn.y).length() > 950.0
+
+
+# o que existe num quadrado do mapa ({} se for mar, pico ou perto do início)
+func place(c: Vector2i) -> Dictionary:
+	if not _poi_free(c):
+		return {}
+	var p := _poi_pos(c)
+	var base := _raw(p.x, p.y)
+	if base <= 5.0 or base >= 170.0:
+		return {}
+	var r := hash(Vector3i(c.y, planet * 5 + 1, c.x))
+	return {"kind": KINDS[r % KINDS.size()], "pos": p, "h": base, "id": "%d:%d:%d" % [planet, c.x, c.y], "seed": r}
+
+
+# procura em anéis o lugar mais próximo de um tipo
+func nearest(kind: String, from: Vector2, skip := {}) -> Dictionary:
+	var c := Vector2i(int(floor(from.x / POI)), int(floor(from.y / POI)))
+	var best := {}
+	var bd := INF
+	for ring in 40:
+		for dz in range(-ring, ring + 1):
+			for dx in range(-ring, ring + 1):
+				if maxi(absi(dx), absi(dz)) != ring:
+					continue
+				var pl := place(c + Vector2i(dx, dz))
+				if pl.is_empty() or pl["kind"] != kind or skip.has(pl["id"]):
+					continue
+				var d: float = from.distance_to(pl["pos"])
+				if d < bd:
+					bd = d
+					best = pl
+		if not best.is_empty() and bd < ring * POI:
+			break
+	return best
+
+
+func _raw(x: float, z: float) -> float:
 	var c: float = n_cont.get_noise_2d(x, z) + float(data["land"])
 	var land := smoothstep(-0.015, 0.03, c)
 	if land <= 0.0:
@@ -283,7 +345,7 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 	# vegetação e pedras
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector3i(k.x, k.y, planet))
-	var props: Array = [[], []]
+	var props: Array = [[], [], [], [], [], []]
 	var density := int(9.0 + 16.0 * clampf(n_biome.get_noise_2d(x0, z0) * 2.0 + 0.4, 0.0, 1.0))
 	for q in density:
 		var px := rng.randf() * CHUNK
@@ -295,10 +357,34 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 		var kind := 1 if rng.randf() < 0.3 or big - h > 5.0 else 0
 		if h < 3.0 or (kind == 0 and h > 170.0):
 			continue
-		if Vector2(x0 + px - spawn.x, z0 + pz - spawn.y).length() < 45.0:
+		if Vector2(x0 + px - spawn.x, z0 + pz - spawn.y).length() < 62.0:
+			continue
+		var pc := Vector2i(int(floor((x0 + px) / POI)), int(floor((z0 + pz) / POI)))
+		if _poi_pos(pc).distance_to(Vector2(x0 + px, z0 + pz)) < 44.0:
 			continue
 		var s := rng.randf_range(0.8, 1.7)
 		props[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.85, 1.25), s)), Vector3(px, h - 0.1, pz)))
+	if grass:
+		for q in 130:
+			var px := rng.randf() * CHUNK
+			var pz := rng.randf() * CHUNK
+			var i := int(px / CELL)
+			var j := int(pz / CELL)
+			var fx := px / CELL - i
+			var fz := pz / CELL - j
+			var o := (j + 1) * w + i + 1
+			var h := hs[o] + (hs[o + 1] - hs[o]) * fx + (hs[o + w] - hs[o]) * fz if fx + fz <= 1.0 else hs[o + w + 1] + (hs[o + w] - hs[o + w + 1]) * (1.0 - fx) + (hs[o + 1] - hs[o + w + 1]) * (1.0 - fz)
+			if h > 4.0 and h < 150.0:
+				var s := rng.randf_range(0.7, 1.5)
+				props[2].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(px, h - 0.03, pz)))
+	# marcos soltos: ossada, círculo de pedras ou torre caída
+	if rng.randf() < 0.1:
+		var i := rng.randi_range(4, N - 3)
+		var j := rng.randi_range(4, N - 3)
+		var h := hs[(j + 1) * w + i + 1]
+		var at := Vector2(x0 + i * CELL, z0 + j * CELL)
+		if h > 5.0 and h < 160.0 and at.distance_to(spawn) > 200.0 and at.distance_to(_poi_pos(Vector2i(int(floor(at.x / POI)), int(floor(at.y / POI))))) > 110.0:
+			props[3 + rng.randi() % 3].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(i * CELL, h - 0.3, j * CELL)))
 	r["props"] = props
 	r["k"] = k
 	r["ep"] = ep
@@ -457,7 +543,7 @@ func _commit(r: Dictionary) -> void:
 	mi.mesh = m
 	mi.material_override = ground_mat
 	node.add_child(mi)
-	for t in 2:
+	for t in 6:
 		var list: Array = r["props"][t]
 		if list.is_empty():
 			continue
@@ -470,6 +556,9 @@ func _commit(r: Dictionary) -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.material_override = prop_mat
+		if t == 2:
+			mmi.visibility_range_end = 150.0
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(mmi)
 	node.position = Vector3(k.x * CHUNK - ox, 0, k.y * CHUNK - oz)
 	add_child(node)
@@ -534,4 +623,59 @@ func _make_props() -> void:
 	rock.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_blob(rock, Vector3(0, 0.5, 0), Vector3(1.5, 1.1, 1.2), data["rock"].lightened(0.08), 6, 3)
 	_blob(rock, Vector3(1.2, 0.3, 0.7), Vector3(0.7, 0.6, 0.7), data["rock"].darkened(0.08), 5, 3)
-	prop_mesh = [st.commit(), rock.commit()]
+	var tuft := SurfaceTool.new()
+	tuft.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var gc: Color = data["low"].darkened(0.12)
+	for i in 6:
+		var a := TAU * i / 6.0
+		var o := Vector3(cos(a), 0, sin(a)) * 0.22
+		var side := Vector3(-sin(a), 0, cos(a)) * 0.05
+		for v in [[o - side, 0.0], [o * 1.9 + Vector3(0, 0.5 + 0.16 * (i % 3), 0), 0.25], [o + side, 0.0]]:
+			tuft.set_color(gc.lightened(v[1]))
+			tuft.set_normal(Vector3.UP)
+			tuft.set_uv(Vector2.ZERO)
+			tuft.add_vertex(v[0])
+	var bone := SurfaceTool.new()
+	bone.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ivory := Color(0.92, 0.88, 0.76)
+	for i in 7:
+		var r := 4.2 - absf(i - 2.5) * 0.55
+		for sgn in [-1.0, 1.0]:
+			for k in 5:
+				var a0 := PI * 0.5 * k / 5.0
+				_blob(bone, Vector3(sgn * cos(a0) * r * 0.72, sin(a0) * r + 0.2, i * 1.9 - 6.0), Vector3(0.34, 0.55, 0.24), ivory.darkened(0.03 * i), 5, 3)
+		_blob(bone, Vector3(0, r + 0.2, i * 1.9 - 6.0), Vector3(0.45, 0.4, 1.0), ivory, 5, 3)
+	_blob(bone, Vector3(0, 1.2, 9.5), Vector3(1.6, 1.3, 2.4), ivory, 7, 4)
+	var ring := SurfaceTool.new()
+	ring.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 9:
+		var a := TAU * i / 9.0
+		_blob(ring, Vector3(cos(a) * 7.0, 1.4 + (i % 3) * 0.5, sin(a) * 7.0), Vector3(0.75, 2.4 + (i % 3) * 0.6, 0.5), data["rock"].lightened(0.1 * (i % 2)), 5, 3)
+	var tower := SurfaceTool.new()
+	tower.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_cone(tower, 0.0, 7.0, 2.6, 2.2, data["rock"].lightened(0.18), 9)
+	_cone(tower, 7.0, 9.6, 2.3, 1.5, data["rock"].lightened(0.1), 7)
+	_blob(tower, Vector3(5.5, 1.0, 1.5), Vector3(3.2, 1.3, 1.7), data["rock"].lightened(0.14), 7, 3)
+	_blob(tower, Vector3(9.4, 0.6, 2.8), Vector3(1.4, 0.9, 1.2), data["rock"], 6, 3)
+	prop_mesh = [st.commit(), rock.commit(), tuft.commit(), bone.commit(), ring.commit(), tower.commit()]
+
+
+# dia e noite: um dia dura 16 minutos
+func advance(delta: float) -> void:
+	clock = fposmod(clock + delta / 960.0, 1.0)
+	var up := sin((clock - 0.25) * TAU)
+	night = 1.0 - smoothstep(-0.12, 0.25, up)
+	var dusk := clampf(1.0 - absf(up - 0.08) * 4.0, 0.0, 1.0)
+	var a := (clock - 0.25) * 180.0 / 0.5
+	sun.rotation_degrees = Vector3(-clampf(12.0 + 60.0 * absf(up), 14.0, 68.0), 35.0 + a * 0.35, 0)
+	sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(1.0, 0.68, 0.42), dusk).lerp(Color(0.5, 0.62, 1.0), night)
+	sun.light_energy = lerpf(1.0, 0.5, night)
+	var top: Color = data["top"]
+	var hor: Color = data["hor"]
+	top = top.lerp(Color(0.02, 0.03, 0.1), night * 0.92)
+	hor = hor.lerp(Color(1.0, 0.55, 0.3), dusk * 0.6).lerp(Color(0.09, 0.12, 0.26), night * 0.9)
+	sky_mat.sky_top_color = top
+	sky_mat.sky_horizon_color = hor
+	sky_mat.ground_horizon_color = hor
+	env.fog_light_color = hor
+	sea_mat.set_shader_parameter("color", data["sea"].darkened(night * 0.6) if planet != 4 else data["sea"])
