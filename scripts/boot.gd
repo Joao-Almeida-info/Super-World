@@ -11,6 +11,7 @@ var bar: ProgressBar
 var http: HTTPRequest
 var installed := 0
 var loading := false
+var why := ""   # motivo da última falha de rede
 
 
 func _ready() -> void:
@@ -89,8 +90,16 @@ func _update() -> void:
 		local = {}
 	var have := maxi(installed, int(local.get("build", 0)))
 
-	http.timeout = 7.0
-	var r := await _fetch("versao.json?t=%d" % int(Time.get_unix_time_from_system()), "")
+	http.timeout = 10.0
+	var r := PackedByteArray()
+	for i in 3:
+		r = await _fetch("versao.json?t=%d" % int(Time.get_unix_time_from_system() + i), "")
+		if not r.is_empty():
+			break
+		label.text = "Procurando atualização... (tentativa %d de 3)" % mini(i + 2, 3)
+	if r.is_empty():
+		label.text = "Sem acesso ao servidor de atualização (%s).\nAbrindo a versão instalada..." % why
+		await get_tree().create_timer(2.5).timeout
 	var remote = JSON.parse_string(r.get_string_from_utf8()) if not r.is_empty() else null
 	if remote is Dictionary and int(remote.get("build", 0)) > have and int(remote.get("build", 0)) != bad:
 		if int(remote.get("apk_min", 0)) > installed:
@@ -101,16 +110,19 @@ func _update() -> void:
 			bar.modulate.a = 1.0
 			loading = true
 			http.timeout = 180.0
-			await _fetch("index.pck?b=%d" % int(remote["build"]), TEMP)
+			for i in 2:
+				await _fetch("index.pck?b=%d&n=%d" % [int(remote["build"]), i], TEMP)
+				if FileAccess.file_exists(TEMP):
+					break
 			loading = false
 			if FileAccess.file_exists(TEMP) and FileAccess.get_sha256(TEMP) == str(remote.get("sha256", "")):
 				_discard_old_and_use(remote)
 				local = _info()
 			else:
-				label.text = "Não deu para baixar agora. Abrindo a versão atual..."
+				label.text = "Não deu para baixar agora (%s). Abrindo a versão atual..." % (why if why != "" else "arquivo incompleto")
 				if FileAccess.file_exists(TEMP):
 					DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP))
-				await get_tree().create_timer(1.5).timeout
+				await get_tree().create_timer(3.0).timeout
 	_start(local)
 
 
@@ -124,9 +136,11 @@ func _discard_old_and_use(remote: Dictionary) -> void:
 
 func _fetch(path: String, file: String) -> PackedByteArray:
 	http.download_file = file
+	why = "pedido recusado"
 	if http.request(base + path) != OK:
 		return PackedByteArray()
 	var res: Array = await http.request_completed
+	why = "erro %d, código %d" % [res[0], res[1]]
 	if res[0] != HTTPRequest.RESULT_SUCCESS or res[1] != 200:
 		if file != "" and FileAccess.file_exists(file):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
