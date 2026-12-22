@@ -58,6 +58,14 @@ jobs:
       - name: Importar projeto
         run: godot --headless --import || true
 
+      - name: Diagnóstico
+        run: |
+          echo "--- settings ---"; cat "$HOME/.config/godot/editor_settings-4.3.tres" || true
+          echo "--- ANDROID_HOME ---"; echo "$ANDROID_HOME"; ls "$ANDROID_HOME" || true
+          echo "--- build-tools ---"; ls "$ANDROID_HOME/build-tools" || true
+          echo "--- JAVA_HOME ---"; echo "$JAVA_HOME"; ls "$JAVA_HOME/bin" | head -5 || true
+          echo "--- godot config dir ---"; ls -la "$HOME/.config/godot" || true
+
       - name: Exportar APK
         run: |
           mkdir -p build
