@@ -61,7 +61,7 @@ jobs:
       - name: Exportar APK
         run: |
           mkdir -p build
-          godot --headless --export-debug "Android" build/dbz-fatia.apk
+          godot --headless --verbose --export-debug "Android" build/dbz-fatia.apk
 
       - name: Enviar APK
         uses: actions/upload-artifact@v4
