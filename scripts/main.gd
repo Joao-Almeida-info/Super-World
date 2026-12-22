@@ -13,7 +13,8 @@ var joy_touch := -1
 var joy_origin := Vector2.ZERO
 var look_touch := -1
 var cam_yaw := 0.0
-var cam_pitch := 0.35
+var cam_pitch := 0.5
+var chosen_race := ""
 var btn := {"atk": false, "blk": false, "pulo": false, "ki": false}
 var buttons := {}
 var gravity_level := 1.0
@@ -164,7 +165,8 @@ func _build_ui() -> void:
 		var rb := Button.new()
 		rb.text = race_name
 		rb.custom_minimum_size = Vector2(400, 70)
-		rb.pressed.connect(_on_race_chosen.bind(race_name))
+		var nm: String = race_name
+		rb.pressed.connect(func(): _on_race_chosen(nm))
 		menu.add_child(rb)
 
 	_layout()
@@ -227,6 +229,7 @@ func _make_hold(text: String, color: Color, key: String, px: float) -> Button:
 
 
 func _on_race_chosen(race_name: String) -> void:
+	chosen_race = race_name
 	player.set_race(race_name)
 	started = true
 	menu.visible = false
@@ -272,7 +275,7 @@ func _input(event: InputEvent) -> void:
 
 func _physics_process(_delta: float) -> void:
 	if camera and player:
-		var dist := 6.0
+		var dist := 8.0
 		var target: Vector3 = player.global_position + Vector3(0, 1.2, 0)
 		var offset := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * dist
 		camera.global_position = target + offset
@@ -309,7 +312,7 @@ func _process(delta: float) -> void:
 		ki_bar.value = player.ki
 		sta_bar.max_value = player.max_stamina
 		sta_bar.value = player.stamina
-		status_label.text = "%s  |  Vitórias: %d" % [player.race, wins]
+		status_label.text = "%s  |  Vitórias: %d" % [chosen_race, wins]
 		if in_room:
 			status_label.text += "  |  Gravidade x%.1f" % gravity_level
 
