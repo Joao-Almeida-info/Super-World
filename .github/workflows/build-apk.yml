@@ -66,13 +66,11 @@ jobs:
           echo "--- JAVA_HOME ---"; echo "$JAVA_HOME"; ls "$JAVA_HOME/bin" | head -5 || true
           echo "--- godot config dir ---"; ls -la "$HOME/.config/godot" || true
 
-      - name: Instalar template Android no projeto
-        run: godot --headless --install-android-build-template || true
-
       - name: Exportar APK
+        timeout-minutes: 15
         run: |
           mkdir -p build
-          godot --headless --verbose --export-debug "Android" build/dbz-fatia.apk
+          godot --headless --verbose --install-android-build-template --export-debug "Android" build/dbz-fatia.apk
 
       - name: Enviar APK
         uses: actions/upload-artifact@v4
