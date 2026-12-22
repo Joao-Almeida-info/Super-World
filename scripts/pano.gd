@@ -6,6 +6,7 @@ static var grids := {}
 
 var f                       # lutador
 var bone := -1
+var rest_inv := Transform3D.IDENTITY
 var gw := 2
 var gh := 2
 var ring := false
@@ -18,6 +19,8 @@ var stiff := 0.05
 var light := 1.0            # 1 = tecido leve, voa mais
 var legs := true
 var chest := false
+var plane := 1.0            # capa: nunca passa deste plano atrás das costas
+var shrink := 0.55          # quanto pode franzir de lado
 var fix := 1               # fileiras presas
 var pad := 0.0             # folga a mais por cima da calça e da saia
 var fresh := true
@@ -32,6 +35,7 @@ func setup(fighter, bone_name: String, rows: Array, closed: bool, color: Color, 
 	gw = rows[0].size()
 	ring = closed
 	var inv: Transform3D = f.skeleton.get_bone_global_rest(bone).affine_inverse()
+	rest_inv = inv
 	for j in gh:
 		for i in gw:
 			rest.append(inv * rows[j][i])
@@ -115,11 +119,13 @@ func step(delta: float, caps: Array, pull: Vector3, wind: float, floor_y: float)
 				var b := k + 1 if i < gw - 1 else k - gw + 1
 				var e := q[b] - q[k]
 				var el := e.length()
-				var want := clampf(el, len_h[k] * 0.55, len_h[k] * 1.12)
+				var want := clampf(el, len_h[k] * shrink, len_h[k] * 1.12)
 				if el > 0.0001 and want != el:
 					var c := e * ((el - want) / el * 0.5)
 					q[k] += c
 					q[b] -= c
+	var back_xf := xf * rest_inv
+	var back_inv := back_xf.affine_inverse()
 	for k in range(gw * fix, total):
 		var p := q[k]
 		for c in caps:
@@ -131,6 +137,17 @@ func step(delta: float, caps: Array, pull: Vector3, wind: float, floor_y: float)
 			var rr: float = c[2] + pad * minf(1.0, float(k / gw) * 0.4)
 			if ol < rr and ol > 0.0001:
 				p = a + ab * s + o * (rr / ol)
+		if plane < 0.0:
+			# no espaço das costas: sempre atrás, nunca por cima do ombro
+			var lc := back_inv * p
+			var row := k / gw
+			var lim := plane - 0.012 * row
+			if lc.z > lim:
+				lc.z = lim
+			var roof: float = 1.47 - 0.055 * row
+			if lc.y > roof:
+				lc.y = roof
+			p = back_xf * lc
 		if p.y < floor_y:
 			p.y = floor_y
 		q[k] = p

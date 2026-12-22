@@ -9,6 +9,8 @@ const CHUNK := 128.0
 const HALF := 2000000.0  # 4.000 km de lado
 const FAR_CELL := 160.0
 const FAR_N := 56
+const MID_CELL := 32.0    # camada do meio: mantém a forma dos morros até o detalhe chegar
+const MID_N := 64
 
 var planet := 0
 var data: Dictionary = Planets.LIST[0]
@@ -32,6 +34,12 @@ var ready_list: Array = []
 var lock := Mutex.new()
 var epoch := 0
 var far_mesh := MeshInstance3D.new()
+var far_mat := ShaderMaterial.new()
+var mid_mat := ShaderMaterial.new()
+var mid_mesh := MeshInstance3D.new()
+var mid_center := Vector2(INF, INF)
+var mid_task := -1
+var mid_result: Dictionary = {}
 var far_center := Vector2(INF, INF)
 var far_task := -1
 var far_result: Dictionary = {}
@@ -79,7 +87,13 @@ func _ready() -> void:
 	sea.material_override = sea_mat
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)
-	far_mesh.material_override = ground_mat
+	for m in [far_mat, mid_mat]:
+		m.shader = load("res://shaders/horizonte.gdshader")
+		m.set_shader_parameter("grain", grain)
+	mid_mesh.material_override = mid_mat
+	mid_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mid_mesh)
+	far_mesh.material_override = far_mat
 	far_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(far_mesh)
 
@@ -114,7 +128,7 @@ func set_quality(q: int) -> void:
 	sun.shadow_enabled = q > 0
 	get_viewport().scaling_3d_scale = [0.65, 0.78, 0.92, 0.82][q]
 	campo.size([0, 34, 46, 54][q])
-	for m in [ground_mat, prop_mat, tree_mat, sea_mat]:
+	for m in [ground_mat, prop_mat, tree_mat, sea_mat, far_mat, mid_mat]:
 		m.set_shader_parameter("fancy", 1.0 if q > 0 else 0.0)
 	# brilho estourado só no modo Anime
 	env.glow_enabled = false   # pesava demais no celular; a lente faz o papel
@@ -182,6 +196,8 @@ func go_to(p: Vector2) -> void:
 	oz = snappedf(clampf(p.y, -HALF, HALF), CHUNK)
 	_place_all()
 	far_center = Vector2(INF, INF)
+	mid_center = Vector2(INF, INF)
+	mid_mesh.mesh = null
 
 
 func shift(dx: float, dz: float) -> void:
@@ -193,6 +209,8 @@ func shift(dx: float, dz: float) -> void:
 func _place_all() -> void:
 	for k in chunks:
 		chunks[k].position = Vector3(k.x * CHUNK - ox, 0, k.y * CHUNK - oz)
+	if mid_center.x != INF:
+		mid_mesh.position = Vector3(mid_center.x - ox, 0, mid_center.y - oz)
 	if far_center.x != INF:
 		far_mesh.position = Vector3(far_center.x - ox, 0, far_center.y - oz)
 
@@ -373,6 +391,7 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 		for i in w:
 			hs[j * w + i] = height(x0 + (i - 1) * CELL, z0 + (j - 1) * CELL)
 	var r := _grid(N, CELL, hs, x0, z0, 0.0, UVS_NEAR)
+	_skirt(r["arr"], N, 26.0)
 	# vegetação e pedras
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector3i(k.x, k.y, planet))
@@ -467,28 +486,59 @@ func _grid(n: int, cell: float, hs: PackedFloat32Array, x0: float, z0: float, dr
 	return {"arr": arr}
 
 
-# horizonte: malha grossa de 9 km, rebaixada onde os blocos detalhados cobrem
-func _build_far(cx: float, cz: float, ep: int, near: float) -> void:
-	var x0 := cx - FAR_CELL * FAR_N * 0.5
-	var z0 := cz - FAR_CELL * FAR_N * 0.5
-	var w := FAR_N + 3
+# saia: paredinha para baixo na borda, para não aparecer fresta entre uma malha e outra
+func _skirt(arr: Array, n: int, depth: float) -> void:
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var no: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var co: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var w := n + 1
+	var rim: Array = []
+	for i in n:
+		rim.append(i)
+	for j in n:
+		rim.append(j * w + n)
+	for i in n:
+		rim.append(n * w + n - i)
+	for j in n:
+		rim.append((n - j) * w)
+	var first := v.size()
+	for k in rim:
+		v.append(v[k] - Vector3(0, depth, 0))
+		no.append(no[k])
+		co.append(co[k])
+		uv.append(uv[k])
+	for q in rim.size():
+		var p := (q + 1) % rim.size()
+		idx.append_array([rim[q], first + q, rim[p], rim[p], first + q, first + p])
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = no
+	arr[Mesh.ARRAY_COLOR] = co
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = idx
+
+
+# malha de longe (horizonte de 9 km) ou do meio (2 km); quem esconde a sobreposição é o shader
+func _build_ring(cx: float, cz: float, ep: int, cell: float, n: int, drop: float, uvs: float, mid: bool) -> void:
+	var x0 := cx - cell * n * 0.5
+	var z0 := cz - cell * n * 0.5
+	var w := n + 3
 	var hs := PackedFloat32Array()
 	hs.resize(w * w)
 	for j in w:
 		for i in w:
-			hs[j * w + i] = height(x0 + (i - 1) * FAR_CELL, z0 + (j - 1) * FAR_CELL)
-	var r := _grid(FAR_N, FAR_CELL, hs, x0, z0, 4.0, 0.02)
-	var v: PackedVector3Array = r["arr"][Mesh.ARRAY_VERTEX]
-	for i in v.size():
-		var dx := absf(v[i].x + x0 - cx)
-		var dz := absf(v[i].z + z0 - cz)
-		if maxf(dx, dz) < near:
-			v[i].y -= 60.0
-	r["arr"][Mesh.ARRAY_VERTEX] = v
+			hs[j * w + i] = height(x0 + (i - 1) * cell, z0 + (j - 1) * cell)
+	var r := _grid(n, cell, hs, x0, z0, drop, uvs)
+	if mid:
+		_skirt(r["arr"], n, 90.0)
 	r["c"] = Vector2(x0, z0)
 	r["ep"] = ep
 	lock.lock()
-	far_result = r
+	if mid:
+		mid_result = r
+	else:
+		far_result = r
 	lock.unlock()
 
 
@@ -499,6 +549,10 @@ func _drain() -> void:
 	if far_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(far_task)
 		far_task = -1
+	if mid_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(mid_task)
+		mid_task = -1
+	mid_result = {}
 	ready_list.clear()
 	far_result = {}
 
@@ -513,7 +567,7 @@ func update(pos: Vector3) -> void:
 	var c := Vector2i(int(floor(a.x / CHUNK)), int(floor(a.y / CHUNK)))
 	sea.position = Vector3(pos.x, 0, pos.z)
 	sea_mat.set_shader_parameter("offset", Vector2(fposmod(ox, 100000.0), fposmod(oz, 100000.0)))
-	for m in [ground_mat, prop_mat, tree_mat]:
+	for m in [ground_mat, prop_mat, tree_mat, far_mat, mid_mat]:
 		m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
 	campo.update(pos)
 	# recebe o que ficou pronto (no máximo 2 por quadro, para não engasgar)
@@ -544,24 +598,55 @@ func update(pos: Vector3) -> void:
 					var k := c + Vector2i(dx, dz)
 					if not chunks.has(k) and not pending.has(k):
 						pending[k] = WorkerThreadPool.add_task(_build_chunk.bind(k, epoch))
-	# horizonte
+	# anéis de longe
 	lock.lock()
 	var fr := far_result
+	var mr := mid_result
 	far_result = {}
+	mid_result = {}
 	lock.unlock()
 	if not fr.is_empty():
 		if far_task >= 0:
 			WorkerThreadPool.wait_for_task_completion(far_task)
 			far_task = -1
 		if fr["ep"] == epoch:
-			var m := ArrayMesh.new()
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fr["arr"])
-			far_mesh.mesh = m
 			far_center = fr["c"]
+			far_mesh.mesh = _to_mesh(fr["arr"])
 			far_mesh.position = Vector3(far_center.x - ox, 0, far_center.y - oz)
-	var mid := far_center + Vector2.ONE * FAR_CELL * FAR_N * 0.5
-	if far_task < 0 and (far_center.x == INF or maxf(absf(mid.x - a.x), absf(mid.y - a.y)) > FAR_CELL):
-		far_task = WorkerThreadPool.add_task(_build_far.bind(snappedf(a.x, FAR_CELL), snappedf(a.y, FAR_CELL), epoch, (radius - 1.3) * CHUNK - FAR_CELL * 0.5))
+	if not mr.is_empty():
+		if mid_task >= 0:
+			WorkerThreadPool.wait_for_task_completion(mid_task)
+			mid_task = -1
+		if mr["ep"] == epoch:
+			mid_center = mr["c"]
+			mid_mesh.mesh = _to_mesh(mr["arr"])
+			mid_mesh.position = Vector3(mid_center.x - ox, 0, mid_center.y - oz)
+	var fm := far_center + Vector2.ONE * FAR_CELL * FAR_N * 0.5
+	if far_task < 0 and (far_center.x == INF or maxf(absf(fm.x - a.x), absf(fm.y - a.y)) > FAR_CELL * 2.0):
+		far_task = WorkerThreadPool.add_task(_build_ring.bind(snappedf(a.x, FAR_CELL), snappedf(a.y, FAR_CELL), epoch, FAR_CELL, FAR_N, 14.0, 0.02, false))
+	var half := MID_CELL * MID_N * 0.5
+	var mm := mid_center + Vector2.ONE * half
+	if mid_task < 0 and (mid_center.x == INF or maxf(absf(mm.x - a.x), absf(mm.y - a.y)) > 150.0):
+		mid_task = WorkerThreadPool.add_task(_build_ring.bind(snappedf(a.x, MID_CELL), snappedf(a.y, MID_CELL), epoch, MID_CELL, MID_N, 1.6, 0.05, true))
+	# onde o detalhe está completo, a malha de trás abre um buraco: nada de morro oco
+	var full := -1
+	while full < radius:
+		var ok := true
+		for dz in range(-full - 1, full + 2):
+			for dx in range(-full - 1, full + 2):
+				if maxi(absi(dx), absi(dz)) == full + 1 and not chunks.has(c + Vector2i(dx, dz)):
+					ok = false
+		if not ok:
+			break
+		full += 1
+	mid_mat.set_shader_parameter("hole", Vector3((c.x + 0.5) * CHUNK - ox, (c.y + 0.5) * CHUNK - oz, (full + 0.5) * CHUNK - 3.0 if full >= 0 else -1.0))
+	far_mat.set_shader_parameter("hole", Vector3(mm.x - ox, mm.y - oz, half - 20.0) if mid_mesh.mesh else Vector3(0, 0, -1))
+
+
+func _to_mesh(arr: Array) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 func missing() -> int:
@@ -752,7 +837,7 @@ func advance(delta: float) -> void:
 	var a := (clock - 0.25) * 180.0 / 0.5
 	sun.rotation_degrees = Vector3(-clampf(12.0 + 60.0 * absf(up), 14.0, 68.0), 35.0 + a * 0.35, 0)
 	sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(1.0, 0.68, 0.42), dusk).lerp(Color(0.5, 0.62, 1.0), night)
-	sun.light_energy = lerpf(1.0, 0.5, night)
+	sun.light_energy = lerpf(1.0, 0.72, night)
 	var top: Color = data["top"]
 	var hor: Color = data["hor"]
 	top = top.lerp(Color(0.02, 0.03, 0.1), night * 0.92)

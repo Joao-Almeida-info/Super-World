@@ -28,7 +28,7 @@ const STATS := {
 const BUILDS := ["Magro", "Atlético", "Forte", "Gigante"]
 const BUILD_BULK := [-0.012, 0.0, 0.016, 0.03]
 const BUILD_SIZE := [0.97, 1.0, 1.03, 1.14]
-const HAIRS := ["Curto", "Juba", "Ventania", "Moicano", "Longo", "Rabo de cavalo", "Cristais", "Careca", "Franja", "Ondulado", "Coque", "Tranças", "Chama", "Topete", "Dois rabos", "Raspado"]
+const HAIRS := ["Curto", "Juba", "Ventania", "Moicano", "Longo", "Rabo de cavalo", "Cristais", "Careca", "Franja", "Ondulado", "Coque", "Tranças", "Chama", "Topete", "Dois rabos", "Raspado", "Relâmpago", "Rebelde", "Leão", "Navalhado", "Fênix", "Samurai", "Trança de guerra"]
 const TAILS := ["Sem rabo", "Felino", "Raposa", "Réptil", "Dragão", "Curto", "Dois rabos"]
 const EXTRAS := ["Nada", "Orelhas", "Chifres curvos", "Chifres retos", "Barbatanas", "Coroa de pedra"]
 const EYES := ["Marcante", "Afiado", "Aceso", "Grande e doce", "Fera", "Frio", "Delicado", "Cansado", "Raposa", "Anel"]
@@ -93,7 +93,7 @@ const HEROES := [
 	{"name": "Bento", "bio": "Ferreiro aposentado. Voltou por causa da neta.", "race": "Humano", "brows": 1, "nose": 4, "mouth": 0, "mood": 2, "build": 2, "height": 1, "hair": 3, "hairc": 3, "skin": 4, "eyes": 1, "iris": 3, "marks": 1, "beard": 3, "extra": 0, "cut": 3, "c1": 11, "c2": 7, "c3": 1, "tail": 0, "acc": 0, "aura": 0, "voice": 0},
 	{"name": "Iara-7", "bio": "Acordou numa oficina vazia, com uma flor na mão.", "race": "Autômato", "brows": 5, "nose": 0, "mouth": 2, "mood": 6, "build": 1, "height": 1, "hair": 8, "hairc": 6, "skin": 11, "eyes": 2, "iris": 6, "marks": 1, "beard": 0, "extra": 0, "cut": 4, "c1": 3, "c2": 9, "c3": 6, "tail": 0, "acc": 6, "aura": 1, "voice": 2},
 ]
-const SIZES := {"build": 4, "height": 3, "hair": 16, "hairc": 12, "skin": 12, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 8, "marks": 10, "beard": 5, "extra": 6, "cut": 8, "c1": 14, "c2": 14, "c3": 14, "tail": 7, "acc": 7, "aura": 5, "voice": 3}
+const SIZES := {"build": 4, "height": 3, "hair": 23, "tipc": 13, "hairc": 12, "skin": 12, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 8, "marks": 10, "beard": 5, "extra": 6, "cut": 8, "c1": 14, "c2": 14, "c3": 14, "tail": 7, "acc": 7, "aura": 5, "voice": 3}
 
 
 # mecha: [raiz, direção, curvatura, largura, comprimento]; coordenadas da cabeça sem escala
@@ -240,6 +240,8 @@ static func hair(style: String) -> Array:
 static func full(d: Dictionary) -> Dictionary:
 	var by_race: Dictionary = {"Humano": [0, 1, 0, 0], "Áureo": [1, 3, 0, 1], "Cristalino": [2, 1, 2, 4], "Ferino": [1, 0, 3, 5], "Rochoso": [6, 2, 3, 2], "Abissal": [3, 0, 1, 0], "Astral": [2, 1, 2, 4], "Autômato": [4, 0, 2, 4]}
 	var v: Array = by_race.get(d.get("race", "Humano"), [0, 1, 0, 0])
+	if not d.has("tipc"):
+		d["tipc"] = 0
 	for i in 4:
 		var k: String = ["brows", "nose", "mouth", "mood"][i]
 		if not d.has(k):

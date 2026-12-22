@@ -35,6 +35,7 @@ var strafe := 1.0
 var beam_cd := 5.0
 var boss := {}       # nome, look, tamanho; vazio para inimigos comuns
 var phase := 1
+var fell := 0.0
 
 
 func _ready() -> void:
@@ -52,6 +53,11 @@ func _ready() -> void:
 	apply_look(d)
 
 
+func anim_set() -> Array:
+	return ["idle", "jab", "cross", "hook", "upper", "kick", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "run", "rush", "fold",
+		"hurt_head", "hurt_l", "hurt_r", "hurt_gut", "hurt_up", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
+
+
 func altitude() -> float:
 	return global_position.y - float(get_parent().world.ground(global_position.x, global_position.z))
 
@@ -63,6 +69,24 @@ func _set_state(s: String) -> void:
 	t = 0.0
 
 
+var ant := 0.1
+var hit_t := 0.1
+var swing_t := 0.4
+
+
+func _timing(a: String) -> void:
+	var tm: Array = Poses.times.get(a.trim_prefix("p/"), [])
+	var d: Dictionary = MOVES[move]
+	if tm.is_empty() or move in ["onda", "investida"]:
+		ant = d["ant"]
+		hit_t = d["hit"]
+		swing_t = d["swing"]
+	else:
+		ant = tm[0]
+		hit_t = tm[1] - tm[0]
+		swing_t = tm[2] - tm[0] + 0.1
+
+
 func _start(m: String, speed := 1.0) -> void:
 	move = m
 	hits = 0
@@ -70,6 +94,7 @@ func _start(m: String, speed := 1.0) -> void:
 	_set_state("windup")
 	var d: Dictionary = MOVES[m]
 	windup = d["windup"] / speed / (1.0 if phase == 1 else 1.22)
+	_timing(d["anims"][0])
 	flash(d["color"])
 	var fx = get_parent().fx
 	fx.sound("warn", 0.7 if d["red"] else 1.0)
@@ -80,7 +105,7 @@ func _start(m: String, speed := 1.0) -> void:
 	if m == "investida":
 		play("p/glide", 1.0, true)
 	else:
-		play(d["anims"][0], maxf(0.05, d["ant"] / windup), true)
+		play(d["anims"][0], maxf(0.05, ant / windup), true, 0.12)
 
 
 # o jogador começou a onda: às vezes responde, e aí acontece o choque
@@ -185,7 +210,7 @@ func _physics_process(delta: float) -> void:
 					want = -global_transform.basis.z * 17.0
 				if hits == 0:
 					_strike(p, d)
-			elif hits == 0 and t >= d["hit"]:
+			elif hits == 0 and t >= hit_t:
 				hits = 1
 				if move == "rajada":
 					var origin := global_position + Vector3(0, 1.3, 0) - global_transform.basis.z * 0.8
@@ -200,13 +225,14 @@ func _physics_process(delta: float) -> void:
 				else:
 					main.fx.slash(global_transform.translated(Vector3(0, 1.15, 0)), Color(1.0, 0.75, 0.85), 1.3, 0.2)
 					_strike(p, d)
-			if state == "swing" and t >= d["swing"]:
+			if state == "swing" and t >= swing_t:
 				if d["anims"].size() > 1 and not second:
 					second = true
 					hits = 0
-					t = -0.11
+					_timing(d["anims"][1])
+					t = -ant
 					face(flat)
-					play(d["anims"][1], 1.0, true, 0.06)
+					play(d["anims"][1], 1.0, true, 0.1)
 					main.fx.sound("whoosh", 0.9)
 				else:
 					_set_state("recover")
@@ -217,14 +243,19 @@ func _physics_process(delta: float) -> void:
 				cooldown = randf_range(0.3, 1.1)
 				_set_state("chase")
 		"stagger":
-			if t >= 0.5:
+			if t >= 0.72:
 				cooldown = 0.35
 				_set_state("chase")
 		"launched":
 			# arremessado: voa para trás e abre um buraco ao cair
 			velocity.y -= 16.0 * delta
-			if t > 0.15 and (grounded or t > 1.4):
-				main.fx.smash_ground(global_position, 1.8)
+			fell = -velocity.y if not grounded else fell
+			if t > 0.15 and (grounded or t > 2.4):
+				var hard := fell > 20.0
+				main.fx.smash_ground(global_position, 3.0 if hard else 1.8)
+				if hard:
+					main.fx.shake(0.7)
+					main.fx.ring(global_position + Vector3(0, 0.3, 0), Color(1, 1, 1, 0.8), 12.0, 0.5)
 				velocity = Vector3.ZERO
 				move = ""
 				_set_state("stagger")
@@ -261,7 +292,34 @@ func _strike(p, d: Dictionary) -> void:
 	hits = 1
 
 
-func take_damage(amount: float, smash: bool) -> void:
+# aberto para contra-ataque
+func open_up() -> void:
+	if dead:
+		return
+	if is_instance_valid(beam):
+		beam.queue_free()
+	move = ""
+	flash(Color(0, 0, 0, 0))
+	_set_state("stagger")
+	t = -0.7
+	velocity = Vector3.ZERO
+	play("p/hurt_gut", 0.6, true, 0.1)
+
+
+# arremesso com direção: usado na perseguição
+func launch(v: Vector3, amount: float) -> void:
+	if dead:
+		return
+	take_damage(amount, true, "up" if v.y > 0.0 else "gut")
+	if dead:
+		velocity = v
+		return
+	if state == "launched":
+		velocity = v
+		t = 0.0
+
+
+func take_damage(amount: float, smash: bool, kind := "") -> void:
 	if dead:
 		return
 	var main = get_parent()
@@ -281,7 +339,7 @@ func take_damage(amount: float, smash: bool) -> void:
 		_start("estouro")
 		return
 	main.fx.shake(0.3 if smash else 0.08)
-	main.fx.hitstop(0.12 if smash else 0.045)
+	main.fx.hitstop(0.15 if smash else (0.02 if main.player.action == "flurry" else 0.07))
 	var away: Vector3 = global_position - main.player.global_position
 	away.y = 0.0
 	away = away.normalized()
@@ -315,4 +373,4 @@ func take_damage(amount: float, smash: bool) -> void:
 		flash(Color(0, 0, 0, 0))
 		_set_state("stagger")
 		velocity = away * 3.0
-		play("Hit_Chest", 1.0, true, 0.04)
+		play("p/hurt_" + (kind if kind != "" else ["head", "l", "r", "gut"][randi() % 4]), 1.0, true, 0.05)

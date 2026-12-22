@@ -257,26 +257,62 @@ func _make(kind: String, v: int) -> Dictionary:
 				_box(gl, at + Vector3(0, 3.1, 0), Vector3(0.45, 0.55, 0.45), Color(1.0, 0.78, 0.35))
 			_shrine(Vector3(0, 0, 23.5), 0.55)
 		"acampamento":
+			var cloth := [Color(0.86, 0.72, 0.52), Color(0.80, 0.48, 0.38), Color(0.62, 0.66, 0.74)]
+			var wood := Color(0.62, 0.44, 0.30)
 			for i in 5:
 				var a := TAU * i / 5.0 + 0.3
-				var at := Vector3(sin(a) * 9.5, 0, cos(a) * 9.5)
-				w_cone_at(at, 0.0, 3.3, 2.5, 0.0, [Color(0.35, 0.2, 0.38), Color(0.45, 0.22, 0.2), Color(0.25, 0.25, 0.32)][(i + v) % 3], 6)
-				_box(gl, at - Vector3(sin(a), 0, cos(a)) * 1.9 + Vector3(0, 0.75, 0), Vector3(0.5, 0.9, 0.5), Color(0.55, 0.15, 0.8))
-			gl_used = true
-			for i in 22:
-				var a := TAU * i / 22.0
-				if i % 11 in [0, 1]:
+				_tent(Vector3(sin(a) * 10.5, 0, cos(a) * 10.5), a + PI, cloth[(i + v) % 3], wood)
+			# caixas, barris e lenha entre as barracas
+			for i in 5:
+				var a := TAU * (i + 0.5) / 5.0 + 0.3
+				var at := Vector3(sin(a) * 9.0, 0, cos(a) * 9.0)
+				if i % 2 == 0:
+					_box(st, at + Vector3(0, 0.45, 0), Vector3(0.95, 0.9, 0.95), wood, a)
+					_box(st, at + Vector3(0, 0.45, 0), Vector3(1.0, 0.14, 1.0), wood.darkened(0.25), a)
+					_box(st, at + Vector3(0.75, 0.32, 0.5), Vector3(0.65, 0.64, 0.65), wood.lightened(0.1), a + 0.5)
+				else:
+					w_cone_at(at, 0.0, 0.5, 0.36, 0.44, wood, 9)
+					w_cone_at(at, 0.5, 1.0, 0.44, 0.36, wood, 9)
+					w_cone_at(at, 1.0, 1.01, 0.36, 0.0, wood.darkened(0.2), 9)
+					w_cone_at(at + Vector3(0.9, 0, 0.3), 0.0, 0.9, 0.4, 0.34, wood.darkened(0.1), 9)
+			# paliçada com a ponta talhada e travessa
+			for i in 26:
+				var a := TAU * i / 26.0
+				if i % 13 in [0, 1]:
 					continue
-				w_cone_at(Vector3(sin(a) * 17.0, 0, cos(a) * 17.0), 0.0, 2.6 + (i % 3) * 0.4, 0.32, 0.03, Color(0.4, 0.28, 0.2), 5)
+				var at := Vector3(sin(a) * 17.5, 0, cos(a) * 17.5)
+				var h := 2.3 + (i * 7 % 5) * 0.12
+				w_cone_at(at, -0.2, h, 0.2, 0.18, wood.darkened(0.08 * (i % 3)), 6)
+				w_cone_at(at, h, h + 0.45, 0.18, 0.0, wood.lightened(0.18), 6)
+				if (i + 1) % 13 != 0:
+					var nx := a + TAU / 52.0
+					_box(st, Vector3(sin(nx) * 17.4, 1.35, cos(nx) * 17.4), Vector3(4.3, 0.16, 0.12), wood.darkened(0.2), nx)
+			# torres de vigia com escada, telhado e bandeira
 			for s in [-1, 1]:
-				_box(st, Vector3(s * 12.0, 3.0, -10), Vector3(2.4, 0.3, 2.4), Color(0.42, 0.28, 0.2))
+				var c := Vector3(s * 12.5, 0, -11)
 				for q in 4:
-					_box(st, Vector3(s * 12.0 + [-1, 1, 1, -1][q], 1.5, -10 + [-1, -1, 1, 1][q]), Vector3(0.22, 3.0, 0.22), Color(0.35, 0.23, 0.17))
-				_box(st, Vector3(s * 12.0, 4.6, -10), Vector3(0.12, 3.0, 0.12), Color(0.3, 0.2, 0.15))
-				_box(st, Vector3(s * 12.0 + 0.8, 5.4, -10), Vector3(1.5, 1.0, 0.06), Color(0.5, 0.1, 0.6))
+					_box(st, c + Vector3([-1, 1, 1, -1][q], 2.2, [-1, -1, 1, 1][q]), Vector3(0.2, 4.4, 0.2), wood.darkened(0.15))
+				_box(st, c + Vector3(0, 2.7, 0), Vector3(2.7, 0.18, 2.7), wood)
+				for q in 4:
+					_box(st, c + Vector3([0, 1.25, 0, -1.25][q], 3.2, [-1.25, 0, 1.25, 0][q]), Vector3(2.5 if q % 2 == 0 else 0.1, 0.7, 0.1 if q % 2 == 0 else 2.5), wood.lightened(0.08))
+				_roof(c + Vector3(0, 4.4, 0), Vector3(3.2, 1.1, 3.2), cloth[(v + 1) % 3], 0.0)
+				for q in 6:
+					_box(st, c + Vector3(0, 0.35 + q * 0.42, 1.35), Vector3(0.7, 0.08, 0.08), wood.darkened(0.2))
+				_box(st, c + Vector3(0, 6.3, 0), Vector3(0.1, 2.0, 0.1), wood.darkened(0.2))
+				_box(st, c + Vector3(0.75, 6.8, 0), Vector3(1.4, 0.85, 0.05), Color(0.62, 0.30, 0.78))
+			# lampiões
+			for i in 4:
+				var a := TAU * (i + 0.5) / 4.0
+				var at := Vector3(sin(a) * 5.6, 0, cos(a) * 5.6)
+				_box(st, at + Vector3(0, 1.0, 0), Vector3(0.12, 2.0, 0.12), wood.darkened(0.2))
+				_box(st, at + Vector3(0, 2.36, 0), Vector3(0.4, 0.08, 0.4), wood.darkened(0.35))
+				_box(gl, at + Vector3(0, 2.16, 0), Vector3(0.24, 0.3, 0.24), Color(1.0, 0.78, 0.4))
+			gl_used = true
 			fires.append(Vector3.ZERO)
-			for i in 6:
-				w._blob(st, Vector3(sin(i * TAU / 6.0), 0.15, cos(i * TAU / 6.0)), Vector3(0.35, 0.3, 0.35), rock, 5, 3)
+			for i in 7:
+				w._blob(st, Vector3(sin(i * TAU / 7.0), 0.13, cos(i * TAU / 7.0)) * Vector3(0.95, 1, 0.95), Vector3(0.3, 0.26, 0.3), rock.lightened(0.1), 6, 3)
+			for i in 3:
+				_box(st, Vector3(sin(i * 2.1) * 2.6, 0.24, cos(i * 2.1) * 2.6), Vector3(1.9, 0.4, 0.42), wood.darkened(0.12), i * 2.1)
 		"santuario":
 			_shrine(Vector3.ZERO, 1.0)
 			for i in 8:
@@ -329,6 +365,47 @@ func w_cone_at(at: Vector3, y0: float, y1: float, r0: float, r1: float, col: Col
 			st.set_normal(Vector3(cos(m), 0.25, sin(m)).normalized())
 			st.set_uv(Vector2(i, p[t].y) * 0.2)
 			st.add_vertex(at + p[t])
+
+
+# barraca de lona: duas águas com barriga, paus cruzados na frente e entrada aberta
+func _tent(at: Vector3, yaw: float, col: Color, wood: Color) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var w := 1.9
+	var l := 2.3
+	var h := 2.5
+	var tri := func(p: Array, c: Color):
+		var n: Vector3 = (p[2] - p[0]).cross(p[1] - p[0]).normalized()
+		if n.y < 0.0:
+			n = -n
+		for q in p + [p[0], p[2], p[1]]:
+			st.set_color(c)
+			st.set_normal(b * n)
+			st.set_uv(Vector2(q.x, q.z) * 0.3)
+			st.add_vertex(at + b * q)
+	for s in [-1.0, 1.0]:
+		for k in 4:
+			var z0 := lerpf(-l, l, k / 4.0)
+			var z1 := lerpf(-l, l, (k + 1) / 4.0)
+			var c: Color = col if k % 2 == 0 else col.lightened(0.14)
+			var top0 := Vector3(0, h - 0.10 * sin(k / 4.0 * PI), z0)
+			var top1 := Vector3(0, h - 0.10 * sin((k + 1) / 4.0 * PI), z1)
+			var mid0 := Vector3(s * w * 0.46, h * 0.44, z0)
+			var mid1 := Vector3(s * w * 0.46, h * 0.44, z1)
+			var bot0 := Vector3(s * w, 0, z0)
+			var bot1 := Vector3(s * w, 0, z1)
+			tri.call([top0, top1, mid1], c)
+			tri.call([top0, mid1, mid0], c)
+			tri.call([mid0, mid1, bot1], c.darkened(0.06))
+			tri.call([mid0, bot1, bot0], c.darkened(0.06))
+		# fundo e abas da entrada
+		tri.call([Vector3(0, h, -l), Vector3(s * w * 0.46, h * 0.44, -l), Vector3(0, 0, -l)], col.darkened(0.2))
+		tri.call([Vector3(s * w * 0.46, h * 0.44, -l), Vector3(s * w, 0, -l), Vector3(0, 0, -l)], col.darkened(0.2))
+		tri.call([Vector3(0, h, l), Vector3(s * w * 0.46, h * 0.44, l), Vector3(s * w * 0.62, 0, l + 0.35)], col.darkened(0.12))
+		tri.call([Vector3(s * w * 0.46, h * 0.44, l), Vector3(s * w, 0, l), Vector3(s * w * 0.62, 0, l + 0.35)], col.darkened(0.12))
+		for z in [-l, l]:
+			_box(st, at + b * Vector3(s * w * 0.42, h * 0.56, z + 0.05 * signf(z)), Vector3(0.09, h * 1.28, 0.09), wood.darkened(0.2), yaw, 0.62 * s)
+	_box(st, at + b * Vector3(0, h, 0), Vector3(0.1, 0.1, l * 2.3), wood.darkened(0.15), yaw)
+	boxes.append([at + Vector3(0, 0.9, 0), Vector3(w * 1.3, 1.8, l * 1.6), yaw])
 
 
 func _shrine(at: Vector3, k: float) -> void:

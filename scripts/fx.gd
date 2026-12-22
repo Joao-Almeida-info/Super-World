@@ -49,6 +49,33 @@ func loop_sound(n: String, on: bool) -> void:
 		a.stop()
 
 
+# câmera lenta curta nos momentos grandes
+func slowmo(k: float, d: float) -> void:
+	Engine.time_scale = k
+	get_tree().create_timer(d, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+
+
+# vulto do punho na rajada: risco grosso que some rápido
+func fist(at: Vector3, dir: Vector3, color: Color) -> void:
+	if fist_mesh == null:
+		fist_mesh = CylinderMesh.new()
+		fist_mesh.top_radius = 0.10
+		fist_mesh.bottom_radius = 0.015
+		fist_mesh.height = 0.95
+		fist_mesh.radial_segments = 7
+		fist_mesh.rings = 1
+	var m := _mat(Color(1, 1, 1, 0.85).lerp(color, 0.35))
+	var mi := _spawn(fist_mesh, m, at)
+	mi.quaternion = Quaternion(Vector3.UP, dir.normalized())
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "global_position", at + dir * 0.55, 0.12)
+	tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.13)
+	tw.tween_callback(mi.queue_free)
+
+
+var fist_mesh: CylinderMesh
+
+
 func shake(v: float) -> void:
 	shake_amount = maxf(shake_amount, v)
 

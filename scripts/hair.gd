@@ -74,6 +74,40 @@ const STYLES := {
 		{"phi": 28, "a0": 60, "a1": 300, "n": 9, "len": 0.14, "w": 0.034, "lift": 0.35, "droop": 0.35, "dir": Vector3(0, 0, -1.0), "flex": 0.3},
 		{"phi": 34, "a0": -42, "a1": 42, "n": 7, "len": 0.17, "w": 0.034, "lift": 0.6, "droop": 0.4, "dir": Vector3(0.15, 0.5, -1.0), "tan": 0.0, "flex": 0.3},
 		{"phi": 51, "a0": -46, "a1": 46, "n": 9, "len": 0.18, "w": 0.032, "lift": 0.9, "droop": 0.45, "dir": Vector3(0.12, 0.8, -0.9), "tan": 0.0, "flex": 0.3}],
+	"Relâmpago": [
+		{"phi": 106, "a0": 124, "a1": 236, "n": 9, "len": 0.08, "w": 0.02, "droop": 0.4, "dir": Vector3(-0.3, 0, 0), "flex": 0.2},
+		{"phi": 82, "a0": 78, "a1": 282, "n": 14, "len": 0.13, "w": 0.026, "lift": 0.18, "droop": 0.18, "dir": Vector3(-0.7, 0.1, -0.5), "zig": 1.0, "flex": 0.3},
+		{"phi": 56, "a0": 60, "a1": 300, "n": 13, "len": 0.2, "w": 0.031, "lift": 0.35, "droop": 0.05, "dir": Vector3(-1.1, 0.25, -0.5), "zig": 1.3, "flex": 0.35},
+		{"phi": 28, "a0": 0, "a1": 330, "n": 11, "len": 0.25, "w": 0.034, "lift": 0.45, "droop": 0.04, "dir": Vector3(-1.3, 0.35, -0.35), "tan": 0.3, "zig": 1.4, "flex": 0.35},
+		{"phi": 48, "a0": -48, "a1": 50, "n": 7, "len": 0.19, "w": 0.027, "lift": 0.6, "droop": 0.4, "dir": Vector3(-1.2, 0.2, 0.5), "tan": 0.2, "zig": 1.2, "flex": 0.45}],
+	"Rebelde": [
+		{"phi": 110, "a0": 122, "a1": 238, "n": 10, "len": 0.12, "w": 0.024, "lift": 0.25, "droop": 0.3, "dir": Vector3(0, -0.2, -0.4), "flex": 0.35},
+		{"phi": 86, "a0": 78, "a1": 282, "n": 15, "len": 0.16, "w": 0.029, "lift": 0.45, "droop": 0.22, "flex": 0.4},
+		{"phi": 60, "a0": 62, "a1": 298, "n": 14, "len": 0.18, "w": 0.032, "lift": 0.6, "droop": 0.2, "flex": 0.4},
+		{"phi": 34, "a0": 0, "a1": 335, "n": 12, "len": 0.18, "w": 0.033, "lift": 0.7, "droop": 0.22, "flex": 0.4},
+		{"phi": 10, "a0": 20, "a1": 320, "n": 6, "len": 0.17, "w": 0.031, "lift": 0.75, "droop": 0.2, "dir": Vector3(0.1, 0, -0.3), "flex": 0.4},
+		{"phi": 44, "a0": -50, "a1": 16, "n": 6, "len": 0.19, "w": 0.028, "lift": 0.65, "droop": 0.7, "dir": Vector3(-0.35, 0, 0.5), "flex": 0.55},
+		{"phi": 48, "a0": 24, "a1": 52, "n": 3, "len": 0.13, "w": 0.024, "lift": 0.7, "droop": 0.5, "dir": Vector3(0.7, 0.1, 0.2), "flex": 0.5}],
+	"Leão": [
+		{"phi": 116, "a0": 118, "a1": 242, "n": 10, "len": 0.46, "w": 0.04, "lift": 0.18, "droop": 0.6, "dir": Vector3(0, -0.3, -0.35), "flex": 0.8},
+		{"phi": 92, "a0": 88, "a1": 272, "n": 14, "len": 0.5, "w": 0.043, "lift": 0.28, "droop": 0.52, "dir": Vector3(0, 0, -0.5), "flex": 0.8},
+		{"phi": 64, "a0": 66, "a1": 294, "n": 14, "len": 0.48, "w": 0.045, "lift": 0.36, "droop": 0.46, "dir": Vector3(0, 0.1, -0.7), "flex": 0.75},
+		{"phi": 36, "a0": 40, "a1": 320, "n": 12, "len": 0.44, "w": 0.045, "lift": 0.42, "droop": 0.4, "dir": Vector3(0, 0.1, -1.0), "flex": 0.7},
+		{"phi": 10, "a0": 100, "a1": 260, "n": 5, "len": 0.42, "w": 0.044, "lift": 0.4, "droop": 0.38, "dir": Vector3(0, 0, -1.0), "flex": 0.65},
+		{"phi": 66, "a0": 62, "a1": 80, "n": 3, "len": 0.32, "w": 0.026, "lift": 0.2, "droop": 0.8, "flex": 0.8},
+		{"phi": 66, "a0": -80, "a1": -62, "n": 3, "len": 0.32, "w": 0.026, "lift": 0.2, "droop": 0.8, "flex": 0.8},
+		{"phi": 40, "a0": -40, "a1": 40, "n": 7, "len": 0.15, "w": 0.026, "lift": 0.6, "droop": 0.7, "dir": Vector3(0.4, 0, 0.5), "flex": 0.5}],
+	"Navalhado": [
+		{"phi": 34, "a0": 80, "a1": 280, "n": 9, "len": 0.17, "w": 0.031, "lift": 0.3, "droop": 0.35, "dir": Vector3(-0.8, 0, -0.3), "tan": 0.4, "flex": 0.4},
+		{"phi": 14, "a0": 0, "a1": 340, "n": 8, "len": 0.2, "w": 0.033, "lift": 0.35, "droop": 0.4, "dir": Vector3(-1.1, 0, 0.1), "tan": 0.2, "flex": 0.45},
+		{"phi": 40, "a0": -56, "a1": 44, "n": 9, "len": 0.23, "w": 0.028, "lift": 0.5, "droop": 0.62, "dir": Vector3(-1.1, 0, 0.35), "tan": 0.15, "flex": 0.6},
+		{"phi": 56, "a0": -96, "a1": -56, "n": 5, "len": 0.19, "w": 0.027, "lift": 0.2, "droop": 0.8, "flex": 0.6}],
+	"Fênix": [
+		{"phi": 108, "a0": 122, "a1": 238, "n": 9, "len": 0.1, "w": 0.022, "droop": 0.4, "flex": 0.2},
+		{"phi": 84, "a0": 80, "a1": 280, "n": 14, "len": 0.17, "w": 0.028, "lift": 0.1, "droop": -0.05, "dir": Vector3(0, 0.35, -1.3), "tan": 0.2, "flex": 0.3},
+		{"phi": 58, "a0": 62, "a1": 298, "n": 14, "len": 0.21, "w": 0.032, "lift": 0.1, "droop": 0.04, "dir": Vector3(0, 0.15, -1.6), "tan": 0.1, "flex": 0.35},
+		{"phi": 34, "a0": 20, "a1": 340, "n": 13, "len": 0.25, "w": 0.034, "lift": 0.16, "droop": 0.05, "dir": Vector3(0, 0.12, -1.7), "tan": 0.0, "flex": 0.35},
+		{"phi": 50, "a0": -46, "a1": 46, "n": 9, "len": 0.27, "w": 0.031, "lift": 0.3, "droop": 0.02, "dir": Vector3(0, 0.42, -1.6), "tan": 0.0, "flex": 0.3}],
 }
 
 
@@ -104,8 +138,11 @@ static func _path(root: Vector3, d0: Vector3, row: Dictionary, length: float, n:
 	var step := length / n
 	var p := root
 	var side := d0.cross(_out(root)).normalized()
+	var zig := float(row.get("zig", 0.0))
 	for i in n:
 		var t := float(i + 1) / n
+		if zig > 0.0 and i > 0:
+			d = (d + side * zig * (0.95 if (i / 2) % 2 == 0 else -0.95) * (1.0 if i % 2 == 1 else 0.15)).normalized()   # quebra em raio
 		d = (d + Vector3.DOWN * float(row.get("droop", 0.3)) * (0.9 if i > 0 else 0.3) + side * sin(t * 9.0 + ph) * float(row.get("curl", 0.0)) * 0.55).normalized()
 		p += d * step
 		var q := (p - C) / (R * 1.05)
@@ -188,17 +225,46 @@ static func _fringe(o: Dictionary, rng: RandomNumberGenerator) -> void:
 	_row(o, {"phi": 44, "a0": -40, "a1": -8, "n": 3, "len": 0.15, "w": 0.017, "lift": 0.7, "droop": 0.85, "dir": Vector3(-0.6, 0, 0.4), "flex": 0.8}, rng)
 
 
-# monta todos os penteados em segundo plano, para ninguém travar o jogo ao aparecer
+# monta os penteados aos poucos numa linha separada, para ninguém travar o jogo ao aparecer
+static var thread: Thread
+static var made := {}
+static var guard := Mutex.new()
+static var stop_now := false
+
+
 static func warm(names: Array) -> void:
-	WorkerThreadPool.add_task(func():
-		for n in names:
-			var m := _build(n)
-			(func(): if not cache.has(n): cache[n] = m).call_deferred())
+	if thread:
+		return
+	stop_now = false
+	thread = Thread.new()
+	thread.start(_warm_job.bind(names), Thread.PRIORITY_LOW)
+
+
+static func _warm_job(names: Array) -> void:
+	for n in names:
+		if stop_now:
+			return
+		var m := _build(n)
+		guard.lock()
+		made[n] = m
+		guard.unlock()
+
+
+static func finish() -> void:
+	if thread:
+		stop_now = true
+		thread.wait_to_finish()
+		thread = null
+	made.clear()
+	cache.clear()
 
 
 static func mesh(style: String) -> ArrayMesh:
 	if not cache.has(style):
-		cache[style] = _build(style)
+		guard.lock()
+		var ready_m = made.get(style)
+		guard.unlock()
+		cache[style] = ready_m if ready_m else _build(style)
 	return cache[style]
 
 
@@ -227,6 +293,23 @@ static func _build(style: String) -> ArrayMesh:
 						pts.append(C + ((from.lerp(tie, k / 6.0) - C) / R).normalized() * R * (1.03 + 0.05 * sin(k / 6.0 * PI)))
 					_emit(o, pts, 0.02, 0.0, rng.randf(), 0.35, 5.0, 0.9)
 				_tuft(o, tie, Vector3(0.9 * s, 0.3, -0.25), 10, 0.38, 0.028, 0.1, 0.66, 0.85, rng, 0.1)
+			_fringe(o, rng)
+		"Samurai":
+			var tie := at(180, 30) + Vector3(0, 0.010, -0.006)
+			_pulled(o, tie, rng)
+			_tuft(o, tie, Vector3(0, 0.9, -0.55), 9, 0.24, 0.026, 0.28, 0.35, 0.6, rng, 0.05)
+			for s in [1.0, -1.0]:
+				_row(o, {"phi": 58, "a0": 52.0 * s, "a1": 72.0 * s, "n": 3, "len": 0.34, "w": 0.018, "lift": 0.35, "droop": 0.95, "flex": 0.85}, rng)
+		"Trança de guerra":
+			var tie := at(180, 62) + Vector3(0, 0.0, -0.02)
+			_pulled(o, tie, rng)
+			var path := _path(tie, Vector3(0, -0.2, -1.0).normalized(), {"droop": 0.7}, 0.62, 20, 0.0)
+			for leg in 3:
+				var pts: Array = []
+				for s in path.size():
+					var tw := s * 1.15 + leg * TAU / 3.0
+					pts.append(path[s] + Vector3(cos(tw) * 0.022, 0, sin(tw * 2.0) * 0.010) * (1.0 - 0.45 * s / path.size()))
+				_emit(o, pts, 0.021, 0.8, 0.25 + 0.25 * leg, 0.85, 5.0, 0.9)
 			_fringe(o, rng)
 		"Coque":
 			var tie := at(180, 22) + Vector3(0, 0.03, -0.012)

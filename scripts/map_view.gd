@@ -112,7 +112,7 @@ func _draw() -> void:
 			for cy in range(a.y, b.y + 1):
 				for cx in range(a.x, b.x + 1):
 					var pl: Dictionary = world.place(Vector2i(cx, cy))
-					if not pl.is_empty():
+					if not pl.is_empty() and not (mini and span > 1000.0 and not pl["kind"] in ["vila", "santuario"]) and not (mini and main.progress.cleared.has(pl["id"])):
 						_place(_to_px(pl["pos"]), pl)
 		var goal: Vector2 = main.goal_abs()
 		if goal.x != INF:

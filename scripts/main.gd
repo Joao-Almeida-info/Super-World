@@ -164,6 +164,10 @@ func room_abs() -> Vector2:
 	return world.spawn + Vector2(62, -20)
 
 
+func _exit_tree() -> void:
+	preload("res://scripts/hair.gd").finish()
+
+
 # desenha uma vez, bem pequeno, tudo que costuma aparecer de repente: evita travar na hora da luta
 func _warm() -> void:
 	const F = preload("res://scripts/fighter.gd")
@@ -183,7 +187,17 @@ func _warm() -> void:
 		x.global_position = camera.global_position - camera.global_transform.basis.z * 1.5
 		x.aura_size = 1.0
 		x.update_aura(0.016)
-	x.queue_free()
+	# efeitos que só apareciam na luta
+	var at := camera.global_position - camera.global_transform.basis.z * 90.0
+	fx.ghost(x, Color(0.5, 0.8, 1.0), 0.1)
+	fx.impact(at)
+	fx.ring(at, Color(1, 1, 1, 0.02), 1.0, 0.1)
+	fx.fist(at, Vector3.UP, Color.WHITE)
+	fx.slash(Transform3D(Basis.IDENTITY, at), Color.WHITE, 0.5, 0.0)
+	fx.ink(at, Color.WHITE)
+	await get_tree().process_frame
+	if is_instance_valid(x):
+		x.queue_free()
 
 
 func set_gfx(q: int) -> void:
@@ -582,7 +596,7 @@ func _place_at(p: Vector2) -> void:
 func _begin(test: bool) -> void:
 	started = true
 	mode = "jogo"
-	player.rests = ["p/stretch", "p/scout", "p/fold", "p/hip", "p/palm"]
+	player.rests = ["p/stretch", "p/scout", "p/fold", "p/hip", "p/palmfist"]
 	player.rest_wait = 6.5
 	player.ki_show = 0.0
 	player.feel = ""
@@ -741,7 +755,7 @@ func _physics_process(delta: float) -> void:
 		var tt := Time.get_ticks_msec() * 0.001
 		# de perto só o rosto se mexe; de corpo inteiro ele faz gestos
 		var close: bool = mode == "criar" and creator.focus[1] < 1.6
-		player.rests = ["p/fold", "p/palm", "p/hip", "p/show", "p/stretch", "p/scout"]
+		player.rests = ["p/fold", "p/palmfist", "p/hip", "p/show", "p/stretch", "p/scout"]
 		player.rest_wait = 3.2
 		if player.ki_show > 0.0:
 			var before: float = player.ki_show

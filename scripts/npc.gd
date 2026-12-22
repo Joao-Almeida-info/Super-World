@@ -37,6 +37,10 @@ func _ready() -> void:
 			c.disabled = true
 
 
+func anim_set() -> Array:
+	return ["Idle_Loop", "Walk_Loop", "Idle_Talking_Loop", "Dance_Loop", "wave", "fold"]
+
+
 func _physics_process(delta: float) -> void:
 	var main = get_parent().get_parent()
 	var w = main.world

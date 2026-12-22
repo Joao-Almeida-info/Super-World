@@ -56,7 +56,7 @@ var idle_t := 0.0
 var tired := 0.0            # 0 descansado, 1 exausto
 var breath := 0.0
 var rest_pick := ""
-var rests: Array = ["p/stretch", "p/scout", "p/fold", "p/hip", "p/palm"]
+var rests: Array = ["p/stretch", "p/scout", "p/fold", "p/hip", "p/palmfist"]
 var rest_wait := 6.5
 
 
@@ -68,8 +68,10 @@ func build_body() -> void:
 	skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
 	anim = AnimationPlayer.new()
 	model.add_child(anim)
-	anim.add_animation_library("", ANIMS)
-	anim.add_animation_library("p", Poses.library(skeleton))
+	var full: AnimationLibrary = Poses.library(skeleton)
+	var want := anim_set()
+	anim.add_animation_library("", _subset(ANIMS, want))
+	anim.add_animation_library("p", _subset(full, want))
 	anim.play("Idle_Loop")
 	anim.mixer_applied.connect(_secondary)
 	line_mat.shader = S_LINE
@@ -112,6 +114,27 @@ func build_body() -> void:
 		body.get_parent().add_child(c)
 		c.skeleton = c.get_path_to(skeleton)
 		cloth.append(c)
+
+
+# nomes que este tipo de personagem usa; vazio = todos. Menos animação = aparece sem travar
+func anim_set() -> Array:
+	return []
+
+
+static var subsets := {}
+
+
+static func _subset(lib: AnimationLibrary, want: Array) -> AnimationLibrary:
+	if want.is_empty():
+		return lib
+	var k := "%d:%d" % [lib.get_instance_id(), want.hash()]
+	if not subsets.has(k):
+		var out := AnimationLibrary.new()
+		for n in want:
+			if lib.has_animation(n):
+				out.add_animation(n, lib.get_animation(n))
+		subsets[k] = out
+	return subsets[k]
 
 
 func _holder(bone: String) -> Node3D:
@@ -203,7 +226,8 @@ func apply_look(d: Dictionary) -> void:
 	leg_thick = [0.022, 0.044, 0.036, 0.020, 0.012, 0.055, 0.048, 0.034][d["cut"]] * 1.15 + 0.008 + maxf(bulk, 0.0)
 	_hanging(d["cut"], suit)
 	if style != "Careca":
-		_hair(style, hairc)
+		var tc: int = d.get("tipc", 0)
+		_hair(style, hairc, Color(0, 0, 0, 0) if tc == 0 else Look.HAIRC[tc - 1])
 	_extra(Look.EXTRAS[d["extra"]], hairc, skin, suit[2])
 	_tail(Look.TAILS[d["tail"]], hairc, skin)
 	_accessory(Look.ACCS[d["acc"]], suit, skin)
@@ -212,7 +236,7 @@ func apply_look(d: Dictionary) -> void:
 func _accessory(kind: String, suit: Array, _skin: Color) -> void:
 	match kind:
 		"Capa curta":
-			_cape(suit[2], suit[1], -0.19, 0.19, 0.78)
+			_cape(suit[2], suit[1], -0.235, 0.235, 1.02)
 		"Manto de um ombro":
 			_cape(suit[1], suit[2], -0.02, 0.24, 0.66)
 			_shoulder(1.0, suit[2], suit[1])
@@ -370,23 +394,27 @@ func _cape(color: Color, trim: Color, x0: float, x1: float, length: float) -> vo
 			var x := lerpf(x0, x1, i / 6.0)
 			var ax := absf(x)
 			if j == 0:
-				row.append(Vector3(x * 0.96, 1.555 + thick * 0.8 - ax * 0.12, -0.085))
+				# cai de cima dos ombros
+				row.append(Vector3(x, 1.548 + thick * 0.8 - ax * 0.16, -0.07 - ax * 0.12))
 			else:
 				var t := (j - 1) / 5.0
-				row.append(Vector3(x * (1.03 + 0.45 * t), 1.475 - (length - 0.08) * t, -back - 0.05 * t))
+				row.append(Vector3(x * (1.08 + 0.55 * t), 1.47 - (length - 0.08) * t, -back - 0.07 * t + ax * 0.10 * (1.0 - t)))
 		rows.append(row)
 	var p = _pano("spine_03", rows, false, color, trim)
 	p.stiff = 0.012
 	p.chest = true
 	p.fix = 2
-	p.light = 1.25
+	p.light = 0.9
+	p.plane = -back + 0.012
+	p.shrink = 0.86
 
 
-func _hair(style: String, color: Color) -> void:
+func _hair(style: String, color: Color, tip := Color(0, 0, 0, 0)) -> void:
 	var h := _holder("Head")
 	var m := ShaderMaterial.new()
 	m.shader = S_HAIR
 	m.set_shader_parameter("color", color)
+	m.set_shader_parameter("tip", Color(tip.r, tip.g, tip.b, tip.a))
 	m.set_shader_parameter("buzz", 1.0 if style == "Raspado" else 0.0)
 	var l := ShaderMaterial.new()
 	l.shader = S_HAIR_LINE
@@ -795,16 +823,15 @@ func _soft(delta: float) -> void:
 	var far := cam.global_position.distance_to(global_position) if cam else 0.0
 	if far > 45.0:
 		return
-	var moved := global_position - last_pos
-	var vel := moved / delta if last_pos != Vector3.INF and moved.length() < 6.0 else last_vel
-	last_pos = global_position
+	# velocidade da física: pela posição na tela ela tremia quando o FPS oscilava
+	var vel := velocity
 	if far < 22.0:
 		_face(delta)
-	var acc := ((vel - last_vel) / delta).limit_length(60.0)
-	last_vel = last_vel.lerp(vel, 1.0 - exp(-20.0 * delta))
+	var acc := ((vel - last_vel) * 14.0).limit_length(45.0)
+	last_vel = last_vel.lerp(vel, 1.0 - exp(-14.0 * delta))
 	var sp := last_vel.length()
 	wind = lerpf(wind, clampf(sp / 13.0, 0.0, 1.8) + aura_size * 0.55, 1.0 - exp(-6.0 * delta))
-	var goal := Vector3.DOWN / (1.0 + sp * 0.03) - last_vel * 0.055 - acc * 0.012
+	var goal := Vector3.DOWN / (1.0 + sp * 0.03) - last_vel.limit_length(26.0) * 0.05 - acc * 0.011
 	# o ki empurra tudo para cima
 	goal += Vector3.UP * aura_size * (1.75 if sp < 4.0 else 0.4)
 	goal = goal.limit_length(1.9)
@@ -876,11 +903,11 @@ func _air(delta: float) -> void:
 		return
 	var dt := minf(delta, 0.033)
 	air_t += dt
-	var goal := (-(last_vel - vel_slow) * 0.16).limit_length(1.5)
+	var goal := (-(last_vel - vel_slow) * 0.045).limit_length(0.5)
 	vel_slow = vel_slow.lerp(last_vel, 1.0 - exp(-5.0 * dt))
-	limb_v += ((goal - limb) * 70.0 - limb_v * 9.0) * dt
+	limb_v += ((goal - limb) * 60.0 - limb_v * 12.0) * dt
 	limb += limb_v * dt
-	limb2_v += ((goal * 1.35 - limb2) * 34.0 - limb2_v * 6.0) * dt
+	limb2_v += ((goal * 1.2 - limb2) * 38.0 - limb2_v * 9.5) * dt
 	limb2 += limb2_v * dt
 	var to_m := (global_transform.basis * (model.transform * skeleton.transform).basis.orthonormalized()).inverse()
 	var f1 := to_m * limb * airy
@@ -888,7 +915,7 @@ func _air(delta: float) -> void:
 	var sp := clampf(velocity.length() / 14.0, 0.0, 1.0)
 	# ondulação que desce do peito aos pés, como quem nada no ar
 	var wv := lerpf(1.6, 3.4, sp)
-	var amp := lerpf(0.05, 0.085, sp) * airy
+	var amp := lerpf(0.035, 0.03, sp) * airy
 	_twist("spine_01", "spine_02", f1 * -0.10 + Vector3(0, 0, 1) * sin(air_t * wv) * amp * 0.4)
 	_twist("spine_03", "neck_01", f1 * -0.12 + Vector3(0, 0, 1) * sin(air_t * wv + 0.5) * amp * 0.4)
 	for sd in ["l", "r"]:
@@ -913,7 +940,7 @@ func _twist(bone: String, child: String, force: Vector3) -> void:
 	if l < 0.002:
 		return
 	var par := skeleton.get_bone_global_pose(skeleton.get_bone_parent(i)).basis.orthonormalized()
-	var nb := Basis(ax / l, clampf(l, 0.0, 0.7)) * gp.basis.orthonormalized()
+	var nb := Basis(ax / l, clampf(l, 0.0, 0.32)) * gp.basis.orthonormalized()
 	skeleton.set_bone_pose_rotation(i, (par.inverse() * nb).orthonormalized().get_rotation_quaternion())
 
 
