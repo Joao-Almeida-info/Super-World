@@ -1,6 +1,6 @@
 extends Node3D
 
-const FV = preload("res://scripts/fighter_visual.gd")
+const Blast = preload("res://scripts/blast.gd")
 const ROOM_POS := Vector3(15, 0, 0)
 const ROOM_HALF := Vector2(4, 4)
 
@@ -13,7 +13,7 @@ var joy_touch := -1
 var joy_origin := Vector2.ZERO
 var look_touch := -1
 var cam_yaw := 0.0
-var cam_pitch := 0.5
+var cam_pitch := 0.3
 var chosen_race := ""
 var btn := {"atk": false, "blk": false, "pulo": false, "ki": false}
 var buttons := {}
@@ -151,6 +151,8 @@ func _build_ui() -> void:
 	buttons["pulo"] = _round_button("Pular", Color(0.3, 0.8, 0.4), 96)
 	buttons["ki"] = _round_button("Ki", Color(1, 0.8, 0.1), 96)
 	buttons["fly"] = _round_button("Voar", Color(0.5, 0.3, 0.9), 96)
+	buttons["tp"] = _round_button("Teleporte", Color(0.1, 0.65, 0.7), 110)
+	buttons["blast"] = _round_button("Rajada", Color(0.2, 0.35, 0.8), 96)
 	for b in buttons.values():
 		ui.add_child(b)
 
@@ -185,6 +187,8 @@ func _layout() -> void:
 	buttons["blk"].position = Vector2(s.x - 290, s.y - 150)
 	buttons["ki"].position = Vector2(s.x - 280, s.y - 280)
 	buttons["fly"].position = Vector2(s.x - 410, s.y - 150)
+	buttons["tp"].position = Vector2(s.x - 415, s.y - 285)
+	buttons["blast"].position = Vector2(s.x - 150, s.y - 415)
 
 
 func _circle(color: Color, radius: float) -> StyleBoxFlat:
@@ -229,7 +233,7 @@ func _on_race_chosen(race_name: String) -> void:
 	player.set_race(race_name)
 	started = true
 	menu.visible = false
-	_msg("Você escolheu: " + race_name, 3.0)
+	_msg("Aviso amarelo: bloqueie. Vermelho: teleporte!", 5.0)
 
 
 func _on_fly_pressed() -> void:
@@ -261,7 +265,9 @@ func _press(index: int, pos: Vector2) -> void:
 			if key == "fly":
 				_on_fly_pressed()
 			else:
-				btn[key] = true
+				if btn.has(key):
+					btn[key] = true
+				player.on_button(key)
 			return
 	if pos.x < get_viewport().get_visible_rect().size.x * 0.45:
 		if joy_touch == -1:
@@ -296,7 +302,7 @@ func _notification(what: int) -> void:
 
 func _physics_process(_delta: float) -> void:
 	if camera and player:
-		var dist := 8.0
+		var dist := 5.5
 		var target: Vector3 = player.global_position + Vector3(0, 1.2, 0)
 		var offset := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * dist
 		camera.global_position = target + offset
@@ -351,34 +357,63 @@ func _msg(text: String, seconds: float) -> void:
 func _spawn_enemy() -> void:
 	enemy = CharacterBody3D.new()
 	enemy.set_script(load("res://scripts/enemy.gd"))
-	enemy.position = Vector3(-8, 1, 0)
-	enemy.max_hp = 150.0 * (1.0 + 0.3 * wins)
+	var angle := randf() * TAU
+	enemy.position = Vector3(cos(angle) * 9.0, 0.1, sin(angle) * 9.0)
+	enemy.max_hp = 180.0 * (1.0 + 0.3 * wins)
 	enemy.hp = enemy.max_hp
 	enemy.dmg = 8.0 + 2.0 * wins
 	add_child(enemy)
 
 
-func on_enemy_defeated() -> void:
+func spawn_blast(origin: Vector3, dir: Vector3, damage: float, from_player: bool) -> void:
+	var b := MeshInstance3D.new()
+	b.set_script(Blast)
+	b.dir = dir
+	b.damage = damage
+	b.from_player = from_player
+	add_child(b)
+	b.global_position = origin
+
+
+func spawn_flash(pos: Vector3, color := Color(1, 1, 1)) -> void:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.35
+	sm.height = 0.7
+	sm.radial_segments = 8
+	sm.rings = 4
+	mi.mesh = sm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(color.r, color.g, color.b, 0.7)
+	mi.material_override = m
+	add_child(mi)
+	mi.global_position = pos + Vector3(0, 1.1, 0)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3(2.2, 2.2, 2.2), 0.18)
+	tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.18)
+	tw.tween_callback(mi.queue_free)
+
+
+func on_enemy_defeated(dead_enemy: Node3D) -> void:
 	wins += 1
 	enemy = null
 	_msg("Inimigo derrotado! Outro chegando...", 3.0)
-	get_tree().create_timer(3.0).timeout.connect(_spawn_enemy)
+	get_tree().create_timer(3.0).timeout.connect(func():
+		dead_enemy.queue_free()
+		_spawn_enemy())
 
 
 func on_player_defeated() -> void:
 	if player_dead:
 		return
 	player_dead = true
-	_msg("Você caiu... reiniciando", 2.5)
-	get_tree().create_timer(2.5).timeout.connect(_respawn_player)
+	_msg("Você caiu... reiniciando", 3.0)
+	get_tree().create_timer(3.0).timeout.connect(_respawn_player)
 
 
 func _respawn_player() -> void:
-	player.position = Vector3(0, 1, 0)
-	player.velocity = Vector3.ZERO
-	player.hp = player.max_hp
-	player.ki = player.max_ki
-	player.stamina = player.max_stamina
-	player.flying = false
-	player.dead = false
+	player.position = Vector3(0, 0.1, 0)
+	player.revive()
 	player_dead = false
