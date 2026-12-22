@@ -413,7 +413,12 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 		if _poi_pos(pc).distance_to(Vector2(x0 + px, z0 + pz)) < 44.0:
 			continue
 		var s := rng.randf_range(0.8, 1.7)
-		props[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.85, 1.25), s)), Vector3(px, h - 0.1, pz)))
+		# altura exata do chão naquele ponto, enterrando um pouco mais na ladeira
+		var fx := px / CELL - (i - 1)
+		var fz := pz / CELL - (j - 1)
+		var o := j * w + i
+		var y := hs[o] + (hs[o + 1] - hs[o]) * fx + (hs[o + w] - hs[o]) * fz if fx + fz <= 1.0 else hs[o + w + 1] + (hs[o + w] - hs[o + w + 1]) * (1.0 - fx) + (hs[o + 1] - hs[o + w + 1]) * (1.0 - fz)
+		props[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.85, 1.25), s)), Vector3(px, y - 0.08 - minf((big - h) * (0.05 if kind == 0 else 0.09), 0.5), pz)))
 	if grass:
 		for q in 130:
 			var px := rng.randf() * CHUNK
@@ -588,6 +593,7 @@ func update(pos: Vector3) -> void:
 		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > radius + 1:
 			chunks[k].queue_free()
 			chunks.erase(k)
+	_solids(c)
 	# pede os que faltam, do mais perto para o mais longe
 	if pending.size() < 4:
 		for ring in radius + 1:
@@ -663,6 +669,9 @@ func _commit(r: Dictionary) -> void:
 	mi.material_override = ground_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(mi)
+	var mms: Array = [[], [], [], [], [], []]
+	node.set_meta("props", r["props"])
+	node.set_meta("mms", mms)
 	for t in 6:
 		var list: Array = r["props"][t]
 		if list.is_empty():
@@ -673,6 +682,7 @@ func _commit(r: Dictionary) -> void:
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
+		mms[t].append(mm)
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.material_override = tree_mat if t == 0 and int(data["prop"]) < 2 else prop_mat
@@ -684,6 +694,7 @@ func _commit(r: Dictionary) -> void:
 			hm.instance_count = list.size()
 			for i in list.size():
 				hm.set_instance_transform(i, list[i])
+			mms[t].append(hm)
 			var hi := MultiMeshInstance3D.new()
 			hi.multimesh = hm
 			hi.material_override = tree_mat
@@ -702,6 +713,8 @@ func _commit(r: Dictionary) -> void:
 
 # ---------- árvores, pinheiros, pedras e cristais ----------
 func _blob(st: SurfaceTool, c: Vector3, r: Vector3, col: Color, sides: int, rows: int) -> void:
+	if rec != null and minf(r.x, r.z) > 0.3:
+		rec.append([c, r])
 	for j in rows:
 		for i in sides:
 			var q: Array = []
@@ -709,12 +722,145 @@ func _blob(st: SurfaceTool, c: Vector3, r: Vector3, col: Color, sides: int, rows
 				var a: float = TAU * e[0] / sides + (e[1] % 2) * 0.4
 				var b: float = PI * e[1] / rows
 				q.append(Vector3(sin(b) * cos(a), cos(b), sin(b) * sin(a)))
-			for t in [0, 1, 2, 0, 2, 3]:
+			for t in [0, 2, 1, 0, 3, 2]:   # sentido certo: antes a pedra saía do avesso e parecia oca
 				var d: Vector3 = q[t]
 				st.set_color(col)
 				st.set_normal(d)
 				st.set_uv(Vector2(d.x, d.y))
 				st.add_vertex(c + d * r)
+
+
+var rec = null              # quando é lista, anota os blocos arredondados para virarem colisão
+
+
+# pedra de verdade: bola facetada e amassada, fechada por todos os lados. Devolve os pontos para a colisão
+func _boulder(st: SurfaceTool, c: Vector3, r: Vector3, col: Color, seed_: int) -> PackedVector3Array:
+	var t := (1.0 + sqrt(5.0)) / 2.0
+	var v: Array = [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0), Vector3(0, -1, t), Vector3(0, 1, t), Vector3(0, -1, -t), Vector3(0, 1, -t), Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1), Vector3(-t, 0, 1)]
+	var fc := [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1]
+	var at := func(d: Vector3) -> Vector3:
+		d = d.normalized()
+		var h := hash(Vector3i((d * 997.0).round()) + Vector3i(seed_, 0, 0))
+		var k := 0.86 + 0.2 * float(h % 1000) / 1000.0
+		var p := d * k
+		p.y = minf(p.y, 0.72)      # topo achatado, dá para pisar em cima
+		return c + p * r
+	var pts := PackedVector3Array()
+	for i in range(0, fc.size(), 3):
+		var a: Vector3 = v[fc[i]].normalized()
+		var b: Vector3 = v[fc[i + 1]].normalized()
+		var d: Vector3 = v[fc[i + 2]].normalized()
+		var ab := (a + b).normalized()
+		var bd := (b + d).normalized()
+		var da := (d + a).normalized()
+		for tri in [[a, ab, da], [ab, b, bd], [da, bd, d], [ab, bd, da]]:
+			var p := [at.call(tri[0]), at.call(tri[1]), at.call(tri[2])]
+			var n: Vector3 = (p[1] - p[0]).cross(p[2] - p[0]).normalized()
+			if n.dot((p[0] + p[1] + p[2]) / 3.0 - c) < 0.0:
+				n = -n
+				p = [p[0], p[2], p[1]]
+			for q in [0, 2, 1]:
+				st.set_color(col.lightened(0.10 * maxf(n.y, 0.0)).darkened(0.10 * maxf(-n.y, 0.0)))
+				st.set_normal(n)
+				st.set_uv(Vector2(p[q].x + p[q].y * 0.6, p[q].z + p[q].y * 0.4) * 0.3)
+				st.add_vertex(p[q])
+				pts.append(p[q])
+	return pts
+
+
+# ---------- colisão do que nasce solto no mapa ----------
+const NEAR := 1            # só os blocos em volta do jogador têm corpo sólido
+var solid_pts: Array = []  # por tipo: lista de cascas de pontos, no tamanho original
+var solid_tri: Array = []  # marcos grandes: a própria malha
+
+
+func _solids(c: Vector2i) -> void:
+	for k in chunks:
+		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > NEAR + 1 and chunks[k].has_meta("solid"):
+			for b in chunks[k].get_meta("solid"):
+				b.queue_free()
+			chunks[k].remove_meta("solid")
+	for dz in range(-NEAR, NEAR + 1):
+		for dx in range(-NEAR, NEAR + 1):
+			var k := c + Vector2i(dx, dz)
+			if chunks.has(k) and not chunks[k].has_meta("solid"):
+				_solidify(chunks[k])
+				return    # um bloco por quadro, para não engasgar
+
+
+func _solidify(node: Node3D) -> void:
+	var bodies: Array = []
+	var props: Array = node.get_meta("props")
+	for t in [0, 1, 3, 4, 5]:
+		if props[t].is_empty():
+			continue
+		var body := StaticBody3D.new()
+		body.collision_layer = 2 if t == 0 else 4      # 2 árvores, 4 pedras e marcos
+		body.collision_mask = 0
+		var mms: Array = node.get_meta("mms")[t]
+		for i in props[t].size():
+			var tr: Transform3D = props[t][i]
+			if mms[0].get_instance_transform(i).basis.x.length() < 0.01:
+				continue   # já foi quebrado
+			var parts: Array = []
+			if t >= 3:
+				if solid_tri[t] == null:
+					solid_tri[t] = prop_mesh[t].create_trimesh_shape()
+				parts.append([solid_tri[t], tr])
+			elif t == 0 and solid_pts[0] is Vector2:
+				var cy := CylinderShape3D.new()
+				var s := tr.basis.get_scale()
+				cy.radius = solid_pts[0].x * s.x
+				cy.height = solid_pts[0].y * s.y
+				parts.append([cy, Transform3D(Basis.IDENTITY, tr.origin + Vector3(0, cy.height * 0.5, 0))])
+			else:
+				for hull in solid_pts[t]:
+					var cx := ConvexPolygonShape3D.new()
+					var pp := PackedVector3Array()
+					for p in hull:
+						pp.append(tr.basis * p)
+					cx.points = pp
+					parts.append([cx, Transform3D(Basis.IDENTITY, tr.origin)])
+			for q in parts:
+				var cs := CollisionShape3D.new()
+				cs.shape = q[0]
+				cs.transform = q[1]
+				if t < 2:
+					cs.set_meta("prop", [mms, i, t])
+				body.add_child(cs)
+		node.add_child(body)
+		bodies.append(body)
+	node.set_meta("solid", bodies)
+
+
+# em alta velocidade a pedra ou a árvore não segura ninguém: estoura
+func smash(cs: Node, fx, vel: Vector3) -> bool:
+	if cs == null or not cs.has_meta("prop"):
+		return false
+	var m: Array = cs.get_meta("prop")
+	var body := cs.get_parent()
+	for mm in m[0]:
+		mm.set_instance_transform(m[1], Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -500, 0)))
+	var at: Vector3 = (cs as Node3D).global_position + Vector3(0, 0.6 if m[2] == 1 else 0.0, 0)
+	for o in body.get_children():
+		if o.has_meta("prop") and o.get_meta("prop")[1] == m[1]:
+			o.set_deferred("disabled", true)
+			o.remove_meta("prop")
+	fx.debris(at, 9 if m[2] == 1 else 5, 6.0 + minf(vel.length() * 0.15, 8.0), 0.8)
+	fx.dust(at, 7, 2.6)
+	fx.sound("crack", 0.9 + randf() * 0.3, -4.0)
+	fx.shake(0.12)
+	return true
+
+
+# altura do que dá para pisar: relevo, pedra, telhado ou muro
+func stand(space: PhysicsDirectSpaceState3D, p: Vector3, up := 0.6, down := 0.6) -> float:
+	var g := ground(p.x, p.z)
+	var ray := PhysicsRayQueryParameters3D.create(p + Vector3(0, up, 0), p - Vector3(0, down, 0), 7)
+	var hit := space.intersect_ray(ray)
+	if not hit.is_empty() and hit["normal"].y > 0.55:
+		return maxf(g, hit["position"].y)
+	return g
 
 
 # árvore de perto: tronco torto com galhos e copa de tufos de folha recortados
@@ -789,8 +935,10 @@ func _make_props() -> void:
 			_blob(st, Vector3(-0.8, 0.8, -0.5), Vector3(0.45, 1.3, 0.45), leaf.darkened(0.15), 5, 3)
 	var rock := SurfaceTool.new()
 	rock.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_blob(rock, Vector3(0, 0.5, 0), Vector3(1.5, 1.1, 1.2), data["rock"].lightened(0.08), 6, 3)
-	_blob(rock, Vector3(1.2, 0.3, 0.7), Vector3(0.7, 0.6, 0.7), data["rock"].darkened(0.08), 5, 3)
+	var r1 := _boulder(rock, Vector3(0, 0.42, 0), Vector3(1.55, 1.25, 1.25), data["rock"].lightened(0.08), 3)
+	var r2 := _boulder(rock, Vector3(1.35, 0.2, 0.75), Vector3(0.75, 0.75, 0.7), data["rock"].darkened(0.05), 8)
+	solid_tri = [null, null, null, null, null, null]
+	solid_pts = [[Vector2(0.32, 4.2), Vector2(0.55, 5.2), Vector2(2.0, 9.0), Vector2(0.75, 3.6)][clampi(int(data["prop"]), 0, 3)], [r1, r2]]
 	var tuft := SurfaceTool.new()
 	tuft.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var gc: Color = data["low"].darkened(0.12)

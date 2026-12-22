@@ -835,7 +835,7 @@ func _physics_process(delta: float) -> void:
 	pos.y = maxf(pos.y, world.ground(pos.x, pos.z) + 0.35)
 	# não entra em casas nem muros
 	var ray := PhysicsRayQueryParameters3D.create(head, pos)
-	ray.exclude = [player.get_rid()] + ([enemy.get_rid()] if is_instance_valid(enemy) else [])
+	ray.collision_mask = 1 | 4   # tronco de árvore não atrapalha a câmera
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if not hit.is_empty() and hit["collider"] is StaticBody3D:
 		var back := (pos - head).normalized()

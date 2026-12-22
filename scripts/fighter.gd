@@ -16,6 +16,8 @@ const S_CLOTH = preload("res://shaders/roupa.gdshader")
 const S_CLOTH_LINE = preload("res://shaders/roupa_traco.gdshader")
 const Hair = preload("res://scripts/hair.gd")
 const Pano = preload("res://scripts/pano.gd")
+const Ombro = preload("res://scripts/ombro.gd")
+const Cauda = preload("res://scripts/cauda.gd")
 const Ki = preload("res://scripts/ki.gd")
 const HEAD_PIVOT := Vector3(0, 1.585, -0.01)
 
@@ -28,11 +30,14 @@ var line_mat := ShaderMaterial.new()
 var ki_fx = null            # aura em 3D, criada na primeira vez que acende
 var ki_color := Color(1.0, 0.8, 0.12)
 var cloth: Array = []       # casca da roupa: cima e baixo
+var extras: Array = []      # peças presas na pele
+var tails: Array = []       # caudas com mola
 var panos: Array = []       # panos soltos com física
 var pull := Vector3.DOWN    # para onde o vento, o peso e a inércia puxam tudo que é mole
 var pull_v := Vector3.ZERO
 var pull_b := Vector3.DOWN  # segunda mola, mais lenta, para as mechas não andarem juntas
 var pull_bv := Vector3.ZERO
+var on_solid := false
 var wind := 0.0
 var gust := 0.0
 var last_pos := Vector3.INF
@@ -88,6 +93,8 @@ func build_body() -> void:
 	holder.add_child(f)
 	holder.get_parent().set_meta("fixed", true)
 
+	collision_layer = 8          # lutadores
+	collision_mask = 1 | 2 | 4 | 8   # construções, árvores, pedras e outros lutadores
 	var cs := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.4
@@ -178,6 +185,12 @@ func apply_look(d: Dictionary) -> void:
 	for x in panos:
 		x.queue_free()
 	panos.clear()
+	for x in tails:
+		x.queue_free()
+	tails.clear()
+	for x in extras:
+		x.queue_free()
+	extras.clear()
 	tone = [1.12, 1.0, 0.92, 0.8][d["build"]] * float([0.86, 1.0, 1.24][d["voice"]]) * float({"Rochoso": 0.85, "Autômato": 0.88, "Astral": 1.1, "Ferino": 1.05}.get(d["race"], 1.0))
 	var hairc: Color = Look.HAIRC[d["hairc"]]
 	var skin: Color = Look.SKINS[d["skin"]]
@@ -264,17 +277,8 @@ func _accessory(kind: String, suit: Array, _skin: Color) -> void:
 			bx.radius = 0.12
 			bx.height = 0.36
 			var p := _part(h, bx, _plain(suit[1], 0.0, false, 0.0))
-			p.position = Vector3(0, 1.3, -0.262 - thick)
-			for sg in [1.0, -1.0]:
-				var strap := TorusMesh.new()
-				strap.inner_radius = 0.158 + thick
-				strap.outer_radius = 0.169 + thick
-				strap.rings = 26
-				strap.ring_segments = 6
-				var al := _part(h, strap, _plain(suit[1].darkened(0.25), 0.0, false, 0.0))
-				al.position = Vector3(0.115 * sg, 1.375, -0.03)
-				al.rotation.z = PI * 0.5
-				al.scale = Vector3(1.0, 2.6, 1.0)
+			p.position = Vector3(0, 1.27, -0.258 - thick)
+			_skinned("alcas", suit[1].darkened(0.25), suit[1])
 			p.scale = Vector3(1.25, 1.0, 0.8)
 			var roll := CylinderMesh.new()
 			roll.top_radius = 0.055
@@ -282,7 +286,7 @@ func _accessory(kind: String, suit: Array, _skin: Color) -> void:
 			roll.height = 0.38
 			roll.radial_segments = 10
 			var r := _part(h, roll, _plain(suit[2], 0.0, false, 0.0))
-			r.position = Vector3(0, 1.52, -0.262 - thick)
+			r.position = Vector3(0, 1.475, -0.262 - thick)
 			r.rotation.z = PI * 0.5
 
 
@@ -380,31 +384,81 @@ func _hanging(cut: int, suit: Array) -> void:
 			panos[-1].pad = 0.075
 
 
-# capa: sai de cima dos ombros, passa por fora das costas e desce solta
+# ponto da pele do ombro onde a capa se prende, com os ossos que movem aquela pele
+func _yoke(x: float, row: int) -> Array:
+	var u := minf(absf(x), 0.1649) / Ombro.STEP
+	var i := int(u)
+	var a: Array = Ombro.P[i * 3 + row]
+	var b: Array = Ombro.P[mini(i + 1, 11) * 3 + row]
+	var t := u - i
+	var p: Vector3 = a[0].lerp(b[0], t) + a[1].lerp(b[1], t).normalized() * (thick + 0.010)
+	var near: Array = a if t < 0.5 else b
+	var bones: Array = near[2]
+	if x < 0.0:
+		p.x = -p.x
+		bones = bones.map(func(o): return o + 24 if o >= 7 and o <= 10 else (o - 24 if o >= 31 and o <= 34 else o))
+	return [bones, near[3], p]
+
+
+# capa: veste os ombros da frente até as costas, presa por broches, e dali cai reta pelo peso.
+# Com cauda, ela tem uma fenda no meio por onde a cauda passa
 func _cape(color: Color, trim: Color, x0: float, x1: float, length: float) -> void:
-	var rows: Array = []
-	var back := 0.236 + thick * 1.25
-	for j in 7:
-		var row: Array = []
-		for i in 7:
-			var x := lerpf(x0, x1, i / 6.0)
-			var ax := absf(x)
-			if j == 0:
-				# cai de cima dos ombros
-				row.append(Vector3(x, 1.548 + thick * 0.8 - ax * 0.16, -0.07 - ax * 0.12))
-			else:
-				var t := (j - 1) / 5.0
-				row.append(Vector3(x * (1.08 + 0.55 * t), 1.47 - (length - 0.08) * t, -back - 0.07 * t + ax * 0.10 * (1.0 - t)))
-		rows.append(row)
-	var p = _pano("spine_03", rows, false, color, trim)
-	p.stiff = 0.012
-	p.chest = true
-	p.fix = 2
-	p.light = 0.9
-	p.side = -1.0
-	p.wall = back - 0.012
-	p.roof = 1.47
-	p.shrink = 0.86
+	var slit := not tails.is_empty() and x0 < 0.0 and x1 > 0.0
+	x0 = maxf(x0, -0.165)
+	x1 = minf(x1, 0.165)
+	var parts: Array = [[x1, 0.0], [0.0, x0]] if slit else [[x1, x0]]
+	var prev = null
+	for q in parts:
+		var nx := 4 if slit else 7
+		var rows: Array = []
+		var pin: Array = []
+		for j in 8:
+			var row: Array = []
+			for i in nx:
+				var x := lerpf(q[0], q[1], float(i) / (nx - 1))
+				if j < 3:
+					var y := _yoke(x, j)
+					pin.append(y)
+					row.append(y[2])
+				else:
+					var t := (j - 2) / 5.0
+					var top: Vector3 = _yoke(x, 2)[2]
+					row.append(Vector3(x * (1.15 + 0.55 * t), top.y - (length - 0.08) * t, minf(top.z, -0.186 - thick) - 0.01 * t))
+			rows.append(row)
+		var p = _pano("spine_03", rows, false, color, trim)
+		p.pin = pin
+		p.stiff = 0.0
+		p.chest = true
+		p.fix = 3
+		p.light = 0.6
+		p.side = -1.0
+		p.wall = 0.172 + thick
+		p.roof = 1.50
+		p.shrink = 0.9
+		if slit:
+			p.mat.set_shader_parameter("seam", 1.0 if prev == null else -1.0)
+			p.mat.set_shader_parameter("seam_v", 4.4 / 7.0)
+			if prev:
+				p.twin = prev
+				p.sewn = 5
+			prev = p
+	if x0 < 0.0 and x1 > 0.1 and x0 < -0.1:
+		_skinned("capa", trim, trim.lightened(0.2))
+
+
+# peça pronta costurada na pele (gola e broches da capa, alças da mochila)
+func _skinned(what: String, color: Color, color2: Color) -> void:
+	var body: MeshInstance3D = model.find_child("SuperHero_Male", true, false)
+	var c := MeshInstance3D.new()
+	c.mesh = load("res://models/roupas/%s_%s.res" % [what, "nu" if thick < 0.016 else "vestido"])
+	c.skin = body.skin
+	c.extra_cull_margin = 0.5
+	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	c.material_override = _plain(color, 0.0, false, 0.0)
+	body.get_parent().add_child(c)
+	c.skeleton = c.get_path_to(skeleton)
+	c.set_meta("extra", true)
+	extras.append(c)
 
 
 func _hair(style: String, color: Color, tip := Color(0, 0, 0, 0)) -> void:
@@ -476,15 +530,18 @@ func _scarf(color: Color) -> void:
 	var h := _holder("spine_03")
 	var t := TorusMesh.new()
 	t.inner_radius = 0.07
-	t.outer_radius = 0.138 + thick * 0.7
+	t.outer_radius = 0.128 + thick * 0.6
 	t.rings = 18
 	t.ring_segments = 8
 	var w := _part(h, t, _plain(color, 0.0, false, 0.0))
 	w.position = Vector3(0, 1.538 + thick * 0.4, -0.036)
 	w.rotation.x = 0.25
 	for k in 2:
-		_ribbon("spine_03", Vector3(0.05 - 0.1 * k, 1.5, -0.186 - thick), Vector3(0, 0, -1), Vector3(1, 0, 0.3 - 0.6 * k).normalized(), 0.62 - 0.12 * k, 0.1, color, color.darkened(0.3))
+		_ribbon("spine_03", Vector3(0.045 - 0.085 * k, 1.545, -0.128 - thick * 0.6), Vector3(0, 0, -1), Vector3(1, 0, 0.3 - 0.6 * k).normalized(), 0.62 - 0.12 * k, 0.1, color, color.darkened(0.3))
 		panos[-1].chest = true
+		panos[-1].side = -1.0
+		panos[-1].wall = 0.12
+		panos[-1].roof = 1.56
 
 
 func _tail(kind: String, hairc: Color, skin: Color) -> void:
@@ -506,7 +563,8 @@ func _tail(kind: String, hairc: Color, skin: Color) -> void:
 			pts = [Vector3(0, 1.0, -0.08), Vector3(0, 0.74, -0.34), Vector3(0, 0.46, -0.62), Vector3(0, 0.4, -0.98), Vector3(0, 0.62, -1.28), Vector3(0, 0.94, -1.42)]
 			rad = [0.115, 0.105, 0.085, 0.06, 0.04, 0.008]
 			col = skin.darkened(0.2)
-			_locks_on("pelvis", [[Vector3(0, 0.98, -0.22), Vector3(0, 0.8, -0.7), Vector3.ZERO, 0.03, 0.12], [Vector3(0, 0.78, -0.42), Vector3(0, 0.8, -0.6), Vector3.ZERO, 0.03, 0.12], [Vector3(0, 0.56, -0.64), Vector3(0, 0.9, -0.4), Vector3.ZERO, 0.026, 0.11]], _plain(hairc))
+			_tail_mesh(pts, rad, col, [[0.1, 0.09], [0.25, 0.1], [0.4, 0.1], [0.55, 0.09], [0.7, 0.07], [0.84, 0.05]], hairc)
+			return
 		"Curto":
 			pts = [Vector3(0, 1.0, -0.12), Vector3(0, 1.03, -0.19), Vector3(0, 1.07, -0.25), Vector3(0, 1.12, -0.29)]
 			rad = [0.04, 0.062, 0.055, 0.008]
@@ -519,33 +577,11 @@ func _tail(kind: String, hairc: Color, skin: Color) -> void:
 	_tail_mesh(pts, rad, col)
 
 
-func _tail_mesh(pts: Array, rad: Array, col: Color) -> void:
-	var c := Curve3D.new()
-	for i in pts.size():
-		var a: Vector3 = pts[maxi(i - 1, 0)]
-		var b: Vector3 = pts[mini(i + 1, pts.size() - 1)]
-		c.add_point(pts[i], (a - b) / 6.0, (b - a) / 6.0)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 20
-	var prev: Array = []
-	for r in n + 1:
-		var t := float(r) / n * (pts.size() - 1)
-		var i := mini(int(t), pts.size() - 2)
-		var ctr := c.sample(i, t - i)
-		var tan := (c.sample(i, minf(t - i + 0.05, 1.0)) - c.sample(i, maxf(t - i - 0.05, 0.0))).normalized()
-		var x := Vector3.RIGHT
-		var y := tan.cross(x).normalized()
-		var rr := lerpf(rad[i], rad[i + 1], smoothstep(0.0, 1.0, t - i))
-		var cur: Array = []
-		for k in 9:
-			var a := TAU * k / 9.0
-			cur.append(ctr + (x * cos(a) + y * sin(a)) * rr)
-		_strip(st, prev, cur, float(r) / n)
-		prev = cur
-	st.index()
-	st.generate_normals()
-	_part(_holder("pelvis"), st.commit(), _plain(col, 0.22))
+func _tail_mesh(pts: Array, rad: Array, col: Color, spikes: Array = [], sc := Color.WHITE) -> void:
+	var t = Cauda.new()
+	add_child(t)
+	t.setup(self, pts, rad, col, spikes, sc)
+	tails.append(t)
 
 
 func _strip(st: SurfaceTool, prev: Array, cur: Array, t: float) -> void:
@@ -607,7 +643,7 @@ func update_aura(delta: float) -> void:
 	var k := Color(ki_color.r, ki_color.g, ki_color.b, minf(aura_size, 1.0) * 0.5)
 	for m in [body_mat, cloth[0].material_override, cloth[1].material_override] + hair_mats + [face_mat]:
 		m.set_shader_parameter("ki", k)
-	for x in panos:
+	for x in panos + tails:
 		x.mat.set_shader_parameter("ki", k)
 
 
@@ -715,7 +751,7 @@ func flash(color: Color) -> void:
 	body_mat.set_shader_parameter("glow", color)
 	for c in cloth:
 		c.material_override.set_shader_parameter("glow", color)
-	for x in panos:
+	for x in panos + tails:
 		x.mat.set_shader_parameter("glow", color)
 
 
@@ -782,19 +818,30 @@ func play_guard_step() -> void:
 
 # move e encosta no relevo
 func move_on_world(world) -> void:
-	var fall := velocity.y
+	var before := velocity
 	move_and_slide()
+	if before.length() > 17.0:
+		for i in get_slide_collision_count():
+			if world.smash(get_slide_collision(i).get_collider_shape(), get_parent().fx, before):
+				velocity = before * 0.92
 	var g: float = world.ground(global_position.x, global_position.z)
+	# em cima de casa, muro ou pedra o apoio é o objeto, não o relevo
+	var s: float = world.stand(get_world_3d().direct_space_state, global_position)
+	on_solid = s > g + 0.03
 	var was := grounded
 	grounded = false
 	if global_position.y <= g + 0.02:
 		global_position.y = g
 		grounded = velocity.y <= 0.5
-	elif fall <= 0.0 and _on_top():
-		grounded = true  # em cima de casa, muro ou pedra
+	elif global_position.y <= s + 0.03 and before.y <= 0.5:
+		global_position.y = s
+		grounded = true
 		velocity.y = 0.0
-	elif was and velocity.y <= 0.1 and global_position.y - g < 0.9:
-		global_position.y = g
+	elif before.y <= 0.0 and _on_top():
+		grounded = true
+		velocity.y = 0.0
+	elif was and velocity.y <= 0.1 and global_position.y - s < (0.5 if on_solid else 0.9):
+		global_position.y = s
 		grounded = true
 
 
@@ -810,7 +857,108 @@ func _on_top() -> bool:
 func _secondary() -> void:
 	_air(get_process_delta_time())
 	_look_at_gaze()
+	_feet(get_process_delta_time())
 	_soft(get_process_delta_time())
+
+
+var world_ref = null
+var foot_w := 0.0
+var drop := 0.0
+var foot_y := {"l": 0.0, "r": 0.0}
+
+
+# pé no chão de verdade: cada pé acha a altura e a inclinação do terreno embaixo dele, o quadril
+# desce até o pé mais baixo alcançar e o joelho dobra o do outro lado (cinemática inversa de dois ossos)
+func _feet(delta: float) -> void:
+	if world_ref == null:
+		var p = get_parent()
+		while p and not (p.get("world") and p.get("world").has_method("ground")):
+			p = p.get_parent()
+		if p == null:
+			return
+		world_ref = p.world
+	var cam := get_viewport().get_camera_3d()
+	var on: bool = grounded and pitch_extra == 0.0 and not (anim.assigned_animation in ["Death01", "Hit_Knockback"]) and (cam == null or cam.global_position.distance_to(global_position) < 26.0)
+	foot_w = move_toward(foot_w, 1.0 if on else 0.0, delta * 7.0)
+	if foot_w <= 0.0:
+		drop = 0.0
+		return
+	var S := skeleton.global_transform
+	var Si := S.affine_inverse()
+	var space := get_world_3d().direct_space_state
+	var plan: Array = []
+	var low := 0.0
+	for sd in ["l", "r"]:
+		var fi := skeleton.find_bone("foot_" + sd)
+		var A: Vector3 = S * skeleton.get_bone_global_pose(fi).origin
+		var toe: Vector3 = S * skeleton.get_bone_global_pose(skeleton.find_bone("ball_" + sd)).origin
+		var fw := Vector3(toe.x - A.x, 0, toe.z - A.z)
+		fw = fw.normalized() if fw.length() > 0.02 else global_transform.basis.z * -1.0
+		var h := _floor(space, A)
+		var hf := _floor(space, A + fw * 0.16)
+		var hb := _floor(space, A - fw * 0.07)
+		var rt := fw.cross(Vector3.UP)
+		var hs := _floor(space, A + rt * 0.07) - _floor(space, A - rt * 0.07)
+		var pitch := clampf((hf - hb) / 0.23, -0.9, 0.9)
+		var n := (Vector3.UP - fw * pitch - rt * clampf(hs / 0.14, -0.6, 0.6)).normalized()
+		# numa quina, vale o ponto mais alto debaixo da sola
+		var want := maxf(h, maxf(hf, hb) - 0.16 * absf(pitch)) - global_position.y + 0.088 * model.scale.y * (1.0 / maxf(n.y, 0.5) - 1.0) + 0.006
+		want = clampf(want, -0.45, 0.5)
+		foot_y[sd] = lerpf(foot_y[sd], want, 1.0 - exp(-(38.0 if not on_solid else 16.0) * delta))
+		plan.append([sd, fi, A, foot_y[sd], n, A.y - global_position.y])
+		low = minf(low, foot_y[sd])
+	drop = lerpf(drop, low, 1.0 - exp(-14.0 * delta))
+	model.position.y += drop * foot_w
+	S = skeleton.global_transform
+	Si = S.affine_inverse()
+	for q in plan:
+		_leg(q[0], q[1], Si * (S * skeleton.get_bone_global_pose(q[1]).origin + Vector3(0, (q[3] - drop) * foot_w, 0)), (Si.basis * q[4]).normalized(), foot_w * (1.0 - smoothstep(0.05, 0.24, q[5] - 0.09 * model.scale.y)))
+
+
+func _floor(space: PhysicsDirectSpaceState3D, p: Vector3) -> float:
+	if not on_solid:
+		return world_ref.ground(p.x, p.z)
+	return world_ref.stand(space, Vector3(p.x, global_position.y, p.z), 0.45, 0.5)
+
+
+# dois ossos: leva o tornozelo ao alvo sem mudar para onde o joelho aponta; depois deita a sola na ladeira
+func _leg(sd: String, fi: int, goal: Vector3, n: Vector3, flat: float) -> void:
+	var ti := skeleton.find_bone("thigh_" + sd)
+	var ci := skeleton.find_bone("calf_" + sd)
+	var gt := skeleton.get_bone_global_pose(ti)
+	var gc := skeleton.get_bone_global_pose(ci)
+	var gf := skeleton.get_bone_global_pose(fi)
+	var H := gt.origin
+	var K := gc.origin
+	var A := gf.origin
+	var a := H.distance_to(K)
+	var b := K.distance_to(A)
+	var to := goal - H
+	var L := clampf(to.length(), absf(a - b) + 0.02, (a + b) * 0.9985)
+	var d := to.normalized()
+	var bend := (K - H) - d * (K - H).dot(d)
+	if bend.length() < 0.012:
+		bend = bend + (Vector3(0, 0, 1) - d * d.z) * 0.02     # perna esticada: o joelho dobra para a frente
+	bend = bend.normalized()
+	var co := clampf((a * a + L * L - b * b) / (2.0 * a * L), -1.0, 1.0)
+	var K2 := H + d * (a * co) + bend * (a * sqrt(1.0 - co * co))
+	var A2 := H + d * L
+	var par := skeleton.get_bone_global_pose(skeleton.get_bone_parent(ti)).basis.orthonormalized()
+	var bt := Basis(_arc(K - H, K2 - H)) * gt.basis.orthonormalized()
+	var bc := Basis(_arc(A - K, A2 - K2)) * gc.basis.orthonormalized()
+	var tilt := Quaternion.IDENTITY.slerp(_arc(Vector3.UP, n), flat)
+	var bf := Basis(tilt) * gf.basis.orthonormalized()
+	skeleton.set_bone_pose_rotation(ti, (par.inverse() * bt).orthonormalized().get_rotation_quaternion())
+	skeleton.set_bone_pose_rotation(ci, (bt.inverse() * bc).orthonormalized().get_rotation_quaternion())
+	skeleton.set_bone_pose_rotation(fi, (bc.inverse() * bf).orthonormalized().get_rotation_quaternion())
+
+
+static func _arc(a: Vector3, b: Vector3) -> Quaternion:
+	a = a.normalized()
+	b = b.normalized()
+	if a.dot(b) > 0.99999:
+		return Quaternion.IDENTITY
+	return Quaternion(a, b)
 
 
 # tudo que é mole: vento, peso e inércia numa mola; roupa, cabelo e panos leem daqui
@@ -858,7 +1006,7 @@ func _soft(delta: float) -> void:
 			x.set_shader_parameter("flow2", head * pull_b - Vector3.DOWN)
 			x.set_shader_parameter("air", wind)
 			x.set_shader_parameter("gust", gust)
-	if panos.is_empty():
+	if panos.is_empty() and tails.is_empty():
 		return
 	# longe, a conta roda a cada poucos quadros
 	var xf := Transform3D(global_transform.basis, Vector3.ZERO) * model.transform * skeleton.transform
@@ -872,7 +1020,8 @@ func _soft(delta: float) -> void:
 		return xf * (skeleton.get_bone_global_pose(i) * (skeleton.get_bone_global_rest(i).affine_inverse() * p))
 	var chest_caps := [[on.call("spine_03", Vector3(0.2, 1.42, -0.062)), on.call("spine_03", Vector3(-0.2, 1.42, -0.062)), (0.124 + thick) * sc],
 		[on.call("spine_02", Vector3(0.08, 1.28, 0.0)), on.call("spine_02", Vector3(-0.08, 1.28, 0.0)), (0.176 + thick) * sc],
-		[on.call("pelvis", Vector3(0.075, 1.0, -0.035)), on.call("pelvis", Vector3(-0.075, 1.0, -0.035)), (0.125 + lt) * sc], leg_caps[0], leg_caps[1]]
+		[on.call("pelvis", Vector3(0.075, 1.0, -0.035)), on.call("pelvis", Vector3(-0.075, 1.0, -0.035)), (0.120 + lt * 0.7) * sc],
+		[leg_caps[0][0], leg_caps[0][1], leg_caps[0][2] * 0.88], [leg_caps[1][0], leg_caps[1][1], leg_caps[1][2] * 0.88]]
 	var floor_y := -0.0 if grounded else -50.0
 	if floor_y > -1.0:
 		floor_y += 0.03
@@ -883,9 +1032,18 @@ func _soft(delta: float) -> void:
 	if grounded:            # subir e descer morro não sopra o pano
 		air.y = maxf(air.y, 0.0) if aura_size > 0.1 else air.y * 0.2
 		push.y *= 0.2
+	var gn := Vector3.UP
+	if grounded and not on_solid and world_ref:
+		gn = world_ref.normal(global_position.x, global_position.z)
+	for x in tails:
+		x.step(delta, leg_caps, air, push, gn, floor_y)
+		if x.rad[2] < 0.2 and not panos.is_empty():
+			chest_caps += x.caps(sc)
+	for sd in ["l", "r"]:      # os braços também empurram a capa
+		chest_caps.append([at.call("upperarm_" + sd), at.call("lowerarm_" + sd), 0.052 * sc])
 	var hang := 0.38 if grounded and aura_size < 0.3 else -9.0
 	for x in panos:
-		x.step(delta, chest_caps if x.chest else leg_caps, air, push, gust, floor_y, hang)
+		x.step(delta, chest_caps if x.chest else leg_caps, air, push, gust, floor_y, hang, gn)
 
 
 var airy := 0.0

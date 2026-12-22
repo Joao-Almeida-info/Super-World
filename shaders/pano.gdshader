@@ -12,6 +12,8 @@ uniform vec4 ki : source_color = vec4(0.0);
 uniform vec4 glow : source_color = vec4(0.0);
 uniform float slit = 0.0;
 uniform float ink_w = 1.0;
+uniform float seam = 0.0;      // 1 costurado no lado direito, -1 no esquerdo
+uniform float seam_v = 0.0;    // até onde vai a costura
 varying float shade;
 vec3 pt(int i, int j) {
 	i = ring ? (i + gw) % gw : clamp(i, 0, gw - 1);
@@ -49,6 +51,7 @@ void vertex() {
 void fragment() {
 	float u = UV.x;
 	float e = ring ? 1.0 : min(u, 1.0 - u);
+	if (seam != 0.0 && UV.y < seam_v) e = seam > 0.0 ? u : 1.0 - u;
 	if (slit > 0.0) {
 		// aberturas para a perna passar
 		float s = min(abs(u - 0.25), abs(u - 0.75));

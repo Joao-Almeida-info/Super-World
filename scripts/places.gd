@@ -106,6 +106,17 @@ func _build(pl: Dictionary) -> Node3D:
 		cs.position = b[0]
 		cs.rotation.y = b[2]
 		body.add_child(cs)
+	for b in m["rocks"]:
+		var cs := CollisionShape3D.new()
+		var sh := ConvexPolygonShape3D.new()
+		var pp := PackedVector3Array()
+		for a in 7:
+			for h in [-0.7, 0.0, 0.7]:
+				var rr := sqrt(1.0 - h * h)
+				pp.append(b[0] + Vector3(cos(TAU * a / 7.0) * rr, h, sin(TAU * a / 7.0) * rr) * b[1])
+		sh.points = pp
+		cs.shape = sh
+		body.add_child(cs)
 	match pl["kind"]:
 		"vila":
 			_people(n, pl)
@@ -223,6 +234,7 @@ func _make(kind: String, v: int) -> Dictionary:
 	gl.begin(Mesh.PRIMITIVE_TRIANGLES)
 	gl_used = false
 	boxes = []
+	main.world.rec = []
 	var fires: Array = []
 	var w = main.world
 	var rock: Color = w.data["rock"]
@@ -351,7 +363,9 @@ func _make(kind: String, v: int) -> Dictionary:
 				var a := TAU * i / 24.0
 				_box(st, Vector3(sin(a) * 19.0, 0.07, cos(a) * 19.0), Vector3(4.4, 0.16, 1.0), c.darkened(0.22), a)
 	st.generate_tangents() if false else null
-	return {"mesh": st.commit(), "glow": gl.commit() if gl_used else null, "boxes": boxes, "fires": fires}
+	var rocks: Array = main.world.rec
+	main.world.rec = null
+	return {"rocks": rocks, "mesh": st.commit(), "glow": gl.commit() if gl_used else null, "boxes": boxes, "fires": fires}
 
 
 func w_cone_at(at: Vector3, y0: float, y1: float, r0: float, r1: float, col: Color, sides: int) -> void:

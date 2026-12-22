@@ -23,6 +23,8 @@ var side := 0.0             # -1 fica sempre atrás do corpo, 1 sempre na frente
 var wall := 0.0             # distância mínima até o meio do corpo
 var roof := 9.0             # altura que nunca passa
 var shrink := 0.55          # quanto pode franzir de lado
+var pin: Array = []        # parte presa com os pesos da pele: [ossos, pesos, pontos] de cada ponto
+var pin_x: Array = []
 var fix := 1               # fileiras presas
 var pad := 0.0             # folga a mais por cima da calça e da saia
 var fresh := true
@@ -90,10 +92,14 @@ static func _grid(nx: int, ny: int) -> ArrayMesh:
 # O ar só empurra a FACE do pano (força na normal), como em tecido de verdade: quando ele se
 # alinha com o vento, para de subir. O peso puxa de volta e o próprio ar freia o balanço.
 var dt := 0.0167
+var slope := Vector3.UP     # inclinação do chão embaixo do lutador
+var twin = null             # outra metade da capa, costurada até a fenda
+var sewn := 0
 var span := PackedFloat32Array()    # comprimento máximo até onde está preso
 
 
-func step(delta: float, caps: Array, air: Vector3, push: Vector3, gust: float, floor_y: float, hang := -9.0) -> void:
+func step(delta: float, caps: Array, air: Vector3, push: Vector3, gust: float, floor_y: float, hang := -9.0, gn := Vector3.UP) -> void:
+	slope = gn
 	var basis_f: Basis = f.global_transform.basis
 	var xf: Transform3D = Transform3D(basis_f, Vector3.ZERO) * f.model.transform * f.skeleton.transform * f.skeleton.get_bone_global_pose(bone)
 	# com FPS baixo faz duas contas menores em vez de uma grande, para o pano não endurecer nem explodir
@@ -103,11 +109,30 @@ func step(delta: float, caps: Array, air: Vector3, push: Vector3, gust: float, f
 	if absf(was - dt) > 0.0001:           # mantém a velocidade quando o tempo do quadro muda
 		for k in q.size():
 			old[k] = q[k] - (q[k] - old[k]) * (dt / was)
+	if not pin.is_empty():      # onde cada osso leva a pele do ombro agora
+		pin_x.clear()
+		var base: Transform3D = Transform3D(basis_f, Vector3.ZERO) * f.model.transform * f.skeleton.transform
+		for k in pin.size():
+			var p := Vector3.ZERO
+			for b in 4:
+				var w: float = pin[k][1][b]
+				if w > 0.004:
+					var id: int = pin[k][0][b]
+					p += (base * (f.skeleton.get_bone_global_pose(id) * (f.skeleton.get_bone_global_rest(id).affine_inverse() * pin[k][2]))) * w
+			pin_x.append(p)
 	for i in n:
 		_solve(xf, caps, air, push, gust, floor_y, hang)
+	if twin and twin.q.size() == q.size():
+		for j in range(fix, sewn):
+			var a := j * gw
+			var b: int = j * gw + gw - 1
+			var m: Vector3 = (q[a] + twin.q[b]) * 0.5
+			q[a] = m
+			twin.q[b] = m
+		twin.send(basis_f)
 	# a parte presa acompanha o corpo em todo quadro
 	for k in gw * fix:
-		q[k] = xf * rest[k]
+		q[k] = pin_x[k] if k < pin_x.size() else xf * rest[k]
 	send(basis_f)
 
 
@@ -126,7 +151,7 @@ func _solve(xf: Transform3D, caps: Array, air: Vector3, push: Vector3, gust: flo
 	for k in total:
 		mean[k / gw] += (q[k] - old[k]) / (dt * gw)
 	for k in total:
-		var home: Vector3 = xf * rest[k]
+		var home: Vector3 = pin_x[k] if k < pin_x.size() else xf * rest[k]
 		if k < gw * fix or fresh:
 			q[k] = home
 			old[k] = home
@@ -160,7 +185,7 @@ func _solve(xf: Transform3D, caps: Array, air: Vector3, push: Vector3, gust: flo
 				# resiste a dobrar de repente: segue um pouco a direção de cima
 				if k >= gw * (fix + 1):
 					var dir := (up - q[k - gw * 2]).normalized()
-					d = d.lerp(dir * l, 0.10)
+					d = d.lerp(dir * l, 0.022)
 					l = maxf(d.length(), 0.0001)
 				q[k] = up + d * (len_v[k] / l)
 			var i := k % gw
@@ -192,7 +217,8 @@ func _solve(xf: Transform3D, caps: Array, air: Vector3, push: Vector3, gust: flo
 		if side != 0.0:
 			# no espaço do corpo: fica do lado dele, não passa por cima de onde está preso nem dá a volta
 			var lc := back_inv * p
-			lc.z = minf(lc.z, -wall - 0.012 * row) if side < 0.0 else maxf(lc.z, wall)
+			# perto dos ombros encosta nas costas; mais embaixo quem segura é o corpo e o peso
+			lc.z = minf(lc.z, -wall if row < fix + 2 else -0.07) if side < 0.0 else maxf(lc.z, wall)
 			lc.y = minf(lc.y, roof - 0.045 * row)
 			var hx := (back_inv * (xf * rest[k])).x
 			lc.x = clampf(lc.x, hx - 0.05 - 0.035 * row, hx + 0.05 + 0.035 * row)
@@ -206,8 +232,9 @@ func _solve(xf: Transform3D, caps: Array, air: Vector3, push: Vector3, gust: flo
 		var lid := root.y - span[k] * hang
 		if p.y > lid:
 			p.y = lerpf(p.y, lid, 0.4)
-		if p.y < floor_y:
-			p.y = floor_y
+		var fy := floor_y - (slope.x * p.x + slope.z * p.z) / maxf(slope.y, 0.3)
+		if p.y < fy:
+			p.y = fy
 			hit = true
 		if hit:
 			old[k] = old[k].lerp(p, 0.35)   # atrito no corpo

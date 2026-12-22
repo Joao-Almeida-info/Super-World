@@ -2,7 +2,7 @@
 """Costura as roupas como peças separadas do corpo.
 Cada peça tem malha própria: folga de verdade, tecido que cai reto do ponto mais largo,
 barra com espessura, gola, manga aberta e dobras modeladas. O corpo só empresta os ossos.
-Uso: costura.py corpo.json roupas.json"""
+Uso: costura.py corpo.json roupas.json scripts/ombro.gd"""
 import json, sys
 import numpy as np
 from scipy.spatial import cKDTree
@@ -534,9 +534,106 @@ def top(c):
     return finish(m, False, 2)
 
 
-def lapel(c):
-    """gola levantada / faixa da lapela: tira grossa que segue o decote"""
-    m = Mesh(); return None
+# ---------------------------------------------------------------- o que segura capa e mochila no corpo
+_tree = cKDTree(VP)
+
+
+def skin_point(p):
+    """ponto da pele mais próximo e a direção para fora"""
+    d, i = _tree.query(p, k=1)
+    q = VP[i]
+    c = np.array([q[0] * 0.55, 1.36, -0.05]) if q[1] > 1.2 else np.array([0, q[1], -0.03])
+    n = q - c
+    return q, n / np.linalg.norm(n)
+
+
+def shoulder(x, z=None, y=None, back=True):
+    """pele em cima do ombro na distância x: por z (olhando de cima) ou por y (nas costas ou na frente)"""
+    s = VP[(abs(VP[:, 0] - x) < 0.012) & (VP[:, 1] > 1.2) & (VP[:, 1] < 1.62)]
+    if z is not None:
+        k = s[abs(s[:, 2] - z) < 0.012]
+        return np.array([x, k[:, 1].max(), z])
+    k = s[abs(s[:, 1] - y) < 0.012]
+    return np.array([x, y, k[:, 2].min() if back else k[:, 2].max()])
+
+
+def cord(path, rad, kind, off, closed=False, n=7):
+    """tubo fino que acompanha a pele, com os mesmos ossos dela"""
+    m = Mesh()
+    P = np.array(path, float)
+    t = np.linspace(0, len(P) - 1, (len(P) - 1) * 4 + 1)
+    from scipy.interpolate import CubicSpline
+    C = CubicSpline(np.arange(len(P)), P)(t)
+    for i, p in enumerate(C):
+        q, o = skin_point(p)
+        gap = (p - q) @ o
+        if gap < off:
+            C[i] = p + o * (off - gap)
+    rows = []
+    for i, p in enumerate(C):
+        tg = C[min(i + 1, len(C) - 1)] - C[max(i - 1, 0)]; tg /= np.linalg.norm(tg)
+        _, o = skin_point(p); x = np.cross(tg, o); x /= np.linalg.norm(x); y = np.cross(x, tg)
+        rows.append([m.add(p + (x * np.cos(a) * rad[0] + y * np.sin(a) * rad[1]), 0, kind, 0.7) for a in np.arange(n) * TAU / n])
+    m.tube(rows)
+    g = finish(m, False, 0)
+    c = g["P"] - np.array([C[np.argmin(((C - p) ** 2).sum(1))] for p in g["P"]])
+    if (c * g["N"]).sum() < 0:
+        g["N"] *= -1; g["T"] = g["T"][:, ::-1]
+    g["edge"][:] = 1.0
+    return g
+
+
+def ball(p, r, kind, off):
+    m = Mesh(); q, o = skin_point(np.array(p)); c = q + o * (off + r * 0.25)
+    x = np.cross(o, [0, 1, 0.01]); x /= np.linalg.norm(x); y = np.cross(x, o); rows = []
+    for b in np.linspace(0.05, np.pi - 0.05, 7):
+        rows.append([m.add(c + (x * np.cos(a) + y * np.sin(a)) * np.sin(b) * r + o * np.cos(b) * r * 0.6, 0, kind, 0.7) for a in np.arange(10) * TAU / 10])
+    m.tube(rows); g = finish(m, False, 0)
+    if ((g["P"] - c) * g["N"]).sum() < 0:
+        g["N"] *= -1; g["T"] = g["T"][:, ::-1]
+    g["edge"][:] = 1.0
+    return g
+
+
+def yoke():
+    """os três primeiros degraus da capa em cima da pele: pescoço e frente do ombro, alto do ombro, alto das costas"""
+    xs = np.linspace(0, 0.165, 12); rows = []
+    for x in xs:
+        z = np.interp(x, [0.0, 0.055, 0.085, 0.12, 0.165], [-0.125, -0.118, 0.0, 0.030, 0.030])
+        a = shoulder(x, y=1.560) if x < 0.06 else shoulder(x, z=z)
+        b = shoulder(x, z=np.interp(x, [0, 0.055, 0.085, 0.165], [-0.146, -0.140, -0.100, -0.080]))
+        c = shoulder(x, y=1.468)
+        rows.append([a, b, c])
+    P = np.array(rows).reshape(-1, 3)
+    o, w = weights(P, [np.array([i]) for i in range(len(P))], False)
+    N = np.array([skin_point(p)[1] for p in P])
+    return xs, P, N, o, w
+
+
+def write_yoke(path):
+    xs, P, N, o, w = yoke()
+    r = ["# gerado por tools/costura.py: pele do ombro onde a capa se prende (x de 0 a 0,165; três degraus)", "# cada linha: ponto, direção para fora, ossos e pesos", "const STEP := %.4f" % (xs[1] - xs[0]), "const P := ["]
+    for i in range(len(P)):
+        r.append("	[Vector3(%.4f, %.4f, %.4f), Vector3(%.3f, %.3f, %.3f), [%s], [%s]]," % (*P[i], *N[i], ", ".join(str(int(b)) for b in o[i]), ", ".join("%.3f" % q for q in w[i])))
+    open(path, "w").write("\n".join(r) + "\n]\n")
+
+
+def harness(off):
+    xs, P, N, _, _ = yoke()
+    a = P.reshape(-1, 3, 3)[:, 0]
+    side = lambda s: a * np.array([s, 1, 1])
+    neck = np.concatenate([side(-1)[::-1][::2], side(1)[1::2]])
+    e = a[-1]
+    chest = [(-e[0], e[1], e[2]), (-0.12, 1.44, 0.10), (-0.05, 1.412, 0.125), (0, 1.405, 0.12), (0.05, 1.412, 0.125), (0.12, 1.44, 0.10), tuple(e)]
+    return join([cord(neck, (0.013, 0.013), 3, off + 0.008), cord(chest, (0.008, 0.008), 3, off + 0.007), ball(e, 0.027, 3, off + 0.004), ball(e * np.array([-1, 1, 1]), 0.027, 3, off + 0.004)])
+
+
+def straps(off):
+    gs = []
+    for s in (1, -1):
+        p = [shoulder(0.10, y=1.40), shoulder(0.105, y=1.47), shoulder(0.115, z=-0.09), shoulder(0.12, z=0.0), shoulder(0.125, y=1.44, back=False), shoulder(0.13, y=1.36, back=False), shoulder(0.145, y=1.27, back=False), (0.185, 1.21, 0.0), (0.165, 1.18, -0.08), (0.11, 1.17, -0.11)]
+        gs.append(cord([np.array(q) * np.array([s, 1, 1]) for q in p], (0.021, 0.008), 3, off + 0.007))
+    return join(gs)
 
 
 # folgas em metros. leg = folga em coxa, meia coxa, joelho, barra
@@ -568,4 +665,9 @@ if __name__ == "__main__":
         out["%d_baixo" % k] = export(join(low))
         if c["top"]:
             out["%d_cima" % k] = export(top(dict(c["top"], over=c["leg"]["hip"] + (0.01 if k == 1 else 0))))
+    for nm, off in (("nu", 0.0), ("vestido", 0.028)):
+        out["capa_" + nm] = export(harness(off))
+        out["alcas_" + nm] = export(straps(off))
+    if len(sys.argv) > 3:
+        write_yoke(sys.argv[3])
     json.dump(out, open(sys.argv[2], "w"))
