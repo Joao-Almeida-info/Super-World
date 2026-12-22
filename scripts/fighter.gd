@@ -436,6 +436,7 @@ func _cape(color: Color, trim: Color, x0: float, x1: float, length: float) -> vo
 		p.roof = 1.50
 		p.shrink = 0.9
 		if slit:
+			p.half = 1.0 if prev == null else -1.0
 			p.mat.set_shader_parameter("seam", 1.0 if prev == null else -1.0)
 			p.mat.set_shader_parameter("seam_v", 4.4 / 7.0)
 			if prev:
@@ -858,6 +859,7 @@ func _secondary() -> void:
 	_air(get_process_delta_time())
 	_look_at_gaze()
 	_feet(get_process_delta_time())
+	_hands(get_process_delta_time())
 	_soft(get_process_delta_time())
 
 
@@ -878,7 +880,7 @@ func _feet(delta: float) -> void:
 			return
 		world_ref = p.world
 	var cam := get_viewport().get_camera_3d()
-	var on: bool = grounded and pitch_extra == 0.0 and not (anim.assigned_animation in ["Death01", "Hit_Knockback"]) and (cam == null or cam.global_position.distance_to(global_position) < 26.0)
+	var on: bool = grounded and absf(pitch_extra) < 0.15 and not (anim.assigned_animation in ["Death01", "Hit_Knockback"]) and (cam == null or cam.global_position.distance_to(global_position) < 26.0)
 	foot_w = move_toward(foot_w, 1.0 if on else 0.0, delta * 7.0)
 	if foot_w <= 0.0:
 		drop = 0.0
@@ -951,6 +953,102 @@ func _leg(sd: String, fi: int, goal: Vector3, n: Vector3, flat: float) -> void:
 	skeleton.set_bone_pose_rotation(ti, (par.inverse() * bt).orthonormalized().get_rotation_quaternion())
 	skeleton.set_bone_pose_rotation(ci, (bt.inverse() * bc).orthonormalized().get_rotation_quaternion())
 	skeleton.set_bone_pose_rotation(fi, (bc.inverse() * bf).orthonormalized().get_rotation_quaternion())
+
+
+# mão que encosta no corpo encosta de verdade: gesto -> [lado, osso, ponto do pulso, dedos, costas da mão, início, fim]
+const TOUCH := {
+	"p/scout": ["r", "Head", Vector3(-0.150, 1.700, 0.098), Vector3(0.97, 0.10, 0.10), Vector3(0.05, 0.95, 0.30), 0.30, 3.25],
+	"p/hip": ["l", "pelvis", Vector3(0.205, 1.075, -0.070), Vector3(-0.15, -0.45, 0.88), Vector3(0.95, 0.15, 0.22), 0.30, 4.70],
+}
+var touch_w := 0.0
+var touch_a := ""
+var clear := {"l": Vector3.ZERO, "r": Vector3.ZERO}
+
+
+func _hands(delta: float) -> void:
+	var a := String(anim.assigned_animation)
+	var on := false
+	if TOUCH.has(a):
+		var c: Array = TOUCH[a]
+		on = anim.current_animation_position > c[5] and anim.current_animation_position < c[6]
+		touch_a = a
+	touch_w = move_toward(touch_w, 1.0 if on else 0.0, delta * 3.2)
+	if touch_w > 0.0 and touch_a != "":
+		var c: Array = TOUCH[touch_a]
+		var b := skeleton.find_bone(c[1])
+		var m := skeleton.get_bone_global_pose(b) * skeleton.get_bone_global_rest(b).affine_inverse()
+		var p: Vector3 = c[2]
+		if c[1] == "pelvis":
+			p += Vector3(0.022 + leg_thick * 0.45, 0, 0)
+		_arm(c[0], m * p, touch_w * touch_w * (3.0 - 2.0 * touch_w), m.basis.orthonormalized() * _palm(c[0], c[3], c[4]))
+	# fora dos golpes, a mão nunca entra na perna, no quadril nem na calça larga
+	var busy_now: bool = String(get("action")) in ["atk", "flurry", "pursue", "beam", "dash"] if get("action") != null else false
+	for sd in ["l", "r"]:
+		var push := Vector3.ZERO
+		if not busy_now and not (touch_w > 0.3 and TOUCH[touch_a][0] == sd):
+			var h := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
+			var k := h + (h - skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin).normalized() * 0.09
+			for q in [["thigh_" + sd, "calf_" + sd, 0.092 + leg_thick * 0.8], ["pelvis", "spine_02", 0.150 + thick]]:
+				var A := skeleton.get_bone_global_pose(skeleton.find_bone(q[0])).origin
+				var B := skeleton.get_bone_global_pose(skeleton.find_bone(q[1])).origin
+				if q[0] == "pelvis":
+					A.y -= 0.06
+				for pt in [h, k]:
+					var s := clampf((pt - A).dot(B - A) / maxf((B - A).length_squared(), 0.0001), 0.0, 1.0)
+					var o: Vector3 = pt - (A + (B - A) * s)
+					var d := o.length()
+					var need: float = q[2] + 0.045
+					if d < need and d > 0.001:
+						var v := o * ((need - d) / d)
+						if v.length() > push.length():
+							push = v
+		clear[sd] = clear[sd].lerp(push.limit_length(0.16), 1.0 - exp(-14.0 * delta))
+		if clear[sd].length() > 0.003:
+			_arm(sd, skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin + clear[sd], 1.0, null)
+
+
+# orientação da mão: para onde vão os dedos e para onde olham as costas dela
+func _palm(sd: String, fingers: Vector3, back: Vector3) -> Basis:
+	var rest := skeleton.get_bone_global_rest(skeleton.find_bone("hand_" + sd)).basis.orthonormalized()
+	var sg := 1.0 if sd == "l" else -1.0
+	var f := fingers.normalized()
+	var u := (back - f * back.dot(f)).normalized()
+	var from := Basis(Vector3(sg, 0, 0), Vector3.UP, Vector3(sg, 0, 0).cross(Vector3.UP))
+	return Basis(f, u, f.cross(u)) * from.inverse() * rest
+
+
+func _arm(sd: String, goal: Vector3, w: float, hand) -> void:
+	var ui := skeleton.find_bone("upperarm_" + sd)
+	var li := skeleton.find_bone("lowerarm_" + sd)
+	var hi := skeleton.find_bone("hand_" + sd)
+	var gu := skeleton.get_bone_global_pose(ui)
+	var gl := skeleton.get_bone_global_pose(li)
+	var gh := skeleton.get_bone_global_pose(hi)
+	goal = gh.origin.lerp(goal, w)
+	var S := gu.origin
+	var E := gl.origin
+	var a := S.distance_to(E)
+	var b := E.distance_to(gh.origin)
+	var L := clampf(S.distance_to(goal), absf(a - b) + 0.03, (a + b) * 0.995)
+	var d := (goal - S).normalized()
+	var sg := 1.0 if sd == "l" else -1.0
+	var bend := (E - S) - d * (E - S).dot(d)
+	if bend.length() < 0.02:
+		bend = Vector3(sg * 0.4, -0.3, -0.8)
+		bend -= d * bend.dot(d)
+	bend = bend.normalized()
+	var co := clampf((a * a + L * L - b * b) / (2.0 * a * L), -1.0, 1.0)
+	var E2 := S + d * (a * co) + bend * (a * sqrt(1.0 - co * co))
+	var H2 := S + d * L
+	var par := skeleton.get_bone_global_pose(skeleton.get_bone_parent(ui)).basis.orthonormalized()
+	var bu := Basis(_arc(E - S, E2 - S)) * gu.basis.orthonormalized()
+	var bl := Basis(_arc(gh.origin - E, H2 - E2)) * gl.basis.orthonormalized()
+	var bh := gh.basis.orthonormalized()
+	if hand != null:
+		bh = Basis(bh.get_rotation_quaternion().slerp((hand as Basis).orthonormalized().get_rotation_quaternion(), w))
+	skeleton.set_bone_pose_rotation(ui, (par.inverse() * bu).orthonormalized().get_rotation_quaternion())
+	skeleton.set_bone_pose_rotation(li, (bu.inverse() * bl).orthonormalized().get_rotation_quaternion())
+	skeleton.set_bone_pose_rotation(hi, (bl.inverse() * bh).orthonormalized().get_rotation_quaternion())
 
 
 static func _arc(a: Vector3, b: Vector3) -> Quaternion:

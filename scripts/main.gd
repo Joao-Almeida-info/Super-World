@@ -846,7 +846,7 @@ func _physics_process(delta: float) -> void:
 			pos = head + back * 1.2 + Vector3(0, 1.5 - maxf(room_left, 0.0) * 0.6, 0)
 	camera.global_position = pos
 	camera.look_at(cam_focus, Vector3.UP)
-	camera.fov = lerpf(camera.fov, 65.0 + 13.0 * player.turbo, 1.0 - exp(-4.0 * delta))
+	camera.fov = lerpf(camera.fov, 65.0 + 13.0 * maxf(player.turbo, clampf((-player.velocity.y - 14.0) / 45.0, 0.0, 1.0) if player.falling else 0.0), 1.0 - exp(-4.0 * delta))
 	world.update(player.global_position)
 	var sh: float = fx.shake_amount
 	camera.h_offset = randf_range(-sh, sh) * 0.5

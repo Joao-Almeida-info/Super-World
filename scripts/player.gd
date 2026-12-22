@@ -2,23 +2,28 @@ extends "res://scripts/fighter.gd"
 
 const SPEED := 6.5
 const FLY_SPEED := 14.0
-const GRAV := 16.0
+const GRAV := 24.0
 # golpe: animação, duração, momento do acerto, dano, avanço, inclinação do rastro
 const HITS := {
-	"jab": ["p/jab", 0.34, 0.15, 1.0, 4.0, 0.1], "cross": ["p/cross", 0.40, 0.19, 1.15, 4.0, -0.1],
-	"hook": ["p/hook", 0.42, 0.17, 1.25, 3.5, 0.0], "knee": ["p/knee", 0.44, 0.19, 1.3, 5.0, 1.4],
-	"kick": ["p/kick", 0.48, 0.23, 1.4, 4.0, 0.5], "spin": ["p/spin", 0.58, 0.27, 1.6, 4.5, 0.15],
-	"upper": ["p/upper", 0.54, 0.23, 1.6, 4.0, 1.5], "hammer": ["p/hammer", 0.66, 0.30, 2.5, 5.0, 1.4],
-	"palm": ["p/palm", 0.64, 0.26, 2.5, 6.0, 0.0],
+	# boxe
+	"jab": ["p/jab", 6.0, 0, 1.3, 4.0, 0.1], "cross": ["p/cross", 8.0, 0, 1.9, 4.2, -0.1],
+	"hook": ["p/hook", 9.0, 0, 2.1, 3.0, 0.0], "body": ["p/body", 9.0, 0, 2.1, 3.4, 0.3],
+	"upper": ["p/upper", 11.0, 0, 2.8, 3.2, 1.5],
+	# taekwondo: knee = ap chagi, kick = dollyo chagi, palm = yop chagi, hammer = naeryo chagi, spin = dwi huryeo chagi
+	"knee": ["p/knee", 10.0, 0, 2.3, 4.0, 1.4], "kick": ["p/kick", 12.0, 0, 2.8, 3.2, 0.5],
+	"palm": ["p/palm", 14.0, 0, 3.8, 4.4, 0.0], "hammer": ["p/hammer", 15.0, 0, 4.2, 3.2, 1.4],
+	"spin": ["p/spin", 15.0, 0, 3.8, 2.6, 0.15],
 }
 # como cada golpe dobra quem leva
-const REACT := {"jab": "head", "cross": "r", "hook": "l", "knee": "gut", "kick": "l", "spin": "l", "upper": "up", "hammer": "gut", "palm": "gut"}
-const FLURRY_T := 1.7
-# três sequências que se alternam; o último golpe arremessa
+const REACT := {"jab": "head", "cross": "head", "hook": "r", "body": "gut", "knee": "gut", "kick": "l", "spin": "l", "upper": "up", "hammer": "gut", "palm": "gut"}
+const FLURRY_T := 1.72
+const FLURRY_GAP := 0.22
+# sequências que se alternam; o último golpe arremessa
 const COMBOS := [
-	["jab", "cross", "hook", "kick", "hammer"],
-	["cross", "knee", "upper", "spin", "palm"],
-	["jab", "hook", "spin", "knee", "upper", "hammer"],
+	["jab", "cross", "hook", "kick"],
+	["jab", "body", "upper", "hammer"],
+	["cross", "hook", "knee", "palm"],
+	["knee", "kick", "spin"],
 ]
 
 var race := ""
@@ -52,6 +57,8 @@ var t := 0.0
 var dur := 0.0
 var combo := 0
 var queued := false
+var stored := ""            # esquiva pedida no meio do golpe: sai assim que o corpo solta
+var falling := false
 var did_hit := false
 var invul := 0.0
 var tp_cd := 0.0
@@ -131,13 +138,14 @@ func _start_hit(i: int) -> void:
 		chain_i = (chain_i + 1) % COMBOS.size()
 		chain = COMBOS[chain_i]
 	combo = i
-	stamina = maxf(0.0, stamina - 6.0)
 	var c: Array = HITS[chain[i]]
+	stamina = maxf(0.0, stamina - float(c[1]))
+	stored = ""
 	var tm: Array = Poses.times[c[0].trim_prefix("p/")]   # armado, contato, fim do contato, fim
 	hit_at = tm[1] - 0.015
 	chain_at = tm[2] + 0.03
 	arm_at = tm[0]
-	start_action("atk", tm[3] - 0.1)
+	start_action("atk", tm[3] - 0.12)
 	var e := _target(6.0)
 	if e:
 		face(e.global_position - global_position)
@@ -182,8 +190,21 @@ func toggle_fly() -> void:
 	if dead or action in ["hurt", "beam"]:
 		return
 	if flying:
+		# desliga o voo e cai de verdade, levando o embalo que tinha
 		flying = false
 		turbo = 0.0
+		if altitude() > 3.0:
+			falling = true
+			velocity.y = minf(velocity.y, -7.0)
+			get_parent().fx.sound("dodge", 0.6, -3.0)
+	elif falling or altitude() > 3.0:
+		# no meio da queda: retoma o voo freando no ar
+		falling = false
+		flying = true
+		play("p/fly_brake", 1.0, true, 0.1)
+		start_action("brake", 0.3)
+		get_parent().fx.ring(global_position + Vector3(0, 0.6, 0), aura_color, 5.0, 0.4)
+		get_parent().fx.sound("sonic", 1.3, -6.0)
 	else:
 		start_action("takeoff", 0.5)
 		play("p/takeoff", 1.0, true, 0.08)
@@ -251,6 +272,11 @@ func on_button(key: String) -> void:
 func _dodge() -> void:
 	if stamina < dodge_cost or action in ["hurt", "beam", "dodge", "takeoff"]:
 		return
+	# quem ataca se compromete: a esquiva espera o golpe terminar o contato
+	if action == "atk" and t > arm_at * 0.45 and t < chain_at:
+		stored = "dodge"
+		return
+	stored = ""
 	var main = get_parent()
 	stamina -= dodge_cost
 	var h: Vector3 = main.move_dir()
@@ -417,7 +443,10 @@ func _update_action(delta: float) -> void:
 				var arc := global_transform.translated(Vector3(0, 1.15, 0))
 				main.fx.slash(arc, aura_color.lightened(0.45), 1.25, c[5])
 				_do_hit()
-			if queued and t >= chain_at and combo < chain.size() - 1 and stamina >= 6.0:
+			if stored == "dodge" and t >= chain_at:
+				_dodge()
+				return
+			if queued and t >= chain_at + 0.06 and combo < chain.size() - 1 and stamina >= 6.0:
 				_start_hit(combo + 1)
 		"flurry":
 			var e := _target(9.0)
@@ -429,13 +458,13 @@ func _update_action(delta: float) -> void:
 					velocity.y = (e.global_position.y - global_position.y) * 6.0
 			if t > 0.34 and anim.assigned_animation != "p/flurry":
 				play("p/flurry", 1.0, true, 0.03)
-			if t > 0.36 and flurry_n < int((t - 0.36) / 0.12) + 1 and t < FLURRY_T:
+			if t > 0.36 and flurry_n < int((t - 0.36) / FLURRY_GAP) + 1 and t < FLURRY_T:
 				flurry_n += 1
 				var sd := 1.0 if flurry_n % 2 == 0 else -1.0
 				main.fx.sound("whoosh", 1.35, -6.0)
 				main.fx.fist(global_transform * Vector3(0.16 * sd, 1.25 + randf_range(-0.22, 0.28), -0.75), -global_transform.basis.z, aura_color)
 				if e and global_position.distance_to(e.global_position) < 2.8:
-					e.take_damage(dmg * 0.34 * power(), false, ["head", "gut", "l", "r"][flurry_n % 4])
+					e.take_damage(dmg * 0.72 * power(), false, ["head", "gut", "l", "r"][flurry_n % 4])
 			if t >= FLURRY_T:
 				# fecha com um golpe só, pesado
 				chain = ["palm"]
@@ -483,7 +512,7 @@ func _update_action(delta: float) -> void:
 				main.fx.voice("voz_golpe3", tone)
 				if last or pursuits % 2 == 0:
 					main.fx.slowmo(0.35, 0.28)
-			if t >= 0.62:
+			if did_hit and t >= 0.13 + (Poses.times["upper" if pursuits % 2 == 1 else "hammer"][2]) / 1.35 + 0.05:
 				action = ""
 				return
 		"blast":
@@ -621,8 +650,10 @@ func _physics_process(delta: float) -> void:
 			velocity.x = flat.x
 			velocity.z = flat.y
 		else:
-			velocity.x = lerpf(velocity.x, h.x * speed, k)
-			velocity.z = lerpf(velocity.z, h.z * speed, k)
+			# no ar o corpo só corrige um pouco o rumo
+			var ka := k if grounded else 1.0 - exp(-(0.9 if falling else 2.6) * delta)
+			velocity.x = lerpf(velocity.x, h.x * speed * (1.6 if falling else 1.0), ka)
+			velocity.z = lerpf(velocity.z, h.z * speed * (1.6 if falling else 1.0), ka)
 		# correndo o corpo aponta para onde vai e só a cabeça segue o inimigo
 		var strafe: bool = foe != null and (stick < 0.62 or blocking)
 		if strafe:
@@ -637,7 +668,18 @@ func _physics_process(delta: float) -> void:
 		elif blocking:
 			play("p/block")
 		elif not grounded:
-			play("Jump_Loop")
+			var high := altitude()
+			if velocity.y < -15.0 and high > 6.0:
+				falling = true
+			if falling:
+				if high < maxf(-velocity.y * 0.34, 3.5):
+					play("p/drop", 1.0, false, 0.16)
+				else:
+					play("p/sky", 1.0, false, 0.28)
+				if velocity.y < -20.0 and Engine.get_physics_frames() % 3 == 0:
+					main.fx.streak(global_position, velocity)
+			else:
+				play("Jump_Loop")
 		elif yell_t > 0.0:
 			pass
 		elif foe and (strafe or stick < 0.15):
@@ -693,7 +735,8 @@ func _physics_process(delta: float) -> void:
 		if fall < -13.0:
 			main.fx.smash_ground(global_position, 1.3 if fall > -35.0 else 2.4)
 			play("p/land", 1.0, true, 0.04)
-			start_action("land", 0.3)
+			start_action("land", 0.3 if fall > -35.0 else 0.62)
+			main.fx.shake(clampf(-fall * 0.012, 0.15, 0.8))
 		# tocou o chão, acabou o voo: em velocidade ele sai correndo; devagar, assenta o corpo
 		if flying and action != "takeoff":
 			flying = false
@@ -751,6 +794,8 @@ func _physics_process(delta: float) -> void:
 			hair_glow(Color(0, 0, 0, 0))
 			face_mat.set_shader_parameter("shine", 1.0 if eyes_lit else 0.0)
 			main._msg("O ímpeto acabou", 1.5)
+	if grounded or flying:
+		falling = false
 	var fast := flying and velocity.length() > 7.0
 	var size := 0.55
 	if charging:
@@ -762,7 +807,7 @@ func _physics_process(delta: float) -> void:
 	set_aura(size > 0.0 and (yell_t > 0.3 or charging or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry"]), aura_color, size)
 	feel = "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "flurry", "pursue"] else ("focus" if foe else "")))
 	main.fx.loop_sound("charge", charging and charge_time > 0.2)
-	main.fx.loop_sound("wind", fast or action == "dash")
+	main.fx.loop_sound("wind", fast or action == "dash" or (falling and velocity.y < -14.0))
 	# no voo o corpo deita para dentro da curva
 	var yaw_rate := wrapf(rotation.y - last_yaw, -PI, PI) / maxf(delta, 0.001)
 	last_yaw = rotation.y

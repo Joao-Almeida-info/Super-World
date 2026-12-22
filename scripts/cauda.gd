@@ -155,5 +155,5 @@ func step(delta: float, legs: Array, air: Vector3, push: Vector3, gn: Vector3, f
 func caps(sc: float) -> Array:
 	var r: Array = []
 	for i in range(1, 7):
-		r.append([q[i], q[i + 1], rad[i] * sc + 0.018])
+		r.append([q[i], q[i + 1], rad[i] * sc + 0.035, true])
 	return r

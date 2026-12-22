@@ -54,7 +54,7 @@ func _ready() -> void:
 
 
 func anim_set() -> Array:
-	return ["idle", "jab", "cross", "hook", "upper", "kick", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "run", "rush", "fold",
+	return ["idle", "jab", "cross", "hook", "upper", "body", "kick", "knee", "palm", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "run", "rush", "fold",
 		"hurt_head", "hurt_l", "hurt_r", "hurt_gut", "hurt_up", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
 
 
@@ -339,7 +339,7 @@ func take_damage(amount: float, smash: bool, kind := "") -> void:
 		_start("estouro")
 		return
 	main.fx.shake(0.3 if smash else 0.08)
-	main.fx.hitstop(0.15 if smash else (0.02 if main.player.action == "flurry" else 0.07))
+	main.fx.hitstop(0.15 if smash else (0.03 if main.player.action == "flurry" else clampf(amount / maxf(main.player.dmg, 1.0) * 0.032, 0.04, 0.12)))
 	var away: Vector3 = global_position - main.player.global_position
 	away.y = 0.0
 	away = away.normalized()

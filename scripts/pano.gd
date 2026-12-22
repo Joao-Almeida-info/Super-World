@@ -95,6 +95,7 @@ var dt := 0.0167
 var slope := Vector3.UP     # inclinação do chão embaixo do lutador
 var twin = null             # outra metade da capa, costurada até a fenda
 var sewn := 0
+var half := 0.0             # lado desta metade da capa: 1 esquerda, -1 direita, 0 inteira
 var span := PackedFloat32Array()    # comprimento máximo até onde está preso
 
 
@@ -211,7 +212,15 @@ func _solve(xf: Transform3D, caps: Array, air: Vector3, push: Vector3, gust: flo
 			var o := p - (a + ab * s)
 			var ol := o.length()
 			var rr: float = c[2] + pad * minf(1.0, float(row) * 0.4)
-			if ol < rr and ol > 0.0001:
+			if c.size() > 3 and half != 0.0:
+				# cauda passando pela fenda: esta metade desliza para o seu lado, nunca por cima
+				if row >= sewn - 1 and ol < rr + 0.07:
+					var ax: Vector3 = f.global_transform.basis.x * -half
+					var gone := o.dot(ax)
+					if gone < rr:
+						p += ax * (rr - gone)
+						hit = true
+			elif ol < rr and ol > 0.0001:
 				p = a + ab * s + o * (rr / ol)
 				hit = true
 		if side != 0.0:
