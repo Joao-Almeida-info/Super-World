@@ -79,22 +79,24 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	var gather := {"y": -0.3, "hip": Vector3(20, 0, 0), "spine": Vector3(34, 0, 0), "head": Vector3(22, 0, 0),
 		"al": [Vector3(0.15, -0.6, 0.75), Vector3(-0.85, 0.25, 0.4)], "ar": [Vector3(-0.15, -0.6, 0.75), Vector3(0.85, 0.3, 0.45)],
 		"ll": [Vector3(0.45, -0.75, 0.45), Vector3(0.1, -0.9, -0.4)], "lr": [Vector3(-0.45, -0.75, 0.45), Vector3(-0.1, -0.9, -0.4)]}
-	var chg := {"y": -0.36, "hip": Vector3(10, 0, 0), "spine": Vector3(16, 0, 0), "head": Vector3(-14, 0, 0),
-		"al": [Vector3(0.82, -0.52, 0.05), Vector3(0.12, -0.62, 0.78)], "ar": [Vector3(-0.82, -0.52, 0.05), Vector3(-0.12, -0.62, 0.78)],
-		"ll": [Vector3(0.78, -0.55, 0.38), Vector3(0.08, -0.98, -0.18)], "lr": [Vector3(-0.78, -0.55, 0.38), Vector3(-0.08, -0.98, -0.18)]}
-	var burst := p(chg, {"y": -0.24, "hip": Vector3(-4, 0, 0), "spine": Vector3(-26, 0, 0), "head": Vector3(-30, 0, 0),
-		"al": [Vector3(0.95, -0.2, -0.25), Vector3(0.55, -0.1, 0.8)], "ar": [Vector3(-0.95, -0.2, -0.25), Vector3(-0.55, -0.1, 0.8)]})
+	# de pé e aberto: coluna reta, peito para fora, cotovelos afastados e punhos cerrados na altura da cintura
+	var chg := {"y": 0.0, "hip": Vector3(-3, -10, 0), "spine": Vector3(-10, 5, 0), "head": Vector3(6, 5, 0),
+		"al": [Vector3(0.60, -0.75, -0.30), Vector3(0.36, -0.50, 0.79)], "ar": [Vector3(-0.60, -0.75, -0.30), Vector3(-0.36, -0.50, 0.79)],
+		"ll": [Vector3(0.34, -0.88, 0.36), Vector3(0.10, -0.96, -0.26)], "lr": [Vector3(-0.38, -0.92, 0.04), Vector3(-0.12, -0.90, -0.42)]}
+	var burst := p(chg, {"hip": Vector3(-8, -10, 0), "spine": Vector3(-24, 4, 0), "head": Vector3(-26, 4, 0),
+		"al": [Vector3(0.86, -0.42, -0.30), Vector3(0.62, -0.42, 0.66)], "ar": [Vector3(-0.86, -0.42, -0.30), Vector3(-0.62, -0.42, 0.66)]})
 	_add(sk, "charge_in", [[0.0, g], [0.16, gather, "io"], [0.27, burst, "out"], [0.42, burst], [0.62, chg, "io"]])
 	var keys: Array = []
-	for i in 17:
-		# tremor irregular em cima de uma respiração pesada
-		var w := i / 16.0 * TAU
+	for i in 33:
+		# respiração pesada: o peito enche, os ombros sobem, a cabeça levanta para gritar; tremor por cima
+		var w := i / 32.0 * TAU
 		var q := 1.0 if i % 2 == 0 else -1.0
 		var br := sin(w)
-		keys.append([i * 0.06, p(chg, {"y": -0.36 + 0.012 * q + 0.02 * br, "spine": Vector3(16 - 7 * br, 1.6 * q, 1.0 * q), "head": Vector3(-14 - 8 * br, -2.0 * q, 0),
-			"al": [Vector3(0.82 + 0.03 * q, -0.52 + 0.05 * br, 0.05), Vector3(0.12, -0.62 + 0.05 * q, 0.78)],
-			"ar": [Vector3(-0.82 + 0.03 * q, -0.52 + 0.05 * br, 0.05), Vector3(-0.12, -0.62 - 0.05 * q, 0.78)]})])
-	keys[16][1] = keys[0][1]
+		var up := maxf(0.0, br)
+		keys.append([i * 0.06, p(chg, {"hip": Vector3(-3 - 1.5 * br, -10, 0.5 * q), "spine": Vector3(-10 - 6 * br, 5 + 1.1 * q, 0.7 * q), "head": Vector3(6 - 20 * up, 5 - 1.4 * q, 0),
+			"al": [Vector3(0.60 + 0.06 * br, -0.75 + 0.05 * br, -0.30), Vector3(0.36 + 0.03 * q, -0.50 + 0.07 * br, 0.79)],
+			"ar": [Vector3(-0.60 - 0.06 * br, -0.75 + 0.05 * br, -0.30), Vector3(-0.36 + 0.03 * q, -0.50 + 0.07 * br, 0.79)]})])
+	keys[32][1] = keys[0][1]
 	_add(sk, "charge", keys, true)
 
 	# onda: energia reunida acima da cabeça, depois empurrada com as duas palmas

@@ -150,4 +150,4 @@ func update(delta: float, s: float, grounded: bool, slope: Vector3) -> void:
 		pool.position = Vector3(0, 0.05, 0)
 		pool.basis = inv * Basis(Quaternion(Vector3.UP, slope))
 		pool.scale = Vector3.ONE * (0.6 + 0.5 * s)
-	lamp.light_energy = power * (0.9 + 0.25 * sin(Time.get_ticks_msec() * 0.031) + 0.15 * sin(Time.get_ticks_msec() * 0.053))
+	lamp.light_energy = power * 0.4 * (0.9 + 0.25 * sin(Time.get_ticks_msec() * 0.031) + 0.15 * sin(Time.get_ticks_msec() * 0.053))

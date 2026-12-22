@@ -578,7 +578,7 @@ func update_aura(delta: float) -> void:
 	var w = get_parent().get("world") if get_parent() else null
 	ki_fx.update(delta, aura_size, grounded, w.normal(global_position.x, global_position.z) if w and grounded else Vector3.UP)
 	# a luz do ki bate na borda do corpo, da roupa e do cabelo
-	var k := Color(ki_color.r, ki_color.g, ki_color.b, minf(aura_size, 1.0) * 0.75)
+	var k := Color(ki_color.r, ki_color.g, ki_color.b, minf(aura_size, 1.0) * 0.5)
 	for m in [body_mat, cloth[0].material_override, cloth[1].material_override] + hair_mats + [face_mat]:
 		m.set_shader_parameter("ki", k)
 	for x in panos:
