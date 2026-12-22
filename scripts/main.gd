@@ -12,6 +12,10 @@ const Progress = preload("res://scripts/progress.gd")
 const Places = preload("res://scripts/places.gd")
 const Story = preload("res://scripts/story.gd")
 const Talk = preload("res://scripts/talk.gd")
+const Ajustes = preload("res://scripts/ajustes.gd")
+const Menu = preload("res://scripts/menu.gd")
+const Intro = preload("res://scripts/intro.gd")
+const HudButton = preload("res://scripts/hud_button.gd")
 const TURBO_SPEED := 170.0
 
 var player
@@ -72,6 +76,10 @@ var orb: Node3D
 var goal_label: Label
 var boss_label: Label
 var save_t := 0.0
+var ajustes
+var menu
+var intro
+var mode := "menu"    # menu, criar, abertura, jogo
 
 var hp_bar: ProgressBar
 var ki_bar: ProgressBar
@@ -84,6 +92,8 @@ var joy_knob: Panel
 
 
 func _ready() -> void:
+	ajustes = Ajustes.new()
+	add_child(ajustes)
 	if FileAccess.file_exists("user://graficos.txt"):
 		gfx = clampi(FileAccess.get_file_as_string("user://graficos.txt").to_int(), 0, 2)
 	progress.load_file()
@@ -103,6 +113,10 @@ func _ready() -> void:
 	add_child(places)
 	_build_ui()
 	_to_spawn()
+	if FileAccess.file_exists("user://viu_abertura.txt"):
+		_show_menu()
+	else:
+		play_intro()
 
 
 func _build_world() -> void:
@@ -175,9 +189,7 @@ func travel(p: Vector2) -> void:
 	places.clear()
 	for b in get_tree().get_nodes_in_group("blast"):
 		b.queue_free()
-	for c in fx.craters:
-		c.queue_free()
-	fx.craters.clear()
+	fx.clear_ground()
 	world.go_to(p)
 	var x: float = p.x - world.ox
 	var z: float = p.y - world.oz
@@ -284,19 +296,12 @@ func _build_ui() -> void:
 	joy_knob.add_theme_stylebox_override("panel", _circle(Color(1, 1, 1, 0.5), 35))
 	hud.add_child(joy_knob)
 
-	buttons["atk"] = _round_button("Atacar", Color(0.95, 0.35, 0.15), 120)
-	buttons["blk"] = _round_button("Bloquear", Color(0.2, 0.5, 0.95), 96)
-	buttons["pulo"] = _round_button("Pular", Color(0.3, 0.8, 0.4), 96)
-	buttons["ki"] = _round_button("Ki", Color(1, 0.8, 0.1), 96)
-	buttons["fly"] = _round_button("Voar", Color(0.5, 0.3, 0.9), 96)
-	buttons["tp"] = _round_button("Teleporte", Color(0.1, 0.65, 0.7), 110)
-	buttons["blast"] = _round_button("Rajada", Color(0.2, 0.35, 0.8), 96)
-	buttons["beam"] = _round_button("Onda", Color(0.95, 0.5, 0.1), 110)
-	buttons["lock"] = _round_button("Travar", Color(0.75, 0.15, 0.2), 90)
-	buttons["dodge"] = _round_button("Esquiva", Color(0.15, 0.7, 0.55), 110)
-	buttons["menu"] = _round_button("Menu", Color(0.25, 0.28, 0.42), 74)
-	buttons["heal"] = _round_button("Curar", Color(0.85, 0.25, 0.45), 84)
-	buttons["use"] = _round_button("Falar", Color(0.98, 0.72, 0.15), 128)
+	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["lock", Color(1.0, 0.35, 0.35)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Color(1.0, 0.8, 0.3)], ["menu", Color(0.8, 0.85, 1.0)]]:
+		var h = HudButton.new()
+		h.key = b[0]
+		h.color = b[1]
+		h.icon = load("res://icons/%s.svg" % b[0])
+		buttons[b[0]] = h
 	for b in buttons.values():
 		hud.add_child(b)
 	buttons["use"].visible = false
@@ -310,8 +315,21 @@ func _build_ui() -> void:
 	ui.add_child(perf)
 	talk = Talk.new()
 	ui.add_child(talk)
-	creator.play_pressed.connect(func(): _begin(false))
-	creator.test_pressed.connect(func(): _begin(true))
+	creator.visible = false
+	creator.done.connect(_show_menu)
+	menu = Menu.new()
+	menu.main = self
+	menu.visible = false
+	ui.add_child(menu)
+	ui.move_child(perf, -1)
+	intro = Intro.new()
+	intro.main = self
+	ui.add_child(intro)
+	intro.ended.connect(func():
+		var f := FileAccess.open("user://viu_abertura.txt", FileAccess.WRITE)
+		if f:
+			f.store_string("1")
+		_show_menu())
 
 	_layout()
 	get_viewport().size_changed.connect(_layout)
@@ -335,17 +353,27 @@ func _layout() -> void:
 	buttons["heal"].position = Vector2(s.x - 470, s.y - 215)
 	buttons["use"].position = Vector2(s.x * 0.5 - 64, s.y - 170)
 	joy_base.position = Vector2(40, s.y - 220)
-	buttons["atk"].position = Vector2(s.x - 160, s.y - 160)
-	buttons["dodge"].position = Vector2(s.x - 285, s.y - 135)
-	buttons["blk"].position = Vector2(s.x - 395, s.y - 125)
-	buttons["pulo"].position = Vector2(s.x - 125, s.y - 270)
-	buttons["ki"].position = Vector2(s.x - 240, s.y - 250)
-	buttons["tp"].position = Vector2(s.x - 365, s.y - 250)
-	buttons["fly"].position = Vector2(s.x - 125, s.y - 378)
-	buttons["beam"].position = Vector2(s.x - 250, s.y - 370)
-	buttons["blast"].position = Vector2(s.x - 360, s.y - 358)
-	buttons["lock"].position = Vector2(s.x - 104, 16)
-	buttons["menu"].position = Vector2(s.x - 190, 22)
+	# arcos em volta do polegar: golpe no centro, defesa no primeiro arco, energia no segundo
+	var k: float = ajustes.v["botoes"]
+	var hub := Vector2(s.x - 108.0 * k, s.y - 104.0 * k)
+	var put := func(key: String, center: Vector2, px: float):
+		buttons[key].size = Vector2(px, px) * k
+		buttons[key].position = center - buttons[key].size * 0.5
+		buttons[key].queue_redraw()
+	put.call("atk", hub, 140)
+	var ring1 := [["pulo", 84.0], ["blk", 134.0], ["dodge", 182.0]]
+	for e in ring1:
+		put.call(e[0], hub + Vector2(cos(deg_to_rad(e[1])), -sin(deg_to_rad(e[1]))) * 138.0 * k, 94)
+	for e in [["fly", 87.0], ["ki", 111.0], ["blast", 135.0], ["beam", 159.0], ["tp", 181.0]]:
+		put.call(e[0], hub + Vector2(cos(deg_to_rad(e[1])), -sin(deg_to_rad(e[1]))) * 247.0 * k, 84)
+	put.call("lock", Vector2(s.x - 138, 48), 66)
+	put.call("menu", Vector2(s.x - 54, 48), 62)
+	put.call("heal", Vector2(272 * k, s.y - 74 * k), 78)
+	put.call("use", Vector2(s.x * 0.5, s.y - 112), 116)
+	var names := {"atk": "Atacar", "dodge": "Esquiva", "blk": "Defesa", "pulo": "Pular", "ki": "Ki", "tp": "Teleporte", "blast": "Rajada", "beam": "Onda", "fly": "Voar", "lock": "Mira"}
+	for n in names:
+		buttons[n].set_caption(names[n] if ajustes.v["legendas"] > 0.5 else "")
+	perf.label.visible = ajustes.v["fps"] > 0.5 or testing
 	clash_bar.position = Vector2(s.x * 0.5 - 280, 170)
 
 
@@ -368,21 +396,6 @@ func _make_bar(color: Color) -> ProgressBar:
 	bg.bg_color = Color(0, 0, 0, 0.5)
 	bg.set_corner_radius_all(6)
 	b.add_theme_stylebox_override("background", bg)
-	return b
-
-
-func _round_button(text: String, color: Color, px: float) -> Panel:
-	var b := Panel.new()
-	b.size = Vector2(px, px)
-	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_theme_stylebox_override("panel", _circle(color, px * 0.5))
-	var l := Label.new()
-	l.text = text
-	l.size = Vector2(px, px)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 18)
-	b.add_child(l)
 	return b
 
 
@@ -467,8 +480,45 @@ func _map_go() -> void:
 	fx.flash(player.global_position + Vector3(0, 1, 0), player.aura_color, 3.0)
 
 
+func _show_menu() -> void:
+	mode = "menu"
+	started = false
+	creator.visible = false
+	menu.visible = true
+	menu.refresh()
+	hud.visible = false
+	ajustes.music("tema")
+
+
+func show_creator() -> void:
+	mode = "criar"
+	menu.visible = false
+	creator.visible = true
+	creator.spin = 0.0
+
+
+func play_intro() -> void:
+	mode = "abertura"
+	menu.visible = false
+	creator.visible = false
+	hud.visible = false
+	world.go_to(world.spawn + Vector2(-90, 60))
+	_place_at(world.spawn + Vector2(-90, 60))
+	intro.start()
+
+
+func _place_at(p: Vector2) -> void:
+	var x: float = p.x - world.ox
+	var z: float = p.y - world.oz
+	player.global_position = Vector3(x, world.ground(x, z), z)
+	player.velocity = Vector3.ZERO
+
+
 func _begin(test: bool) -> void:
 	started = true
+	mode = "jogo"
+	menu.visible = false
+	ajustes.music("estrada")
 	testing = test
 	creator.visible = false
 	hud.visible = not test
@@ -483,6 +533,7 @@ func _begin(test: bool) -> void:
 		locked = false
 		player.flying = true
 		player.global_position.y += 90.0
+		perf.label.visible = true
 		perf.start()
 	else:
 		_drop_orb()
@@ -492,6 +543,7 @@ func _begin(test: bool) -> void:
 func test_done() -> void:
 	testing = false
 	joy_vec = Vector2.ZERO
+	_layout()
 	_to_menu()
 
 
@@ -512,9 +564,8 @@ func _to_menu() -> void:
 		fx.loop_sound(n, false)
 	player.set_aura(false)
 	hud.visible = false
-	creator.visible = true
-	creator._refresh(false)
 	_to_spawn()
+	_show_menu()
 
 
 func _on_fly_pressed() -> void:
@@ -538,8 +589,8 @@ func _input(event: InputEvent) -> void:
 		if event.index == joy_touch:
 			joy_vec = ((event.position - joy_origin) / 80.0).limit_length(1.0)
 		elif event.index == look_touch:
-			cam_yaw -= event.relative.x * 0.008
-			cam_pitch = clampf(cam_pitch + event.relative.y * 0.005, -1.25 if player.flying else -0.3, 1.3)
+			cam_yaw -= event.relative.x * 0.008 * ajustes.v["camera"]
+			cam_pitch = clampf(cam_pitch + event.relative.y * 0.005 * ajustes.v["camera"], -1.25 if player.flying else -0.3, 1.3)
 
 
 func _press(index: int, pos: Vector2) -> void:
@@ -547,12 +598,12 @@ func _press(index: int, pos: Vector2) -> void:
 		_open_map(true)
 		return
 	for key in buttons:
-		var b: Panel = buttons[key]
+		var b: Control = buttons[key]
 		if not b.visible:
 			continue
-		if pos.distance_to(b.position + b.size * 0.5) <= b.size.x * 0.55:
+		if pos.distance_to(b.position + b.size * 0.5) <= b.size.x * 0.56:
 			held[index] = key
-			b.modulate = Color(0.6, 0.6, 0.6)
+			b.set_down(true)
 			if clash:
 				if key in ["atk", "beam"]:
 					clash_k += 0.05
@@ -591,7 +642,7 @@ func _release(index: int) -> void:
 	if held.has(index):
 		var key: String = held[index]
 		held.erase(index)
-		buttons[key].modulate = Color.WHITE
+		buttons[key].set_down(false)
 		if btn.has(key):
 			btn[key] = false
 
@@ -614,17 +665,30 @@ func _physics_process(delta: float) -> void:
 	room.visible = rp.length() < 4000.0
 	room.global_position = Vector3(rp.x, world.spawn_h, rp.y)
 	if not started:
-		# menu: câmera de frente para o boneco
-		player.rotation.y = PI + creator.spin
-		player.anim.play("p/idle") if player.anim.assigned_animation != "p/idle" else null
-		var side := get_viewport().get_visible_rect().size.aspect() * 0.32
-		camera.global_position = player.global_position + Vector3(0.0 + side, 1.15, 3.0)
-		camera.look_at(player.global_position + Vector3(side, 0.98, 0))
-		camera.fov = 45.0
-		world.clock = 0.36
-		world.advance(0.0)
+		if mode == "abertura":
+			return
+		# menu: herói à direita, câmera viva; criação: de frente
+		var asp := get_viewport().get_visible_rect().size.aspect()
+		var tt := Time.get_ticks_msec() * 0.001
+		player.play_rest(delta)
+		player.gaze = camera.global_position if mode == "menu" and fmod(tt, 14.0) > 9.0 else Vector3.INF
+		camera.fov = lerpf(camera.fov, 45.0 if mode == "criar" else 40.0, 0.2)
+		if mode == "criar":
+			player.rotation.y = lerp_angle(player.rotation.y, PI + creator.spin, 0.3)
+			var side := asp * 0.36
+			camera.global_position = camera.global_position.lerp(player.global_position + Vector3(side, 1.12, 3.1) * player.model.scale.y, 0.18)
+			camera.look_at(camera.global_position + Vector3(0, -0.055, -1))
+		else:
+			player.rotation.y = lerp_angle(player.rotation.y, PI - 0.35, 0.1)
+			var side := -asp * 0.36
+			camera.global_position = camera.global_position.lerp(player.global_position + Vector3(side + sin(tt * 0.25) * 0.12, 0.9 + sin(tt * 0.4) * 0.05, 3.3) * Vector3(1.0, 1.0, 1.0) * player.model.scale.y, 0.12)
+			camera.look_at(camera.global_position + Vector3(0.0, 0.045, -1))
+		if camera.global_position.distance_to(player.global_position) > 30.0:
+			camera.global_position = player.global_position + Vector3(0, 1, 3.4)
 		camera.h_offset = 0.0
 		camera.v_offset = 0.0
+		world.clock = 0.36 if mode == "criar" else 0.705
+		world.advance(0.0)
 		marker.visible = false
 		world.update(player.global_position)
 		return
@@ -816,6 +880,8 @@ func _process(delta: float) -> void:
 	boss_label.text = enemy.boss["name"] if is_instance_valid(enemy) and not enemy.boss.is_empty() else ""
 	_hud_goal()
 	hud.visible = started and not testing and not talking and not map_open
+	if started and player:
+		_hud_state()
 	enemy_bar.visible = is_instance_valid(enemy)
 	if is_instance_valid(enemy):
 		enemy_bar.max_value = enemy.max_hp
@@ -848,8 +914,9 @@ func _world_logic(delta: float) -> void:
 		use_now = {}
 	buttons["use"].visible = not use_now.is_empty()
 	if not use_now.is_empty():
-		buttons["use"].get_child(0).text = str(use_now["label"]).replace(" com ", "\ncom ").replace(" de ", "\nde ").replace("Abrir ", "Abrir\n")
-	buttons["heal"].get_child(0).text = "Curar\n%d" % progress.flasks
+		buttons["use"].set_caption(str(use_now["label"]))
+	buttons["heal"].set_caption("x%d" % progress.flasks)
+	buttons["heal"].set_ready(1.0 if progress.flasks > 0 else 0.0)
 	if is_instance_valid(enemy):
 		if not enemy.dead and enemy.global_position.distance_to(player.global_position) > 130.0:
 			_remove_enemy()
@@ -1304,3 +1371,15 @@ func _respawn_player() -> void:
 	player.revive()
 	player_dead = false
 	_drop_orb()
+
+
+# aros dos botões mostram recurso e recarga; música acompanha a luta
+func _hud_state() -> void:
+	buttons["blast"].set_ready(player.ki / 12.0)
+	buttons["beam"].set_ready(player.ki / 35.0)
+	buttons["tp"].set_ready(minf(player.ki / 15.0, 1.0 - player.tp_cd))
+	buttons["dodge"].set_ready(player.stamina / player.dodge_cost)
+	buttons["ki"].set_ready(player.ki / player.max_ki)
+	buttons["lock"].set_ready(1.0 if locked else 0.0)
+	if not testing:
+		ajustes.music("combate" if is_instance_valid(enemy) and not enemy.dead else "estrada", 1.6)

@@ -1,0 +1,247 @@
+extends Control
+# Menu principal, ajustes, controles e créditos.
+const C = preload("res://scripts/creator.gd")
+var main
+var logo: Control
+var side: VBoxContainer
+var page: PanelContainer
+var body: VBoxContainer
+var ver: Label
+var http: HTTPRequest
+var t := 0.0
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	var grad := TextureRect.new()
+	var g := Gradient.new()
+	g.set_color(0, Color(0.02, 0.03, 0.09, 0.86))
+	g.set_color(1, Color(0.02, 0.03, 0.09, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 128
+	gt.height = 8
+	grad.texture = gt
+	grad.stretch_mode = TextureRect.STRETCH_SCALE
+	grad.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	grad.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(grad)
+	grad.anchor_right = 0.62
+	grad.anchor_bottom = 1.0
+	logo = preload("res://scripts/logo.gd").new()
+	logo.position = Vector2(54, 30)
+	logo.size = Vector2(560, 150)
+	add_child(logo)
+	side = VBoxContainer.new()
+	side.position = Vector2(58, 208)
+	side.add_theme_constant_override("separation", 10)
+	add_child(side)
+	for b in [["CONTINUAR", _play], ["PERSONAGEM", func(): main.show_creator()], ["AJUSTES", _settings], ["CONTROLES", _controls], ["ABERTURA", func(): main.play_intro()], ["CRÉDITOS", _credits]]:
+		var n := C.btn(b[0], Vector2(330, 62), b[1])
+		n.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		n.add_theme_font_size_override("font_size", 25)
+		var s := C.style(Color(0.08, 0.1, 0.2, 0.75), 4)
+		s.border_color = Color(1.0, 0.72, 0.2)
+		s.border_width_left = 6
+		s.content_margin_left = 22
+		n.add_theme_stylebox_override("normal", s)
+		n.add_theme_stylebox_override("hover", s)
+		side.add_child(n)
+	side.get_child(0).add_theme_stylebox_override("normal", _hot())
+	side.get_child(0).add_theme_stylebox_override("hover", _hot())
+	page = PanelContainer.new()
+	var sb := C.style(Color(0.05, 0.07, 0.14, 0.94), 12)
+	sb.set_content_margin_all(22)
+	page.add_theme_stylebox_override("panel", sb)
+	page.visible = false
+	add_child(page)
+	page.anchor_left = 0.36
+	page.anchor_right = 0.97
+	page.anchor_top = 0.05
+	page.anchor_bottom = 0.95
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	page.add_child(v)
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	body = VBoxContainer.new()
+	body.size_flags_horizontal = SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	sc.add_child(body)
+	v.add_child(C.btn("VOLTAR", Vector2(220, 58), func():
+		page.visible = false
+		side.visible = true))
+	ver = _text("Versão " + str(Engine.get_meta("sw_version", "de teste")), 17)
+	add_child(ver)
+	ver.anchor_top = 1.0
+	ver.anchor_bottom = 1.0
+	ver.offset_left = 60
+	ver.offset_top = -40
+	_updates()
+
+
+func _hot() -> StyleBoxFlat:
+	var s := C.style(Color(0.93, 0.43, 0.08, 0.95), 4)
+	s.border_color = Color(1.0, 0.86, 0.4)
+	s.border_width_left = 6
+	s.content_margin_left = 22
+	return s
+
+
+func _text(t_: String, px: int, c := Color.WHITE) -> Label:
+	var l := Label.new()
+	l.text = t_
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", c)
+	l.add_theme_constant_override("outline_size", 7)
+	l.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.1))
+	return l
+
+
+func refresh() -> void:
+	var p = main.progress
+	var fresh: bool = p.chapter == 0 and p.step == 0 and p.essence == 0
+	side.get_child(0).text = "COMEÇAR" if fresh else "CONTINUAR"
+	page.visible = false
+	side.visible = true
+
+
+func _play() -> void:
+	main._begin(false)
+
+
+func _open(title: String) -> void:
+	for c in body.get_children():
+		c.queue_free()
+	body.add_child(_text(title, 32, Color(1.0, 0.82, 0.3)))
+	page.visible = true
+	side.visible = false
+
+
+func _settings() -> void:
+	_open("AJUSTES")
+	var a = main.ajustes
+	for r in [["Música", "musica", 0.0, 1.0], ["Efeitos", "efeitos", 0.0, 1.0], ["Vozes", "voz", 0.0, 1.0], ["Sensibilidade da câmera", "camera", 0.4, 2.0], ["Tamanho dos botões", "botoes", 0.8, 1.3]]:
+		var row := HBoxContainer.new()
+		var l := _text(r[0], 21)
+		l.custom_minimum_size.x = 290
+		row.add_child(l)
+		var s := HSlider.new()
+		s.min_value = r[2]
+		s.max_value = r[3]
+		s.step = 0.05
+		s.value = a.v[r[1]]
+		s.custom_minimum_size = Vector2(300, 46)
+		s.size_flags_horizontal = SIZE_EXPAND_FILL
+		s.value_changed.connect(func(x):
+			a.v[r[1]] = x
+			a.save()
+			main._layout())
+		if r[1] in ["efeitos", "voz"]:
+			s.drag_ended.connect(func(_x): main.fx.sound("hit") if r[1] == "efeitos" else main.fx.voice("voz_golpe3", main.player.tone))
+		row.add_child(s)
+		body.add_child(row)
+	_choice("Gráficos", ["Baixo", "Médio", "Alto"], main.gfx, func(i): main.set_gfx(i))
+	_choice("Nome nos botões", ["Não", "Sim"], int(a.v["legendas"]), func(i): _opt("legendas", i))
+	if a.can_buzz():
+		_choice("Vibração", ["Não", "Sim"], int(a.v["vibrar"]), func(i): _opt("vibrar", i))
+	_choice("Mostrar FPS", ["Não", "Sim"], int(a.v["fps"]), func(i): _opt("fps", i))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.add_child(C.btn("Teste de desempenho", Vector2(270, 58), func(): main._begin(true)))
+	var b := C.btn("Recomeçar história", Vector2(270, 58), func(): pass)
+	b.pressed.connect(func():
+		if b.text.begins_with("Toque"):
+			main.progress.reset()
+			main.goal_key = ""
+			b.text = "História recomeçada"
+		elif b.text.begins_with("Reco"):
+			b.text = "Toque de novo: apaga tudo")
+	row.add_child(b)
+	body.add_child(row)
+
+
+func _opt(k: String, i: int) -> void:
+	main.ajustes.v[k] = float(i)
+	main.ajustes.save()
+	main._layout()
+
+
+func _choice(title: String, names: Array, now: int, f: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var l := _text(title, 21)
+	l.custom_minimum_size.x = 282
+	row.add_child(l)
+	var bs: Array = []
+	for i in names.size():
+		var b := C.btn(names[i], Vector2(128, 50), func(): pass)
+		b.pressed.connect(func():
+			f.call(i)
+			for k in bs.size():
+				bs[k].add_theme_stylebox_override("normal", C.style(Color(0.85, 0.42, 0.12) if k == i else Color(0.16, 0.2, 0.36))))
+		b.add_theme_stylebox_override("normal", C.style(Color(0.85, 0.42, 0.12) if i == now else Color(0.16, 0.2, 0.36)))
+		bs.append(b)
+		row.add_child(b)
+	body.add_child(row)
+
+
+func _controls() -> void:
+	_open("CONTROLES")
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 22)
+	g.add_theme_constant_override("v_separation", 8)
+	body.add_child(g)
+	for r in [["atk", "Atacar: toque em sequência. De longe, com mira travada, investe"], ["dodge", "Esquiva: aponte o lado. No meio dela nada acerta"], ["blk", "Bloquear golpes amarelos. Voando sem inimigo, desce"], ["pulo", "Pular. Voando, sobe"], ["ki", "Segure para carregar. Cheio, continue: entra em Ímpeto"], ["blast", "Rajada: esfera de ki"], ["beam", "Onda: responda ao brilho roxo para o choque"], ["tp", "Teleporte: aparece atrás do inimigo"], ["fly", "Voar e pousar. Direcional todo à frente liga o turbo"], ["lock", "Travar ou soltar a mira"], ["heal", "Frasco de cura: enche nos santuários"], ["use", "Falar, descansar, abrir"]]:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		var i := TextureRect.new()
+		i.texture = load("res://icons/%s.svg" % r[0])
+		i.custom_minimum_size = Vector2(50, 50)
+		i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		h.add_child(i)
+		var l := _text(r[1], 17)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(275, 0)
+		h.add_child(l)
+		g.add_child(h)
+
+
+func _credits() -> void:
+	_open("CRÉDITOS")
+	var l := _text("Criação e direção: João Almeida\n\nHistória, personagens, música, efeitos, vozes, ícones e mundos: originais do Super World\n\nCorpo base e parte das animações: Quaternius (CC0)\nMotor: Godot Engine (licença MIT)\n\nFeito inteiro pelo celular.", 22)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(l)
+
+
+# ---------- atualização ----------
+func _updates() -> void:
+	if not Engine.has_meta("sw_build") or OS.has_feature("web"):
+		return
+	const INFO := "user://atualizacao.json"
+	if FileAccess.file_exists(INFO):
+		var u = JSON.parse_string(FileAccess.get_file_as_string(INFO))
+		if u is Dictionary and u.has("build"):
+			u["ok"] = true  # o menu abriu: esta versão está boa
+			var f := FileAccess.open(INFO, FileAccess.WRITE)
+			if f:
+				f.store_string(JSON.stringify(u))
+	http = HTTPRequest.new()
+	http.timeout = 8.0
+	add_child(http)
+	http.request_completed.connect(func(_r, code, _h, b):
+		var v = JSON.parse_string(b.get_string_from_utf8()) if code == 200 else null
+		if v is Dictionary and int(v.get("build", 0)) > int(Engine.get_meta("sw_build")):
+			ver.text = "Versão %s disponível: feche o jogo e abra de novo" % str(v.get("name", ""))
+			ver.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3)))
+	var tm := Timer.new()
+	tm.wait_time = 60.0
+	tm.autostart = true
+	tm.timeout.connect(func():
+		if visible:
+			http.request(str(Engine.get_meta("sw_base")) + "versao.json?t=%d" % int(Time.get_unix_time_from_system())))
+	add_child(tm)

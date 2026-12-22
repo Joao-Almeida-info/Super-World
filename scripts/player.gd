@@ -265,6 +265,7 @@ func take_hit(amount: float, from: Vector3, unblockable: bool) -> void:
 		return
 	hp -= amount
 	invul = 0.35
+	main.ajustes.buzz(60 if amount >= 15.0 else 25)
 	var heavy := amount >= 15.0 or unblockable
 	main.fx.impact(global_position + Vector3(0, 1.2, 0), heavy)
 	main.fx.sound("heavy" if heavy else "hit")
@@ -285,10 +286,11 @@ func revive() -> void:
 	flying = false
 	dead = false
 	action = ""
+	idle_t = 0.0
 	impeto = 0.0
 	hair_glow(Color(0, 0, 0, 0))
-	face_mat.set_shader_parameter("eye_style", float(look["eyes"]))
-	play("p/idle", 1.0, true)
+	face_mat.set_shader_parameter("eye_style", float(look.get("eyes", 0)))
+	play("Idle_Loop", 1.0, true)
 
 
 func _do_hit() -> void:
@@ -362,7 +364,7 @@ func _update_action(delta: float) -> void:
 			if not did_hit and t >= 0.24:
 				did_hit = true
 				flying = true
-				main.fx.smash_ground(global_position, 1.9)
+				main.fx.smash_ground(global_position, 1.2)
 				main.fx.sound("sonic", 1.2, -3.0)
 			if did_hit:
 				velocity.y = lerpf(24.0, 4.0, clampf((t - 0.24) / 0.26, 0.0, 1.0))
@@ -390,7 +392,7 @@ func _physics_process(delta: float) -> void:
 	if not main.started or main.map_open or main.talking:
 		if main.talking and not dead:
 			velocity = Vector3.ZERO
-			play("p/hover" if flying else "p/idle", 1.0, false, 0.25)
+			play("p/hover" if flying else "Idle_Loop", 1.0, false, 0.3)
 			set_aura(false)
 			main.fx.charging(global_position, 0.0, aura_color, delta)
 			main.fx.loop_sound("charge", false)
@@ -443,7 +445,12 @@ func _physics_process(delta: float) -> void:
 		var k := 1.0 - exp(-12.0 * delta)
 		velocity.x = lerpf(velocity.x, h.x * speed, k)
 		velocity.z = lerpf(velocity.z, h.z * speed, k)
-		if foe:
+		# correndo o corpo aponta para onde vai e só a cabeça segue o inimigo
+		var strafe: bool = foe != null and (stick < 0.62 or blocking)
+		if strafe:
+			velocity.x = lerpf(velocity.x, h.x * 3.4, k)
+			velocity.z = lerpf(velocity.z, h.z * 3.4, k)
+		if strafe or (foe and stick < 0.15):
 			turn(foe.global_position - global_position, delta)
 		else:
 			turn(h, delta)
@@ -453,14 +460,25 @@ func _physics_process(delta: float) -> void:
 			play("p/block")
 		elif not grounded:
 			play("Jump_Loop")
-		elif foe:
+		elif foe and (strafe or stick < 0.15):
 			play_guard_step()
 		elif stick > 0.15:
-			play("Sprint_Loop" if stick > 0.6 else "Jog_Fwd_Loop", 1.0, false, 0.2)
+			idle_t = 0.0
+			rest_pick = ""
+			walk_anim(Vector2(velocity.x, velocity.z).length())
+		elif anim.assigned_animation == "Sprint_Loop" and Vector2(velocity.x, velocity.z).length() > 3.0:
+			play("p/stop", 1.0, true, 0.1)
+		elif anim.assigned_animation == "p/stop" and anim.is_playing():
+			pass
 		else:
-			play("p/idle", 1.0, false, 0.22)
+			play_rest(delta)
+	gaze = foe.global_position + Vector3(0, 1.4, 0) if foe else (main.camera.global_position - main.camera.global_transform.basis.z * 30.0 if not flying else Vector3.INF)
 	pitch_extra = lerpf(pitch_extra, pitch_goal, 1.0 - exp(-8.0 * delta))
 
+	if not free or flying or charging or blocking or not grounded:
+		anim.speed_scale = 1.0
+	var worn := maxf(1.0 - stamina / max_stamina, (1.0 - hp / max_hp) * 1.05 if hp < max_hp * 0.35 else 0.0)
+	tired = lerpf(tired, clampf(worn, 0.0, 1.0), 1.0 - exp(-0.9 * delta))
 	if action in ["beam", "dash", "takeoff"] or (flying and free):
 		pass
 	elif flying:
@@ -502,7 +520,7 @@ func _physics_process(delta: float) -> void:
 			main.fx.ring(global_position + Vector3(0, 0.2, 0), aura_color, 5.5, 0.45)
 			main.fx.shake(0.4)
 			if grounded:
-				main.fx.smash_ground(global_position, 1.5)
+				main.fx.smash_ground(global_position, 1.2)
 		if ki >= max_ki and impeto <= 0.0 and charge_time > 1.6:
 			_impeto(main)
 		charge_t += delta
@@ -519,7 +537,7 @@ func _physics_process(delta: float) -> void:
 		impeto -= delta
 		if impeto <= 0.0:
 			hair_glow(Color(0, 0, 0, 0))
-			face_mat.set_shader_parameter("eye_style", float(look["eyes"]))
+			face_mat.set_shader_parameter("eye_style", float(look.get("eyes", 0)))
 			main._msg("O ímpeto acabou", 1.5)
 	var fast := flying and velocity.length() > 7.0
 	var size := 0.72

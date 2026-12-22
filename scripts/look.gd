@@ -34,29 +34,34 @@ const IRIS := [Color(0.35, 0.22, 0.12), Color(0.2, 0.45, 0.9), Color(0.25, 0.7, 
 const MARKS := ["Nenhuma", "Cicatriz no olho", "Listras", "Pintura de guerra", "Sardas", "Símbolo na testa"]
 const SKINS := [Color(0.98, 0.8, 0.67), Color(0.94, 0.7, 0.53), Color(0.82, 0.57, 0.4), Color(0.63, 0.41, 0.28), Color(0.45, 0.29, 0.2), Color(0.3, 0.19, 0.14), Color(0.42, 0.64, 0.85), Color(0.35, 0.68, 0.62), Color(0.76, 0.66, 0.92), Color(0.86, 0.4, 0.36), Color(0.6, 0.6, 0.64), Color(0.93, 0.93, 0.97)]
 const HAIRC := [Color(0.1, 0.09, 0.13), Color(0.36, 0.18, 0.1), Color(0.92, 0.75, 0.3), Color(0.9, 0.9, 0.96), Color(0.75, 0.15, 0.16), Color(0.2, 0.42, 0.85), Color(0.25, 0.85, 0.8), Color(0.9, 0.45, 0.7), Color(0.3, 0.65, 0.25), Color(0.5, 0.25, 0.75), Color(0.95, 0.5, 0.15), Color(0.5, 0.5, 0.55)]
-const SUITS := [
-	[Color(0.08, 0.42, 0.48), Color(0.12, 0.13, 0.22), Color(1.0, 0.6, 0.18)],
-	[Color(0.62, 0.08, 0.14), Color(0.16, 0.14, 0.18), Color(1.0, 0.8, 0.3)],
-	[Color(0.16, 0.2, 0.34), Color(0.34, 0.82, 0.8), Color(0.95, 0.97, 1.0)],
-	[Color(0.93, 0.93, 0.96), Color(0.2, 0.3, 0.62), Color(0.9, 0.25, 0.25)],
-	[Color(0.34, 0.2, 0.5), Color(0.13, 0.11, 0.17), Color(0.6, 1.0, 0.45)],
-	[Color(0.2, 0.42, 0.22), Color(0.3, 0.2, 0.13), Color(0.95, 0.85, 0.5)],
-]
-const SUIT_NAMES := ["Maré", "Brasa", "Cristal", "Nobre", "Sombra", "Mata"]
+const CUTS := ["Malha de faixa", "Colete aberto", "Regata", "Placas leves", "Traje de linhas", "Peito nu", "Túnica cruzada", "Macacão de viagem"]
+const CLOTH := [Color(0.08, 0.42, 0.48), Color(0.62, 0.08, 0.14), Color(0.16, 0.2, 0.34), Color(0.93, 0.93, 0.96), Color(0.34, 0.2, 0.5), Color(0.2, 0.42, 0.22), Color(0.12, 0.13, 0.18), Color(0.45, 0.3, 0.2), Color(0.95, 0.75, 0.25), Color(0.85, 0.35, 0.55), Color(0.3, 0.75, 0.85), Color(0.55, 0.57, 0.62), Color(0.78, 0.66, 0.48), Color(0.6, 0.95, 0.4)]
+const CLOTHN := ["Petróleo", "Vinho", "Marinho", "Branco", "Roxo", "Mata", "Grafite", "Couro", "Ouro", "Rosa", "Céu", "Aço", "Areia", "Limão"]
+const ACCS := ["Nada", "Capa curta", "Cachecol", "Ombreiras", "Faixa na testa", "Manto de um ombro", "Mochila"]
+const BEARDS := ["Sem barba", "Por fazer", "Cavanhaque", "Cheia", "Bigode"]
+const HEIGHTS := ["Baixo", "Médio", "Alto"]
+const VOICES := ["Grave", "Média", "Aguda"]
 const AURAS := [Color(1.0, 0.8, 0.12), Color(0.25, 0.65, 1.0), Color(1.0, 0.25, 0.18), Color(0.3, 1.0, 0.55), Color(0.8, 0.35, 1.0)]
 const DEFAULTS := {
-	"Humano": {"build": 1, "hair": 0, "hairc": 1, "skin": 0, "eyes": 0, "iris": 0, "marks": 0, "extra": 0, "suit": 0, "tail": 0, "scarf": 1, "aura": 0},
-	"Áureo": {"build": 2, "hair": 1, "hairc": 3, "skin": 2, "eyes": 1, "iris": 3, "marks": 0, "extra": 0, "suit": 1, "tail": 0, "scarf": 1, "aura": 2},
-	"Cristalino": {"build": 1, "hair": 6, "hairc": 6, "skin": 6, "eyes": 2, "iris": 6, "marks": 0, "extra": 0, "suit": 2, "tail": 0, "scarf": 0, "aura": 3},
-	"Ferino": {"build": 1, "hair": 2, "hairc": 4, "skin": 3, "eyes": 4, "iris": 2, "marks": 2, "extra": 1, "suit": 5, "tail": 2, "scarf": 0, "aura": 0},
-	"Rochoso": {"build": 3, "hair": 7, "hairc": 11, "skin": 10, "eyes": 5, "iris": 3, "marks": 0, "extra": 5, "suit": 4, "tail": 0, "scarf": 0, "aura": 0},
-	"Abissal": {"build": 1, "hair": 4, "hairc": 5, "skin": 7, "eyes": 3, "iris": 6, "marks": 2, "extra": 4, "suit": 2, "tail": 3, "scarf": 0, "aura": 1},
-	"Astral": {"build": 0, "hair": 12, "hairc": 9, "skin": 8, "eyes": 2, "iris": 5, "marks": 5, "extra": 2, "suit": 3, "tail": 0, "scarf": 1, "aura": 4},
-	"Autômato": {"build": 2, "hair": 15, "hairc": 11, "skin": 11, "eyes": 2, "iris": 4, "marks": 1, "extra": 0, "suit": 4, "tail": 0, "scarf": 0, "aura": 1},
+	"Humano": {"build": 1, "height": 1, "hair": 0, "hairc": 1, "skin": 0, "eyes": 0, "iris": 0, "marks": 0, "beard": 0, "extra": 0, "cut": 0, "c1": 0, "c2": 2, "c3": 8, "tail": 0, "acc": 0, "aura": 1, "voice": 1},
+	"Áureo": {"build": 2, "height": 1, "hair": 1, "hairc": 3, "skin": 2, "eyes": 1, "iris": 3, "marks": 0, "beard": 0, "extra": 0, "cut": 6, "c1": 1, "c2": 6, "c3": 8, "tail": 0, "acc": 0, "aura": 2, "voice": 1},
+	"Cristalino": {"build": 1, "height": 1, "hair": 6, "hairc": 6, "skin": 6, "eyes": 2, "iris": 6, "marks": 0, "beard": 0, "extra": 0, "cut": 4, "c1": 2, "c2": 10, "c3": 3, "tail": 0, "acc": 0, "aura": 3, "voice": 1},
+	"Ferino": {"build": 1, "height": 1, "hair": 2, "hairc": 4, "skin": 3, "eyes": 4, "iris": 2, "marks": 2, "beard": 0, "extra": 1, "cut": 1, "c1": 5, "c2": 7, "c3": 8, "tail": 2, "acc": 0, "aura": 0, "voice": 1},
+	"Rochoso": {"build": 3, "height": 2, "hair": 7, "hairc": 11, "skin": 10, "eyes": 5, "iris": 3, "marks": 0, "beard": 0, "extra": 5, "cut": 5, "c1": 7, "c2": 6, "c3": 13, "tail": 0, "acc": 3, "aura": 0, "voice": 0},
+	"Abissal": {"build": 1, "height": 1, "hair": 4, "hairc": 5, "skin": 7, "eyes": 3, "iris": 6, "marks": 2, "beard": 0, "extra": 4, "cut": 4, "c1": 0, "c2": 2, "c3": 10, "tail": 3, "acc": 0, "aura": 1, "voice": 1},
+	"Astral": {"build": 0, "height": 2, "hair": 12, "hairc": 9, "skin": 8, "eyes": 2, "iris": 5, "marks": 5, "beard": 0, "extra": 2, "cut": 6, "c1": 3, "c2": 4, "c3": 9, "tail": 0, "acc": 1, "aura": 4, "voice": 2},
+	"Autômato": {"build": 2, "height": 1, "hair": 15, "hairc": 11, "skin": 11, "eyes": 2, "iris": 4, "marks": 1, "beard": 0, "extra": 0, "cut": 3, "c1": 11, "c2": 6, "c3": 10, "tail": 0, "acc": 0, "aura": 1, "voice": 0},
 }
-
-
-const SIZES := {"build": 4, "hair": 16, "hairc": 12, "skin": 12, "eyes": 6, "iris": 8, "marks": 6, "extra": 6, "suit": 6, "tail": 7, "scarf": 2, "aura": 5}
+# heróis originais, prontos para jogar
+const HEROES := [
+	{"name": "Kairo", "bio": "Mensageiro das estradas altas. Rápido, teimoso, ri na hora errada.", "race": "Humano", "build": 1, "height": 1, "hair": 13, "hairc": 5, "skin": 2, "eyes": 0, "iris": 1, "marks": 0, "beard": 0, "extra": 0, "cut": 1, "c1": 2, "c2": 6, "c3": 10, "tail": 0, "acc": 4, "aura": 1, "voice": 1},
+	{"name": "Nara", "bio": "Rastreadora do deserto de Rubra. Nunca perdeu uma trilha.", "race": "Ferino", "build": 1, "height": 0, "hair": 14, "hairc": 7, "skin": 3, "eyes": 4, "iris": 3, "marks": 3, "beard": 0, "extra": 1, "cut": 2, "c1": 12, "c2": 7, "c3": 8, "tail": 1, "acc": 0, "aura": 2, "voice": 2},
+	{"name": "Dorn", "bio": "Pedreiro que derrubou uma avalanche com os ombros.", "race": "Rochoso", "build": 3, "height": 2, "hair": 7, "hairc": 11, "skin": 10, "eyes": 3, "iris": 0, "marks": 0, "beard": 0, "extra": 5, "cut": 5, "c1": 7, "c2": 11, "c3": 3, "tail": 0, "acc": 3, "aura": 3, "voice": 0},
+	{"name": "Lyss", "bio": "Cartógrafa. Desenha estrelas que ainda não nasceram.", "race": "Astral", "build": 0, "height": 2, "hair": 9, "hairc": 9, "skin": 8, "eyes": 3, "iris": 5, "marks": 4, "beard": 0, "extra": 2, "cut": 6, "c1": 4, "c2": 3, "c3": 8, "tail": 0, "acc": 5, "aura": 4, "voice": 2},
+	{"name": "Bento", "bio": "Ferreiro aposentado. Voltou por causa da neta.", "race": "Humano", "build": 2, "height": 1, "hair": 3, "hairc": 3, "skin": 4, "eyes": 1, "iris": 3, "marks": 1, "beard": 3, "extra": 0, "cut": 3, "c1": 11, "c2": 7, "c3": 1, "tail": 0, "acc": 0, "aura": 0, "voice": 0},
+	{"name": "Iara-7", "bio": "Acordou numa oficina vazia, com uma flor na mão.", "race": "Autômato", "build": 1, "height": 1, "hair": 8, "hairc": 6, "skin": 11, "eyes": 2, "iris": 6, "marks": 1, "beard": 0, "extra": 0, "cut": 4, "c1": 3, "c2": 9, "c3": 6, "tail": 0, "acc": 6, "aura": 1, "voice": 2},
+]
+const SIZES := {"build": 4, "height": 3, "hair": 16, "hairc": 12, "skin": 12, "eyes": 6, "iris": 8, "marks": 6, "beard": 5, "extra": 6, "cut": 8, "c1": 14, "c2": 14, "c3": 14, "tail": 7, "acc": 7, "aura": 5, "voice": 3}
 
 
 # mecha: [raiz, direção, curvatura, largura, comprimento]; coordenadas da cabeça sem escala
@@ -215,6 +220,13 @@ static func preset(race: String) -> Dictionary:
 	var d: Dictionary = DEFAULTS[race].duplicate()
 	d["race"] = race
 	return d
+
+
+static func hero(i: int) -> Dictionary:
+	var h: Dictionary = HEROES[i].duplicate()
+	h.erase("name")
+	h.erase("bio")
+	return h
 
 
 static func random() -> Dictionary:

@@ -16,6 +16,7 @@ func _ready() -> void:
 		streams[n] = load("res://sounds/%s.wav" % n)
 	for i in 14:
 		var a := AudioStreamPlayer.new()
+		a.bus = "Efeitos"
 		add_child(a)
 		pool.append(a)
 	for n in ["charge", "wind", "beam", "fire"]:
@@ -25,6 +26,7 @@ func _ready() -> void:
 		var a := AudioStreamPlayer.new()
 		a.stream = s
 		a.volume_db = -5.0
+		a.bus = "Efeitos"
 		add_child(a)
 		loops[n] = a
 
@@ -33,6 +35,7 @@ func sound(n: String, pitch := 1.0, volume := 0.0) -> void:
 	var a: AudioStreamPlayer = pool[next]
 	next = (next + 1) % pool.size()
 	a.stream = streams[n]
+	a.bus = "Voz" if n.begins_with("voz") else "Efeitos"
 	a.pitch_scale = pitch * randf_range(0.93, 1.07)
 	a.volume_db = volume
 	a.play()
@@ -151,7 +154,7 @@ func debris(pos: Vector3, count: int, power: float, spread := 0.8) -> void:
 
 # chão quebrado: buraco escuro, borda de pedras e rachaduras
 func crater(pos: Vector3, size: float) -> void:
-	var ground := Vector3(pos.x, world.ground(pos.x, pos.z) + 0.05 + craters.size() * 0.002, pos.z)
+	var ground := Vector3(pos.x, world.ground(pos.x, pos.z) + 0.008 + craters.size() * 0.001, pos.z)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 18
@@ -177,10 +180,8 @@ func crater(pos: Vector3, size: float) -> void:
 				st.set_color(Color(0.12, 0.09, 0.06))
 				st.add_vertex(v + Vector3(0, 0.004, 0))
 			from = to
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/crater.gdshader")
 	var mi := _spawn(st.commit(), m, ground)
 	mi.quaternion = Quaternion(Vector3.UP, world.normal(pos.x, pos.z))
 	for i in 10:
@@ -196,6 +197,12 @@ func crater(pos: Vector3, size: float) -> void:
 		r.rotation = Vector3(randf_range(-0.6, 0.6), -a + PI * 0.5, randf_range(-0.4, 0.4))
 		mi.add_child(r)
 	craters.append(mi)
+	var tw := mi.create_tween()
+	tw.tween_interval(14.0)
+	tw.tween_property(mi, "global_position:y", mi.global_position.y - 1.2, 2.5)
+	tw.tween_callback(func():
+		craters.erase(mi)
+		mi.queue_free())
 	if craters.size() > 7:
 		craters.pop_front().queue_free()
 
@@ -426,12 +433,19 @@ func streak(pos: Vector3, vel: Vector3) -> void:
 	var d := vel.normalized()
 	var side := d.cross(Vector3.UP).normalized() if absf(d.y) < 0.95 else Vector3.RIGHT
 	var a := randf() * TAU
-	var r := randf_range(2.2, 7.0)
+	var r := randf_range(3.4, 8.0)
 	var b := BoxMesh.new()
 	b.size = Vector3(0.025, 0.025, randf_range(4.0, 11.0))
-	var m := _mat(Color(1, 1, 1, 0.55))
+	var m := _mat(Color(1, 1, 1, 0.4))
 	var mi := _spawn(b, m, pos + vel * randf_range(0.08, 0.22) + side * cos(a) * r + side.cross(d) * sin(a) * r)
 	mi.look_at(mi.global_position + d, Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT)
 	var tw := mi.create_tween()
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.32)
 	tw.tween_callback(mi.queue_free)
+
+
+func clear_ground() -> void:
+	for c in craters:
+		if is_instance_valid(c):
+			c.queue_free()
+	craters.clear()

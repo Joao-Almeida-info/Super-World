@@ -7,6 +7,8 @@ var goal := Vector2.ZERO
 var wait := 0.0
 var fixed := {}
 var sd := 0
+var greeted := false
+var habit := "Idle_Loop"
 var rng := RandomNumberGenerator.new()
 
 
@@ -16,14 +18,18 @@ func _ready() -> void:
 	var d: Dictionary = fixed
 	if d.is_empty():
 		d = Look.preset(Look.RACES[rng.randi() % Look.RACES.size()])
-		for k in ["hair", "hairc", "suit", "iris"]:
+		for k in ["hair", "hairc", "cut", "c1", "c2", "c3", "iris", "height", "beard"]:
 			d[k] = rng.randi() % int(Look.SIZES[k])
 		d["build"] = rng.randi() % 2
 		d["eyes"] = [0, 3][rng.randi() % 2]
 		d["marks"] = [0, 0, 4][rng.randi() % 3]
-		d["scarf"] = rng.randi() % 2
+		if d["cut"] == 5:
+			d["cut"] = 7
+		d["acc"] = [0, 0, 2, 4, 6][rng.randi() % 5]
 	apply_look(d)
 	goal = home
+	if roam > 0.0:
+		habit = ["Idle_Loop", "Idle_Loop", "Idle_FoldArms_Loop", "Dance_Loop"][rng.randi() % 4]
 	wait = rng.randf_range(1.0, 6.0)
 	for c in get_children():
 		if c is CollisionShape3D:
@@ -36,20 +42,27 @@ func _physics_process(delta: float) -> void:
 	var here: Vector2 = w.to_abs(global_position)
 	var p: Vector3 = main.player.global_position - global_position
 	velocity = Vector3.ZERO
+	gaze = Vector3.INF
 	if p.length() > 90.0:
 		anim.pause()
 		return
 	if p.length() < 5.0:
 		turn(p, delta, 6.0)
-		play("Idle_Loop", 1.0, false, 0.3)
-	elif here.distance_to(goal) > 0.6 and roam > 0.0:
+		gaze = main.player.global_position + Vector3(0, 1.5, 0)
+		if not greeted:
+			greeted = true
+			play("p/wave", 1.0, true, 0.2)
+		elif anim.assigned_animation != "p/wave" or not anim.is_playing():
+			play("Idle_Talking_Loop" if p.length() < 3.6 else "Idle_Loop", 1.0, false, 0.3)
+	elif here.distance_to(goal) > 0.6 and roam > 0.0 and habit == "Idle_Loop":
+		greeted = greeted and p.length() < 25.0
 		var d := (goal - here).normalized()
 		turn(Vector3(d.x, 0, d.y), delta, 5.0)
-		velocity = Vector3(d.x, 0, d.y) * 1.35
+		velocity = Vector3(d.x, 0, d.y) * 0.97
 		global_position += velocity * delta
 		play("Walk_Loop", 1.0, false, 0.3)
 	else:
-		play("Idle_Loop", 1.0, false, 0.3)
+		play(habit, 1.0, false, 0.3)
 		wait -= delta
 		if wait <= 0.0:
 			wait = rng.randf_range(3.0, 9.0)

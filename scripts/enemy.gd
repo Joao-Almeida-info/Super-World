@@ -45,7 +45,9 @@ func _ready() -> void:
 		return
 	var d := Look.random()
 	d["eyes"] = [1, 2, 4, 5][randi() % 4]
-	d["suit"] = 4 if randf() < 0.5 else d["suit"]
+	if randf() < 0.6:
+		d["c1"] = 6
+		d["c2"] = 4
 	apply_look(d)
 
 
@@ -141,7 +143,10 @@ func _physics_process(delta: float) -> void:
 				_choose(to.length())
 			elif dist > 2.4:
 				want = flat.normalized() * SPEED * (1.6 if air else 1.0)
-				play("p/fly" if air and dist > 5.0 else ("p/hover" if air else "Sprint_Loop"))
+				if air:
+					play("p/fly" if dist > 5.0 else "p/hover")
+				else:
+					walk_anim(Vector2(velocity.x, velocity.z).length())
 			else:
 				# circula em volta, estudando o jogador
 				if randf() < delta * 0.7:
@@ -224,6 +229,9 @@ func _physics_process(delta: float) -> void:
 				_set_state("stagger")
 				t = -0.5
 
+	if state != "chase" or air:
+		anim.speed_scale = 1.0
+	gaze = p.global_position + Vector3(0, 1.4, 0)
 	if state != "launched":
 		var k := 1.0 - exp(-(14.0 if move == "investida" else 9.0) * delta)
 		velocity.x = lerpf(velocity.x, want.x, k)

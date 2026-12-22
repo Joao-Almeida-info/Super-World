@@ -6,6 +6,8 @@ uniform vec3 brow : source_color = vec3(0.15, 0.08, 0.05);
 uniform float eye_style = 0.0; // 0 calmo, 1 bravo, 2 brilhante
 uniform float marks = 0.0;
 uniform vec3 mark_color : source_color = vec3(0.6, 0.2, 0.2);
+uniform float beard = 0.0;
+uniform vec3 skin : source_color = vec3(0.9, 0.7, 0.55);
 uniform float effort = 0.0;    // boca aberta ao fazer forca
 uniform float seed = 0.0;
 void vertex() {}
@@ -50,6 +52,18 @@ void fragment() {
 	float by = e.y - 0.0245 + effort * 0.003 - (e.x) * bs + e.x * e.x * 9.0;
 	float bw = 0.0036 * smoothstep(-1.25, -0.9, u) * (1.0 - smoothstep(0.4, 1.35, u) * 0.85);
 	if (u > -1.2 && u < 1.35 && abs(by) < bw) { a = 1.0; c = brow; }
+	// barba
+	int bd = int(beard + 0.5);
+	if (a < 0.5 && bd > 0) {
+		float ch = q.y - 1.6185;
+		bool jaw = q.y < 1.655 - 0.010 * cos(q.x * 60.0) && (abs(q.x) > 0.026 || ch < -0.007 || (ch > 0.005 && ch < 0.017));
+		bool chin = abs(q.x) < 0.017 && ch < -0.007;
+		bool mus = abs(q.x) < 0.027 && ch > 0.0045 + abs(q.x) * 0.05 && ch < 0.0145 - abs(q.x) * 0.28;
+		if (bd == 1 && jaw) { a = 1.0; c = mix(skin, brow, 0.3); }
+		if (bd == 2 && (chin || (mus && abs(q.x) < 0.022))) { a = 1.0; c = brow; }
+		if (bd == 3 && (jaw || mus)) { a = 1.0; c = brow; }
+		if (bd == 4 && mus) { a = 1.0; c = brow; }
+	}
 	// marcas do rosto
 	int mk = int(marks + 0.5);
 	if (a < 0.5) {

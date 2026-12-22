@@ -29,6 +29,12 @@ var grounded := true
 var bank := 0.0
 var hair_mats: Array = []
 var tone := 1.0
+var gaze := Vector3.INF     # ponto para onde a cabeça olha
+var gaze_now := Vector2.ZERO
+var idle_t := 0.0
+var tired := 0.0            # 0 descansado, 1 exausto
+var breath := 0.0
+var rest_pick := ""
 
 
 func build_body() -> void:
@@ -41,7 +47,8 @@ func build_body() -> void:
 	model.add_child(anim)
 	anim.add_animation_library("", ANIMS)
 	anim.add_animation_library("p", Poses.library(skeleton))
-	anim.play("p/idle")
+	anim.play("Idle_Loop")
+	anim.mixer_applied.connect(_secondary)
 	line_mat.shader = S_LINE
 	body_mat.shader = S_BODY
 	body_mat.next_pass = line_mat
@@ -120,10 +127,13 @@ func apply_look(d: Dictionary) -> void:
 		if c is BoneAttachment3D and not c.has_meta("fixed"):
 			c.queue_free()
 	hair_mats.clear()
-	tone = [1.12, 1.0, 0.92, 0.8][d["build"]] * float({"Rochoso": 0.85, "Autômato": 0.88, "Astral": 1.1, "Ferino": 1.05}.get(d["race"], 1.0))
+	tone = [1.12, 1.0, 0.92, 0.8][d["build"]] * float([0.86, 1.0, 1.24][d["voice"]]) * float({"Rochoso": 0.85, "Autômato": 0.88, "Astral": 1.1, "Ferino": 1.05}.get(d["race"], 1.0))
 	var hairc: Color = Look.HAIRC[d["hairc"]]
 	var skin: Color = Look.SKINS[d["skin"]]
-	var suit: Array = Look.SUITS[d["suit"]]
+	var suit: Array = [Look.CLOTH[d["c1"]], Look.CLOTH[d["c2"]], Look.CLOTH[d["c3"]]]
+	body_mat.set_shader_parameter("cut", float(d["cut"]))
+	face_mat.set_shader_parameter("beard", float(d["beard"]))
+	face_mat.set_shader_parameter("skin", skin)
 	body_mat.set_shader_parameter("skin", skin)
 	body_mat.set_shader_parameter("suit", suit[0])
 	body_mat.set_shader_parameter("detail", suit[1])
@@ -137,7 +147,7 @@ func apply_look(d: Dictionary) -> void:
 	var bulk: float = Look.BUILD_BULK[d["build"]]
 	body_mat.set_shader_parameter("bulk", bulk)
 	line_mat.set_shader_parameter("bulk", bulk)
-	model.scale = Vector3.ONE * float(Look.BUILD_SIZE[d["build"]])
+	model.scale = Vector3.ONE * float(Look.BUILD_SIZE[d["build"]]) * float([0.93, 1.0, 1.07][d["height"]])
 	body_mat.set_shader_parameter("pattern", {"Rochoso": 1.0, "Autômato": 2.0, "Abissal": 3.0}.get(d["race"], 0.0))
 	var style: String = Look.HAIRS[d["hair"]]
 	if style == "Raspado":
@@ -149,8 +159,87 @@ func apply_look(d: Dictionary) -> void:
 		# marcas douradas nas têmporas
 		_locks_on("Head", [[Vector3(0.078, 1.70, 0.02), Vector3(0.5, 0.5, -0.6), Vector3.ZERO, 0.014, 0.07], [Vector3(-0.078, 1.70, 0.02), Vector3(-0.5, 0.5, -0.6), Vector3.ZERO, 0.014, 0.07]], _plain(Color(1.0, 0.8, 0.3)), true)
 	_tail(Look.TAILS[d["tail"]], hairc, skin)
-	if d["scarf"] == 1:
-		_scarf(suit[2])
+	_accessory(Look.ACCS[d["acc"]], suit, skin)
+
+
+func _accessory(kind: String, suit: Array, _skin: Color) -> void:
+	match kind:
+		"Capa curta":
+			_cape(suit[2], -0.17, 0.17, 0.72)
+		"Manto de um ombro":
+			_cape(suit[1], 0.0, 0.23, 0.62)
+			_locks_on("clavicle_l", [[Vector3(0.05, 1.53, -0.08), Vector3(0.9, -0.12, 0.15), Vector3(0.1, -0.35, 0), 0.09, 0.25]], _plain(suit[2], 0.0, false, 0.0))
+		"Cachecol":
+			_scarf(suit[2])
+		"Ombreiras":
+			for sg in [[1.0, "upperarm_l"], [-1.0, "upperarm_r"]]:
+				var m := _part(_holder(sg[1]), _dome(0.115), _plain(suit[1], 0.0, false, 0.0))
+				m.position = Vector3(0.235 * sg[0], 1.475, -0.06)
+				m.rotation.z = -0.55 * sg[0]
+				var rim := TorusMesh.new()
+				rim.inner_radius = 0.105
+				rim.outer_radius = 0.128
+				rim.rings = 20
+				rim.ring_segments = 6
+				var t := _part(m, rim, _plain(suit[2], 0.0, false, 0.0))
+				t.position.y = 0.0
+		"Faixa na testa":
+			var h := _holder("Head")
+			var band := TorusMesh.new()
+			band.inner_radius = 0.083
+			band.outer_radius = 0.1
+			band.rings = 24
+			band.ring_segments = 6
+			var b := _part(h, band, _plain(suit[2], 0.0, false, 0.0))
+			b.position = Vector3(0, 1.765, -0.012)
+			b.scale = Vector3(1.0, 2.0, 1.16)
+			b.rotation.x = -0.12
+			_locks_on("Head", [[Vector3(0.015, 1.755, -0.12), Vector3(0.25, -0.4, -0.8), Vector3(0.05, -0.4, 0), 0.022, 0.3], [Vector3(-0.015, 1.755, -0.12), Vector3(-0.2, -0.6, -0.7), Vector3(-0.05, -0.4, 0), 0.022, 0.25]], _plain(suit[2], 0.1))
+		"Mochila":
+			var h := _holder("spine_03")
+			var bx := CapsuleMesh.new()
+			bx.radius = 0.12
+			bx.height = 0.36
+			var p := _part(h, bx, _plain(suit[1], 0.0, false, 0.0))
+			p.position = Vector3(0, 1.3, -0.24)
+			p.scale = Vector3(1.25, 1.0, 0.8)
+			var roll := CylinderMesh.new()
+			roll.top_radius = 0.055
+			roll.bottom_radius = 0.055
+			roll.height = 0.38
+			roll.radial_segments = 10
+			var r := _part(h, roll, _plain(suit[2], 0.0, false, 0.0))
+			r.position = Vector3(0, 1.52, -0.235)
+			r.rotation.z = PI * 0.5
+
+
+func _dome(r: float) -> SphereMesh:
+	var m := SphereMesh.new()
+	m.radius = r
+	m.height = r
+	m.is_hemisphere = true
+	m.radial_segments = 18
+	m.rings = 6
+	return m
+
+
+# pano preso nos ombros, com dobras; ondula mais na barra
+func _cape(color: Color, x0: float, x1: float, length: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nx := 12
+	var ny := 9
+	for iy in ny:
+		for ix in nx:
+			for q in [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]:
+				var u := float(ix + q[0]) / nx
+				var w := float(iy + q[1]) / ny
+				var x := lerpf(x0, x1, u) * (1.0 + w * 0.55)
+				st.set_uv(Vector2(w, u))
+				st.add_vertex(Vector3(x, 1.5 - w * length, -0.15 - w * 0.2 - sin(u * PI * 5.0) * 0.022 * (0.3 + w) + absf(u - 0.5) * 0.07 * (1.0 - w)))
+	st.index()
+	st.generate_normals()
+	_part(_holder("spine_03"), st.commit(), _plain(color, 0.14))
 
 
 func _hair(locks: Array, color: Color, cap: bool) -> void:
@@ -354,11 +443,16 @@ func update_aura(delta: float) -> void:
 		return
 	var axis := Vector3.UP
 	if anim.assigned_animation in ["p/fly", "p/fly_fast", "p/fly_up"] and velocity.length() > 3.0:
-		axis = (Vector3.UP * 0.12 - velocity.normalized()).normalized()
+		axis = -velocity.normalized()
 	var mid := global_position + Vector3(0, 1.0, 0)
 	var to_cam := (cam.global_position - mid).normalized()
-	if absf(axis.dot(to_cam)) > 0.8:
-		axis = (axis - to_cam * axis.dot(to_cam) + cam.global_transform.basis.y * 0.6).normalized()
+	# vista por trás ou de frente, a chama vira um halo em volta do corpo
+	var along := absf(axis.dot(to_cam))
+	var halo := smoothstep(0.55, 0.92, along)
+	for m in [aura_back.material_override, aura_front.material_override]:
+		m.set_shader_parameter("round_k", halo)
+	if along > 0.97:
+		axis = (axis - to_cam * axis.dot(to_cam) + cam.global_transform.basis.y * 0.02).normalized()
 	var x := axis.cross(to_cam).normalized()
 	var z := x.cross(axis).normalized()
 	var b := Basis(x, axis, z).scaled(Vector3.ONE * aura_size)
@@ -403,19 +497,32 @@ func turn(dir: Vector3, delta: float, rate := 14.0) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-rate * delta))
 
 
-# movimento encarando o inimigo: escolhe o passo certo para cada direção
+# velocidade natural de cada passada (medida no pé que está no chão): evita escorregar
+const STRIDE := {"Walk_Loop": 0.97, "Jog_Fwd_Loop": 5.2, "Sprint_Loop": 7.2, "p/side_l": 1.63, "p/side_r": 1.63, "p/back": 1.94}
+
+
+func step_anim(n: String, speed: float, blend := 0.2) -> void:
+	play(n, 1.0, false, blend)
+	anim.speed_scale = clampf(speed / float(STRIDE[n]), 0.55, 1.7)
+
+
+func walk_anim(speed: float) -> void:
+	step_anim("Walk_Loop" if speed < 1.9 else ("Jog_Fwd_Loop" if speed < 5.0 else "Sprint_Loop"), speed)
+
+
+# movimento devagar encarando o inimigo: escolhe o passo certo para cada direção
 func play_guard_step() -> void:
 	var lv := global_transform.basis.inverse() * velocity
-	var flat := Vector2(lv.x, lv.z)
-	var sp := flat.length()
-	if sp < 0.6:
+	var sp := Vector2(lv.x, lv.z).length()
+	if sp < 0.5:
+		anim.speed_scale = 1.0
 		play("p/idle", 1.0, false, 0.22)
 	elif -lv.z > absf(lv.x) * 0.8:
-		play("Jog_Fwd_Loop" if sp < 5.0 else "Sprint_Loop", 1.0, false, 0.18)
+		walk_anim(sp)
 	elif lv.z > absf(lv.x) * 1.2:
-		play("p/back", clampf(sp / 5.0, 0.7, 1.4), false, 0.18)
+		step_anim("p/back", sp)
 	else:
-		play("p/side_r" if lv.x > 0.0 else "p/side_l", clampf(sp / 5.0, 0.7, 1.5), false, 0.18)
+		step_anim("p/side_r" if lv.x > 0.0 else "p/side_l", sp)
 
 
 # move e encosta no relevo
@@ -442,3 +549,45 @@ func _on_top() -> bool:
 		if c.get_normal().y > 0.6 and c.get_collider() is StaticBody3D:
 			return true
 	return false
+
+
+# por cima da animação: a cabeça e o pescoço acompanham o que interessa
+func _secondary() -> void:
+	var want := Vector2.ZERO
+	if gaze != Vector3.INF:
+		var l := (global_transform.basis.inverse() * (gaze - global_position - Vector3(0, 1.6, 0))).normalized()
+		if l.z < 0.25:
+			want = Vector2(clampf(atan2(-l.x, -l.z), -1.0, 1.0), clampf(-asin(clampf(l.y, -0.9, 0.9)), -0.5, 0.5))
+	gaze_now = gaze_now.lerp(want, 0.12)
+	breath += get_process_delta_time() * lerpf(1.7, 6.5, tired)
+	var ch := skeleton.find_bone("spine_03")
+	skeleton.set_bone_pose_rotation(ch, skeleton.get_bone_pose_rotation(ch) * Quaternion(Vector3.RIGHT, sin(breath) * lerpf(0.012, 0.06, tired)))
+	if gaze_now.length() < 0.01:
+		return
+	for b in [["spine_03", 0.18], ["neck_01", 0.32], ["Head", 0.5]]:
+		var i := skeleton.find_bone(b[0])
+		var par := skeleton.get_bone_global_pose(skeleton.get_bone_parent(i)).basis.orthonormalized()
+		var turn_g := Basis(Vector3.UP, gaze_now.x * b[1]) * Basis(Vector3.RIGHT, gaze_now.y * b[1])
+		var g := turn_g * par * Basis(skeleton.get_bone_pose_rotation(i))
+		skeleton.set_bone_pose_rotation(i, (par.inverse() * g).orthonormalized().get_rotation_quaternion())
+
+
+# parado sem inimigo: postura natural, com gestos de gente de tempos em tempos
+func play_rest(delta: float) -> void:
+	anim.speed_scale = 1.0
+	if tired > 0.72:
+		idle_t = 0.0
+		play("p/tired", 1.0, false, 0.4)
+		return
+	idle_t += delta
+	if rest_pick != "":
+		if anim.assigned_animation == rest_pick and anim.is_playing() and (rest_pick != "Idle_FoldArms_Loop" or idle_t < 9.0):
+			return
+		rest_pick = ""
+		idle_t = 0.0
+	if idle_t > 6.5:
+		rest_pick = ["p/stretch", "p/scout", "Idle_FoldArms_Loop"][randi() % 3]
+		idle_t = 0.0
+		play(rest_pick, 1.0, true, 0.45)
+	elif rest_pick == "":
+		play("Idle_Loop", 1.0, false, 0.4)
