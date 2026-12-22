@@ -1,7 +1,6 @@
 extends Node3D
 
-# Fatia vertical: criação de raça, mundo 3D, sala de gravidade, inimigo, HUD touch.
-
+const FV = preload("res://scripts/fighter_visual.gd")
 const ROOM_POS := Vector3(15, 0, 0)
 const ROOM_HALF := Vector2(4, 4)
 
@@ -12,16 +11,26 @@ var started := false
 var joy_vec := Vector2.ZERO
 var joy_touch := -1
 var joy_origin := Vector2.ZERO
+var look_touch := -1
+var cam_yaw := 0.0
+var cam_pitch := 0.35
 var btn := {"atk": false, "blk": false, "pulo": false, "ki": false}
+var buttons := {}
 var gravity_level := 1.0
 var in_room := false
 var wins := 0
 var msg_timer := 0.0
 var player_dead := false
 
+var hp_bar: ProgressBar
+var ki_bar: ProgressBar
+var sta_bar: ProgressBar
+var enemy_bar: ProgressBar
 var status_label: Label
 var msg_label: Label
 var menu: VBoxContainer
+var joy_base: Panel
+var joy_knob: Panel
 
 
 func _ready() -> void:
@@ -66,6 +75,21 @@ func _build_world() -> void:
 	ground.add_child(gshape)
 	add_child(ground)
 
+	# Pilares em volta do mapa (só visual)
+	for i in range(12):
+		var a := TAU * float(i) / 12.0
+		var rock := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 1.5
+		cyl.bottom_radius = 2.0
+		cyl.height = 4.0
+		rock.mesh = cyl
+		var rm := StandardMaterial3D.new()
+		rm.albedo_color = Color(0.5, 0.45, 0.4)
+		rock.material_override = rm
+		rock.position = Vector3(cos(a) * 40.0, 2.0, sin(a) * 40.0)
+		add_child(rock)
+
 	# Sala de gravidade (visual, sem colisão)
 	var room := MeshInstance3D.new()
 	var rbox := BoxMesh.new()
@@ -87,18 +111,49 @@ func _build_ui() -> void:
 	var ui := CanvasLayer.new()
 	add_child(ui)
 
+	var top := VBoxContainer.new()
+	top.position = Vector2(20, 16)
+	ui.add_child(top)
 	status_label = Label.new()
-	status_label.position = Vector2(16, 12)
-	status_label.add_theme_font_size_override("font_size", 22)
-	ui.add_child(status_label)
+	status_label.add_theme_font_size_override("font_size", 20)
+	top.add_child(status_label)
+	hp_bar = _make_bar(Color(0.9, 0.2, 0.2))
+	top.add_child(hp_bar)
+	ki_bar = _make_bar(Color(1, 0.85, 0.2))
+	top.add_child(ki_bar)
+	sta_bar = _make_bar(Color(0.3, 0.9, 0.4))
+	top.add_child(sta_bar)
+
+	enemy_bar = _make_bar(Color(0.7, 0.3, 0.9))
+	enemy_bar.custom_minimum_size = Vector2(400, 18)
+	ui.add_child(enemy_bar)
 
 	msg_label = Label.new()
-	msg_label.position = Vector2(400, 120)
+	msg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg_label.add_theme_font_size_override("font_size", 28)
 	ui.add_child(msg_label)
 
+	joy_base = Panel.new()
+	joy_base.custom_minimum_size = Vector2(180, 180)
+	joy_base.size = Vector2(180, 180)
+	joy_base.add_theme_stylebox_override("panel", _circle(Color(1, 1, 1, 0.15), 90))
+	ui.add_child(joy_base)
+	joy_knob = Panel.new()
+	joy_knob.custom_minimum_size = Vector2(70, 70)
+	joy_knob.size = Vector2(70, 70)
+	joy_knob.add_theme_stylebox_override("panel", _circle(Color(1, 1, 1, 0.5), 35))
+	ui.add_child(joy_knob)
+
+	buttons["atk"] = _make_hold("Atacar", Color(0.95, 0.35, 0.15), "atk", 120)
+	buttons["blk"] = _make_hold("Bloquear", Color(0.2, 0.5, 0.95), "blk", 96)
+	buttons["pulo"] = _make_hold("Pular", Color(0.3, 0.8, 0.4), "pulo", 96)
+	buttons["ki"] = _make_hold("Ki", Color(1, 0.8, 0.1), "ki", 96)
+	buttons["fly"] = _round_button("Voar", Color(0.5, 0.3, 0.9), 96)
+	buttons["fly"].pressed.connect(_on_fly_pressed)
+	for b in buttons.values():
+		ui.add_child(b)
+
 	menu = VBoxContainer.new()
-	menu.position = Vector2(440, 200)
 	menu.add_theme_constant_override("separation", 16)
 	ui.add_child(menu)
 	var title := Label.new()
@@ -106,34 +161,66 @@ func _build_ui() -> void:
 	title.add_theme_font_size_override("font_size", 32)
 	menu.add_child(title)
 	for race_name in ["Terráqueo", "Saiyajin", "Namekuseijin"]:
-		var b := Button.new()
-		b.text = race_name
-		b.custom_minimum_size = Vector2(400, 70)
-		b.pressed.connect(_on_race_chosen.bind(race_name))
-		menu.add_child(b)
+		var rb := Button.new()
+		rb.text = race_name
+		rb.custom_minimum_size = Vector2(400, 70)
+		rb.pressed.connect(_on_race_chosen.bind(race_name))
+		menu.add_child(rb)
 
-	var bar := HBoxContainer.new()
-	bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bar.offset_right = -16
-	bar.offset_bottom = -16
-	ui.add_child(bar)
-	bar.add_child(_make_hold_button("Atacar", "atk"))
-	bar.add_child(_make_hold_button("Bloquear", "blk"))
-	bar.add_child(_make_hold_button("Pular", "pulo"))
-	bar.add_child(_make_hold_button("Ki", "ki"))
-	var fly := Button.new()
-	fly.text = "Voar"
-	fly.custom_minimum_size = Vector2(110, 110)
-	fly.pressed.connect(_on_fly_pressed)
-	bar.add_child(fly)
+	_layout()
+	get_viewport().size_changed.connect(_layout)
 
 
-func _make_hold_button(text: String, key: String) -> Button:
+func _layout() -> void:
+	var s := get_viewport().get_visible_rect().size
+	msg_label.position = Vector2(0, 110)
+	msg_label.size = Vector2(s.x, 40)
+	enemy_bar.position = Vector2(s.x * 0.5 - 200, 16)
+	menu.position = Vector2(s.x * 0.5 - 200, s.y * 0.5 - 170)
+	joy_base.position = Vector2(40, s.y - 220)
+	buttons["atk"].position = Vector2(s.x - 160, s.y - 160)
+	buttons["pulo"].position = Vector2(s.x - 150, s.y - 290)
+	buttons["blk"].position = Vector2(s.x - 290, s.y - 150)
+	buttons["ki"].position = Vector2(s.x - 280, s.y - 280)
+	buttons["fly"].position = Vector2(s.x - 410, s.y - 150)
+
+
+func _circle(color: Color, radius: float) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = color
+	sb.set_corner_radius_all(int(radius))
+	return sb
+
+
+func _make_bar(color: Color) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.custom_minimum_size = Vector2(300, 20)
+	b.show_percentage = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	fill.set_corner_radius_all(6)
+	b.add_theme_stylebox_override("fill", fill)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.5)
+	bg.set_corner_radius_all(6)
+	b.add_theme_stylebox_override("background", bg)
+	return b
+
+
+func _round_button(text: String, color: Color, px: float) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(110, 110)
+	b.size = Vector2(px, px)
+	b.custom_minimum_size = Vector2(px, px)
+	b.add_theme_stylebox_override("normal", _circle(color, px * 0.5))
+	b.add_theme_stylebox_override("hover", _circle(color, px * 0.5))
+	b.add_theme_stylebox_override("pressed", _circle(color.darkened(0.3), px * 0.5))
+	b.add_theme_font_size_override("font_size", 18)
+	return b
+
+
+func _make_hold(text: String, color: Color, key: String, px: float) -> Button:
+	var b := _round_button(text, color, px)
 	b.button_down.connect(func(): btn[key] = true)
 	b.button_up.connect(func(): btn[key] = false)
 	return b
@@ -152,22 +239,37 @@ func _on_fly_pressed() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	var half := get_viewport().get_visible_rect().size.x * 0.5
+	var s := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
-		if event.pressed and joy_touch == -1 and event.position.x < half:
-			joy_touch = event.index
-			joy_origin = event.position
-		elif not event.pressed and event.index == joy_touch:
-			joy_touch = -1
-			joy_vec = Vector2.ZERO
-	elif event is InputEventScreenDrag and event.index == joy_touch:
-		joy_vec = ((event.position - joy_origin) / 80.0).limit_length(1.0)
+		if event.pressed:
+			if event.position.x < s.x * 0.5 and joy_touch == -1:
+				joy_touch = event.index
+				joy_origin = event.position
+			elif event.position.x >= s.x * 0.5 and event.position.y < s.y * 0.6 and look_touch == -1:
+				look_touch = event.index
+		else:
+			if event.index == joy_touch:
+				joy_touch = -1
+				joy_vec = Vector2.ZERO
+			if event.index == look_touch:
+				look_touch = -1
+	elif event is InputEventScreenDrag:
+		if event.index == joy_touch:
+			joy_vec = ((event.position - joy_origin) / 80.0).limit_length(1.0)
+		elif event.index == look_touch:
+			cam_yaw -= event.relative.x * 0.008
+			cam_pitch = clamp(cam_pitch + event.relative.y * 0.005, 0.05, 1.2)
 
 
 func _process(delta: float) -> void:
 	if camera and player:
-		camera.global_position = player.global_position + Vector3(0, 3, 6)
-		camera.look_at(player.global_position + Vector3(0, 1, 0))
+		var dist := 6.0
+		var target: Vector3 = player.global_position + Vector3(0, 1.2, 0)
+		var offset := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * dist
+		camera.global_position = target + offset
+		camera.look_at(target, Vector3.UP)
+
+	joy_knob.position = joy_base.position + Vector2(55, 55) + joy_vec * 60.0
 
 	if started and player and not player_dead:
 		var d: Vector3 = player.global_position - ROOM_POS
@@ -190,13 +292,20 @@ func _process(delta: float) -> void:
 			msg_label.text = ""
 
 	if started and player:
-		status_label.text = "Raça: %s\nVida: %d/%d\nKi: %d/%d\nStamina: %d\nVitórias: %d" % [
-			player.race, int(player.hp), int(player.max_hp),
-			int(player.ki), int(player.max_ki), int(player.stamina), wins]
+		hp_bar.max_value = player.max_hp
+		hp_bar.value = max(0.0, player.hp)
+		ki_bar.max_value = player.max_ki
+		ki_bar.value = player.ki
+		sta_bar.max_value = player.max_stamina
+		sta_bar.value = player.stamina
+		status_label.text = "%s  |  Vitórias: %d" % [player.race, wins]
 		if in_room:
-			status_label.text += "\nGravidade: x%.1f" % gravity_level
-		if is_instance_valid(enemy):
-			status_label.text += "\nInimigo: %d" % int(enemy.hp)
+			status_label.text += "  |  Gravidade x%.1f" % gravity_level
+
+	enemy_bar.visible = is_instance_valid(enemy)
+	if is_instance_valid(enemy):
+		enemy_bar.max_value = enemy.max_hp
+		enemy_bar.value = max(0.0, enemy.hp)
 
 
 func _msg(text: String, seconds: float) -> void:

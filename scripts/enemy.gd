@@ -1,5 +1,6 @@
 extends CharacterBody3D
 
+const FV = preload("res://scripts/fighter_visual.gd")
 const SPEED := 4.5
 const GRAV := 9.8
 
@@ -11,16 +12,7 @@ var dead := false
 
 
 func _ready() -> void:
-	var mi := MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.4
-	cap.height = 1.8
-	mi.mesh = cap
-	mi.position.y = 0.9
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.8, 0.1, 0.1)
-	mi.material_override = mat
-	add_child(mi)
+	FV.build(self, Color(0.85, 0.85, 0.9), Color(0.5, 0.1, 0.6), Color(0.6, 0.5, 0.7), Color(0, 0, 0), false)
 	var cs := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.4

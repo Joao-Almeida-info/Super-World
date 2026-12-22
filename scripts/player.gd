@@ -1,5 +1,6 @@
 extends CharacterBody3D
 
+const FV = preload("res://scripts/fighter_visual.gd")
 const SPEED := 6.0
 const FLY_SPEED := 12.0
 const JUMP_VEL := 6.0
@@ -22,16 +23,7 @@ var dead := false
 
 
 func _ready() -> void:
-	var mi := MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.4
-	cap.height = 1.8
-	mi.mesh = cap
-	mi.position.y = 0.9
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1, 0.5, 0)
-	mi.material_override = mat
-	add_child(mi)
+	FV.build(self, Color(1, 0.5, 0), Color(0.15, 0.2, 0.5), Color(0.95, 0.78, 0.62), Color(0.05, 0.05, 0.05), true)
 	var cs := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.4
@@ -76,15 +68,18 @@ func _physics_process(delta: float) -> void:
 	if flying:
 		speed *= 1.8
 
+	# Movimento relativo à câmera
+	var move_dir: Vector3 = Basis(Vector3.UP, main.cam_yaw) * Vector3(j.x, 0, j.y)
+	var h := Vector3(move_dir.x, 0, move_dir.z)
+
 	if charging:
 		ki = min(max_ki, ki + ki_charge_rate * delta)
 		velocity.x = 0.0
 		velocity.z = 0.0
 	else:
 		ki = min(max_ki, ki + 3.0 * delta)
-		velocity.x = j.x * speed
-		velocity.z = j.y * speed
-		var h := Vector3(j.x, 0, j.y)
+		velocity.x = h.x * speed
+		velocity.z = h.z * speed
 		if h.length() > 0.1:
 			look_at(global_position + h, Vector3.UP)
 
