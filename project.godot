@@ -3,8 +3,11 @@ config_version=5
 [application]
 
 config/name="Super World"
+config/version="0.5"
+config/build=5
+config/apk_min=5
 config/icon="res://icon.svg"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]

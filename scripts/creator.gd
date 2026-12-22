@@ -10,6 +10,8 @@ var main
 var d := {}
 var values := {}
 var info: Label
+var ver: Label
+var http: HTTPRequest
 var spin := 0.0
 const TABS := [
 	["CORPO", [["race", "Raça"], ["build", "Porte"], ["skin", "Pele"], ["eyes", "Olhos"], ["iris", "Cor dos olhos"], ["marks", "Marcas"], ["extra", "Cabeça"], ["tail", "Rabo"]]],
@@ -94,7 +96,54 @@ func _ready() -> void:
 	go.add_theme_stylebox_override("normal", _box(Color(0.95, 0.45, 0.1)))
 	end.add_child(go)
 	box.add_child(end)
+	# versão em uso e aviso de atualização
+	ver = Label.new()
+	ver.add_theme_font_size_override("font_size", 18)
+	ver.add_theme_constant_override("outline_size", 7)
+	ver.add_theme_color_override("font_outline_color", Color(0.06, 0.05, 0.12))
+	add_child(ver)
+	ver.position = Vector2(38, 146)
+	ver.text = "Versão " + str(Engine.get_meta("sw_version", "de teste"))
+	if Engine.has_meta("sw_build") and not OS.has_feature("web"):
+		_mark_ok()
+		http = HTTPRequest.new()
+		http.timeout = 8.0
+		add_child(http)
+		http.request_completed.connect(_on_version)
+		var t := Timer.new()
+		t.wait_time = 60.0
+		t.autostart = true
+		t.timeout.connect(_check)
+		add_child(t)
 	_refresh(false)
+
+
+# o menu abriu sem erro: a atualização instalada está boa
+func _mark_ok() -> void:
+	const INFO := "user://atualizacao.json"
+	if not FileAccess.file_exists(INFO):
+		return
+	var u = JSON.parse_string(FileAccess.get_file_as_string(INFO))
+	if u is Dictionary and u.has("build"):
+		u["ok"] = true
+		var f := FileAccess.open(INFO, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(u))
+
+
+# com o menu aberto, confere de minuto em minuto se saiu versão nova
+func _check() -> void:
+	if visible:
+		http.request(str(Engine.get_meta("sw_base")) + "versao.json?t=%d" % int(Time.get_unix_time_from_system()))
+
+
+func _on_version(_r: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+	if code != 200:
+		return
+	var v = JSON.parse_string(body.get_string_from_utf8())
+	if v is Dictionary and int(v.get("build", 0)) > int(Engine.get_meta("sw_build")):
+		ver.text = "Versão %s disponível: feche o jogo e abra de novo" % str(v.get("name", ""))
+		ver.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 
 
 func _box(c: Color) -> StyleBoxFlat:

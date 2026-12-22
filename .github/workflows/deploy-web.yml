@@ -43,6 +43,9 @@ jobs:
           mkdir -p build/web
           godot --headless --export-release "Web" build/web/index.html
 
+      - name: Gerar dados da atualização
+        run: python3 tools/versao.py build/web
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
