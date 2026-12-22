@@ -100,7 +100,7 @@ func _finish() -> void:
 		verdict = "PESADO: use gráficos no Baixo antes de crescer."
 	elif avg < 50.0 or low < 24.0:
 		verdict = "NO LIMITE: roda bem assim, sem aumentar detalhes."
-	text.text = "RESULTADO DO TESTE\n\nMédia: %.0f FPS\n1%% piores: %.0f FPS\nPior quadro: %.0f ms\nMemória de vídeo: %.0f MB\nObjetos desenhados: %d\nTriângulos: %d mil\nGráficos: %s\n\n%s\n" % [avg, low, s[-1] * 1000.0, peak_mem, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0, ["Baixo", "Médio", "Alto"][main.gfx], verdict]
+	text.text = "RESULTADO DO TESTE\n\nMédia: %.0f FPS\n1%% piores: %.0f FPS\nPior quadro: %.0f ms\nMemória de vídeo: %.0f MB\nObjetos desenhados: %d\nTriângulos: %d mil\nGráficos: %s\n\n%s\n" % [avg, low, s[-1] * 1000.0, peak_mem, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0, ["Baixo", "Médio", "Alto", "Anime"][main.gfx], verdict]
 	panel.visible = true
 	print(text.text)
 	main.test_done()

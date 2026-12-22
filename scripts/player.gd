@@ -36,6 +36,7 @@ var run := 1.0
 var dodge_cost := 18.0
 var dodge_dir := Vector3.ZERO
 var turbo := 0.0
+var top_speed := 0.0
 var was_charging := false
 var look := {}
 
@@ -443,8 +444,16 @@ func _physics_process(delta: float) -> void:
 			speed = 0.0
 		# acelera e freia aos poucos, dá peso ao corpo
 		var k := 1.0 - exp(-12.0 * delta)
-		velocity.x = lerpf(velocity.x, h.x * speed, k)
-		velocity.z = lerpf(velocity.z, h.z * speed, k)
+		var flat := Vector2(velocity.x, velocity.z)
+		var letting_go := stick < 0.15 and foe == null and not charging and not blocking and grounded
+		if letting_go:
+			# gente não para de uma vez: dá mais dois passos, cada um menor
+			flat = flat.move_toward(Vector2.ZERO, (9.0 + flat.length() * 1.6) * delta)
+			velocity.x = flat.x
+			velocity.z = flat.y
+		else:
+			velocity.x = lerpf(velocity.x, h.x * speed, k)
+			velocity.z = lerpf(velocity.z, h.z * speed, k)
 		# correndo o corpo aponta para onde vai e só a cabeça segue o inimigo
 		var strafe: bool = foe != null and (stick < 0.62 or blocking)
 		if strafe:
@@ -466,10 +475,18 @@ func _physics_process(delta: float) -> void:
 			idle_t = 0.0
 			rest_pick = ""
 			walk_anim(Vector2(velocity.x, velocity.z).length())
-		elif anim.assigned_animation == "Sprint_Loop" and Vector2(velocity.x, velocity.z).length() > 3.0:
-			play("p/stop", 1.0, true, 0.1)
-		elif anim.assigned_animation == "p/stop" and anim.is_playing():
-			pass
+		elif anim.assigned_animation in ["Sprint_Loop", "Jog_Fwd_Loop", "Walk_Loop"] and flat.length() > 0.9:
+			top_speed = maxf(top_speed, flat.length())
+			walk_anim(flat.length(), 0.24)
+		elif anim.assigned_animation in ["Sprint_Loop", "Jog_Fwd_Loop", "Walk_Loop"]:
+			# assenta em cima do pé que ficou na frente; quem vinha correndo balança mais
+			anim.speed_scale = 1.0
+			var side := "l" if foot_ahead() else "r"
+			play(("p/settle_" if top_speed > 3.5 else "p/rest_") + side, 1.0, true, 0.22)
+			top_speed = 0.0
+		elif anim.assigned_animation.begins_with("p/settle_") and anim.is_playing() or anim.assigned_animation.begins_with("p/rest_") and anim.is_playing():
+			velocity.x = 0.0
+			velocity.z = 0.0
 		else:
 			play_rest(delta)
 	gaze = foe.global_position + Vector3(0, 1.4, 0) if foe else (main.camera.global_position - main.camera.global_transform.basis.z * 30.0 if not flying else Vector3.INF)

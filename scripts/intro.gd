@@ -10,20 +10,25 @@ var sub_l: Label
 var fade: ColorRect
 var logo
 var orbs: Array = []
-var foe
 var beat := 0
+var height := 1e9
 var stars
 var base := Vector3.ZERO
-# início, duração, legenda
+# início, duração, legenda: só o mundo, sem personagem
 const SHOTS := [
 	[0.0, 6.0, "Há mil anos, existia um mundo só."],
-	[6.0, 5.5, "Alguém o partiu em cinco."],
-	[11.5, 6.0, "Desde então, cada pedaço guarda uma luz. E algo com fome espera entre eles."],
-	[17.5, 5.0, "Hoje, alguém acordou na beira da estrada."],
-	[22.5, 5.5, "Sem nome. Sem memória."],
-	[28.0, 5.0, "Com o chão pulsando no ritmo do peito."],
-	[33.0, 5.5, ""],
+	[6.0, 5.5, "Uma noite, alguém o partiu em cinco. Chamam isso de a Fratura."],
+	[11.5, 4.2, "Terranova. Campos abertos e muralhas erguidas à mão."],
+	[15.7, 4.2, "Rubra. Um deserto de torres, onde o vento corta."],
+	[19.9, 4.2, "Glacius. O gelo que guarda cada som."],
+	[24.1, 4.2, "Viridia. Onde as árvores lembram."],
+	[28.3, 4.2, "Umbra. Onde a noite não acaba."],
+	[32.5, 6.5, "Cada pedaço guarda uma Centelha. Cada Centelha tem um Guardião."],
+	[39.0, 6.0, "Mas algo com fome espera no vazio entre eles."],
+	[45.0, 6.5, ""],
 ]
+const COLORS := [Color(0.35, 0.75, 0.4), Color(0.9, 0.42, 0.25), Color(0.78, 0.92, 1.0), Color(0.6, 0.35, 0.75), Color(0.32, 0.25, 0.38)]
+var clock0 := 0.3
 
 
 func _ready() -> void:
@@ -78,6 +83,7 @@ func start() -> void:
 	shot = -1
 	logo.visible = false
 	base = main.player.global_position
+	clock0 = main.world.clock
 	main.ajustes.now = ""
 	main.ajustes.music("tema", 0.4)
 
@@ -97,8 +103,8 @@ func stop() -> void:
 	for o in orbs:
 		o.queue_free()
 	orbs.clear()
-	if is_instance_valid(foe):
-		foe.queue_free()
+	main.world.clock = clock0
+	main.world.advance(0.0)
 	var p = main.player
 	p.global_position = base
 	p.rotation.y = PI
@@ -166,40 +172,39 @@ func _space(yes: bool) -> void:
 
 
 func _enter(i: int) -> void:
-	_space(i < 2)
+	_space(i < 7)
 	shot = i
 	beat = 0
+	height = 1e9
 	sub_l.text = SHOTS[i][2]
-	var p = main.player
-	p.global_position = base
-	p.visible = i >= 3
-	p.effort(false)
+	main.player.visible = false
+	if i == 0 or i == 1 or i == 7:
+		for o in orbs:
+			o.queue_free()
+		orbs.clear()
 	match i:
 		0:
 			_ball(Vector3(0, 5000, 0), 100.0, Color(0.3, 0.6, 0.45))
 		1:
-			orbs[0].queue_free()
-			orbs.clear()
-			var cs := [Color(0.35, 0.75, 0.4), Color(0.9, 0.42, 0.25), Color(0.78, 0.92, 1.0), Color(0.6, 0.35, 0.75), Color(0.32, 0.25, 0.38)]
 			for k in 5:
-				_ball(Vector3(0, 5000, 0), 58.0, cs[k])
+				_ball(Vector3(0, 5000, 0), 58.0, COLORS[k])
 			main.fx.sound("sonic", 0.6, 2.0)
-		3:
-			for o in orbs:
-				o.queue_free()
-			orbs.clear()
-			p.rotation.y = PI
-			p.play("p/tired", 0.5, true)
-		4:
-			p.play("p/scout", 0.8, true)
-		5:
-			p.play("p/charge_in", 1.0, true)
-		6:
-			p.set_aura(false)
-			main.fx.charging(p.global_position, 0.0, p.aura_color, 0.1)
-			main.fx.loop_sound("charge", false)
-			p.effort(true)
-			p.play("p/takeoff", 1.0, true)
+		2:
+			# os cinco mundos em fila, para a câmera passar de um em um
+			for k in 5:
+				orbs[k].global_position = Vector3(k * 420.0, 5000 + sin(k * 1.9) * 30.0, -k * 60.0)
+		7:
+			main.fx.loop_sound("wind", true)
+		9:
+			main.fx.loop_sound("wind", false)
+
+
+# altura segura da câmera por cima do relevo
+func _over(x: float, z: float, up: float) -> Vector3:
+	var top: float = main.world.ground(x, z)
+	for d in [Vector2(20, 0), Vector2(-20, 0), Vector2(0, 20), Vector2(0, -20)]:
+		top = maxf(top, main.world.ground(x + d.x, z + d.y))
+	return Vector3(x, top + up, z)
 
 
 func _process(delta: float) -> void:
@@ -214,7 +219,7 @@ func _process(delta: float) -> void:
 	var k: float = clampf((t - SHOTS[i][0]) / SHOTS[i][1], 0.0, 1.0)
 	var s := smoothstep(0.0, 1.0, k)
 	var u: float = t - SHOTS[i][0]
-	fade.color.a = maxf(1.0 - u / 0.5, 1.0 - (SHOTS[i][1] - u) / 0.35) if i < 6 else 1.0 - u / 0.3
+	fade.color.a = maxf(1.0 - u / 0.5, 1.0 - (SHOTS[i][1] - u) / 0.35) if i < 9 else 1.0 - u / 0.5
 	fade.color.a = clampf(fade.color.a, 0.0, 1.0)
 	sub_l.modulate.a = clampf(minf(u - 0.4, SHOTS[i][1] - u - 0.3) * 2.0, 0.0, 1.0)
 	var cam: Camera3D = main.camera
@@ -222,7 +227,6 @@ func _process(delta: float) -> void:
 	cam.h_offset = 0.0
 	cam.v_offset = 0.0
 	cam.fov = 45.0
-	p.model.rotation = Vector3(0, PI, 0)
 	match i:
 		0:
 			cam.global_position = Vector3(lerpf(-60, 40, s), 5030, lerpf(420, 300, s))
@@ -239,66 +243,49 @@ func _process(delta: float) -> void:
 			var sh := maxf(0.0, 1.0 - u) * 6.0
 			cam.h_offset = randf_range(-sh, sh)
 			cam.v_offset = randf_range(-sh, sh)
-		2:
-			cam.fov = 58.0
-			var g := base + Vector3(lerpf(-520, -300, k), 0, lerpf(420, 150, k))
-			cam.global_position = g + Vector3(0, main.world.ground(g.x, g.z) + 38.0 - base.y, 0)
-			cam.look_at(base + Vector3(-60, 6, -120))
-			main.world.clock = lerpf(0.70, 0.76, k)
-		3:
-			main.world.clock = 0.29
-			cam.global_position = base + Vector3(lerpf(2.6, 1.7, s), lerpf(0.5, 0.75, s), lerpf(3.4, 2.7, s))
-			cam.look_at(base + Vector3(0, 0.95, 0))
-		4:
-			cam.fov = 34.0
-			cam.global_position = base + Vector3(lerpf(-1.1, -0.5, s), 1.7, 2.5)
-			cam.look_at(base + Vector3(0, 1.62, 0))
-		5:
-			cam.fov = 52.0
-			cam.global_position = base + Vector3(sin(0.5 + s * 1.5) * 5.2, 0.6 + s * 0.8, cos(0.5 + s * 1.5) * 5.2)
-			cam.look_at(base + Vector3(0, 1.2, 0))
-			if u > 0.25 and beat == 0:
-				beat = 1
-				p.effort(true)
-				main.fx.sound("kistart")
-				main.fx.voice("voz_impeto", p.tone)
-				main.fx.smash_ground(base, 1.6)
-				main.fx.loop_sound("charge", true)
-			if u > 0.62:
-				p.play("p/charge")
-			if beat == 1:
-				p.set_aura(true, p.aura_color, 0.95 + 0.3 * s)
-				main.fx.charging(base, clampf(u * 0.4, 0.2, 1.0), p.aura_color, delta)
-			var q: float = main.fx.shake_amount * 0.3
-			cam.h_offset = randf_range(-q, q)
-			cam.v_offset = randf_range(-q, q)
-		6:
-			if u > 0.24 and beat == 0:
-				beat = 1
-				main.fx.smash_ground(base, 1.6)
-				main.fx.sound("sonic")
-				main.fx.loop_sound("wind", true)
-			var fly := maxf(0.0, u - 0.24)
-			if fly > 0.0:
-				p.play("p/fly_fast" if fly > 0.55 else "p/fly_up", 1.0, false, 0.25)
-				p.velocity = Vector3(0, 12, 45) if fly > 0.5 else Vector3(0, 24, 4)
-				p.global_position = base + Vector3(0, minf(fly * 22.0, 11.0 + fly * 5.0), maxf(0.0, fly - 0.4) * 52.0)
-				if fly > 0.5:
-					p.model.rotation = Vector3(-0.25, PI, sin(fly * 2.0) * 0.4)
-				p.set_aura(true, p.aura_color, 0.75)
+		2, 3, 4, 5, 6:
+			var n := i - 2
+			var c: Vector3 = orbs[n].global_position
+			cam.fov = 40.0
+			orbs[n].rotation.y = t * 0.16
+			# o planeta fica de um lado, enorme, e a câmera desliza
+			var side := 1.0 if n % 2 == 0 else -1.0
+			cam.global_position = c + Vector3(lerpf(46, 18, s) * side, lerpf(16, 4, s), lerpf(196, 158, s))
+			cam.look_at(c + Vector3(26.0 * side, 0, 0))
+			cam.rotation.z = 0.12 * side
+		7:
+			# voo rasante sobre o campo de manhã
 			cam.fov = 60.0
-			cam.global_position = base + Vector3(3.4, 1.0, 9.0) if fly < 0.6 else p.global_position + Vector3(2.4, 0.9, 6.5 - minf(fly, 2.0))
-			cam.look_at(p.global_position + Vector3(0, 0.9, 0))
-			if u > 2.4:
+			var g := base + Vector3(lerpf(-60, 45, k), 0, lerpf(150, 55, k))
+			var goal := _over(g.x, g.z, lerpf(3.0, 9.0, s)).y
+			height = goal if height > 1e8 else lerpf(height, goal, 1.0 - exp(-3.0 * delta))
+			cam.global_position = Vector3(g.x, height, g.z)
+			cam.look_at(cam.global_position + Vector3(0.55, -0.05, -1.0))
+			cam.rotation.z = 0.05 * sin(u * 0.7)
+			main.world.clock = lerpf(0.32, 0.36, k)
+		8:
+			# o sol cai e a noite chega
+			cam.fov = 62.0
+			var g := base + Vector3(lerpf(30, 60, k), 0, lerpf(20, -25, k))
+			cam.global_position = _over(g.x, g.z, 14.0 + 4.0 * s)
+			cam.look_at(cam.global_position + Vector3(-0.7, 0.06, -0.8))
+			main.world.clock = lerpf(0.70, 0.80, s)
+		9:
+			# amanhece e o nome aparece no céu
+			cam.fov = 58.0
+			var g := base + Vector3(40, 0, 40)
+			cam.global_position = _over(g.x, g.z, lerpf(5.0, 12.0, s))
+			cam.look_at(cam.global_position + Vector3(-0.35, lerpf(-0.04, 0.17, s), -1.0))
+			main.world.clock = lerpf(0.262, 0.31, s)
+			if u > 1.4:
 				logo.visible = true
-				logo.k = clampf((u - 2.4) * 2.5, 0.0, 1.0)
-				logo.position = Vector2(size.x * 0.5 - 420, size.y - 260)
-				if beat == 1:
-					beat = 2
-					main.fx.sound("boom")
+				logo.k = clampf((u - 1.4) * 1.6, 0.0, 1.0)
+				logo.position = Vector2(size.x * 0.5 - 420, size.y * 0.5 - 150)
+				if beat == 0:
+					beat = 1
+					main.fx.sound("boom", 0.8, -3.0)
 			if k >= 1.0:
 				stop()
 				return
 	main.world.advance(0.0)
-	p.update_aura(delta)
-	main.world.update(cam.global_position if i == 2 else p.global_position)
+	main.world.update(cam.global_position if i >= 7 else base)

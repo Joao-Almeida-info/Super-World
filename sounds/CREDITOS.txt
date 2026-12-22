@@ -1,0 +1,8 @@
+Efeitos montados por tools/mixar.py com gravações CC0 1.0 (domínio público):
+- Kenney (kenney.nl): Impact Sounds, Sci-fi Sounds
+- Wyzowl sfx-kit
+- Team Forbidden (Warfork): armas, explosões e vozes
+- rubberduck / 100 CC0 SFX, 75 CC0 breaking falling hit SFX, 50 CC0 sci-fi SFX
+- garsipal (Red Eclipse ambience): vento e fogo
+Reunidas em https://github.com/Robj1925/free-sfx-library
+quest.wav e rest.wav: sintetizados por tools/sons.py

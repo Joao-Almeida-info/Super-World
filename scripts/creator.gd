@@ -135,9 +135,9 @@ func _refresh(apply: bool) -> void:
 	var names := {"build": Look.BUILDS, "height": Look.HEIGHTS, "skin": SKIN, "voice": Look.VOICES, "aura": AURA, "eyes": Look.EYES, "iris": IRISN, "marks": Look.MARKS, "beard": Look.BEARDS, "hair": Look.HAIRS, "hairc": HAIRC, "cut": Look.CUTS, "c1": Look.CLOTHN, "c2": Look.CLOTHN, "c3": Look.CLOTHN, "acc": Look.ACCS, "extra": Look.EXTRAS, "tail": Look.TAILS}
 	for k in names:
 		values[k].text = names[k][d[k]]
-	values["race"].text = d["race"]
+	values["race"].text = Look.RACE_NAME[d["race"]]
 	values["hero"].text = Look.HEROES[hero_i]["name"] if hero_i >= 0 else "Personalizado"
-	info.text = "%s: %s\n%s" % [d["race"], Look.RACE_INFO[d["race"]], Look.HEROES[hero_i]["bio"] if hero_i >= 0 else "Arraste para girar"]
+	info.text = "%s: %s\n%s" % [Look.RACE_NAME[d["race"]], Look.RACE_INFO[d["race"]], Look.HEROES[hero_i]["bio"] if hero_i >= 0 else "Arraste para girar"]
 	if apply:
 		main.player.set_look(d)
 		Look.save(d)

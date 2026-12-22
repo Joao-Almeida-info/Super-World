@@ -39,6 +39,9 @@ var player_dead := false
 var fx
 var world
 var gfx := 1
+var lens: ColorRect
+var lens_k := 0.0
+var slow_t := 0.0
 var minimap
 var bigmap
 var map_panel: Control
@@ -95,7 +98,7 @@ func _ready() -> void:
 	ajustes = Ajustes.new()
 	add_child(ajustes)
 	if FileAccess.file_exists("user://graficos.txt"):
-		gfx = clampi(FileAccess.get_file_as_string("user://graficos.txt").to_int(), 0, 2)
+		gfx = clampi(FileAccess.get_file_as_string("user://graficos.txt").to_int(), 0, 3)
 	progress.load_file()
 	world = World.new()
 	add_child(world)
@@ -168,6 +171,35 @@ func set_gfx(q: int) -> void:
 		f.store_string(str(q))
 
 
+# sol na lente (some atrás de morro) e proteção: se o modo Anime pesar, volta para o Médio
+func _cinema(delta: float) -> void:
+	lens.visible = gfx >= 2
+	if gfx > 0 and started and not testing:
+		slow_t = slow_t + delta if Engine.get_frames_per_second() < 25.0 else maxf(0.0, slow_t - delta * 2.0)
+		if slow_t > 7.0:
+			slow_t = 0.0
+			set_gfx(1 if gfx > 1 else 0)
+			_msg("Estava pesado: gráficos no %s" % ["Baixo", "Médio"][gfx], 4.0)
+	if not lens.visible:
+		return
+	var d: Vector3 = world.sun.global_transform.basis.z
+	var o := camera.global_position
+	var want := 0.0
+	var fwd := -camera.global_transform.basis.z
+	if fwd.dot(d) > 0.05 and world.env.background_mode == Environment.BG_SKY:
+		want = smoothstep(0.05, 0.6, fwd.dot(d)) * (1.0 - world.night * 0.85)
+		for k in [6.0, 20.0, 60.0, 160.0, 400.0]:
+			var q: Vector3 = o + d * k
+			if world.ground(q.x, q.z) > q.y:
+				want *= 0.12
+				break
+		lens.material.set_shader_parameter("sun", camera.unproject_position(o + d * 100.0) / lens.size)
+	lens_k = lerpf(lens_k, want, 1.0 - exp(-6.0 * delta))
+	lens.material.set_shader_parameter("power", lens_k * 0.8)
+	lens.material.set_shader_parameter("aspect", lens.size.x / maxf(lens.size.y, 1.0))
+	lens.material.set_shader_parameter("tone", world.sun.light_color)
+
+
 func change_planet(i: int) -> void:
 	for m in [minimap, bigmap]:
 		m.finish()
@@ -229,6 +261,16 @@ func move_dir() -> Vector3:
 
 
 func _build_ui() -> void:
+	# lente: sol, raios e borda, por baixo dos botões
+	var under := CanvasLayer.new()
+	under.layer = 0
+	add_child(under)
+	lens = ColorRect.new()
+	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lens.material = ShaderMaterial.new()
+	lens.material.shader = load("res://shaders/lente.gdshader")
+	under.add_child(lens)
+	lens.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui = CanvasLayer.new()
 	add_child(ui)
 	hud = Control.new()
@@ -836,6 +878,7 @@ func _end_clash() -> void:
 
 
 func _process(delta: float) -> void:
+	_cinema(delta)
 	joy_knob.position = joy_base.position + Vector2(55, 55) + joy_vec * 60.0
 
 	if started and not testing and player and not player_dead:

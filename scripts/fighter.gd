@@ -10,7 +10,14 @@ const S_BODY = preload("res://shaders/body.gdshader")
 const S_FACE = preload("res://shaders/face.gdshader")
 const S_PLAIN = preload("res://shaders/plain.gdshader")
 const S_LINE = preload("res://shaders/outline.gdshader")
-const S_AURA = preload("res://shaders/aura.gdshader")
+const S_HAIR = preload("res://shaders/cabelo.gdshader")
+const S_HAIR_LINE = preload("res://shaders/cabelo_traco.gdshader")
+const S_CLOTH = preload("res://shaders/roupa.gdshader")
+const S_CLOTH_LINE = preload("res://shaders/roupa_traco.gdshader")
+const CLOTH_MESH := [preload("res://models/roupa_cima.res"), preload("res://models/roupa_baixo.res")]
+const Hair = preload("res://scripts/hair.gd")
+const Pano = preload("res://scripts/pano.gd")
+const Ki = preload("res://scripts/ki.gd")
 const HEAD_PIVOT := Vector3(0, 1.585, -0.01)
 
 var model: Node3D
@@ -19,11 +26,23 @@ var anim: AnimationPlayer
 var body_mat := ShaderMaterial.new()
 var face_mat := ShaderMaterial.new()
 var line_mat := ShaderMaterial.new()
-var aura_back := MeshInstance3D.new()
-var aura_front := MeshInstance3D.new()
+var ki_fx = null            # aura em 3D, criada na primeira vez que acende
+var ki_color := Color(1.0, 0.8, 0.12)
+var cloth: Array = []       # casca da roupa: cima e baixo
+var panos: Array = []       # panos soltos com física
+var pull := Vector3.DOWN    # para onde o vento, o peso e a inércia puxam tudo que é mole
+var pull_v := Vector3.ZERO
+var pull_b := Vector3.DOWN  # segunda mola, mais lenta, para as mechas não andarem juntas
+var pull_bv := Vector3.ZERO
+var wind := 0.0
+var last_pos := Vector3.INF
+var last_vel := Vector3.ZERO
+var skip := 0
 var aura_size := 0.0
 var aura_goal := 0.0
 var lean := Vector2.ZERO
+var lean_vel := Vector3.ZERO
+var push_lean := Vector2.ZERO
 var pitch_extra := 0.0
 var grounded := true
 var bank := 0.0
@@ -72,20 +91,23 @@ func build_body() -> void:
 	cs.position.y = 0.9
 	add_child(cs)
 
-	for a in [aura_back, aura_front]:
-		var q := QuadMesh.new()
-		q.size = Vector2(4.4, 5.0)
-		a.mesh = q
+	var body: MeshInstance3D = model.find_child("SuperHero_Male", true, false)
+	for i in 2:
+		var c := MeshInstance3D.new()
+		c.mesh = CLOTH_MESH[i]
+		c.skin = body.skin
+		c.extra_cull_margin = 0.5
 		var m := ShaderMaterial.new()
-		m.shader = S_AURA
-		a.material_override = m
-		a.top_level = true
-		a.visible = false
-		a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(a)
-	aura_back.material_override.set_shader_parameter("fill", 0.72)
-	aura_front.material_override.set_shader_parameter("fill", 0.14)
-	aura_front.material_override.set_shader_parameter("seed", 5.3)
+		m.shader = S_CLOTH
+		m.set_shader_parameter("part", float(i))
+		var l := ShaderMaterial.new()
+		l.shader = S_CLOTH_LINE
+		l.set_shader_parameter("part", float(i))
+		m.next_pass = l
+		c.material_override = m
+		body.get_parent().add_child(c)
+		c.skeleton = c.get_path_to(skeleton)
+		cloth.append(c)
 
 
 func _holder(bone: String) -> Node3D:
@@ -127,6 +149,9 @@ func apply_look(d: Dictionary) -> void:
 		if c is BoneAttachment3D and not c.has_meta("fixed"):
 			c.queue_free()
 	hair_mats.clear()
+	for x in panos:
+		x.queue_free()
+	panos.clear()
 	tone = [1.12, 1.0, 0.92, 0.8][d["build"]] * float([0.86, 1.0, 1.24][d["voice"]]) * float({"Rochoso": 0.85, "Autômato": 0.88, "Astral": 1.1, "Ferino": 1.05}.get(d["race"], 1.0))
 	var hairc: Color = Look.HAIRC[d["hairc"]]
 	var skin: Color = Look.SKINS[d["skin"]]
@@ -143,6 +168,16 @@ func apply_look(d: Dictionary) -> void:
 	face_mat.set_shader_parameter("iris", Look.IRIS[d["iris"]])
 	face_mat.set_shader_parameter("marks", float(d["marks"]))
 	face_mat.set_shader_parameter("mark_color", suit[2] if d["marks"] in [3, 5] else skin.darkened(0.45))
+	for i in 2:
+		var m: ShaderMaterial = cloth[i].material_override
+		for x in [m, m.next_pass]:
+			x.set_shader_parameter("cut", float(d["cut"]))
+			x.set_shader_parameter("skin", skin)
+			x.set_shader_parameter("suit", suit[0])
+			x.set_shader_parameter("detail", suit[1])
+			x.set_shader_parameter("accent", suit[2])
+			x.set_shader_parameter("bulk", Look.BUILD_BULK[d["build"]])
+	cloth[0].visible = d["cut"] != 5
 	# porte: engrossa músculos e muda a altura
 	var bulk: float = Look.BUILD_BULK[d["build"]]
 	body_mat.set_shader_parameter("bulk", bulk)
@@ -150,10 +185,9 @@ func apply_look(d: Dictionary) -> void:
 	model.scale = Vector3.ONE * float(Look.BUILD_SIZE[d["build"]]) * float([0.93, 1.0, 1.07][d["height"]])
 	body_mat.set_shader_parameter("pattern", {"Rochoso": 1.0, "Autômato": 2.0, "Abissal": 3.0}.get(d["race"], 0.0))
 	var style: String = Look.HAIRS[d["hair"]]
-	if style == "Raspado":
-		_hair([], hairc, true)
-	elif style != "Careca":
-		_hair(Look.hair(style), hairc, style != "Cristais")
+	if style != "Careca":
+		_hair(style, hairc)
+	_hanging(d["cut"], suit)
 	_extra(Look.EXTRAS[d["extra"]], hairc, skin, suit[2])
 	if d["race"] == "Áureo":
 		# marcas douradas nas têmporas
@@ -165,9 +199,9 @@ func apply_look(d: Dictionary) -> void:
 func _accessory(kind: String, suit: Array, _skin: Color) -> void:
 	match kind:
 		"Capa curta":
-			_cape(suit[2], -0.17, 0.17, 0.72)
+			_cape(suit[2], suit[1], -0.19, 0.19, 0.78)
 		"Manto de um ombro":
-			_cape(suit[1], 0.0, 0.23, 0.62)
+			_cape(suit[1], suit[2], -0.02, 0.24, 0.66)
 			_locks_on("clavicle_l", [[Vector3(0.05, 1.53, -0.08), Vector3(0.9, -0.12, 0.15), Vector3(0.1, -0.35, 0), 0.09, 0.25]], _plain(suit[2], 0.0, false, 0.0))
 		"Cachecol":
 			_scarf(suit[2])
@@ -194,7 +228,8 @@ func _accessory(kind: String, suit: Array, _skin: Color) -> void:
 			b.position = Vector3(0, 1.765, -0.012)
 			b.scale = Vector3(1.0, 2.0, 1.16)
 			b.rotation.x = -0.12
-			_locks_on("Head", [[Vector3(0.015, 1.755, -0.12), Vector3(0.25, -0.4, -0.8), Vector3(0.05, -0.4, 0), 0.022, 0.3], [Vector3(-0.015, 1.755, -0.12), Vector3(-0.2, -0.6, -0.7), Vector3(-0.05, -0.4, 0), 0.022, 0.25]], _plain(suit[2], 0.1))
+			for k in 2:
+				_ribbon("Head", Vector3(0.012 - 0.024 * k, 1.755, -0.128), Vector3(0.1 - 0.2 * k, 0, -1).normalized(), Vector3(0.7, 0, 0.7 - 1.4 * k), 0.34 - 0.06 * k, 0.04, suit[2], suit[2])
 		"Mochila":
 			var h := _holder("spine_03")
 			var bx := CapsuleMesh.new()
@@ -223,38 +258,105 @@ func _dome(r: float) -> SphereMesh:
 	return m
 
 
-# pano preso nos ombros, com dobras; ondula mais na barra
-func _cape(color: Color, x0: float, x1: float, length: float) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var nx := 12
-	var ny := 9
-	for iy in ny:
-		for ix in nx:
-			for q in [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]:
-				var u := float(ix + q[0]) / nx
-				var w := float(iy + q[1]) / ny
-				var x := lerpf(x0, x1, u) * (1.0 + w * 0.55)
-				st.set_uv(Vector2(w, u))
-				st.add_vertex(Vector3(x, 1.5 - w * length, -0.15 - w * 0.2 - sin(u * PI * 5.0) * 0.022 * (0.3 + w) + absf(u - 0.5) * 0.07 * (1.0 - w)))
-	st.index()
-	st.generate_normals()
-	_part(_holder("spine_03"), st.commit(), _plain(color, 0.14))
+func _pano(bone: String, rows: Array, closed: bool, color: Color, trim: Color, slit := 0.0) -> Node:
+	var p = Pano.new()
+	add_child(p)
+	p.setup(self, bone, rows, closed, color, trim, slit)
+	panos.append(p)
+	return p
 
 
-func _hair(locks: Array, color: Color, cap: bool) -> void:
-	var mat := _plain(color, 0.0, true)
-	hair_mats.append(mat)
-	var h := _locks_on("Head", locks, mat, true)
-	if cap:
-		var cap_mat := _plain(color, 0.0, false, 0.0)
-		hair_mats.append(cap_mat)
-		var s := SphereMesh.new()
-		s.radius = 0.103
-		s.height = 0.178
-		s.radial_segments = 20
-		s.rings = 10
-		_part(h, s, cap_mat).position = Vector3(0, 1.757, -0.03)
+# tira presa por uma ponta: faixa, laço, cachecol
+func _ribbon(bone: String, at: Vector3, out: Vector3, side: Vector3, length: float, width: float, color: Color, trim: Color) -> void:
+	var rows: Array = []
+	for j in 6:
+		var t := j / 5.0
+		var c := at + out * minf(t * length, 0.05) + Vector3.DOWN * length * t
+		var w := side * width * 0.5 * (0.7 + 0.5 * t)
+		rows.append([c - w, c + w])
+	var p = _pano(bone, rows, false, color, trim)
+	p.stiff = 0.0
+	p.mat.set_shader_parameter("ink_w", 0.55)
+	p.pad = 0.075 if bone == "pelvis" else 0.02
+
+
+# saia da túnica, abas do colete, pontas da faixa: o que cada corte tem de pendurado
+func _hanging(cut: int, suit: Array) -> void:
+	var skirt := func(y: float, length: float, flare: float, slit: float, color: Color, trim: Color, k: float):
+		var rows: Array = []
+		for j in 5:
+			var t := j / 4.0
+			var row: Array = []
+			for i in 12:
+				var a := TAU * i / 12.0
+				var r := Vector3(0.178, 0, 0.142) * k + Vector3(1, 0, 1) * flare * t
+				row.append(Vector3(sin(a) * r.x, y - length * t, cos(a) * r.z - 0.027))
+			rows.append(row)
+		var p = _pano("pelvis", rows, true, color, trim, slit)
+		p.stiff = 0.045
+		p.pad = 0.034
+	match cut:
+		0:
+			_ribbon("pelvis", Vector3(0.11, 0.99, 0.115), Vector3(0.3, 0, 1).normalized(), Vector3(1, 0, -0.3).normalized(), 0.36, 0.055, suit[1], suit[2])
+			_ribbon("pelvis", Vector3(0.145, 0.99, 0.09), Vector3(0.5, 0, 1).normalized(), Vector3(1, 0, -0.5).normalized(), 0.28, 0.05, suit[1], suit[2])
+		1:
+			# abas do colete: abertas na frente, compridas atrás
+			var rows: Array = []
+			for j in 6:
+				var t := j / 5.0
+				var row: Array = []
+				for i in 10:
+					var a := lerpf(0.42, TAU - 0.42, i / 9.0)
+					var long := 0.42 + 0.12 * (0.5 - 0.5 * cos(a))
+					row.append(Vector3(sin(a) * (0.185 + 0.07 * t), 0.94 - long * t, cos(a) * (0.15 + 0.08 * t) - 0.027))
+				rows.append(row)
+			var v = _pano("pelvis", rows, false, suit[0], suit[2])
+			v.stiff = 0.03
+			v.pad = 0.045
+		3:
+			for s in [1.0, -1.0]:
+				var rows: Array = []
+				for j in 5:
+					var t := j / 4.0
+					rows.append([Vector3(-0.075, 0.985 - 0.4 * t, (0.125 + 0.03 * t) * s - 0.02), Vector3(0, 0.985 - 0.42 * t, (0.135 + 0.03 * t) * s - 0.02), Vector3(0.075, 0.985 - 0.4 * t, (0.125 + 0.03 * t) * s - 0.02)])
+				_pano("pelvis", rows, false, suit[0], suit[2])
+		5:
+			_ribbon("pelvis", Vector3(0.12, 1.0, 0.105), Vector3(0.3, 0, 1).normalized(), Vector3(1, 0, -0.3).normalized(), 0.46, 0.07, suit[2], suit[1])
+			_ribbon("pelvis", Vector3(0.155, 1.0, 0.075), Vector3(0.6, 0, 1).normalized(), Vector3(1, 0, -0.6).normalized(), 0.36, 0.06, suit[2], suit[1])
+		6:
+			skirt.call(0.985, 0.50, 0.09, 0.055, suit[0], suit[2], 1.0)
+			_ribbon("pelvis", Vector3(-0.05, 0.99, 0.13), Vector3(0, 0, 1), Vector3(1, 0, 0), 0.42, 0.055, suit[1], suit[2])
+
+
+# capa: grade presa nos ombros
+func _cape(color: Color, trim: Color, x0: float, x1: float, length: float) -> void:
+	var rows: Array = []
+	for j in 7:
+		var t := j / 6.0
+		var row: Array = []
+		for i in 7:
+			var u := i / 6.0
+			var x := lerpf(x0, x1, u)
+			row.append(Vector3(x * (1.0 + 0.5 * t), 1.5 - length * t - absf(x) * 0.12, -0.165 - 0.1 * t + absf(x) * 0.25 * (1.0 - t)))
+		rows.append(row)
+	var p = _pano("spine_03", rows, false, color, trim)
+	p.stiff = 0.012
+	p.chest = true
+	p.light = 1.25
+
+
+func _hair(style: String, color: Color) -> void:
+	var h := _holder("Head")
+	var m := ShaderMaterial.new()
+	m.shader = S_HAIR
+	m.set_shader_parameter("color", color)
+	m.set_shader_parameter("buzz", 1.0 if style == "Raspado" else 0.0)
+	var l := ShaderMaterial.new()
+	l.shader = S_HAIR_LINE
+	m.next_pass = l
+	hair_mats.append(m)
+	var mi := _part(h, Hair.mesh(style), m)
+	mi.extra_cull_margin = 0.5
 
 
 func _locks_on(bone: String, locks: Array, mat: Material, head := false) -> Node3D:
@@ -317,10 +419,9 @@ func _scarf(color: Color) -> void:
 	var w := _part(h, t, _plain(color, 0.0, false, 0.0))
 	w.position = Vector3(0, 1.525, -0.03)
 	w.rotation.x = 0.25
-	_locks_on("spine_03", [
-		[Vector3(0.05, 1.52, -0.13), Vector3(0.1, -0.7, -0.6), Vector3(0.1, -0.4, 0.0), 0.07, 0.62],
-		[Vector3(-0.05, 1.52, -0.13), Vector3(-0.15, -0.6, -0.7), Vector3(-0.1, -0.4, 0.0), 0.06, 0.5],
-	], _plain(color, 0.12))
+	for k in 2:
+		_ribbon("spine_03", Vector3(0.05 - 0.1 * k, 1.5, -0.15), Vector3(0, 0, -1), Vector3(1, 0, 0.3 - 0.6 * k).normalized(), 0.62 - 0.12 * k, 0.1, color, color.darkened(0.3))
+		panos[-1].chest = true
 
 
 func _tail(kind: String, hairc: Color, skin: Color) -> void:
@@ -424,42 +525,27 @@ func hair_glow(c: Color) -> void:
 
 func set_aura(on: bool, color := Color(1.0, 0.8, 0.12), size := 1.0) -> void:
 	aura_goal = size if on else 0.0
-	if on:
-		aura_back.material_override.set_shader_parameter("color", color)
-		aura_front.material_override.set_shader_parameter("color", color)
-		var c2 := Color.from_hsv(fposmod(color.h - 0.07, 1.0), minf(1.0, color.s * 1.25), color.v * 0.72)
-		aura_back.material_override.set_shader_parameter("color2", c2)
-		aura_front.material_override.set_shader_parameter("color2", c2)
+	if on and (ki_fx == null or color != ki_color):
+		ki_color = color
+		if ki_fx == null:
+			ki_fx = Ki.new()
+			add_child(ki_fx)
+			ki_fx.setup(self)
+		ki_fx.color(color)
 
 
-# a chama fica atrás do corpo e aponta para cima; no voo, vira um cometa
 func update_aura(delta: float) -> void:
-	aura_size = lerpf(aura_size, aura_goal, 1.0 - exp(-16.0 * delta))
-	var on := aura_size > 0.05
-	aura_back.visible = on
-	aura_front.visible = on
-	var cam := get_viewport().get_camera_3d()
-	if not on or cam == null:
+	aura_size = lerpf(aura_size, aura_goal, 1.0 - exp(-9.0 * delta))
+	if ki_fx == null:
 		return
-	var axis := Vector3.UP
-	if anim.assigned_animation in ["p/fly", "p/fly_fast", "p/fly_up"] and velocity.length() > 3.0:
-		axis = -velocity.normalized()
-	# presa ao quadril do esqueleto: acompanha o corpo quando ele deita ou inclina na curva
-	var mid := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("pelvis")).origin
-	var to_cam := (cam.global_position - mid).normalized()
-	# vista por trás ou de frente, a chama vira um halo em volta do corpo
-	var along := absf(axis.dot(to_cam))
-	var halo := smoothstep(0.55, 0.92, along)
-	for m in [aura_back.material_override, aura_front.material_override]:
-		m.set_shader_parameter("round_k", halo)
-	if along > 0.97:
-		axis = (axis - to_cam * axis.dot(to_cam) + cam.global_transform.basis.y * 0.02).normalized()
-	var x := axis.cross(to_cam).normalized()
-	var z := x.cross(axis).normalized()
-	var b := Basis(x, axis, z).scaled(Vector3.ONE * aura_size)
-	var c := mid + axis * 1.05 * aura_size
-	aura_back.global_transform = Transform3D(b, c - to_cam * 0.75)
-	aura_front.global_transform = Transform3D(b.scaled(Vector3.ONE * 0.9), c + to_cam * 0.6)
+	var w = get_parent().get("world") if get_parent() else null
+	ki_fx.update(delta, aura_size, grounded, w.normal(global_position.x, global_position.z) if w and grounded else Vector3.UP)
+	# a luz do ki bate na borda do corpo, da roupa e do cabelo
+	var k := Color(ki_color.r, ki_color.g, ki_color.b, minf(aura_size, 1.0) * 0.75)
+	for m in [body_mat, cloth[0].material_override, cloth[1].material_override] + hair_mats:
+		m.set_shader_parameter("ki", k)
+	for x in panos:
+		x.mat.set_shader_parameter("ki", k)
 
 
 func effort(on: bool) -> void:
@@ -477,11 +563,20 @@ func play(n: String, speed := 1.0, restart := false, blend := 0.16) -> void:
 
 func flash(color: Color) -> void:
 	body_mat.set_shader_parameter("glow", color)
+	for c in cloth:
+		c.material_override.set_shader_parameter("glow", color)
+	for x in panos:
+		x.mat.set_shader_parameter("glow", color)
 
 
 func apply_lean(delta: float, strength := 1.0) -> void:
 	var lv := global_transform.basis.inverse() * velocity
 	var want := Vector2(clampf(-lv.z * 0.018, -0.25, 0.25), clampf(lv.x * 0.022, -0.3, 0.3)) * strength
+	# arrancando o tronco vai na frente; freando ele fica para trás
+	var ac := (global_transform.basis.inverse() * (velocity - lean_vel) / maxf(delta, 0.001)).limit_length(30.0)
+	lean_vel = velocity
+	push_lean = push_lean.lerp(Vector2(-ac.z * 0.011, ac.x * 0.008) * strength, 1.0 - exp(-9.0 * delta))
+	want += push_lean
 	lean = lean.lerp(want, 1.0 - exp(-10.0 * delta))
 	model.rotation = Vector3(lean.x + pitch_extra, PI, lean.y + bank)
 
@@ -503,12 +598,21 @@ const STRIDE := {"Walk_Loop": 0.97, "Jog_Fwd_Loop": 5.2, "Sprint_Loop": 7.2, "p/
 
 
 func step_anim(n: String, speed: float, blend := 0.2) -> void:
+	var was := anim.assigned_animation
+	var phase := anim.current_animation_position / maxf(anim.current_animation_length, 0.01) if was in STRIDE and anim.is_playing() else -1.0
 	play(n, 1.0, false, blend)
+	if phase >= 0.0 and was != n:
+		anim.seek(phase * anim.get_animation(n).length)   # mesma fase: não troca de perna no meio do passo
 	anim.speed_scale = clampf(speed / float(STRIDE[n]), 0.55, 1.7)
 
 
-func walk_anim(speed: float) -> void:
-	step_anim("Walk_Loop" if speed < 1.9 else ("Jog_Fwd_Loop" if speed < 5.0 else "Sprint_Loop"), speed)
+func walk_anim(speed: float, blend := 0.2) -> void:
+	step_anim("Walk_Loop" if speed < 1.9 else ("Jog_Fwd_Loop" if speed < 5.0 else "Sprint_Loop"), speed, blend)
+
+
+# verdadeiro se o pé esquerdo está na frente
+func foot_ahead() -> bool:
+	return skeleton.get_bone_global_pose(skeleton.find_bone("foot_l")).origin.z > skeleton.get_bone_global_pose(skeleton.find_bone("foot_r")).origin.z
 
 
 # movimento devagar encarando o inimigo: escolhe o passo certo para cada direção
@@ -554,6 +658,69 @@ func _on_top() -> bool:
 
 # por cima da animação: a cabeça e o pescoço acompanham o que interessa
 func _secondary() -> void:
+	_look_at_gaze()
+	_soft(get_process_delta_time())
+
+
+# tudo que é mole: vento, peso e inércia numa mola; roupa, cabelo e panos leem daqui
+func _soft(delta: float) -> void:
+	if delta <= 0.0 or not is_inside_tree():
+		return
+	var cam := get_viewport().get_camera_3d()
+	var far := cam.global_position.distance_to(global_position) if cam else 0.0
+	if far > 45.0:
+		return
+	var moved := global_position - last_pos
+	var vel := moved / delta if last_pos != Vector3.INF and moved.length() < 6.0 else last_vel
+	last_pos = global_position
+	var acc := ((vel - last_vel) / delta).limit_length(60.0)
+	last_vel = last_vel.lerp(vel, 1.0 - exp(-20.0 * delta))
+	var sp := last_vel.length()
+	wind = lerpf(wind, clampf(sp / 13.0, 0.0, 1.8) + aura_size * 0.55, 1.0 - exp(-6.0 * delta))
+	var goal := Vector3.DOWN / (1.0 + sp * 0.03) - last_vel * 0.055 - acc * 0.012
+	# o ki empurra tudo para cima
+	goal += Vector3.UP * aura_size * (1.75 if sp < 4.0 else 0.4)
+	goal = goal.limit_length(1.9)
+	var dt := minf(delta, 0.033)
+	pull_v += ((goal - pull) * 95.0 - pull_v * 8.5) * dt
+	pull += pull_v * dt
+	pull_bv += ((goal - pull_b) * 48.0 - pull_bv * 5.5) * dt
+	pull_b += pull_bv * dt
+	var to_model := (global_transform.basis * (model.transform * skeleton.transform).basis.orthonormalized()).inverse()
+	for c in cloth:
+		var m: ShaderMaterial = c.material_override
+		for x in [m, m.next_pass]:
+			x.set_shader_parameter("pull", to_model * pull)
+			x.set_shader_parameter("wind", wind)
+	var hb := skeleton.find_bone("Head")
+	var head := (skeleton.get_bone_global_pose(hb).basis * skeleton.get_bone_global_rest(hb).basis.inverse()).orthonormalized().inverse() * to_model
+	for m in hair_mats:
+		for x in [m, m.next_pass]:
+			x.set_shader_parameter("flow", head * pull - Vector3.DOWN)
+			x.set_shader_parameter("flow2", head * pull_b - Vector3.DOWN)
+			x.set_shader_parameter("air", wind)
+	if panos.is_empty():
+		return
+	# longe, a conta roda a cada poucos quadros
+	skip += 1
+	if far > 16.0 and skip % 3 != 0:
+		return
+	var xf := Transform3D(global_transform.basis, Vector3.ZERO) * model.transform * skeleton.transform
+	var at := func(n: String) -> Vector3: return xf * skeleton.get_bone_global_pose(skeleton.find_bone(n)).origin
+	var sc := model.scale.x
+	var pelvis: Vector3 = at.call("pelvis")
+	var leg_caps := [[at.call("thigh_l"), at.call("calf_l"), 0.112 * sc], [at.call("thigh_r"), at.call("calf_r"), 0.112 * sc], [at.call("calf_l"), at.call("foot_l"), 0.098 * sc], [at.call("calf_r"), at.call("foot_r"), 0.098 * sc]]
+	var chest_caps := [[pelvis, at.call("spine_03"), 0.165 * sc], [at.call("spine_03"), at.call("neck_01"), 0.17 * sc], leg_caps[0], leg_caps[1]]
+	var floor_y := -0.0 if grounded else -50.0
+	if floor_y > -1.0:
+		floor_y += 0.03
+	for x in panos:
+		# saia infla com o ki, mas não vira do avesso
+		var pl := Vector3(pull.x, minf(pull.y, 0.25 if x.chest or x.bone == hb else -0.12), pull.z)
+		x.step(delta, chest_caps if x.chest else leg_caps, pl, wind, floor_y)
+
+
+func _look_at_gaze() -> void:
 	var want := Vector2.ZERO
 	if gaze != Vector3.INF:
 		var l := (global_transform.basis.inverse() * (gaze - global_position - Vector3(0, 1.6, 0))).normalized()

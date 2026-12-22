@@ -2,6 +2,8 @@ extends RefCounted
 # Aparência: raças, cabelos, rabos e cores.
 
 const RACES := ["Humano", "Áureo", "Cristalino", "Ferino", "Rochoso", "Abissal", "Astral", "Autômato"]
+# nome que aparece na tela; a chave antiga continua valendo para os personagens salvos
+const RACE_NAME := {"Humano": "Humano", "Áureo": "Hikarijin", "Cristalino": "Kesshojin", "Ferino": "Kemonojin", "Rochoso": "Gansekijin", "Abissal": "Umijin", "Astral": "Hoshijin", "Autômato": "Karakuri"}
 const RACE_INFO := {
 	"Humano": "Equilibrado. Mais stamina.",
 	"Áureo": "Golpes mais fortes.",

@@ -43,6 +43,11 @@ var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var prop_mesh: Array = []
 var prop_mat := ShaderMaterial.new()
+var tree_mat := ShaderMaterial.new()   # copas, com vento
+var tree_hi: Mesh
+var campo = preload("res://scripts/campo.gd").new()
+var quality := 1
+var sky_t := 0.0
 var cache := {}
 var clock := 0.32      # hora do dia, de 0 a 1
 var night := 0.0
@@ -62,6 +67,11 @@ func _ready() -> void:
 	sea_mat.set_shader_parameter("grain", grain)
 	prop_mat.shader = load("res://shaders/ground.gdshader")
 	prop_mat.set_shader_parameter("grain", grain)
+	tree_mat.shader = prop_mat.shader
+	tree_mat.set_shader_parameter("grain", grain)
+	tree_mat.set_shader_parameter("sway", 1.0)
+	campo.setup(self, grain)
+	add_child(campo)
 
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(12000, 12000)
@@ -77,6 +87,7 @@ func _ready() -> void:
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	sky_mat.sky_curve = 0.1
+	sky_mat.sky_cover = load("res://sky/nuvens.png")
 	sky_mat.sun_angle_max = 6.0
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -97,10 +108,22 @@ func _ready() -> void:
 
 
 func set_quality(q: int) -> void:
-	radius = [2, 3, 5][q]
+	quality = q
+	radius = [2, 3, 5, 4][q]
 	grass = q > 0
 	sun.shadow_enabled = q > 0
-	get_viewport().scaling_3d_scale = [0.7, 0.85, 1.0][q]
+	get_viewport().scaling_3d_scale = [0.7, 0.85, 1.0, 0.9][q]
+	campo.size([0, 38, 52, 64][q])
+	for m in [ground_mat, prop_mat, tree_mat, sea_mat]:
+		m.set_shader_parameter("fancy", 1.0 if q > 0 else 0.0)
+	# brilho estourado só no modo Anime
+	env.glow_enabled = q == 3
+	env.glow_intensity = 0.38
+	env.glow_strength = 0.9
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 0.92
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	sun.directional_shadow_max_distance = 42.0 if q >= 2 else 30.0
 
 
 func load_planet(i: int) -> void:
@@ -322,6 +345,14 @@ func _terrain(x: float, z: float) -> float:
 	return h11 + (h01 - h11) * (1.0 - fx) + (h10 - h11) * (1.0 - fz)
 
 
+# longe de casas e da sala de treino
+func open_field(x: float, z: float) -> bool:
+	if absf(x - spawn.x - 62.0) < 7.0 and absf(z - spawn.y + 20.0) < 7.0:
+		return false
+	var p := _poi_pos(Vector2i(int(floor(x / POI)), int(floor(z / POI))))
+	return absf(x - p.x) > 34.0 or absf(z - p.y) > 34.0
+
+
 func is_water(x: float, z: float) -> bool:
 	return _terrain(x, z) < -0.1
 
@@ -482,6 +513,9 @@ func update(pos: Vector3) -> void:
 	var c := Vector2i(int(floor(a.x / CHUNK)), int(floor(a.y / CHUNK)))
 	sea.position = Vector3(pos.x, 0, pos.z)
 	sea_mat.set_shader_parameter("offset", Vector2(fposmod(ox, 100000.0), fposmod(oz, 100000.0)))
+	for m in [ground_mat, prop_mat, tree_mat]:
+		m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
+	campo.update(pos)
 	# recebe o que ficou pronto (no máximo 2 por quadro, para não engasgar)
 	for q in 2:
 		lock.lock()
@@ -555,7 +589,21 @@ func _commit(r: Dictionary) -> void:
 			mm.set_instance_transform(i, list[i])
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.material_override = prop_mat
+		mmi.material_override = tree_mat if t == 0 and int(data["prop"]) < 2 else prop_mat
+		if t == 0 and quality >= 2 and tree_hi:
+			# de perto, a copa detalhada
+			var hm := MultiMesh.new()
+			hm.transform_format = MultiMesh.TRANSFORM_3D
+			hm.mesh = tree_hi
+			hm.instance_count = list.size()
+			for i in list.size():
+				hm.set_instance_transform(i, list[i])
+			var hi := MultiMeshInstance3D.new()
+			hi.multimesh = hm
+			hi.material_override = tree_mat
+			hi.visibility_range_end = 135.0
+			node.add_child(hi)
+			mmi.visibility_range_begin = 135.0
 		if t == 2:
 			mmi.visibility_range_end = 150.0
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -582,6 +630,37 @@ func _blob(st: SurfaceTool, c: Vector3, r: Vector3, col: Color, sides: int, rows
 				st.add_vertex(c + d * r)
 
 
+# árvore de perto: tronco torto com galhos e copa de tufos de folha recortados
+func _tree(leaf: Color, trunk: Color) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_cone(st, -0.2, 1.1, 0.42, 0.25, trunk.darkened(0.12), 7)
+	_cone(st, 1.1, 3.9, 0.25, 0.16, trunk, 7)
+	var r := RandomNumberGenerator.new()
+	r.seed = 9
+	var mid := Vector3(0, 4.3, 0)
+	var puffs := [[Vector3(0, 5.35, 0), 1.35], [Vector3(1.25, 4.6, 0.3), 1.2], [Vector3(-1.2, 4.7, 0.4), 1.2], [Vector3(0.2, 4.55, -1.3), 1.2], [Vector3(0.1, 4.4, 1.3), 1.15], [Vector3(1.0, 3.75, -0.9), 0.95], [Vector3(-1.2, 3.7, -0.8), 0.95], [Vector3(-0.8, 3.6, 1.1), 0.85], [Vector3(1.5, 3.7, 0.9), 0.8]]
+	for p in puffs:
+		for k in 30:
+			# folhas: triângulos virados para fora, com a luz da copa inteira
+			var y := 1.0 - 2.0 * (k + 0.5) / 30.0
+			var a := k * 2.39996
+			var d := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
+			var c: Vector3 = p[0] + d * p[1] * r.randf_range(0.72, 0.95)
+			var u := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized().rotated(d, r.randf() * TAU)
+			var v := d.cross(u)
+			var s: float = p[1] * r.randf_range(0.5, 0.7)
+			var n: Vector3 = (d * 0.45 + (c - mid).normalized()).normalized()
+			var col := leaf.darkened(0.3).lerp(leaf.lightened(0.2), clampf((c.y - 3.0) / 3.2 + d.y * 0.2, 0.0, 1.0))
+			for q in 3:
+				var w := TAU * q / 3.0
+				st.set_color(col)
+				st.set_normal(n)
+				st.set_uv(Vector2(c.x + q * 0.3, c.y) * 0.4)
+				st.add_vertex(c + (u * cos(w) + v * sin(w)) * s - d * s * 0.28)
+	return st.commit()
+
+
 func _cone(st: SurfaceTool, y0: float, y1: float, r0: float, r1: float, col: Color, sides: int) -> void:
 	for i in sides:
 		var a := TAU * i / sides
@@ -599,12 +678,14 @@ func _make_props() -> void:
 	var trunk := Color(0.42, 0.28, 0.2)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tree_hi = null
 	match int(data["prop"]):
 		0:  # árvore de copa redonda
 			_cone(st, 0.0, 3.4, 0.3, 0.2, trunk, 6)
 			_blob(st, Vector3(0, 4.6, 0), Vector3(2.1, 1.7, 2.1), leaf, 7, 4)
-			_blob(st, Vector3(1.1, 3.8, 0.4), Vector3(1.3, 1.0, 1.3), leaf.lightened(0.12), 6, 3)
+			_blob(st, Vector3(1.1, 3.8, 0.4), Vector3(1.3, 1.0, 1.3), leaf.lightened(0.08), 6, 3)
 			_blob(st, Vector3(-0.9, 4.0, -0.7), Vector3(1.3, 1.0, 1.3), leaf.darkened(0.1), 6, 3)
+			tree_hi = _tree(leaf, trunk)
 		1:  # pinheiro com neve
 			_cone(st, 0.0, 1.4, 0.28, 0.24, trunk, 6)
 			_cone(st, 1.1, 3.4, 1.9, 0.5, leaf, 8)
@@ -678,4 +759,10 @@ func advance(delta: float) -> void:
 	sky_mat.sky_horizon_color = hor
 	sky_mat.ground_horizon_color = hor
 	env.fog_light_color = hor
+	sky_t += delta
+	env.sky_rotation.y = sky_t * 0.0016   # as nuvens andam
+	sky_mat.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.8 if planet != 4 else 0.25).lerp(Color(1.0, 0.72, 0.55, 0.8), dusk).lerp(Color(0.16, 0.19, 0.32, 0.5), night)
+	sea_mat.set_shader_parameter("sky", hor)
+	sea_mat.set_shader_parameter("sun_dir", sun.global_transform.basis.z)
+	sea_mat.set_shader_parameter("sun_color", sun.light_color)
 	sea_mat.set_shader_parameter("color", data["sea"].darkened(night * 0.6) if planet != 4 else data["sea"])
