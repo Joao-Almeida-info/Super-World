@@ -236,6 +236,8 @@ func _on_race_chosen(race_name: String) -> void:
 func _on_fly_pressed() -> void:
 	if started and not player_dead:
 		player.flying = not player.flying
+		if player.flying:
+			player.velocity.y = 6.0
 
 
 func _input(event: InputEvent) -> void:
@@ -261,7 +263,7 @@ func _input(event: InputEvent) -> void:
 			cam_pitch = clamp(cam_pitch + event.relative.y * 0.005, 0.05, 1.2)
 
 
-func _process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	if camera and player:
 		var dist := 6.0
 		var target: Vector3 = player.global_position + Vector3(0, 1.2, 0)
@@ -269,6 +271,8 @@ func _process(delta: float) -> void:
 		camera.global_position = target + offset
 		camera.look_at(target, Vector3.UP)
 
+
+func _process(delta: float) -> void:
 	joy_knob.position = joy_base.position + Vector2(55, 55) + joy_vec * 60.0
 
 	if started and player and not player_dead:

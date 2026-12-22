@@ -20,10 +20,15 @@ var gravity_mult := 1.0
 var flying := false
 var attack_cd := 0.0
 var dead := false
+var legs: Array = []
+var arms: Array = []
+var anim_t := 0.0
 
 
 func _ready() -> void:
-	FV.build(self, Color(1, 0.5, 0), Color(0.15, 0.2, 0.5), Color(0.95, 0.78, 0.62), Color(0.05, 0.05, 0.05), true)
+	var parts: Dictionary = FV.build(self, Color(1, 0.5, 0), Color(0.15, 0.2, 0.5), Color(0.95, 0.78, 0.62), Color(0.05, 0.05, 0.05), true)
+	legs = parts["legs"]
+	arms = parts["arms"]
 	var cs := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.4
@@ -53,6 +58,23 @@ func take_hit(amount: float) -> void:
 	hp -= amount
 
 
+func _animate(delta: float, moving_speed: float, blocking: bool) -> void:
+	anim_t += delta * 10.0
+	var swing := sin(anim_t) * clamp(moving_speed / SPEED, 0.0, 1.0) * 0.8
+	legs[0].rotation.x = swing
+	legs[1].rotation.x = -swing
+	var target_l := -swing
+	var target_r := swing
+	if blocking:
+		target_l = 1.2
+		target_r = 1.2
+	elif attack_cd > 0.3:
+		target_l = -0.3
+		target_r = 1.5
+	arms[0].rotation.x = lerp(arms[0].rotation.x, target_l, 0.3)
+	arms[1].rotation.x = lerp(arms[1].rotation.x, target_r, 0.3)
+
+
 func _physics_process(delta: float) -> void:
 	var main = get_parent()
 	if not main.started or dead:
@@ -64,6 +86,7 @@ func _physics_process(delta: float) -> void:
 
 	var j: Vector2 = main.joy_vec
 	var charging: bool = main.btn["ki"] and not flying
+	var blocking: bool = main.btn["blk"] and stamina > 0.0
 	var speed := SPEED / gravity_mult
 	if flying:
 		speed *= 1.8
@@ -83,15 +106,16 @@ func _physics_process(delta: float) -> void:
 		if h.length() > 0.1:
 			look_at(global_position + h, Vector3.UP)
 
-	if main.btn["blk"] and stamina > 0.0:
+	if blocking:
 		stamina = max(0.0, stamina - 15.0 * delta)
 	else:
 		stamina = min(max_stamina, stamina + 12.0 * delta)
 
 	if flying:
 		if ki > 0.0:
-			ki -= 8.0 * gravity_mult * delta
-			velocity.y = (FLY_SPEED / gravity_mult) if main.btn["pulo"] else -2.0
+			ki -= 6.0 * gravity_mult * delta
+			# Segurar Pular sobe; soltar faz ele flutuar
+			velocity.y = (FLY_SPEED / gravity_mult) if main.btn["pulo"] else 0.0
 		else:
 			flying = false
 	elif is_on_floor():
@@ -109,4 +133,5 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(e) and global_position.distance_to(e.global_position) < 2.5:
 			e.take_damage(dmg * (1.0 + dmg_bonus))
 
+	_animate(delta, Vector2(velocity.x, velocity.z).length(), blocking)
 	move_and_slide()
