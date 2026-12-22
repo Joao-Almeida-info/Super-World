@@ -143,6 +143,21 @@ func _start_hit(i: int) -> void:
 		fx.voice("voz_golpe%d" % randi_range(1, 2), tone, -3.0)
 
 
+var ki_show := 0.0
+
+
+# no menu, o herói reage ao que foi trocado
+func pose_preview(k: String) -> void:
+	var n: String = {"hero": "p/palm", "race": "p/palm", "build": "p/show", "cut": "p/check", "c1": "p/check", "c2": "p/check", "c3": "p/check", "acc": "p/check"}.get(k, "")
+	if k == "aura":
+		ki_show = 2.6
+		rest_pick = ""
+	elif n != "" and rest_pick != n:
+		rest_pick = n
+		idle_t = 0.0
+		play(n, 1.0, true, 0.3)
+
+
 func in_air() -> bool:
 	return flying and not dead
 
@@ -601,16 +616,14 @@ func _physics_process(delta: float) -> void:
 			face_mat.set_shader_parameter("shine", 1.0 if eyes_lit else 0.0)
 			main._msg("O ímpeto acabou", 1.5)
 	var fast := flying and velocity.length() > 7.0
-	var size := 0.72
+	var size := 0.55
 	if charging:
 		size = 0.0 if charge_time < 0.2 else 0.95 + 0.35 * strength
 	elif impeto > 0.0:
-		size = 0.4 if not fast else 0.7
-	elif rush > 0.75 and not flying:
-		size = 0.38
+		size = 0.4 if not fast else 0.55
 	if yell_t > 0.3:
 		size = 1.35
-	set_aura(size > 0.0 and (yell_t > 0.3 or charging or fast or (rush > 0.75 and grounded and not flying) or impeto > 0.0 or action in ["dash", "beam", "takeoff"]), aura_color, size)
+	set_aura(size > 0.0 and (yell_t > 0.3 or charging or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff"]), aura_color, size)
 	feel = "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff"] else ("focus" if foe else "")))
 	main.fx.loop_sound("charge", charging and charge_time > 0.2)
 	main.fx.loop_sound("wind", fast or action == "dash")
@@ -620,8 +633,8 @@ func _physics_process(delta: float) -> void:
 	var bank_goal := clampf(-yaw_rate * lerpf(0.22, 0.55, turbo), -1.0, 1.0) if flying and fast else 0.0
 	bank = lerpf(bank, bank_goal, 1.0 - exp(-5.0 * delta))
 	# rolo: uma volta inteira, rápida no meio
-	spin_t = minf(1.0, spin_t + delta / 0.62)
-	spin = TAU * smoothstep(0.0, 1.0, spin_t) if spin_t < 1.0 and flying else 0.0
+	spin_t = minf(1.0, spin_t + delta / 1.2)
+	spin = TAU * smoothstep(0.04, 0.96, spin_t) if spin_t < 1.0 and flying else 0.0
 	apply_lean(delta, 0.25 if flying else 1.0)
 	update_aura(delta)
 

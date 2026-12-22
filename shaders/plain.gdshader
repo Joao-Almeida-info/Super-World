@@ -18,4 +18,4 @@ void fragment() {
 	EMISSION = glow.rgb * glow.a * 0.7;
 	ROUGHNESS = 1.0;
 }
-void light() { toon_light(NORMAL, LIGHT, VIEW, ATTENUATION, LIGHT_COLOR, DIFFUSE_LIGHT); }
+void light() { toon_light(NORMAL, LIGHT, VIEW, (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION), LIGHT_COLOR, DIFFUSE_LIGHT); }

@@ -9,7 +9,7 @@ var cell := Vector2i(1 << 30, 0)
 var queue: Array = []
 var planet := -1
 var mat := ShaderMaterial.new()
-var blades := 5
+var blades := 4
 
 
 func setup(w, grain: Texture2D) -> void:
@@ -114,7 +114,7 @@ func update(pos: Vector3) -> void:
 	position = Vector3(base.x - world.ox, 0, base.y - world.oz)
 	mat.set_shader_parameter("who", pos)
 	mat.set_shader_parameter("offset", Vector2(fposmod(world.ox, 10000.0), fposmod(world.oz, 10000.0)))
-	var left := 170 if queue.size() < 1200 else 420
+	var left := 110 if queue.size() < 1200 else 260
 	var h := n / 2
 	while left > 0 and not queue.is_empty():
 		var q: Vector2i = queue.pop_back() if queue.size() < 1200 else queue.pop_front()

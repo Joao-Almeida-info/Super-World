@@ -28,6 +28,20 @@ static func p(base: Dictionary, changes: Dictionary) -> Dictionary:
 	return d
 
 
+# braço por alvo: diz onde o punho deve ficar (em volta do peito) e para onde o cotovelo aponta
+static func reach(side: float, target: Vector3, elbow: Vector3) -> Array:
+	var sh := Vector3(0.212 * side, 1.4555, -0.0654)
+	var l1 := 0.251
+	var l2 := 0.2436
+	var d := target - sh
+	var n := clampf(d.length(), 0.06, (l1 + l2) * 0.985)
+	var u := d.normalized()
+	var side_v := (elbow - u * elbow.dot(u)).normalized()
+	var a := acos(clampf((l1 * l1 + n * n - l2 * l2) / (2.0 * l1 * n), -1.0, 1.0))
+	var up := u * cos(a) + side_v * sin(a)
+	return [up, ((sh + u * n) - (sh + up * l1)).normalized()]
+
+
 static func mirror(d: Dictionary) -> Dictionary:
 	var f := Vector3(-1, 1, 1)
 	var r := Vector3(1, -1, -1)
@@ -252,7 +266,7 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	# giro no ar quando o turbo enche
 	var ztuck := p(fly, {"hip": Vector3(74, 0, 0), "spine": Vector3(-4, 0, 0), "head": Vector3(-46, 0, 0), "fist": 1.0,
 		"al": [Vector3(0.12, -0.8, 0.55), Vector3(-0.75, 0.3, 0.55)], "ar": [Vector3(-0.12, -0.8, 0.55), Vector3(0.75, 0.3, 0.55)], "ll": [Vector3(0.02, -1, 0), Vector3(0, -1, -0.05)], "lr": [Vector3(-0.02, -1, 0.04), Vector3(0, -1, -0.08)]})
-	_add(sk, "fly_spin", [[0.0, fly], [0.12, ztuck, "out"], [0.42, ztuck], [0.6, zshoot, "out"], [0.85, fast, "io"]])
+	_add(sk, "fly_spin", [[0.0, fly], [0.22, ztuck, "io"], [0.92, ztuck], [1.15, zshoot, "out"], [1.5, fast, "io"]])
 	# ---- gestos de gente
 	var stand := {"y": 0.0, "fist": 0.35, "hip": Vector3(0, 0, 3), "spine": Vector3(1, 0, -4), "head": Vector3(0, 0, 1),
 		"al": [Vector3(0.24, -0.97, 0.0), Vector3(0.08, -0.97, 0.2)], "ar": [Vector3(-0.22, -0.97, -0.02), Vector3(-0.06, -0.97, 0.22)],
@@ -284,8 +298,28 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 		[2.4, p(stand, {"spine": Vector3(4, 0, -2), "head": Vector3(6, 0, -26)}), "io"], [2.9, p(stand, {"spine": Vector3(4, 0, -2), "head": Vector3(6, 0, -29)})],
 		[3.6, stand, "io"]])
 	# protege os olhos do sol e procura algo ao longe
-	var scout := p(stand, {"spine": Vector3(5, 14, -3), "head": Vector3(-4, 16, 0), "fist": 0.12, "ar": [Vector3(-0.55, 0.2, 0.8), Vector3(0.55, 0.75, -0.25)]})
-	_add(sk, "scout", [[0.0, stand], [0.5, scout, "io"], [1.5, p(scout, {"spine": Vector3(5, -4, -3), "head": Vector3(-4, -14, 0)}), "io"], [2.6, p(scout, {"spine": Vector3(6, -14, -2), "head": Vector3(-3, -24, 0)}), "io"], [3.3, stand, "io"]])
+	# a mão encosta na testa e fica; quem vira é o tronco, com a cabeça junto
+	var brow := reach(-1.0, Vector3(-0.155, 1.70, 0.105), Vector3(-1.0, 0.1, 0.35))
+	var scout := p(stand, {"spine": Vector3(3, 12, -2), "head": Vector3(-2, 3, 0), "fist": 0.06, "ar": brow})
+	_add(sk, "scout", [[0.0, stand], [0.55, scout, "io"], [1.3, p(scout, {"spine": Vector3(4, 14, -2)})], [2.1, p(scout, {"spine": Vector3(4, -14, 1), "head": Vector3(-3, -3, 0)}), "io"], [3.0, p(scout, {"spine": Vector3(5, -17, 1), "head": Vector3(-4, -4, 0)})], [3.7, stand, "io"]])
+	# braços cruzados de verdade: um por cima do outro, encostados no peito
+	var fold := p(stand, {"spine": Vector3(-3, 0, -3), "head": Vector3(3, 0, 1), "fist": 0.55,
+		"al": reach(1.0, Vector3(-0.085, 1.265, 0.185), Vector3(0.9, -0.7, -0.1)), "ar": reach(-1.0, Vector3(0.095, 1.305, 0.225), Vector3(-0.9, -0.7, -0.1))})
+	_add(sk, "fold", [[0.0, fold], [1.5, p(fold, {"spine": Vector3(-6, 0, -3), "head": Vector3(2, 9, 1)})], [3.0, p(fold, {"spine": Vector3(-3, 0, -2), "head": Vector3(5, 4, -2)})], [4.4, p(fold, {"spine": Vector3(-6, 0, -3), "head": Vector3(1, -10, 0)})], [6.0, fold]], true)
+	# mão na cintura, peso numa perna só
+	var hipp := p(stand, {"hip": Vector3(-2, 10, 6), "spine": Vector3(-3, -6, -9), "head": Vector3(-2, -8, 4), "fist": 0.4,
+		"al": reach(1.0, Vector3(0.215, 1.045, -0.03), Vector3(1.0, 0.0, -0.45)), "ar": [Vector3(-0.24, -0.97, 0.02), Vector3(-0.08, -0.96, 0.26)],
+		"ll": [Vector3(0.10, -0.99, 0.0), Vector3(0.03, -1.0, -0.03)], "lr": [Vector3(-0.26, -0.95, 0.18), Vector3(-0.12, -0.98, -0.12)]})
+	_add(sk, "hip", [[0.0, stand], [0.6, hipp, "io"], [1.9, p(hipp, {"spine": Vector3(-6, -7, -9), "head": Vector3(-3, 6, 2)})], [3.2, p(hipp, {"head": Vector3(0, -14, 5)}), "io"], [4.4, hipp], [5.1, stand, "io"]])
+	# soca a palma: abre, bate, aperta e encara
+	var open_w := p(stand, {"spine": Vector3(-6, 8, 0), "head": Vector3(8, 0, 0), "fist": 0.9, "al": reach(1.0, Vector3(0.14, 1.26, 0.26), Vector3(1, -0.4, 0)), "ar": reach(-1.0, Vector3(-0.30, 1.30, 0.12), Vector3(-1, -0.1, -0.5))})
+	var slap := p(stand, {"spine": Vector3(5, -6, 0), "head": Vector3(10, 4, 0), "fist": 1.0, "al": reach(1.0, Vector3(0.115, 1.24, 0.27), Vector3(1, -0.4, 0)), "ar": reach(-1.0, Vector3(-0.115, 1.25, 0.27), Vector3(-1, -0.3, 0))})
+	_add(sk, "palm", [[0.0, stand], [0.4, open_w, "io"], [0.5, slap, "out"], [0.85, slap], [1.2, open_w, "io"], [1.3, slap, "out"], [1.75, p(slap, {"spine": Vector3(9, -4, 0), "head": Vector3(14, 3, 0)}), "io"], [2.5, p(slap, {"spine": Vector3(-2, 0, 0), "head": Vector3(2, 0, 0)}), "io"], [3.1, stand, "io"]])
+	# aquecimento de luta
+	_add(sk, "show", [[0.0, stand], [0.45, g, "io"], [0.62, jab_a, "io"], [0.70, jab_h, "out"], [0.80, jab_h], [0.98, cross_a, "io"], [1.07, cross_h, "out"], [1.22, cross_h], [1.6, g, "io"], [2.3, breathe, "io"], [3.0, stand, "io"]])
+	# confere a roupa: olha para baixo, puxa a manga, vira para os dois lados
+	var see := p(stand, {"spine": Vector3(8, 10, 0), "head": Vector3(20, 14, 0), "fist": 0.5, "al": reach(1.0, Vector3(0.17, 1.20, 0.24), Vector3(1, -0.4, -0.2)), "ar": reach(-1.0, Vector3(0.02, 1.21, 0.27), Vector3(-1, -0.5, 0))})
+	_add(sk, "check", [[0.0, stand], [0.5, see, "io"], [0.95, p(see, {"head": Vector3(22, 18, 0), "ar": reach(-1.0, Vector3(0.07, 1.20, 0.27), Vector3(-1, -0.5, 0))})], [1.5, p(stand, {"hip": Vector3(0, 24, 3), "spine": Vector3(-3, 14, -4), "head": Vector3(6, -14, 0)}), "io"], [2.2, p(stand, {"hip": Vector3(0, -22, 2), "spine": Vector3(-4, -14, -2), "head": Vector3(4, 16, 0)}), "io"], [2.9, stand, "io"]])
 	# exausto: mãos nos joelhos, costas subindo e descendo
 	var tired := {"y": 0.0, "fist": 0.25, "hip": Vector3(34, 0, 0), "spine": Vector3(30, 0, 0), "head": Vector3(-26, 0, 0),
 		"al": [Vector3(0.2, -0.45, 0.87), Vector3(0.02, -0.95, 0.3)], "ar": [Vector3(-0.2, -0.45, 0.87), Vector3(-0.02, -0.95, 0.3)],

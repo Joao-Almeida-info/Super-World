@@ -156,11 +156,34 @@ func _build_world() -> void:
 	camera.far = 7000.0
 	add_child(camera)
 	camera.current = true
+	_warm()
 
 
 # sala de gravidade: 40 m ao lado do ponto inicial de cada planeta
 func room_abs() -> Vector2:
 	return world.spawn + Vector2(62, -20)
+
+
+# desenha uma vez, bem pequeno, tudo que costuma aparecer de repente: evita travar na hora da luta
+func _warm() -> void:
+	const F = preload("res://scripts/fighter.gd")
+	F.Hair.warm(F.Look.HAIRS)
+	var x = F.new()
+	add_child(x)
+	x.build_body()
+	var d: Dictionary = F.Look.preset("Astral")
+	d["cut"] = 1
+	x.apply_look(d)
+	x.set_aura(true, Color(0.7, 0.2, 1.0))
+	for i in 6:
+		await get_tree().process_frame
+		if not is_instance_valid(x):
+			return
+		x.scale = Vector3.ONE * 0.01
+		x.global_position = camera.global_position - camera.global_transform.basis.z * 1.5
+		x.aura_size = 1.0
+		x.update_aura(0.016)
+	x.queue_free()
 
 
 func set_gfx(q: int) -> void:
@@ -559,6 +582,10 @@ func _place_at(p: Vector2) -> void:
 func _begin(test: bool) -> void:
 	started = true
 	mode = "jogo"
+	player.rests = ["p/stretch", "p/scout", "p/fold", "p/hip", "p/palm"]
+	player.rest_wait = 6.5
+	player.ki_show = 0.0
+	player.feel = ""
 	menu.visible = false
 	ajustes.music("estrada")
 	testing = test
@@ -712,8 +739,31 @@ func _physics_process(delta: float) -> void:
 		# menu: herói à direita, câmera viva; criação: de frente
 		var asp := get_viewport().get_visible_rect().size.aspect()
 		var tt := Time.get_ticks_msec() * 0.001
-		player.play_rest(delta)
-		player.gaze = camera.global_position if mode == "menu" and fmod(tt, 14.0) > 9.0 else Vector3.INF
+		# de perto só o rosto se mexe; de corpo inteiro ele faz gestos
+		var close: bool = mode == "criar" and creator.focus[1] < 1.6
+		player.rests = ["p/fold", "p/palm", "p/hip", "p/show", "p/stretch", "p/scout"]
+		player.rest_wait = 3.2
+		if player.ki_show > 0.0:
+			var before: float = player.ki_show
+			player.ki_show -= delta
+			if player.ki_show > 1.3:
+				player.play("p/charge", 1.0, false, 0.2)
+				player.feel = "rage"
+			elif before > 1.3:
+				player.play("p/charge_out", 1.0, true, 0.1)
+				player.feel = "yell"
+				fx.voice("voz_ki", player.tone, -4.0)
+			player.set_aura(player.ki_show > 0.35, player.aura_color, 0.95)
+			if player.ki_show <= 0.35:
+				player.feel = ""
+		elif close:
+			player.idle_t = 0.0
+			player.rest_pick = ""
+			player.play("Idle_Loop", 1.0, false, 0.4)
+		else:
+			player.play_rest(delta)
+		player.update_aura(delta)
+		player.gaze = camera.global_position if (mode == "menu" and fmod(tt, 14.0) > 9.0) or (close and fmod(tt, 7.0) < 4.5) else Vector3.INF
 		camera.fov = lerpf(camera.fov, 45.0 if mode == "criar" else 40.0, 0.2)
 		if mode == "criar":
 			player.rotation.y = lerp_angle(player.rotation.y, PI + creator.spin, 0.3)

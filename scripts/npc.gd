@@ -30,7 +30,7 @@ func _ready() -> void:
 	apply_look(d)
 	goal = home
 	if roam > 0.0:
-		habit = ["Idle_Loop", "Idle_Loop", "Idle_FoldArms_Loop", "Dance_Loop"][rng.randi() % 4]
+		habit = ["Idle_Loop", "Idle_Loop", "p/fold", "Dance_Loop"][rng.randi() % 4]
 	wait = rng.randf_range(1.0, 6.0)
 	for c in get_children():
 		if c is CollisionShape3D:

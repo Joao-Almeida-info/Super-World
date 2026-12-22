@@ -18,9 +18,9 @@ const STYLES := {
 		{"phi": 46, "a0": -52, "a1": 52, "n": 9, "len": 0.105, "w": 0.021, "lift": 0.75, "droop": 0.7, "dir": Vector3(0.7, 0.1, 0.3), "flex": 0.5}],
 	"Juba": [
 		{"phi": 112, "a0": 120, "a1": 240, "n": 9, "len": 0.2, "w": 0.034, "lift": 0.25, "droop": 0.3, "dir": Vector3(0, -0.3, -0.5), "flex": 0.7},
-		{"phi": 88, "a0": 84, "a1": 276, "n": 15, "len": 0.25, "w": 0.032, "lift": 0.3, "droop": 0.42, "dir": Vector3(0, 0, -0.9), "flex": 0.7},
-		{"phi": 60, "a0": 62, "a1": 298, "n": 15, "len": 0.27, "w": 0.034, "lift": 0.4, "droop": 0.4, "dir": Vector3(0, 0, -1.0), "flex": 0.7},
-		{"phi": 32, "a0": 0, "a1": 340, "n": 14, "len": 0.27, "w": 0.036, "lift": 0.5, "droop": 0.42, "dir": Vector3(0, 0, -1.3), "flex": 0.65},
+		{"phi": 88, "a0": 84, "a1": 276, "n": 15, "len": 0.23, "w": 0.034, "lift": 0.06, "droop": 0.7, "dir": Vector3(0, -0.2, -0.45), "flex": 0.7},
+		{"phi": 60, "a0": 62, "a1": 298, "n": 15, "len": 0.27, "w": 0.037, "lift": 0.12, "droop": 0.62, "dir": Vector3(0, 0, -0.6), "flex": 0.7},
+		{"phi": 32, "a0": 0, "a1": 340, "n": 14, "len": 0.29, "w": 0.038, "lift": 0.26, "droop": 0.5, "dir": Vector3(0, 0, -1.2), "flex": 0.65},
 		{"phi": 52, "a0": -50, "a1": 50, "n": 9, "len": 0.24, "w": 0.03, "lift": 0.55, "droop": 0.42, "dir": Vector3(0, 0.25, -1.6), "tan": 0.0, "flex": 0.6},
 		{"phi": 50, "a0": -24, "a1": 8, "n": 2, "len": 0.13, "w": 0.014, "lift": 0.8, "droop": 0.9, "dir": Vector3(-0.3, 0.1, 0.4), "flex": 0.9}],
 	"Ventania": [
@@ -188,9 +188,21 @@ static func _fringe(o: Dictionary, rng: RandomNumberGenerator) -> void:
 	_row(o, {"phi": 44, "a0": -40, "a1": -8, "n": 3, "len": 0.15, "w": 0.017, "lift": 0.7, "droop": 0.85, "dir": Vector3(-0.6, 0, 0.4), "flex": 0.8}, rng)
 
 
+# monta todos os penteados em segundo plano, para ninguém travar o jogo ao aparecer
+static func warm(names: Array) -> void:
+	WorkerThreadPool.add_task(func():
+		for n in names:
+			var m := _build(n)
+			(func(): if not cache.has(n): cache[n] = m).call_deferred())
+
+
 static func mesh(style: String) -> ArrayMesh:
-	if cache.has(style):
-		return cache[style]
+	if not cache.has(style):
+		cache[style] = _build(style)
+	return cache[style]
+
+
+static func _build(style: String) -> ArrayMesh:
 	var o := {"v": PackedVector3Array(), "n": PackedVector3Array(), "u": PackedVector2Array(), "c": PackedColorArray(), "r": PackedFloat32Array(), "i": PackedInt32Array()}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = style.hash()
@@ -273,7 +285,6 @@ static func mesh(style: String) -> ArrayMesh:
 		A[Mesh.ARRAY_CUSTOM0] = o["r"]
 		A[Mesh.ARRAY_INDEX] = o["i"]
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	cache[style] = m
 	return m
 
 

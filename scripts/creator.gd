@@ -112,7 +112,8 @@ static func btn(t: String, size_min: Vector2, f: Callable) -> Button:
 
 
 # onde a câmera olha em cada parte: altura, distância, giro
-const FOCUS := {"mood": [1.665, 0.62, 0.0], "eyes": [1.69, 0.5, 0.0], "iris": [1.69, 0.42, 0.0], "brows": [1.70, 0.5, 0.0], "nose": [1.66, 0.5, 0.3], "mouth": [1.65, 0.5, 0.0], "marks": [1.675, 0.6, 0.0], "beard": [1.65, 0.65, 0.2], "hair": [1.68, 1.0, 0.45], "hairc": [1.68, 1.0, 0.45], "extra": [1.72, 1.1, 0.3], "acc": [1.35, 1.7, 0.35], "tail": [0.95, 2.6, 2.4]}
+const FACE_CAM := [1.655, 1.05, 0.0]
+const FOCUS := {"mood": FACE_CAM, "eyes": FACE_CAM, "iris": FACE_CAM, "brows": FACE_CAM, "nose": [1.655, 1.05, 0.35], "mouth": FACE_CAM, "marks": FACE_CAM, "beard": [1.64, 1.1, 0.25], "hair": [1.62, 1.35, 0.45], "hairc": [1.62, 1.35, 0.45], "extra": [1.66, 1.35, 0.3], "acc": [1.3, 2.1, 0.35], "tail": [0.95, 3.0, 2.4]}
 var focus := [1.12, 3.1, 0.0]
 
 
@@ -141,6 +142,7 @@ func _step(k: String, by: int) -> void:
 	else:
 		d[k] = posmod(int(d[k]) + by, int(Look.SIZES[k]))
 	_refresh(true)
+	main.player.pose_preview(k)
 	if k == "voice":
 		main.fx.voice("voz_golpe3", main.player.tone)
 

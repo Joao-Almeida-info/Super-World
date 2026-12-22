@@ -120,7 +120,7 @@ func _physics_process(delta: float) -> void:
 			beam.queue_free()
 		state = "chase"
 		cooldown = 1.5
-		play("Idle_FoldArms_Loop")
+		play("p/fold")
 		flash(Color(0, 0, 0, 0))
 		set_aura(false)
 		update_aura(delta)

@@ -127,6 +127,11 @@ func update(delta: float, s: float, grounded: bool, slope: Vector3) -> void:
 	var local := (inv * dir).normalized()
 	var reach := clampf(0.55 + s * 0.65 + sp / 26.0, 0.6, 2.4)
 	var power := clampf(s * 1.25, 0.0, 1.0)
+	# vista por trás ou de frente a bolha vira um anel em cima do herói: some quase toda
+	var cam := get_viewport().get_camera_3d()
+	if cam and sp > 4.0:
+		var al := absf(dir.dot((cam.global_position - f.global_position).normalized()))
+		power *= lerpf(1.0, 0.28, smoothstep(0.55, 0.92, al))
 	# a bolha se deita na direção do voo: cabeça redonda na frente, pontas para trás
 	var y := local
 	var x := (Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).cross(y).normalized()

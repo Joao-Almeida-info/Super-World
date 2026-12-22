@@ -109,21 +109,21 @@ func _ready() -> void:
 
 func set_quality(q: int) -> void:
 	quality = q
-	radius = [2, 3, 5, 4][q]
+	radius = [2, 3, 4, 3][q]
 	grass = q > 0
 	sun.shadow_enabled = q > 0
-	get_viewport().scaling_3d_scale = [0.7, 0.85, 1.0, 0.9][q]
-	campo.size([0, 38, 52, 64][q])
+	get_viewport().scaling_3d_scale = [0.65, 0.78, 0.92, 0.82][q]
+	campo.size([0, 34, 46, 54][q])
 	for m in [ground_mat, prop_mat, tree_mat, sea_mat]:
 		m.set_shader_parameter("fancy", 1.0 if q > 0 else 0.0)
 	# brilho estourado só no modo Anime
-	env.glow_enabled = q == 3
+	env.glow_enabled = false   # pesava demais no celular; a lente faz o papel
 	env.glow_intensity = 0.38
 	env.glow_strength = 0.9
 	env.glow_bloom = 0.04
 	env.glow_hdr_threshold = 0.92
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	sun.directional_shadow_max_distance = 42.0 if q >= 2 else 30.0
+	sun.directional_shadow_max_distance = 30.0
 
 
 func load_planet(i: int) -> void:
@@ -576,6 +576,7 @@ func _commit(r: Dictionary) -> void:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r["arr"])
 	mi.mesh = m
 	mi.material_override = ground_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(mi)
 	for t in 6:
 		var list: Array = r["props"][t]
@@ -601,9 +602,10 @@ func _commit(r: Dictionary) -> void:
 			var hi := MultiMeshInstance3D.new()
 			hi.multimesh = hm
 			hi.material_override = tree_mat
-			hi.visibility_range_end = 135.0
+			hi.visibility_range_end = 95.0
+			hi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.add_child(hi)
-			mmi.visibility_range_begin = 135.0
+			mmi.visibility_range_begin = 95.0
 		if t == 2:
 			mmi.visibility_range_end = 150.0
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

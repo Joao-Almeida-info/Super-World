@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled, ambient_light_disabled, cull_disabled, shadows_disabled;
+render_mode specular_disabled, ambient_light_disabled, cull_disabled, shadows_disabled, skip_vertex_transform;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform vec3 who;            // jogador: a grama abre para ele passar
 uniform float reach = 18.0;
@@ -26,8 +26,8 @@ void vertex() {
 	w.y = root.y + h * s * (1.0 - 0.3 * min(dot(lean, lean), 1.6) * up);
 	w.xz = mix(root.xz, w.xz, 0.4 + 0.6 * s);
 	tint *= 1.0 + 0.22 * smoothstep(0.45, 0.7, wave) * up;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
-	NORMAL = normalize((inverse(MODEL_MATRIX) * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
+	NORMAL = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 }
 void fragment() {
 	vec3 c = pow(tint, vec3(2.0));
@@ -37,7 +37,6 @@ void fragment() {
 	if (flower > 0.5 && up > 0.72) c = tint.r > 0.45 ? vec3(0.95, 0.9, 0.85) : vec3(1.0, 0.72, 0.2);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
-	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 }
 void light() {
 	float lit = smoothstep(0.2, 0.5, ATTENUATION);

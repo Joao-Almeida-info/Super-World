@@ -56,6 +56,8 @@ var idle_t := 0.0
 var tired := 0.0            # 0 descansado, 1 exausto
 var breath := 0.0
 var rest_pick := ""
+var rests: Array = ["p/stretch", "p/scout", "p/fold", "p/hip", "p/palm"]
+var rest_wait := 6.5
 
 
 func build_body() -> void:
@@ -98,6 +100,7 @@ func build_body() -> void:
 		c.mesh = CLOTH_MESH[i]
 		c.skin = body.skin
 		c.extra_cull_margin = 0.5
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var m := ShaderMaterial.new()
 		m.shader = S_CLOTH
 		m.set_shader_parameter("part", float(i))
@@ -202,9 +205,6 @@ func apply_look(d: Dictionary) -> void:
 	if style != "Careca":
 		_hair(style, hairc)
 	_extra(Look.EXTRAS[d["extra"]], hairc, skin, suit[2])
-	if d["race"] == "Áureo":
-		# marcas douradas nas têmporas
-		_locks_on("Head", [[Vector3(0.078, 1.70, 0.02), Vector3(0.5, 0.5, -0.6), Vector3.ZERO, 0.014, 0.07], [Vector3(-0.078, 1.70, 0.02), Vector3(-0.5, 0.5, -0.6), Vector3.ZERO, 0.014, 0.07]], _plain(Color(1.0, 0.8, 0.3)), true)
 	_tail(Look.TAILS[d["tail"]], hairc, skin)
 	_accessory(Look.ACCS[d["acc"]], suit, skin)
 
@@ -819,6 +819,9 @@ func _soft(delta: float) -> void:
 		for x in [m, m.next_pass]:
 			x.set_shader_parameter("pull", to_model * pull)
 			x.set_shader_parameter("wind", wind)
+	skip += 1
+	if far > 14.0 and skip % 3 != 0:
+		return
 	var hb := skeleton.find_bone("Head")
 	var head := (skeleton.get_bone_global_pose(hb).basis * skeleton.get_bone_global_rest(hb).basis.inverse()).orthonormalized().inverse() * to_model
 	for m in hair_mats:
@@ -829,9 +832,6 @@ func _soft(delta: float) -> void:
 	if panos.is_empty():
 		return
 	# longe, a conta roda a cada poucos quadros
-	skip += 1
-	if far > 16.0 and skip % 3 != 0:
-		return
 	var xf := Transform3D(global_transform.basis, Vector3.ZERO) * model.transform * skeleton.transform
 	var at := func(n: String) -> Vector3: return xf * skeleton.get_bone_global_pose(skeleton.find_bone(n)).origin
 	var sc := model.scale.x
@@ -946,12 +946,12 @@ func play_rest(delta: float) -> void:
 		return
 	idle_t += delta
 	if rest_pick != "":
-		if anim.assigned_animation == rest_pick and anim.is_playing() and (rest_pick != "Idle_FoldArms_Loop" or idle_t < 9.0):
+		if anim.assigned_animation == rest_pick and anim.is_playing() and (rest_pick != "p/fold" or idle_t < 9.0):
 			return
 		rest_pick = ""
 		idle_t = 0.0
-	if idle_t > 6.5:
-		rest_pick = ["p/stretch", "p/scout", "Idle_FoldArms_Loop"][randi() % 3]
+	if idle_t > rest_wait:
+		rest_pick = rests[randi() % rests.size()]
 		idle_t = 0.0
 		play(rest_pick, 1.0, true, 0.45)
 	elif rest_pick == "":
