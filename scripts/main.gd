@@ -244,6 +244,13 @@ func _input(event: InputEvent) -> void:
 	var s := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			# Número de dedo reaproveitado: um toque novo com o mesmo índice
+			# significa que o aviso de soltar anterior se perdeu.
+			if event.index == joy_touch:
+				joy_touch = -1
+				joy_vec = Vector2.ZERO
+			if event.index == look_touch:
+				look_touch = -1
 			if event.position.x < s.x * 0.5 and joy_touch == -1:
 				joy_touch = event.index
 				joy_origin = event.position
