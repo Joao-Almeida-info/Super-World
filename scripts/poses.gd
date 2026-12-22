@@ -257,7 +257,7 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	for kind in ["run", "rush"]:
 		var rush: bool = kind == "rush"
 		var rk: Array = []
-		var pitch := 30.0 if rush else 17.0
+		var pitch := 21.0 if rush else 14.0
 		for n in 13:
 			var ph := n / 12.0
 			var sw := cos(ph * TAU)              # 1 = perna esquerda na frente
@@ -266,11 +266,10 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 				"hip": Vector3(pitch, -13.0 * sw, 5.0 * sin(ph * TAU)), "spine": Vector3(8.0 + 4.0 * hop, 24.0 * sw, -4.0 * sin(ph * TAU)), "head": Vector3(-pitch - 6.0 - 4.0 * hop, -11.0 * sw, 0),
 				"ll": leg_at.call(ph, 1.0, pitch), "lr": leg_at.call(ph + 0.5, -1.0, pitch)}
 			if rush:
-				# braços para trás, abertos pelo vento, com um tranco a cada passo
-				var j := 0.10 * sin(ph * TAU * 2.0)
-				po["fist"] = 0.45
-				po["al"] = [Vector3(0.40, -0.72 + j, -0.56), Vector3(0.20, -0.62 + j, -0.76)]
-				po["ar"] = [Vector3(-0.40, -0.72 - j, -0.56), Vector3(-0.20, -0.62 - j, -0.76)]
+				# velocista: cotovelo dobrado, braço oposto à perna, punho sobe até o queixo
+				po["fist"] = 0.85
+				po["al"] = [Vector3(0.24, -0.74, -0.88 * sw - 0.02), Vector3(-0.14, 0.24 - 0.52 * sw, 0.92)]
+				po["ar"] = [Vector3(-0.24, -0.74, 0.88 * sw - 0.02), Vector3(0.14, 0.24 + 0.52 * sw, 0.92)]
 			else:
 				# braços em L, cotovelo sobe atrás e o punho chega na altura do queixo
 				po["al"] = [Vector3(0.26, -0.82, -0.62 * sw - 0.06), Vector3(-0.12, 0.30 - 0.35 * sw, 0.92)]
