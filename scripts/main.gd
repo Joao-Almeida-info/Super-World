@@ -1286,7 +1286,7 @@ func _start_arena(pl: Dictionary) -> void:
 		_spawn_enemy({"name": ch["boss"], "look": ch["look"], "hp": power})
 		var lines: Array = ch["pre"].duplicate()
 		if world.planet == 4 and not progress.spared.is_empty():
-			lines.append("(Na arquibancada: %s. Vorath olha para lá mais de uma vez.)" % ", ".join(progress.spared))
+			lines.insert(lines.find("#silencio"), "(Na arquibancada: %s. Vorath olha para lá mais de uma vez.)" % ", ".join(progress.spared))
 		await _say(ch["boss"], lines)
 		if pounce and is_instance_valid(enemy):
 			pounce = false
