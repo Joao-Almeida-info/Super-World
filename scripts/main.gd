@@ -37,6 +37,7 @@ var wins := 0
 var msg_timer := 0.0
 var bark_l
 var corte
+var comic := ""         # "graca" toca a música boba, "silencio" corta tudo
 var barks: Array = []        # falas na fila
 var bark_t := 0.0
 var bark_len := 0.0
@@ -1741,4 +1742,4 @@ func _hud_state() -> void:
 	buttons["ki"].set_ready(player.ki / player.max_ki)
 	buttons["lock"].set_ready(1.0 if locked else 0.0)
 	if not testing:
-		ajustes.music("graca" if corte.kind != "" and ResourceLoader.exists("res://music/graca.ogg") else _song(), 0.15 if corte.kind != "" else 1.6)
+		ajustes.music("" if comic == "silencio" else ("graca" if (comic == "graca" or corte.kind != "") and ResourceLoader.exists("res://music/graca.ogg") else _song()), 0.08 if comic != "" or corte.kind != "" else 1.2)

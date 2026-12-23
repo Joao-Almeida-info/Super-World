@@ -156,7 +156,10 @@ func say(who: String, lines: Array) -> void:
 	for l in lines:
 		if l.begins_with("#"):
 			# "#nome" corta para outra cena; "#" sozinho volta
-			if l in ["#some", "#volta", "#bebe"]:
+			if l in ["#graca", "#silencio"]:
+				# música boba entra, ou para seca na hora do tombo
+				main.comic = l.substr(1)
+			elif l in ["#some", "#volta", "#bebe"]:
 				visible = false
 				main.dash_gag(l)
 				await get_tree().create_timer(0.85 if l == "#some" else 0.25).timeout
@@ -169,6 +172,7 @@ func say(who: String, lines: Array) -> void:
 		cut_short = l.ends_with("-")
 		await advanced
 	main.corte.stop()
+	main.comic = ""
 	visible = false
 
 
