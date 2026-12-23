@@ -150,6 +150,8 @@ func _start_hit(i: int) -> void:
 	if e:
 		face(e.global_position - global_position)
 	play(c[0], 1.0, true, 0.1)
+	if e:
+		e.read_strike(hit_at, i == chain.size() - 1)
 	var fx = get_parent().fx
 	wooshed = false
 	if i == chain.size() - 1:
@@ -221,6 +223,10 @@ func on_button(key: String) -> void:
 				# perseguição: some e aparece na frente de quem você arremessou
 				ki -= 8.0
 				pursuits += 1
+				# no ar ele também reage: quanto mais longa a perseguição, maior a chance de recuperar
+				if fly_foe.tech(pursuits):
+					main.fx.sound("teleport", 0.9)
+					return
 				invul = 0.7
 				main.fx.ghost(self, aura_color, 0.3)
 				main.fx.ink(global_position, aura_color)
@@ -274,7 +280,7 @@ func _dodge() -> void:
 	if stamina < dodge_cost or action in ["hurt", "beam", "dodge", "takeoff"]:
 		return
 	# quem ataca se compromete: a esquiva espera o golpe terminar o contato
-	if action == "atk" and t > arm_at * 0.45 and t < chain_at:
+	if action == "atk" and t > arm_at * 0.45 and not did_hit:
 		stored = "dodge"
 		return
 	stored = ""
@@ -467,7 +473,9 @@ func _update_action(delta: float) -> void:
 			var near := _target(3.4)
 			if near and not did_hit:
 				# o passo é do tamanho exato para o golpe chegar na pele
-				face(near.global_position - global_position)
+				# mira até armar; depois o golpe já saiu e não faz curva atrás de quem desviou
+				if t < arm_at * 0.8:
+					face(near.global_position - global_position)
 				if t > arm_at * 0.45:
 					velocity += -global_transform.basis.z * clampf(strike_gap(near, chain[combo]) / maxf(hit_at - t, 0.05), -3.5, 11.0)
 					if flying:
@@ -481,7 +489,7 @@ func _update_action(delta: float) -> void:
 				if String(LIMB[chain[combo]][0]).begins_with("foot"):
 					main.fx.slash(global_transform.translated(Vector3(0, 1.15, 0)), aura_color.lightened(0.45), 1.25, c[5])
 				_do_hit()
-			if stored == "dodge" and t >= chain_at:
+			if stored == "dodge" and did_hit:
 				_dodge()
 				return
 			if queued and t >= chain_at + 0.06 and combo < chain.size() - 1 and stamina >= 6.0:

@@ -40,6 +40,11 @@ const SONG := 60.0
 var song_t := 0.0
 var fell := 0.0
 var slide := Vector3.ZERO    # arrasto dos pés depois da pancada
+var taken := 0               # golpes seguidos que levou
+var taken_t := 0.0
+var plan := ""               # defesa já decidida: guarda, lado ou sumir
+var plan_t := 0.0
+var evade_dir := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -59,7 +64,7 @@ func _ready() -> void:
 
 func anim_set() -> Array:
 	return ["idle", "jab", "cross", "hook", "upper", "body", "kick", "knee", "palm", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "run", "rush", "fold",
-		"hurt_head", "hurt_l", "hurt_r", "hurt_gut", "hurt_up", "hurt_down", "hurt_back", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
+		"hurt_head", "hurt_l", "hurt_r", "hurt_gut", "hurt_up", "hurt_down", "hurt_back", "block", "dodge_l", "dodge_r", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
 
 
 func altitude() -> float:
@@ -67,6 +72,7 @@ func altitude() -> float:
 
 
 func _set_state(s: String) -> void:
+	guard_up = false
 	if state == "swing" and s != "swing" and is_instance_valid(beam):
 		beam.queue_free()
 	state = s
@@ -169,10 +175,34 @@ func _physics_process(delta: float) -> void:
 	poise = maxf(0.0, poise - delta * 8.0)
 	var want := Vector3.ZERO
 	lunge = false
+	taken_t -= delta
+	if taken_t <= 0.0:
+		taken = 0
+	if plan != "":
+		plan_t -= delta
+		if plan_t <= 0.0:
+			_defend()
 	var air: bool = p.altitude() > 1.5 or altitude() > 1.0
 	var d: Dictionary = MOVES.get(move, {})
 
 	match state:
+		"guard":
+			turn(flat, delta)
+			want = slide
+			slide *= exp(-7.0 * delta)
+			if t >= 0.75:
+				cooldown = 0.0
+				_set_state("chase")
+				if dist < 2.8:
+					_start(["sequencia", "gancho", "chute"][randi() % 3], 1.25)     # devolve
+		"evade":
+			lunge = true
+			want = evade_dir * lerpf(9.0, 0.5, smoothstep(0.12, 0.42, t))
+			if t >= 0.46:
+				cooldown = 0.0
+				_set_state("chase")
+				if dist < 3.2:
+					_start(["sequencia", "gancho", "chute", "giro"][randi() % 4], 1.15)
 		"chase":
 			turn(flat, delta)
 			if cooldown <= 0.0 and (dist < 2.7 or randf() < delta * 1.1):
@@ -308,6 +338,73 @@ func hit_name() -> String:
 	return String(anim.assigned_animation).trim_prefix("p/")
 
 
+# o jogador armou um golpe que chega em `when` segundos: ele lê e escolhe se defende.
+# quanto mais golpes seguidos leva, mais chance tem de achar a saída
+func read_strike(when: float, last: bool) -> void:
+	if dead or plan != "" or state not in ["chase", "stagger", "recover", "guard"]:
+		return
+	var luck: float = [0.18, 0.08, 0.15, 0.26][mini(taken, 3)] + (0.12 if not boss.is_empty() else 0.0) + 0.03 * get_parent().world.planet
+	if state == "recover":
+		luck = 0.0       # errou o golpe: está aberto
+	elif taken > 4:
+		luck = 0.85
+	if state == "guard":
+		luck = 0.0 if not last else 0.35      # percebe o golpe pesado e larga a guarda
+	if randf() > luck:
+		return
+	plan = "lado" if state == "guard" or randf() < 0.55 else "guarda"
+	if taken >= 3 and randf() < 0.5:
+		plan = "sumir"
+	plan_t = maxf(when - {"lado": 0.17, "guarda": 0.16, "sumir": 0.05}[plan], 0.0)
+
+
+# recuperação no ar durante a perseguição
+func tech(n: int) -> bool:
+	if dead or state != "launched" or randf() > [0.0, 0.0, 0.25, 0.45][mini(n, 3)] + (0.1 if not boss.is_empty() else 0.0):
+		return false
+	velocity = Vector3.ZERO
+	_set_state("chase")
+	plan = "sumir"
+	_defend()
+	get_parent()._msg("ELE ESCAPOU! Cuidado!", 1.0)
+	return true
+
+
+func _defend() -> void:
+	var main = get_parent()
+	var what := plan
+	plan = ""
+	if state not in ["chase", "stagger", "guard"]:
+		return
+	taken = 0
+	slide = Vector3.ZERO
+	match what:
+		"guarda":
+			_set_state("guard")
+			guard_up = true
+			play("p/block", 1.0, true, 0.06)
+		"lado":
+			var sd := 1.0 if randf() < 0.5 else -1.0
+			evade_dir = (global_transform.basis.x * sd + global_transform.basis.z * 0.35).normalized()
+			_set_state("evade")
+			play("p/dodge_r" if sd > 0.0 else "p/dodge_l", 1.15, true, 0.0)
+			main.fx.sound("dodge", 0.9)
+			main.fx.ghost(self, AURA_COLOR, 0.2)
+		"sumir":
+			# some e aparece nas costas: quem só aperta atacar leva o troco
+			main.fx.ghost(self, AURA_COLOR, 0.3)
+			main.fx.ink(global_position, AURA_COLOR)
+			global_position = main.player.global_position + main.player.global_transform.basis.z * 1.7
+			global_position.y = maxf(global_position.y, main.world.ground(global_position.x, global_position.z))
+			face(main.player.global_position - global_position)
+			main.fx.ink(global_position, AURA_COLOR)
+			main.fx.sound("teleport", 0.85)
+			_set_state("evade")
+			t = 0.12
+			evade_dir = Vector3.ZERO
+			play("p/idle", 1.0, true, 0.0)
+
+
 func _strike(p, d: Dictionary) -> void:
 	var to: Vector3 = p.global_position - global_position
 	var n := hit_name()
@@ -351,6 +448,31 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 	if dead:
 		return
 	var main = get_parent()
+	if blow.is_empty():
+		blow = plain_blow(main.player.global_position, 1.3 if smash else 0.8)
+	if state == "evade" and blow["n"] != "":
+		return
+	if state == "guard" and blow["n"] != "":
+		var push_to: Vector3 = blow["dir"]
+		push_to.y = 0.0
+		if smash:
+			main._msg("GUARDA QUEBRADA!", 1.0)
+			_set_state("stagger")
+			smash = false
+			blow["power"] = 1.6
+		else:
+			hp = maxf(hp - amount * 0.15, 1.0)
+			blow["region"] = "guard"
+			knock(blow)
+			slide = push_to.normalized() * 3.0
+			t = maxf(t - 0.2, 0.1)
+			main.fx.flash(blow["at"], Color(0.5, 0.8, 1.0), 1.0)
+			main.fx.sound("block")
+			freeze(0.05, 0.016, blow["dir"])
+			main.player.freeze(0.07)
+			return
+	taken += 1
+	taken_t = 1.3
 	if state == "recover":
 		amount *= 1.5  # punir na recuperação dá mais dano
 	if not boss.is_empty():
@@ -361,8 +483,6 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 			amount = minf(amount, maxf(hp - 1.0, 0.0))
 	hp -= amount
 	poise += amount
-	if blow.is_empty():
-		blow = plain_blow(main.player.global_position, 1.3 if smash else 0.8)
 	# pego no meio do próprio ataque: a pancada pesa mais
 	var counter: bool = state in ["windup", "swing"] and blow["n"] != ""
 	if counter:
