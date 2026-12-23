@@ -23,11 +23,11 @@ const SHOTS := [
 	[0, "cozinha"], [1.1, "bronca"], [1.7, "marmita"], [2.2, "salto"], [3.2, "titulo"], [4.0, "rasante"], [5.75, "nave"], [6.55, "sahra"],
 	[7.3, "brann"], [8.0, "ilha"], [9.0, "ravel"], [9.9, "gigante"], [11.05, "grito"], [11.55, "subida"], [12.95, "nuvens"], [13.95, "trovao"],
 	[15.0, "golpe1"], [15.22, "golpe2"], [15.44, "golpe3"], [15.7, "peito"], [16.25, "luta"], [17.0, "arrasto"], [17.6, "sumico"], [18.3, "onda"],
-	[20.0, "ione"], [20.9, "juntos"], [22.0, "infinito"], [23.0, "bonito"], [23.7, "queda"], [24.25, "mao1"], [24.55, "mao2"], [24.97, "mao3"],
+	[20.0, "ione"], [20.9, "juntos"], [22.0, "infinito"], [22.75, "bonito"], [23.3, "queda"], [23.75, "mao1"], [24.0, "mao2"], [24.97, "mao3"],
 	[25.8, "entrega"],
 ]
 # quanto cada cena durava quando foi coreografada: se o corte novo é mais curto, ela roda mais rápido e termina inteira
-const TAKE := {"cozinha": 3.242, "bronca": 1.455, "marmita": 1.455, "salto": 2.909, "titulo": 2.909, "rasante": 5.818, "nave": 2.909, "sahra": 2.909, "brann": 2.909, "ilha": 2.909, "ravel": 2.909, "gigante": 3.491, "grito": 1.745, "subida": 3.491, "nuvens": 2.909, "trovao": 2.545, "golpe1": 0.73, "golpe2": 0.73, "golpe3": 0.51, "peito": 1.31, "luta": 2.909, "arrasto": 2.909, "sumico": 2.909, "onda": 3.88, "ione": 2.909, "juntos": 2.545, "infinito": 3.27, "bonito": 2.55, "queda": 1.9, "mao1": 0.73, "mao2": 0.96, "mao3": 1.9, "entrega": 7.5}
+const TAKE := {"cozinha": 3.242, "bronca": 1.455, "marmita": 1.455, "salto": 2.909, "titulo": 2.909, "rasante": 5.818, "nave": 2.909, "sahra": 2.909, "brann": 2.909, "ilha": 2.909, "ravel": 2.909, "gigante": 3.491, "grito": 1.745, "subida": 3.491, "nuvens": 2.909, "trovao": 2.545, "golpe1": 0.73, "golpe2": 0.73, "golpe3": 0.51, "peito": 1.31, "luta": 2.909, "arrasto": 2.909, "sumico": 2.909, "onda": 3.88, "ione": 2.909, "juntos": 2.545, "infinito": 3.27, "bonito": 1.6, "queda": 1.5, "mao1": 0.73, "mao2": 2.2, "mao3": 1.9, "entrega": 7.5}
 const END := 65.6
 const DAY := 0.40
 const GOLD := 0.729
@@ -1356,7 +1356,7 @@ func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 					h.feel = "happy"
 				var q := (u - 0.62) / 1.28
 				var eyes: Vector3 = (h.bone_at("Head") + v.bone_at("Head")) * 0.5
-				_look(eyes + R * lerpf(1.75, 1.35, q) - F * 0.28, eyes - F * lerpf(0.22, 0.10, q), 44.0, 0.10, 0.012)
+				_look(eyes + R * lerpf(1.42, 1.08, q) - F * 0.16, eyes - F * lerpf(0.12, 0.03, q), 44.0, 0.10, 0.012)
 		"mao2":
 			# contato visual: os olhos do Ravel, os olhos dele
 			var c := B + Vector3(0, 284.0 - u * 6.0, 0)
@@ -1370,9 +1370,9 @@ func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 			var who = v if one else h
 			var sg := 1.0 if one else -1.0
 			var q := fmod(k * 2.0, 1.0)
-			var e: Vector3 = who.bone_at("Head") + F * 0.075 + up * sg * 0.10
-			main.camera.fov = 34.0
-			main.camera.global_position = e + up * sg * lerpf(0.62, 0.48, q) + R * 0.10
+			var e: Vector3 = who.bone_at("Head") + F * 0.050 + up * sg * 0.10
+			main.camera.fov = 27.0
+			main.camera.global_position = e + up * sg * lerpf(0.56, 0.36, smoothstep(0.0, 1.0, q)) + R * 0.06
 			main.camera.look_at(e, F)
 			if int(t * 40.0) % 2 == 0:
 				fx.streak(e - F * 0.8 + R * randf_range(-1.5, 1.5) - up * 4.0, Vector3(0, 24, 0))
