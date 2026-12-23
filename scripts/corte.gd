@@ -370,14 +370,3 @@ func _plantados() -> void:
 		# terra levantada em volta
 		for a in 9:
 			_ball(self, Vector3(0.13, 0.09, 0.13), n.position * Vector3(1, 0, 1) + Vector3(cos(a * TAU / 9.0) * 0.36, 0.02, sin(a * TAU / 9.0) * 0.36), Color(0.44, 0.31, 0.20))
-	# e a Luma lá atrás, dando tchauzinho
-	var l = Ator.new()
-	add_child(l)
-	l.build_body()
-	l.apply_look(main.Story.CH[3]["mlook"])
-	l.grounded = false
-	l.position = Vector3(-0.62, 0, -2.6)
-	l.rotation.y = PI
-	l.feel = "happy"
-	l.play("p/wave", 0.8, true, 0.0)
-	l.anim.animation_finished.connect(func(_n): l.play("p/wave", 0.8, true, 0.0))
