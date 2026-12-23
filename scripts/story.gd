@@ -14,7 +14,7 @@ const CH := [
 		"pre": ["Senha?", "@Que senha?", "Ali na maquininha.", "@...Quarenta e dois.", "Tá no trinta e nove. TRINTA E NOVE!", "@Trinta e nove o que-", "QUARENTA!", "@Ma-ma-mas só tem eu aqui?!!", "QUARENTA E UM! ...Ninguém? QUARENTA E DOIS!", "@EU!", "Boa tarde! Em que posso ajudar?", "@Opa! Demorou, hein? ...Lutar."],
 		"spare": ["Brann, no chão, estica a mão. Você estica a sua. Ele queria a senha. 'Tenho que dar baixa', diz."],
 		"absorb": ["Para a revanche, ele faz você pegar outra senha. É a quarenta e três. Você espera. No fim, ele ensina como põe o peso no soco."],
-		"end": ["E aí?", "@Ganhei do Brann.", "Hm.", "@A senhora tá chorando?", "É cebola.", "@Não tem cebola aqui.", "Eu tô lembrando de uma.", "@...Mestra.", "Vai logo para Rubra, antes que eu fique com vergonha. Procura o Tavo. Ele tem uma panela minha."],
+		"end": ["E aí?", "@Ganhei do Brann.", "Hm. Então agora é Rubra. Procura o Tavo, que ele tem uma panela minha.", "@...A senhora tá chorando?", "É cebolinha.", "@Mas cebolinha não faz chorar. Quem faz chorar é a cebo-", "CAI FORA DAQUI, {MOLEQUE|MOLECA}!"],
 	},
 	{
 		"title": "Capítulo 2: Quem Chegar Primeiro", "mentor": "Tavo", "boss": "Sahra, a Mais Rápida de Todas",

@@ -68,6 +68,12 @@ func _ready() -> void:
 
 func _put(who: String, t: String) -> void:
 	var tone := int(main.player.look.get("voice", 1))
+	# "{moleque|moleca}": segue a voz do personagem criado
+	while t.contains("{"):
+		var i := t.find("{")
+		var j := t.find("}", i)
+		var two := t.substr(i + 1, j - i - 1).split("|")
+		t = t.substr(0, i) + two[1 if tone == 2 else 0] + t.substr(j + 1)
 	var ids: Array = Story.babble(who, t, tone)
 	who_now = who
 	queue.clear()
