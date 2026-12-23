@@ -156,7 +156,7 @@ func say(who: String, lines: Array) -> void:
 	for l in lines:
 		if l.begins_with("#"):
 			# "#nome" corta para outra cena; "#" sozinho volta
-			if l in ["#graca", "#silencio"]:
+			if l in ["#graca", "#silencio", "#ninar"]:
 				# música boba entra, ou para seca na hora do tombo
 				main.comic = l.substr(1)
 			elif l in ["#some", "#volta", "#bebe"]:
@@ -167,7 +167,7 @@ func say(who: String, lines: Array) -> void:
 				# o tempo passa sem ninguém falar
 				visible = false
 				main.corte.phase(int(l.substr(5)))
-				await get_tree().create_timer(1.25 if l == "#fase5" else 1.9).timeout
+				await get_tree().create_timer(main.corte.wait(int(l.substr(5)))).timeout
 			elif l == "#ataca":
 				main.pounce = true
 			elif l == "#":

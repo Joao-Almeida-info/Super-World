@@ -1430,7 +1430,7 @@ func _fight_won() -> void:
 			if progress.job.get("tipo", "") == "bando" and progress.job.get("id", "") == f["id"]:
 				_job_done()
 			if progress.step == 1 and progress.chapter == world.planet and goal.get("id", "") == f["id"]:
-				await _say("", Story.CH[world.planet]["camp"])
+				await _say(Story.CH[world.planet].get("camp_by", ""), Story.CH[world.planet]["camp"])
 				_next_step()
 		"arena":
 			_gain(160 + 60 * world.planet)
@@ -1748,4 +1748,4 @@ func _hud_state() -> void:
 	buttons["ki"].set_ready(player.ki / player.max_ki)
 	buttons["lock"].set_ready(1.0 if locked else 0.0)
 	if not testing:
-		ajustes.music("" if comic == "silencio" else ("graca" if (comic == "graca" or corte.kind != "") and ResourceLoader.exists("res://music/graca.ogg") else _song()), 0.08 if comic != "" or corte.kind != "" else 1.2)
+		ajustes.music("" if comic == "silencio" else "triste" if comic == "ninar" else ("graca" if (comic == "graca" or corte.kind != "") and ResourceLoader.exists("res://music/graca.ogg") else _song()), 2.0 if comic == "ninar" else 0.35 if corte.kind == "nox" else 0.08 if comic != "" or corte.kind != "" else 1.2, -13.0 if comic == "ninar" else -5.0)

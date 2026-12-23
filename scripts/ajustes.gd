@@ -44,7 +44,7 @@ func buzz(ms: int) -> void:
 
 
 # troca de música com passagem suave
-func music(n: String, fade := 1.2) -> void:
+func music(n: String, fade := 1.2, level := -5.0) -> void:
 	if n == now:
 		return
 	now = n
@@ -63,5 +63,5 @@ func music(n: String, fade := 1.2) -> void:
 	a.volume_db = -40.0
 	add_child(a)
 	a.play()
-	create_tween().tween_property(a, "volume_db", -5.0, fade * 0.7)
+	create_tween().tween_property(a, "volume_db", level, fade * 0.7)
 	players.append(a)

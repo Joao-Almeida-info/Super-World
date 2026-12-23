@@ -36,6 +36,8 @@ func start(k: String) -> void:
 			_vazia()
 		"guardas":
 			_guardas()
+		"nox":
+			_nox()
 
 
 func stop() -> void:
@@ -137,6 +139,9 @@ func _process(delta: float) -> void:
 	if kind == "":
 		return
 	t += delta
+	if kind == "nox":
+		_nox_move(delta)
+		return
 	if kind == "guardas":
 		_guardas_move(delta)
 		return
@@ -184,6 +189,23 @@ func frame() -> bool:
 	c.h_offset = 0.0
 	c.v_offset = 0.0
 	match kind:
+		"nox":
+			var hd: Vector3 = to_local(bits["nx"].bone_at("Head"))
+			var hh: Vector3 = to_local(who.bone_at("Head"))
+			if ph == 3:
+				# só ela, cantarolando; chega perto bem devagar
+				c.fov = 30.0
+				c.global_position = global_position + hd + Vector3(-1.0, 0.04, 1.35 - minf(ph_t, 8.0) * 0.04)
+				c.look_at(global_position + hd + Vector3(-0.10, -0.02, 0), Vector3.UP)
+			elif ph == 4 and ph_t < 2.4:
+				# a batida que falhou, no rosto dele
+				c.fov = 28.0
+				c.global_position = global_position + hh + Vector3(0.75, 0.0, 1.55)
+				c.look_at(global_position + hh + Vector3(0.08, -0.03, 0), Vector3.UP)
+			else:
+				c.fov = 38.0
+				c.global_position = global_position + Vector3(0, 1.55, 3.7 - minf(t, 12.0) * 0.06 - (0.5 if ph == 4 else 0.0))
+				c.look_at(global_position + Vector3(0, 1.28, 0), Vector3.UP)
 		"guardas":
 			# passeia por cima das barrigas
 			c.fov = 46.0
@@ -469,7 +491,7 @@ func _pedra() -> void:
 
 
 func phase(n: int) -> void:
-	if kind == "vazia":
+	if kind in ["vazia", "nox"]:
 		ph = n
 		ph_t = 0.0
 		return
@@ -764,3 +786,114 @@ func _guardas_move(delta: float) -> void:
 	if ph_t <= 0.0:
 		ph_t = 2.03
 		main.fx.sound("ronco", randf_range(0.85, 1.1), -5.0)
+
+
+# quanto cada pausa sem fala dura
+func wait(n: int) -> float:
+	if kind == "nox":
+		return [0.0, 1.9, 3.0, 7.5, 2.4][n]
+	return 1.25 if n == 5 else 1.9
+
+
+# a sala das máquinas: elas param, o visor da Nox apaga, e ela é a irmã dele
+func _nox() -> void:
+	ph = 1
+	ph_t = 0.0
+	bits = {"glow": [], "beat": 0.0}
+	clock0 = main.world.clock
+	main.world.clock = 0.42
+	_box(Vector3(0, -0.5, -8), Vector3(40, 1.0, 40), Color(0.20, 0.20, 0.27))
+	_box(Vector3(0, 4.0, -6.0), Vector3(40, 10.0, 0.4), Color(0.15, 0.15, 0.21))
+	for i in 7:
+		var x := -7.5 + i * 2.5
+		_box(Vector3(x, 1.7, -4.4), Vector3(1.5, 3.4, 1.4), Color(0.24, 0.24, 0.32))
+		_box(Vector3(x, 3.6, -4.4), Vector3(1.1, 0.5, 1.0), Color(0.18, 0.18, 0.25))
+		for k in 3:
+			bits["glow"].append(_box(Vector3(x, 0.8 + k * 0.85, -3.68), Vector3(1.0, 0.13, 0.04), Color(1.0, 0.25, 0.20), true))
+		_rod(Vector3(x + 0.75, 3.1, -4.6), Vector3(x + 1.75, 3.1, -4.6), 0.16, Color(0.13, 0.13, 0.18))
+	who = Ator.new()
+	add_child(who)
+	who.build_body()
+	who.apply_look(main.player.look)
+	who.grounded = false
+	who.position = Vector3(-0.62, 0, 0)
+	who.rotation.y = -PI * 0.5 - 0.45
+	who.play("p/calm", 0.7, true, 0.0)
+	# mesma raça, mesma pele, mesma cor de cabelo e de olho que o jogador escolheu
+	var d: Dictionary = main.player.look.duplicate()
+	d["hair"] = 5 if d.get("hair", 0) != 5 else 0
+	for k in {"build": 1, "beard": 0, "voice": 2, "marks": 0, "mood": 0, "cut": 3, "c1": 6, "c2": 4, "c3": 3, "acc": 0, "brows": 2, "height": 1}:
+		d[k] = {"build": 1, "beard": 0, "voice": 2, "marks": 0, "mood": 0, "cut": 3, "c1": 6, "c2": 4, "c3": 3, "acc": 0, "brows": 2, "height": 1}[k]
+	var nx = Ator.new()
+	add_child(nx)
+	nx.build_body()
+	nx.apply_look(d)
+	nx.grounded = false
+	nx.position = Vector3(0.62, 0, 0)
+	nx.rotation.y = PI * 0.5 + 0.95
+	nx.play("p/calm", 0.6, true, 0.0)
+	bits["nx"] = nx
+	# visor curvo em gomos, preso na cabeça
+	var v := Node3D.new()
+	add_child(v)
+	bits["visor"] = v
+	bits["lens"] = []
+	for i in 9:
+		var a := (i - 4) * 0.27
+		var b := _box(Vector3.ZERO, Vector3(0.036, 0.046, 0.010), Color(1.0, 0.22, 0.18), true)
+		b.reparent(v, false)
+		b.position = Vector3(sin(a) * 0.115, 0, -cos(a) * 0.125)
+		b.rotation.y = -a
+		bits["lens"].append(b)
+
+
+func _nox_move(delta: float) -> void:
+	ph_t += delta
+	var nx = bits["nx"]
+	var on := 1.0
+	if ph == 2:
+		# pisca três vezes e morre
+		on = 1.0 if ph_t < 0.35 or (ph_t < 0.95 and int(ph_t * 14.0) % 3 == 0) else 0.0
+		if ph_t > 0.95 and not bits.has("off"):
+			bits["off"] = true
+			main.fx.sound("block", 0.5, -8.0)
+	elif ph > 2:
+		on = 0.0
+	for g in bits["glow"]:
+		_tint(g, Color(0.09, 0.08, 0.11).lerp(Color(1.0, 0.25, 0.20), on * (0.75 + 0.25 * sin(t * 6.0 + g.position.x))))
+	for g in bits["lens"]:
+		_tint(g, Color(0.10, 0.10, 0.14).lerp(Color(1.0, 0.22, 0.18), on))
+	# apagado, ela empurra o visor para a testa
+	var up := smoothstep(1.3, 2.1, ph_t) if ph == 2 else (1.0 if ph > 2 else 0.0)
+	var h: Vector3 = to_local(nx.bone_at("Head"))
+	var v: Node3D = bits["visor"]
+	# segue a cabeça de verdade, inclusive quando ela abaixa
+	var sk: Skeleton3D = nx.skeleton
+	var hi := sk.find_bone("Head")
+	var turn := (sk.get_bone_global_pose(hi).basis * sk.get_bone_global_rest(hi).basis.inverse()).orthonormalized()
+	var b := Basis(Vector3.UP, nx.rotation.y) * (Basis(Vector3.UP, PI) * turn * Basis(Vector3.UP, -PI))
+	v.transform = Transform3D(b.scaled(Vector3.ONE * (1.0 + up * 0.03)), h + b * Vector3(0, 0.085 + up * 0.075, 0))
+	# quem fala mexe a boca, os dois se olham
+	var said: Vector2 = main.talk.lip()
+	who.lip = said if main.talk.who_now == "@" else Vector2(-1, 0)
+	nx.lip = said if main.talk.who_now != "@" else Vector2(-1, 0)
+	who.gaze = nx.bone_at("Head") + Vector3(0, 0.08, 0)
+	nx.gaze = who.bone_at("Head") + Vector3(0, 0.08, 0)
+	nx.feel = "" if ph < 4 else "hurt"
+	if ph == 3:
+		# cantarola de olhos baixos, balançando de leve; o coração dele acompanha
+		nx.gaze = who.bone_at("Head") + Vector3(0, -0.22, 0)
+		nx.lip = Vector2(0.10 + 0.10 * sin(t * 2.6), 0.4)
+		nx.rotation.z = sin(t * 1.5) * 0.018
+		bits["beat"] -= delta
+		if bits["beat"] <= 0.0 and ph_t > 1.0:
+			bits["beat"] = 0.95
+			main.fx.sound("heavy", 0.42, -12.0)
+			main.ajustes.buzz(35)
+	if ph == 4:
+		# nada: nem música, nem batida. Depois uma, atrasada
+		who.feel = "hurt" if ph_t < 1.7 else ""
+		if ph_t > 1.7 and not bits.has("late"):
+			bits["late"] = true
+			main.fx.sound("heavy", 0.38, -6.0)
+			main.ajustes.buzz(90)
