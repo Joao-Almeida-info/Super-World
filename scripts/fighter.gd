@@ -966,7 +966,7 @@ var push_in := 0.0
 # some e volta com tudo: corpo e panos soltos
 func show_body(on: bool) -> void:
 	model.visible = on
-	for x in panos:
+	for x in panos + tails:
 		x.visible = on
 
 

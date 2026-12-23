@@ -1161,6 +1161,20 @@ func _talk_camera(delta: float) -> bool:
 	dir = dir.normalized() if other != s and dir.length() > 0.3 else -s.global_transform.basis.z
 	var side := dir.cross(Vector3.UP) * (1.0 if s == player else -1.0)
 	face_t += delta
+	if is_instance_valid(baby):
+		var b: Vector3 = baby.global_transform * Vector3(0, 0.17, 0)
+		var fw: Vector3 = -enemy.global_transform.basis.z
+		if s == player and talk.full.contains("bebê"):
+			# a cara do bebê ocupa a tela
+			camera.global_position = b + fw * (0.95 - minf(face_t, 3.0) * 0.06) + Vector3(0, 0.12, 0)
+			camera.look_at(b - Vector3(0, 0.13, 0), Vector3.UP)
+			camera.fov = 38.0
+			return true
+		if s == enemy:
+			camera.global_position = enemy.global_position + fw * 2.35 + enemy.global_transform.basis.x * 0.35 + Vector3(0, 1.45 * enemy.model.scale.y, 0)
+			camera.look_at(enemy.global_position + Vector3(0, 1.22 * enemy.model.scale.y, 0), Vector3.UP)
+			camera.fov = 44.0
+			return true
 	var at: Vector3 = head_p + dir * (1.3 - minf(face_t, 9.0) * 0.015) + side * 0.5 + Vector3(0, 0.03, 0)
 	at.y = maxf(at.y, world.ground(at.x, at.z) + 0.3)
 	camera.global_position = at
@@ -1276,6 +1290,64 @@ func _start_arena(pl: Dictionary) -> void:
 		d["eyes"] = 2
 		_spawn_enemy({"name": names[pl["seed"] % names.size()], "look": d, "hp": 2.4})
 		_msg("DESAFIO DA ARENA", 2.0)
+
+
+# a Sahra não para quieta: some no meio da frase, levanta poeira e volta (uma vez, com um bebê)
+var baby: Node3D = null
+
+func dash_gag(k: String) -> void:
+	if not is_instance_valid(enemy):
+		return
+	var p: Vector3 = enemy.global_position
+	fx.dust(p, 12, 2.2)
+	fx.sound("sonic", 1.5, -8.0)
+	if is_instance_valid(baby):
+		baby.queue_free()
+		baby = null
+	if k == "#some":
+		var away: Vector3 = -enemy.global_transform.basis.x
+		for i in 5:
+			fx.dust(p + away * (1.5 + i * 2.2), 3, 0.8)
+		enemy.show_body(false)
+		return
+	enemy.show_body(true)
+	enemy.play("p/fold" if k == "#bebe" else "p/idle", 1.0, true, 0.0)
+	if k == "#bebe":
+		baby = _baby()
+		enemy.add_child(baby)
+		baby.position = Vector3(0.02, 1.24, -0.27) * enemy.model.scale.y
+		baby.rotation = Vector3(-0.12, 0.0, 0.85)
+
+
+# bebê enrolado na manta, de olhão aberto
+func _baby() -> Node3D:
+	var n := Node3D.new()
+	var put := func(r: Vector3, at: Vector3, c: Color) -> void:
+		var s := SphereMesh.new()
+		s.radius = 1.0
+		s.height = 2.0
+		s.radial_segments = 18
+		s.rings = 9
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+		var mi := MeshInstance3D.new()
+		mi.mesh = s
+		mi.material_override = m
+		mi.scale = r
+		mi.position = at
+		n.add_child(mi)
+	put.call(Vector3(0.115, 0.20, 0.105), Vector3.ZERO, Color(0.98, 0.86, 0.45))
+	put.call(Vector3(0.108, 0.108, 0.10), Vector3(0, 0.20, 0.0), Color(0.98, 0.86, 0.45))
+	put.call(Vector3(0.086, 0.088, 0.086), Vector3(0, 0.198, -0.030), Color(0.96, 0.74, 0.58))
+	for x in [-1.0, 1.0]:
+		put.call(Vector3(0.017, 0.023, 0.010), Vector3(0.032 * x, 0.205, -0.108), Color(0.06, 0.05, 0.08))
+		put.call(Vector3(0.006, 0.007, 0.004), Vector3(0.032 * x - 0.005, 0.214, -0.118), Color(1, 1, 1))
+		put.call(Vector3(0.016, 0.010, 0.006), Vector3(0.050 * x, 0.176, -0.098), Color(0.95, 0.50, 0.46))
+	put.call(Vector3(0.013, 0.013, 0.012), Vector3(0, 0.168, -0.112), Color(0.45, 0.75, 1.0))
+	put.call(Vector3(0.012, 0.030, 0.012), Vector3(0.01, 0.295, -0.05), Color(0.35, 0.20, 0.12))
+	return n
 
 
 # conversa no meio da luta. Ninguém para de brigar para falar
