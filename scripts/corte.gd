@@ -32,6 +32,8 @@ func start(k: String) -> void:
 			_plantados()
 		"pedra":
 			_pedra()
+		"vazia":
+			_vazia()
 
 
 func stop() -> void:
@@ -133,6 +135,9 @@ func _process(delta: float) -> void:
 	if kind == "":
 		return
 	t += delta
+	if kind == "vazia":
+		_vazia_move(delta)
+		return
 	if kind == "pedra":
 		_pedra_move(delta)
 		return
@@ -174,6 +179,16 @@ func frame() -> bool:
 	c.h_offset = 0.0
 	c.v_offset = 0.0
 	match kind:
+		"vazia":
+			# sem ninguém: a barraca inteira, depois os três pratos
+			c.fov = 40.0
+			if ph < 2:
+				c.global_position = global_position + Vector3(0.3, 1.55, 4.7 - minf(ph_t, 3.0) * 0.12)
+				c.look_at(global_position + Vector3(0, 1.20, 0), Vector3.UP)
+			else:
+				c.fov = 32.0
+				c.global_position = global_position + Vector3(-0.55 + minf(ph_t, 3.0) * 0.05, 1.62, 1.85)
+				c.look_at(global_position + Vector3(-0.42 + minf(ph_t, 3.0) * 0.05, 0.98, 0.1), Vector3.UP)
 		"pedra":
 			c.fov = 44.0
 			if ph == 5:
@@ -443,6 +458,10 @@ func _pedra() -> void:
 
 
 func phase(n: int) -> void:
+	if kind == "vazia":
+		ph = n
+		ph_t = 0.0
+		return
 	if kind != "pedra":
 		return
 	ph = n
@@ -592,3 +611,63 @@ func _pedra_rage(_delta: float) -> void:
 			nh.play("Hit_Knockback", 1.2, true, 0.03)
 		if k >= 1.0:
 			nh.position.x += _delta * 7.0
+
+
+# a barraca da Ione sem ninguém: a panela ferve sozinha e os três pratos ficaram na mesa
+func _vazia() -> void:
+	ph = 1
+	ph_t = 0.0
+	bits = {"steam": []}
+	clock0 = main.world.clock
+	main.world.clock = 0.735
+	_box(Vector3(0, -0.5, -10), Vector3(90, 1.0, 60), Color(0.42, 0.50, 0.26))
+	var wood := Color(0.36, 0.20, 0.13)
+	_box(Vector3(0, 0.45, 0.1), Vector3(2.7, 0.9, 0.62), wood)
+	_box(Vector3(0, 0.92, 0.1), Vector3(2.9, 0.06, 0.78), wood.lightened(0.12))
+	for x in [-1.35, 1.35]:
+		for z in [-0.75, 0.42]:
+			_box(Vector3(x, 1.2, z), Vector3(0.08, 2.4, 0.08), wood.darkened(0.15))
+	for i in 9:
+		_box(Vector3(-1.36 + i * 0.34, 2.42, -0.1), Vector3(0.34, 0.05, 1.7), Color(0.82, 0.16, 0.14) if i % 2 == 0 else Color(0.96, 0.92, 0.84), false, Vector3(0.16, 0, 0))
+	# banquinho caído
+	_box(Vector3(1.15, 0.16, 1.05), Vector3(0.34, 0.05, 0.34), wood.lightened(0.18), false, Vector3(0, 0.4, 1.35))
+	_box(Vector3(1.0, 0.14, 1.1), Vector3(0.40, 0.04, 0.04), wood, false, Vector3(0, 0.4, 0.1))
+	# três pratos; o terceiro coberto com um pano
+	for i in 3:
+		var x := -0.86 + i * 0.38
+		_ball(self, Vector3(0.15, 0.045, 0.15), Vector3(x, 0.975, 0.18), Color(0.97, 0.94, 0.88))
+		_ball(self, Vector3(0.115, 0.02, 0.115), Vector3(x, 1.012, 0.18), Color(0.86, 0.60, 0.26))
+		if i == 2:
+			_ball(self, Vector3(0.175, 0.075, 0.175), Vector3(x, 1.0, 0.18), Color(0.80, 0.18, 0.15))
+	# a panela no fogo
+	var pot := CylinderMesh.new()
+	pot.top_radius = 0.25
+	pot.bottom_radius = 0.22
+	pot.height = 0.30
+	var pm := StandardMaterial3D.new()
+	pm.albedo_color = Color(0.17, 0.17, 0.21)
+	var p := MeshInstance3D.new()
+	p.mesh = pot
+	p.material_override = pm
+	add_child(p)
+	p.position = Vector3(0.78, 1.13, 0.08)
+	bits["lid"] = _ball(self, Vector3(0.26, 0.045, 0.26), Vector3(0.78, 1.30, 0.08), Color(0.25, 0.25, 0.31))
+	_ball(bits["lid"], Vector3(0.15, 0.75, 0.15), Vector3(0, 1.2, 0), Color(0.5, 0.3, 0.18))
+	_ball(self, Vector3(0.20, 0.035, 0.20), Vector3(0.78, 0.965, 0.08), Color(1.0, 0.45, 0.12))
+	for i in 9:
+		var m := _ball(self, Vector3.ONE * 0.05, Vector3(0.78, 1.4, 0.08), Color(1, 1, 1, 0.35))
+		(m.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		(m.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bits["steam"].append(m)
+
+
+func _vazia_move(delta: float) -> void:
+	ph_t += delta
+	bits["lid"].position.y = 1.30 + maxf(0.0, sin(t * 21.0)) * 0.012
+	bits["lid"].rotation.z = sin(t * 17.0) * 0.03
+	for i in bits["steam"].size():
+		var k := fposmod(t * 0.45 + i / 9.0, 1.0)
+		var m: MeshInstance3D = bits["steam"][i]
+		m.position = Vector3(0.78 + sin(t * 1.3 + i) * 0.07 * k, 1.36 + k * 0.85, 0.08)
+		m.scale = Vector3.ONE * lerpf(0.05, 0.17, k)
+		(m.material_override as StandardMaterial3D).albedo_color.a = 0.34 * (1.0 - k) * smoothstep(0.0, 0.15, k)

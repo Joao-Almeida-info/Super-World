@@ -50,7 +50,7 @@ const CH := [
 		"pre": ["Quer treinar? Segura isso aqui.", "@Isso o qu-", "#pedra", "Já volto.", "#fase2", "#fase3", "#fase4", "KKKKKKKKKKKKK!", "@...", "#fase5", "#", "#ataca"],
 		"spare": ["Nhara, sentada no chão, olha para a sua testa e começa a rir de novo. 'Na final eu vou estar lá', ela diz, enxugando o olho. 'Leva um chapéu.'"],
 		"absorb": ["Você pede revanche. Nhara vai buscar outra pedra. Você sai correndo. Ela chama isso de treino de velocidade."],
-		"end": ["Deixa eu ver a etiqueta.", "...É a letra da Nox. O braço direito do Barão.", "@Você conhece ela?", "Conhecia.", "Escuta. Chegou recado da sua vila. Ela levou a Ione hoje cedo.", "@...", "Já pus as coisas na nave. Vamos.", "@Luma. Tem um buraco na parede da nave.", "Tem.", "@Foi o vento?", "Não. Dessa vez fui eu."],
+		"end": ["Deixa eu ver a etiqueta.", "...É a letra da Nox. O braço direito do Barão.", "@Você conhece ela?", "Conhecia.", "#silencio", "Chegou recado da sua vila. Levaram a Ione.", "#vazia", "#fase1", "#fase2", "#", "@...", "@Luma. Tem um buraco na parede da nave.", "Tem.", "@Foi o vento?", "Não.", "Dessa vez fui eu."],
 	},
 	{
 		"title": "Capítulo 5: O Grande Estrondo", "mentor": "Mestra Ione", "boss": "Barão Vorath",
