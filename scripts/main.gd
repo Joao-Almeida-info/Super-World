@@ -58,6 +58,8 @@ var locked := true
 var marker: MeshInstance3D
 var cam_focus := Vector3.ZERO
 var cam_dist := 5.0
+var melee := 0.0       # 0 atrás do ombro, 1 de lado na troca de golpes
+var melee_t := 0.0
 # choque de ondas
 var clash := false
 var clash_k := 0.5
@@ -846,11 +848,27 @@ func _physics_process(delta: float) -> void:
 		# por cima do ombro, com o inimigo sempre no quadro
 		var away: Vector3 = player.global_position - enemy.global_position
 		var gap := Vector2(away.x, away.z).length()
+		# troca de golpes: a câmera abre de lado para mostrar o punho chegando; andou ou parou, ela volta
+		if (player.action in ["atk", "flurry", "pursue"] or enemy.state in ["stagger", "launched"] or player.action == "hurt") and gap < 5.0:
+			melee_t = 1.1
+		elif joy_vec.length() > 0.4:
+			melee_t = minf(melee_t, 0.25)
+		melee_t = maxf(0.0, melee_t - delta)
+		melee = move_toward(melee, 1.0 if melee_t > 0.0 else 0.0, delta * (4.5 if melee_t > 0.0 else 1.6))
+		var mk := melee * melee * (3.0 - 2.0 * melee)
 		if gap > 0.6:
-			cam_yaw = lerp_angle(cam_yaw, atan2(away.x, away.z) + 0.32, 1.0 - exp(-6.0 * delta))
-		cam_pitch = lerpf(cam_pitch, clampf(0.2 + away.y / maxf(gap, 3.0) * 0.6, -0.6, 1.0), 1.0 - exp(-4.0 * delta))
-		focus = head.lerp(enemy.global_position + Vector3(0, 1.2, 0), 0.35 if gap < 12.0 else 0.15)
-		want_dist = clampf(4.4 + gap * 0.25, 4.6, 7.5) + (1.6 if not enemy.boss.is_empty() else 0.0)
+			var base := atan2(away.x, away.z)
+			# abre para o lado em que a câmera já está, para nunca cruzar a linha da luta
+			var turn_to := lerpf(0.32, 1.12, mk)
+			if melee > 0.3 and wrapf(cam_yaw - base, -PI, PI) < 0.0:
+				turn_to = -turn_to
+			cam_yaw = lerp_angle(cam_yaw, base + turn_to, 1.0 - exp(-lerpf(6.0, 5.0, mk) * delta))
+		cam_pitch = lerpf(cam_pitch, clampf(lerpf(0.2, 0.1, mk) + away.y / maxf(gap, 3.0) * 0.6, -0.6, 1.0), 1.0 - exp(-4.0 * delta))
+		focus = head.lerp(enemy.global_position + Vector3(0, 1.2, 0), lerpf(0.35 if gap < 12.0 else 0.15, 0.5, mk))
+		want_dist = lerpf(clampf(4.4 + gap * 0.25, 4.6, 7.5), clampf(3.3 + gap * 0.45, 3.6, 7.5), mk) + (1.3 if not enemy.boss.is_empty() else 0.0)
+	else:
+		melee = 0.0
+		melee_t = 0.0
 	if clash:
 		want_dist = 11.0
 		cam_yaw += 0.9 * (1.0 - exp(-6.0 * delta))
@@ -1424,11 +1442,10 @@ func _mentor(who: String) -> void:
 
 func _ending(who: String) -> void:
 	talking = true
-	var c: int = await talk.ask(who, "A porta é sua. O que você faz?", ["Abrir a porta para todo mundo", "Guardar a chave: quem quiser passar, que ganhe a Copa"])
-	progress.ended = "unir" if c == 0 else "guardar"
+	progress.ended = "porta"
 	progress.honor += 25
 	fx.sound("sonic", 0.6)
-	await talk.say("", Story.FINAL[progress.ended])
+	await talk.say("", Story.FINAL)
 	talking = false
 	goal_key = ""
 	progress.save()

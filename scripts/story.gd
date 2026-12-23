@@ -34,7 +34,7 @@ const CH := [
 		"mlook": {"race": "Astral", "build": 0, "hair": 4, "hairc": 9, "skin": 8, "eyes": 3, "iris": 5, "marks": 4, "extra": 0, "cut": 3, "c1": 3, "c2": 2, "c3": 1, "height": 1, "beard": 0, "voice": 0, "tail": 0, "acc": 1, "aura": 4},
 		"intro": ["Shhh. Fala baixo. Primeira regra do assalto: não acordar o dono do cofre.", "@Assalto? Eu vim para a Copa.", "É a mesma coisa! O convite da final está no cofre do Barão. E quem vigia o cofre é o Oskar, campeão de Glacius.", "Ele luta dormindo. É sério. Ninguém nunca viu esse homem acordado, e ninguém nunca ganhou dele.", "Eu tenho um plano de trinta e sete passos. O passo um é você bater nos Cobradores. Os outros trinta e seis eu invento no caminho."],
 		"camp": ["Debaixo da neve havia uma nave quebrada. Mirel já está abraçada com ela. 'Passo dois', ela diz. 'Temos uma nave.'"],
-		"shrine": ["O gelo da fonte devolve o som do seu coração. Lá no fundo, bem longe, outro coração responde no mesmo ritmo."],
+		"shrine": ["O gelo da fonte devolve o som do seu coração, com uma batida a menos. 'Eco com defeito', você diz, e segue viagem."],
 		"pre": ["Zzz... fregueses... só amanhã... zzz...", "@Ele está mesmo dormindo?", "Zzz... guarda... aberta... do lado esquerdo... zzz."],
 		"spare": ["Oskar abre um olho só. 'Boa luta. Cinco minutinhos e eu ajudo vocês.' Ele cumpre. Foram seis horas."],
 		"absorb": ["Oskar luta a revanche inteira roncando e ensina a respirar sem perceber. Mirel anota tudo."],
@@ -46,7 +46,7 @@ const CH := [
 		"mlook": {"race": "Abissal", "build": 1, "hair": 9, "hairc": 7, "skin": 7, "eyes": 3, "iris": 6, "marks": 4, "extra": 4, "cut": 3, "c1": 2, "c2": 10, "c3": 3, "height": 1, "beard": 0, "voice": 0, "tail": 3, "acc": 0, "aura": 3},
 		"intro": ["Cuidado onde pisa! A ilha acordou de mau humor, ela andou a noite toda.", "@A ilha anda?", "Anda, espirra e tem ciúme. E a Nhara é a única que ela obedece. Se quer lutar na final, treina com a Nhara. Todo campeão passou por ela, até o Barão.", "Os Cobradores amarraram a ilha para levar embora. Solta ela para mim? Eu soltaria, mas estou de unha feita. E da última vez sobrou só o buraco."],
 		"camp": ["A corda arrebenta e a ilha sai correndo de alegria, com você, Luma e uma vila inteira em cima."],
-		"shrine": ["A água brilha verde. O outro coração está mais perto agora, e está batendo rápido, como quem pede pressa."],
+		"shrine": ["A água brilha verde e treme junto com o seu peito. Uma batida falha. Depois volta, mais alta, como se nada tivesse acontecido."],
 		"pre": ["Ombro torto, pé preguiçoso, cabelo discutível. Vou ter trabalho com você.", "@O cabelo fica.", "Ha! Então me convença. Sem pena, que eu não vou ter nenhuma!"],
 		"spare": ["Nhara limpa a poeira do seu ombro. 'Agora sim, alguém para dar trabalho ao Barão. Na final, eu e a ilha vamos juntas.'"],
 		"absorb": ["Nhara dobra o treino, triplica a gritaria e só libera você quando a árvore pede desculpas."],
@@ -56,19 +56,17 @@ const CH := [
 		"title": "Capítulo 5: O Grande Estrondo", "mentor": "Mestra Ione", "boss": "Barão Vorath",
 		"look": {"race": "Astral", "build": 3, "hair": 12, "hairc": 4, "skin": 5, "eyes": 2, "iris": 4, "marks": 3, "extra": 2, "cut": 4, "c1": 4, "c2": 6, "c3": 13, "height": 1, "beard": 0, "voice": 0, "tail": 4, "acc": 1, "aura": 4},
 		"mlook": {"race": "Humano", "build": 0, "hair": 10, "hairc": 3, "skin": 2, "eyes": 3, "iris": 0, "marks": 5, "extra": 0, "cut": 3, "c1": 3, "c2": 2, "c3": 1, "height": 1, "beard": 0, "voice": 0, "tail": 0, "acc": 1, "aura": 0},
-		"intro": ["Demorou! Fugi sozinha faz duas horas. O guarda dormiu depois da sopa.", "@A senhora veio presa e abriu um restaurante?", "Deu fila! Agora escuta. A Capitã Nox é a sua irmã. Ela pôs você naquela caixa para o Barão não usar o seu coração na porta.", "E o Barão já foi meu parceiro de Copa. Perdemos uma final, e ele nunca mais quis perder nada. Desliga as máquinas dele e vai buscar a sua irmã."],
+		"intro": ["Demorou! Fugi sozinha faz duas horas. O guarda dormiu depois da sopa.", "@A senhora veio presa e abriu um restaurante?", "Deu fila! Agora escuta. A Capitã Nox é a sua irmã. Ela pôs você naquela caixa para o Barão não usar o seu coração na porta.", "@Frágil, não chacoalhar.", "Não era piada, Faísca. Cada estrondo gasta esse coração um pouco. Eu conto as batidas que faltam desde que você era bebê.", "@Eu também conto. Vamos buscar a minha irmã.", "E o Barão já foi meu parceiro de Copa. Perdemos uma final, e ele nunca mais quis perder nada. Desliga as máquinas dele e vai buscar a sua irmã."],
 		"camp": ["As máquinas param. O visor da Capitã Nox apaga, e ela fala baixinho: 'Você cresceu. A caixa era deste tamanho.'"],
-		"shrine": ["Dois corações batem no mesmo ritmo. Depois cinco. Depois a arquibancada inteira batendo o pé."],
+		"shrine": ["Seu coração falha uma batida. A arquibancada, lá em cima, bate o pé e completa a que faltou."],
 		"pre": ["Boa noite e boa final! Ingressos esgotados, regras minhas, juiz comprado.", "@Pode ficar com o juiz. Eu trouxe a torcida.", "Eu não perco há trinta anos! Eu sou o dono da Copa!", "@Então faz trinta anos que você não se diverte."],
 		"spare": ["Vorath olha para o teto da arena, sem ar, e começa a rir. 'Perdi. Que coisa... eu tinha esquecido como é querer uma revanche.'"],
 		"absorb": ["Você leva a taça, o cinturão e a chave da porta. Vorath fica com a conta do conserto."],
 		"end": ["Cinco campeões, um coração barulhento, e a porta do sexto mundo bem ali. O Super World. Ninguém pisa lá faz mil anos.", "@E o que tem do outro lado?", "Ninguém sabe. Não é a melhor notícia do dia?"],
 	},
 ]
-const FINAL := {
-	"unir": ["A porta abre inteira, para os cinco mundos de uma vez. Padeiro, corredora, dorminhoco e uma ilha andando: todo mundo passa junto.", "O céu do sexto mundo é laranja, tem cheiro de chuva e ninguém deu nome a nada ainda.", "A Mestra Ione monta a barraca de macarrão na primeira pedra que acha. Já tem fila.", "FIM. Quer dizer, da primeira Copa. O mundo continua aberto!"],
-	"guardar": ["Você tranca a porta e guarda a chave no bolso. 'Quem quiser passar, ganha de mim na Copa.'", "No ano seguinte aparecem dez mil inscritos. Vorath é o primeiro da fila, com um número no peito e um sorriso no rosto.", "E você entrega macarrão entre uma luta e outra. Agora, sempre na hora. Quase sempre.", "FIM. Quer dizer, da primeira Copa. O mundo continua aberto!"],
-}
+# a cena final completa (ele segura a porta) entra com as cutscenes; até lá a versão curta para no gancho
+const FINAL := ["A taça ainda está quente na sua mão quando o chão treme. Desta vez não é o seu coração.", "A máquina que o Barão construiu para forçar a porta não desliga. As luzes da arena apagam, uma fileira por vez.", "Trombeta para de narrar. Ninguém nunca tinha ouvido o Trombeta calado.", "A Mestra Ione olha para a porta. Depois olha para você. Ela já entendeu, e você também.", "@Guarda o meu prato, Mestra. Eu já volto.", "CONTINUA."]
 const NAMES := ["Aro", "Bela", "Ciro", "Dalva", "Enzo", "Flora", "Gael", "Hilda", "Ivo", "Jurema", "Kito", "Lena", "Murilo", "Nadir", "Odete", "Pilar", "Quim", "Rosa", "Saulo", "Tina", "Ugo", "Vera", "Zeca", "Yara"]
 const TALK_GOOD := ["É você! Meu filho pulou do telhado imitando o seu voo. Ele está bem, o telhado não.", "Fica para o jantar! Campeão aqui não paga. Lava a louça, mas não paga.", "Apostei em você e troquei de carroça. Valeu demais!"]
 const TALK_MID := ["Se for voar, sobe devagar. O telhado é novo.", "Tem baú nas ruínas ali na frente. E dono de baú também.", "As fontes de ki são ótimas. Só não bebe, que o gato da vizinha bebeu e agora ele flutua.", "Quando o golpe brilhar vermelho, não segura. Sai da frente!", "Ontem o chão tremeu. Era você ou era a fome da minha sogra?"]

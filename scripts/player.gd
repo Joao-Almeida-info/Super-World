@@ -14,8 +14,6 @@ const HITS := {
 	"palm": ["p/palm", 14.0, 0, 3.8, 4.4, 0.0], "hammer": ["p/hammer", 15.0, 0, 4.2, 3.2, 1.4],
 	"spin": ["p/spin", 15.0, 0, 3.8, 2.6, 0.15],
 }
-# como cada golpe dobra quem leva
-const REACT := {"jab": "head", "cross": "head", "hook": "r", "body": "gut", "knee": "gut", "kick": "l", "spin": "l", "upper": "up", "hammer": "gut", "palm": "gut"}
 const FLURRY_T := 1.72
 const FLURRY_GAP := 0.22
 # sequências que se alternam; o último golpe arremessa
@@ -148,6 +146,7 @@ func _start_hit(i: int) -> void:
 	arm_at = tm[0]
 	start_action("atk", tm[3] - 0.12)
 	var e := _target(6.0)
+	foe_hit = e
 	if e:
 		face(e.global_position - global_position)
 	play(c[0], 1.0, true, 0.1)
@@ -225,7 +224,7 @@ func on_button(key: String) -> void:
 				invul = 0.7
 				main.fx.ghost(self, aura_color, 0.3)
 				main.fx.ink(global_position, aura_color)
-				model.visible = false
+				show_body(false)
 				start_action("pursue", 1.0)
 				wooshed = false
 				main.fx.sound("teleport")
@@ -332,7 +331,7 @@ func _reappear() -> void:
 	play("p/appear", 1.0, true, 0.0)
 
 
-func take_hit(amount: float, from: Vector3, unblockable: bool) -> void:
+func take_hit(amount: float, from: Vector3, unblockable: bool, blow := {}) -> void:
 	var main = get_parent()
 	if action == "dodge" and t < 0.24 and not dead and not main.clash and is_instance_valid(main.enemy):
 		# desvio no último instante: aparece nas costas e o golpe seguinte é seu
@@ -359,22 +358,38 @@ func take_hit(amount: float, from: Vector3, unblockable: bool) -> void:
 		stamina = maxf(0.0, stamina - amount * 1.6)
 		hp -= amount * (0.6 if unblockable else 0.12)
 		push = -to * 5.0
-		main.fx.flash(global_position + to * 0.6 + Vector3(0, 1.2, 0), Color(0.5, 0.8, 1.0), 1.2)
+		if blow.is_empty():
+			blow = plain_blow(from, 0.8)
+		main.fx.flash(blow["at"], Color(0.5, 0.8, 1.0), 1.2)
+		main.fx.impact(blow["at"], false, blow["dir"])
 		main.fx.sound("block")
+		blow["region"] = "guard"
+		knock(blow)
+		freeze(0.06, 0.018, blow["dir"])
+		if is_instance_valid(main.enemy):
+			main.enemy.freeze(0.06)
 		return
 	hp -= amount
 	invul = 0.35
 	main.ajustes.buzz(60 if amount >= 15.0 else 25)
 	var heavy := amount >= 15.0 or unblockable
-	main.fx.impact(global_position + Vector3(0, 1.2, 0), heavy)
+	if blow.is_empty():
+		blow = plain_blow(from, 1.4 if heavy else 0.8)
+	main.fx.impact(blow["at"], heavy, blow["dir"])
 	main.fx.sound("heavy" if heavy else "hit")
 	main.fx.shake(0.3 if heavy else 0.12)
-	main.fx.hitstop(0.12 if heavy else 0.06)
 	main.fx.voice("voz_dor2" if heavy else "voz_dor1", tone, -2.0)
 	push = -to * (13.0 if heavy else 4.0)
 	start_action("hurt", 0.7 if heavy else 0.36)
-	play("Hit_Knockback" if heavy else ["p/hurt_head", "p/hurt_l", "p/hurt_r", "p/hurt_gut"][randi() % 4], 1.1, true, 0.05)
-	model.visible = true
+	if heavy:
+		play("Hit_Knockback", 1.1, true, 0.03)
+	else:
+		play_hurt(blow)
+	knock(blow)
+	freeze(0.15 if heavy else 0.08, 0.05 if heavy else 0.03, blow["dir"])
+	if blow["n"] != "" and is_instance_valid(main.enemy):
+		main.enemy.freeze(0.15 if heavy else 0.08)
+	show_body(true)
 
 
 func revive() -> void:
@@ -417,12 +432,13 @@ func _cast(delta: float) -> void:
 func _do_hit() -> void:
 	did_hit = true
 	var main = get_parent()
-	var target := _target(2.6)
+	var target := _target(4.0)
 	if target:
 		var to: Vector3 = target.global_position - global_position
-		to.y = 0.0
-		if (-global_transform.basis.z).dot(to.normalized()) > 0.2:
-			target.take_damage(dmg * HITS[chain[combo]][3] * power(), combo == chain.size() - 1, REACT[chain[combo]])
+		var n: String = String(HITS[chain[combo]][0]).trim_prefix("p/")
+		# só vale se o membro chega na pele
+		if absf(to.y) < 1.6 and reaches(target, n) and (-global_transform.basis.z).dot(Vector3(to.x, 0, to.z).normalized()) > 0.2:
+			target.take_damage(dmg * HITS[chain[combo]][3] * power(), combo == chain.size() - 1, "", blow_on(target, n, clampf(float(HITS[chain[combo]][3]) / 2.4, 0.55, 1.6)))
 			pursuits = 0
 			if combo == chain.size() - 1 and not warned.has("pers"):
 				warned["pers"] = true
@@ -448,14 +464,22 @@ func _update_action(delta: float) -> void:
 		"atk":
 			var c: Array = HITS[chain[combo]]
 			# o passo sai junto com o golpe, não durante o preparo
-			if t > arm_at * 0.7 and t < hit_at and _target(1.25) == null:
+			var near := _target(3.4)
+			if near and not did_hit:
+				# o passo é do tamanho exato para o golpe chegar na pele
+				face(near.global_position - global_position)
+				if t > arm_at * 0.45:
+					velocity += -global_transform.basis.z * clampf(strike_gap(near, chain[combo]) / maxf(hit_at - t, 0.05), -3.5, 11.0)
+					if flying:
+						velocity.y = (near.global_position.y - global_position.y) * 8.0
+			elif t > arm_at * 0.7 and t < hit_at:
 				velocity += -global_transform.basis.z * float(c[4]) * 1.5
 			if not wooshed and t >= arm_at:
 				wooshed = true
 				main.fx.sound("whoosh", 1.15 - combo * 0.07)
 			if not did_hit and t >= hit_at:
-				var arc := global_transform.translated(Vector3(0, 1.15, 0))
-				main.fx.slash(arc, aura_color.lightened(0.45), 1.25, c[5])
+				if String(LIMB[chain[combo]][0]).begins_with("foot"):
+					main.fx.slash(global_transform.translated(Vector3(0, 1.15, 0)), aura_color.lightened(0.45), 1.25, c[5])
 				_do_hit()
 			if stored == "dodge" and t >= chain_at:
 				_dodge()
@@ -464,10 +488,11 @@ func _update_action(delta: float) -> void:
 				_start_hit(combo + 1)
 		"flurry":
 			var e := _target(9.0)
+			foe_hit = e
 			if e:
 				face(e.global_position - global_position)
 				var gap: float = global_position.distance_to(e.global_position)
-				velocity += -global_transform.basis.z * clampf((gap - 1.15) * 9.0, -2.0, 12.0)
+				velocity += -global_transform.basis.z * clampf((gap - 0.92) * 9.0, -2.0, 12.0)
 				if flying:
 					velocity.y = (e.global_position.y - global_position.y) * 6.0
 			if t > 0.34 and anim.assigned_animation != "p/flurry":
@@ -478,7 +503,7 @@ func _update_action(delta: float) -> void:
 				main.fx.sound("whoosh", 1.35, -6.0)
 				main.fx.fist(global_transform * Vector3(0.16 * sd, 1.25 + randf_range(-0.22, 0.28), -0.75), -global_transform.basis.z, aura_color)
 				if e and global_position.distance_to(e.global_position) < 2.8:
-					e.take_damage(dmg * 0.72 * power(), false, ["head", "gut", "l", "r"][flurry_n % 4])
+					e.take_damage(dmg * 0.72 * power(), false, "", blow_on(e, "jab" if sd > 0.0 else "cross", 0.5))
 			if t >= FLURRY_T:
 				# fecha com um golpe só, pesado
 				chain = ["palm"]
@@ -494,7 +519,7 @@ func _update_action(delta: float) -> void:
 				return
 			if not wooshed:
 				wooshed = true
-				model.visible = true
+				show_body(true)
 				# surge no caminho de quem está voando
 				var ahead: Vector3 = e.velocity * 0.30
 				ahead.y = clampf(ahead.y, -2.0, 6.0)
@@ -510,9 +535,10 @@ func _update_action(delta: float) -> void:
 				main.fx.ink(global_position, aura_color)
 				main.fx.sound("teleport", 1.1)
 				play("p/upper" if pursuits % 2 == 1 else "p/hammer", 1.35, true, 0.0)
+				foe_hit = e
 			if e and not did_hit:
 				# segura o alvo no ponto do golpe
-				var at: Vector3 = global_position - global_transform.basis.z * 1.1
+				var at: Vector3 = global_position - global_transform.basis.z * (0.62 if pursuits % 2 == 1 else 1.05)
 				e.global_position = e.global_position.lerp(at, 1.0 - exp(-14.0 * delta))
 				e.velocity *= 0.9
 			if not did_hit and t >= 0.13 + (Poses.times["upper" if pursuits % 2 == 1 else "hammer"][1]) / 1.35:
@@ -520,9 +546,9 @@ func _update_action(delta: float) -> void:
 				main.fx.slash(global_transform.translated(Vector3(0, 1.15, 0)), aura_color.lightened(0.45), 1.7, 1.5)
 				var last := pursuits >= 3
 				if pursuits % 2 == 1:
-					e.launch(Vector3(0, 15.0, 0) - global_transform.basis.z * 5.0, dmg * 1.3 * power())
+					e.launch(Vector3(0, 15.0, 0) - global_transform.basis.z * 5.0, dmg * 1.3 * power(), blow_on(e, "upper", 1.4))
 				else:
-					e.launch(Vector3(0, -30.0, 0) - global_transform.basis.z * 9.0, dmg * 1.8 * power())
+					e.launch(Vector3(0, -30.0, 0) - global_transform.basis.z * 9.0, dmg * 1.8 * power(), blow_on(e, "hammer", 1.6))
 				main.fx.voice("voz_golpe3", tone)
 				if last or pursuits % 2 == 0:
 					main.fx.slowmo(0.35, 0.28)
@@ -576,6 +602,9 @@ func altitude() -> float:
 
 func _physics_process(delta: float) -> void:
 	var main = get_parent()
+	if frozen(delta):
+		update_aura(delta)
+		return
 	if not main.started or main.map_open or main.talking:
 		if main.talking and not dead:
 			velocity = Vector3.ZERO
@@ -629,9 +658,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		hold_t = 0.0
 	if action != "pursue" and not model.visible and not dead:
-		model.visible = true
+		show_body(true)
 	var charging: bool = main.btn["ki"] and free and not main.clash
 	var foe: Node3D = _target(60.0) if main.locked else null
+	guard_up = main.btn["blk"] and free and stamina > 0.0
 	# no ar, sem inimigo na mira, Bloquear serve para descer
 	var blocking: bool = main.btn["blk"] and stamina > 0.0 and free and not charging and not (flying and foe == null)
 	var was_air := not grounded

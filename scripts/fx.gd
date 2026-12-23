@@ -52,7 +52,14 @@ func loop_sound(n: String, on: bool) -> void:
 # câmera lenta curta nos momentos grandes
 func slowmo(k: float, d: float) -> void:
 	Engine.time_scale = k
-	get_tree().create_timer(d, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+	slow_n += 1
+	var me := slow_n
+	get_tree().create_timer(d, true, false, true).timeout.connect(func():
+		if slow_n == me:
+			Engine.time_scale = 1.0)
+
+
+var slow_n := 0
 
 
 # vulto do punho na rajada: risco grosso que some rápido
@@ -78,12 +85,6 @@ var fist_mesh: CylinderMesh
 
 func shake(v: float) -> void:
 	shake_amount = maxf(shake_amount, v)
-
-
-# pausa curtíssima no impacto: é o que dá peso ao golpe
-func hitstop(d: float) -> void:
-	Engine.time_scale = 0.05
-	get_tree().create_timer(d, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
 
 
 func _mat(color: Color) -> StandardMaterial3D:
@@ -125,12 +126,15 @@ func flash(pos: Vector3, color := Color.WHITE, size := 1.0) -> void:
 
 
 # faíscas de impacto em estrela
-func impact(pos: Vector3, heavy := false) -> void:
-	flash(pos, Color(1.0, 0.9, 0.4), 1.3 if heavy else 0.7)
+func impact(pos: Vector3, heavy := false, along := Vector3.ZERO) -> void:
+	_card(S_STAR, pos, 0.72 if heavy else 0.40, 1.5, 0.22 if heavy else 0.15, Color(1.0, 0.45, 0.08) if heavy else Color(1.0, 0.66, 0.15))
+	if heavy and along != Vector3.ZERO:
+		ring_facing(pos, along, Color(1, 1, 1, 0.75), 1.7)
 	var line := BoxMesh.new()
-	line.size = Vector3(0.05, 0.05, 0.7)
+	line.size = Vector3(0.03, 0.03, 0.55)
 	for i in (10 if heavy else 6):
-		var dir := Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized()
+		# as faíscas saem para onde a força foi
+		var dir := (Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized() + along * 0.9).normalized()
 		var m := _mat(Color(1, 1, 0.8, 0.95))
 		var mi := _spawn(line, m, pos + dir * 0.3)
 		mi.look_at(pos + dir * 3.0, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT)
@@ -156,13 +160,30 @@ func dust(pos: Vector3, count: int, spread: float, color := Color(0.72, 0.64, 0.
 	for i in count:
 		var a := TAU * i / count + randf()
 		var dir := Vector3(cos(a), 0, sin(a))
-		var m := _mat(color)
-		var mi := _spawn(_sphere(randf_range(0.2, 0.45)), m, pos + dir * 0.4 + Vector3(0, 0.2, 0))
+		var mi := _card(S_DUST, pos + dir * 0.4 + Vector3(0, 0.2, 0), randf_range(0.28, 0.6), 2.1, 0.7, color)
 		var tw := mi.create_tween()
-		tw.tween_property(mi, "global_position", pos + dir * spread * randf_range(0.6, 1.2) + Vector3(0, randf_range(0.3, 1.2), 0), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-		tw.parallel().tween_property(mi, "scale", Vector3.ONE * 2.2, 0.7)
-		tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.7)
-		tw.tween_callback(mi.queue_free)
+		tw.tween_property(mi, "global_position", pos + dir * spread * randf_range(0.6, 1.2) + Vector3(0, randf_range(0.3, 1.0), 0), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+
+
+# cartão que sempre olha para a câmera, desenhado por shader; k vai de 0 a 1 e ele some
+const S_STAR = preload("res://shaders/estouro.gdshader")
+const S_DUST = preload("res://shaders/poeira.gdshader")
+var card_mesh := QuadMesh.new()
+
+
+func _card(sh: Shader, pos: Vector3, size: float, grow: float, time: float, color: Color) -> MeshInstance3D:
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("tint", color)
+	m.set_shader_parameter("seed", randf() * 9.0)
+	card_mesh.size = Vector2(2, 2)
+	var mi := _spawn(card_mesh, m, pos)
+	mi.scale = Vector3.ONE * size
+	var tw := mi.create_tween()
+	tw.tween_method(func(k: float): m.set_shader_parameter("k", k), 0.0, 1.0, time)
+	tw.parallel().tween_property(mi, "scale", Vector3.ONE * size * grow, time).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(mi.queue_free)
+	return mi
 
 
 func debris(pos: Vector3, count: int, power: float, spread := 0.8) -> void:

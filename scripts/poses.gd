@@ -241,7 +241,7 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	_strike(sk, "palm", [0.23, 0.44, 0.57, 0.72, 1.32], g, ap_p, yo_a, yo_h, p(yo_a, {}))
 	# naeryo chagi: a perna sobe esticada acima da cabeça e o calcanhar desce como machado
 	var na_a: Dictionary = fig.call(Vector3(-10, 14, 0), Vector3(-2, -4, 0), Vector3(4, -4, 0), tk_l + Vector3(0.10, 0, -0.10), dn_l, Vector3(-0.36, 1.14, 0.0), dn_r, [Vector3(0.05, -1.0, 0.02), Vector3(0.0, -1.0, -0.04)], [Vector3(-0.06, 0.84, 0.54), Vector3(-0.03, 0.90, 0.43)])
-	var na_h: Dictionary = fig.call(Vector3(6, 14, 0), Vector3(14, -6, 0), Vector3(12, -4, 0), tk_l + Vector3(0.06, -0.06, -0.10), dn_l, Vector3(-0.34, 1.04, -0.12), dn_r, piv.call(26.0), [Vector3(-0.05, -0.06, 0.99), Vector3(-0.02, -0.26, 0.96)])
+	var na_h: Dictionary = fig.call(Vector3(6, 14, 0), Vector3(14, -6, 0), Vector3(12, -4, 0), tk_l + Vector3(0.06, -0.06, -0.10), dn_l, Vector3(-0.34, 1.04, -0.12), dn_r, piv.call(26.0), [Vector3(-0.05, 0.40, 0.92), Vector3(-0.02, 0.10, 0.99)])
 	leg_of.call(na_a, Vector3(0, -1, 0), 10.0)
 	leg_of.call(na_h, Vector3(0, -1, 0), 18.0)
 	_strike(sk, "hammer", [0.24, 0.50, 0.64, 0.80, 1.38], g, ap_p, na_a, na_h, p(ap_p, {}))
@@ -282,6 +282,11 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 		"ll": [Vector3(0.2, -0.72, 0.66), Vector3(0.05, -0.86, -0.5)], "lr": [Vector3(-0.24, -0.78, 0.5), Vector3(-0.08, -0.72, -0.68)]}, {"hip": Vector3(16, -14, 0), "spine": Vector3(28, 0, 0), "head": Vector3(4, 8, 0)})
 	hurt.call("hurt_up", {"hip": Vector3(-14, -12, 0), "spine": Vector3(-30, 0, 0), "head": Vector3(-50, 0, 0), "fist": 0.3, "al": [Vector3(0.85, -0.3, 0.2), Vector3(0.7, 0.2, 0.6)], "ar": [Vector3(-0.85, -0.3, 0.2), Vector3(-0.7, 0.2, 0.6)],
 		"ll": [Vector3(0.18, -0.98, 0.1), Vector3(0.08, -0.99, -0.1)], "lr": [Vector3(-0.22, -0.97, 0.0), Vector3(-0.1, -0.97, -0.2)]}, {"spine": Vector3(-6, 4, 0), "head": Vector3(-10, 10, 0)})
+	# machado de cima: a cabeça afunda e os joelhos cedem; pelas costas: o peito é jogado para a frente
+	hurt.call("hurt_down", {"y": -0.34, "hip": Vector3(24, -14, 0), "spine": Vector3(34, 4, 0), "head": Vector3(34, 6, 0), "fist": 0.4, "al": [Vector3(0.6, -0.8, 0.1), Vector3(0.35, -0.75, 0.55)], "ar": [Vector3(-0.6, -0.8, 0.0), Vector3(-0.35, -0.8, 0.45)],
+		"ll": [Vector3(0.32, -0.55, 0.78), Vector3(0.05, -0.88, -0.48)], "lr": [Vector3(-0.32, -0.70, 0.30), Vector3(-0.12, -0.62, -0.78)]}, {"y": -0.2, "hip": Vector3(16, -14, 0), "spine": Vector3(22, 0, 0), "head": Vector3(14, 10, 0)})
+	hurt.call("hurt_back", {"hip": Vector3(-10, -8, 0), "spine": Vector3(-26, 0, 0), "head": Vector3(-20, 0, 0), "fist": 0.3, "al": [Vector3(0.75, -0.35, -0.55), Vector3(0.5, 0.2, -0.3)], "ar": [Vector3(-0.75, -0.35, -0.55), Vector3(-0.5, 0.2, -0.3)],
+		"ll": [Vector3(0.18, -0.80, 0.58), Vector3(0.04, -0.95, -0.25)], "lr": [Vector3(-0.2, -0.85, -0.48), Vector3(-0.08, -0.75, -0.65)]}, {"hip": Vector3(16, -10, 0), "spine": Vector3(20, 0, 0), "head": Vector3(8, 0, 0)})
 	# rajada de socos: tronco vai de um lado para o outro, um braço entra enquanto o outro arma
 	var fl_l := p(g, {"y": -0.16, "hip": Vector3(16, -4, 0), "spine": Vector3(16, -24, 0), "head": Vector3(-12, 26, 0), "al": [Vector3(0.05, 0.02, 1.0), Vector3(-0.05, 0.04, 1.0)], "ar": [Vector3(-0.62, -0.62, -0.5), Vector3(0.0, 0.15, 1.0)], "ll": [Vector3(0.28, -0.76, 0.6), Vector3(0.03, -0.98, -0.16)], "lr": [Vector3(-0.28, -0.8, -0.52), Vector3(-0.12, -0.78, -0.62)]})
 	var fl_r := p(fl_l, {"hip": Vector3(16, -30, 0), "spine": Vector3(16, 24, 0), "head": Vector3(-12, 2, 0), "ar": [Vector3(-0.05, 0.02, 1.0), Vector3(0.05, 0.04, 1.0)], "al": [Vector3(0.62, -0.62, -0.5), Vector3(0.0, 0.15, 1.0)]})

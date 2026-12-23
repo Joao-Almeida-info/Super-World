@@ -39,6 +39,7 @@ var phase := 1
 const SONG := 60.0
 var song_t := 0.0
 var fell := 0.0
+var slide := Vector3.ZERO    # arrasto dos pés depois da pancada
 
 
 func _ready() -> void:
@@ -58,7 +59,7 @@ func _ready() -> void:
 
 func anim_set() -> Array:
 	return ["idle", "jab", "cross", "hook", "upper", "body", "kick", "knee", "palm", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "run", "rush", "fold",
-		"hurt_head", "hurt_l", "hurt_r", "hurt_gut", "hurt_up", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
+		"hurt_head", "hurt_l", "hurt_r", "hurt_gut", "hurt_up", "hurt_down", "hurt_back", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
 
 
 func altitude() -> float:
@@ -135,6 +136,10 @@ func _choose(dist: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	var main = get_parent()
+	if frozen(delta):
+		song_t += delta     # a música não para na pausa do golpe
+		update_aura(delta)
+		return
 	if not main.started or main.map_open or main.talking:
 		return
 	if dead:
@@ -163,6 +168,7 @@ func _physics_process(delta: float) -> void:
 	beam_cd -= delta
 	poise = maxf(0.0, poise - delta * 8.0)
 	var want := Vector3.ZERO
+	lunge = false
 	var air: bool = p.altitude() > 1.5 or altitude() > 1.0
 	var d: Dictionary = MOVES.get(move, {})
 
@@ -191,6 +197,7 @@ func _physics_process(delta: float) -> void:
 				turn(flat, delta, 9.0)
 			if t >= windup:
 				_set_state("swing")
+				foe_hit = p if move not in ["onda", "rajada", "estouro", "investida"] else null
 				flash(Color(0, 0, 0, 0))
 				if move == "onda":
 					play("p/beam_fire", 1.0, true, 0.06)
@@ -214,6 +221,10 @@ func _physics_process(delta: float) -> void:
 					want = -global_transform.basis.z * 17.0
 				if hits == 0:
 					_strike(p, d)
+			elif hits == 0 and t < hit_t and foe_hit != null and LIMB.has(hit_name()):
+				# dá o passo que falta, sem perseguir quem já saiu
+				lunge = true
+				want = -global_transform.basis.z * clampf(strike_gap(p, hit_name()) / maxf(hit_t - t, 0.05), -2.0, 7.0)
 			elif hits == 0 and t >= hit_t:
 				hits = 1
 				if move == "rajada":
@@ -247,6 +258,10 @@ func _physics_process(delta: float) -> void:
 				cooldown = randf_range(0.3, 1.1)
 				_set_state("chase")
 		"stagger":
+			want = slide
+			slide *= exp(-5.5 * delta)
+			if grounded and slide.length() > 2.2 and Engine.get_physics_frames() % 5 == 0:
+				main.fx.dust(global_position + slide * 0.05, 1, 0.4, Color(0.72, 0.64, 0.5, 0.35))
 			if t >= 0.72:
 				cooldown = 0.35
 				_set_state("chase")
@@ -260,7 +275,8 @@ func _physics_process(delta: float) -> void:
 				if hard:
 					main.fx.shake(0.7)
 					main.fx.ring(global_position + Vector3(0, 0.3, 0), Color(1, 1, 1, 0.8), 12.0, 0.5)
-				velocity = Vector3.ZERO
+				# cai e ainda arrasta no chão, abrindo um rastro
+				slide = Vector3(velocity.x, 0, velocity.z).limit_length(11.0) * 0.75
 				move = ""
 				_set_state("stagger")
 				t = -0.5
@@ -269,7 +285,7 @@ func _physics_process(delta: float) -> void:
 		anim.speed_scale = 1.0
 	gaze = p.global_position + Vector3(0, 1.4, 0)
 	if state != "launched":
-		var k := 1.0 - exp(-(14.0 if move == "investida" else 9.0) * delta)
+		var k := 1.0 - exp(-(14.0 if move == "investida" else (30.0 if state == "stagger" or lunge else 9.0)) * delta)
 		velocity.x = lerpf(velocity.x, want.x, k)
 		velocity.z = lerpf(velocity.z, want.z, k)
 		if move == "onda" and state in ["windup", "swing"]:
@@ -285,14 +301,22 @@ func _physics_process(delta: float) -> void:
 	apply_lean(delta, 0.4 if air else 1.0)
 
 
+var lunge := false
+
+
+func hit_name() -> String:
+	return String(anim.assigned_animation).trim_prefix("p/")
+
+
 func _strike(p, d: Dictionary) -> void:
 	var to: Vector3 = p.global_position - global_position
-	if to.length() > d["reach"]:
+	var n := hit_name()
+	if to.length() > d["reach"] or (LIMB.has(n) and not reaches(p, n)):
 		return
 	to.y = 0.0
 	if (-global_transform.basis.z).dot(to.normalized()) < 0.2:
 		return
-	p.take_hit(dmg * d["mult"], global_position, d["red"])
+	p.take_hit(dmg * d["mult"], global_position, d["red"], blow_on(p, n, clampf(float(d["mult"]), 0.7, 1.6)) if LIMB.has(n) else {})
 	hits = 1
 
 
@@ -311,10 +335,10 @@ func open_up() -> void:
 
 
 # arremesso com direção: usado na perseguição
-func launch(v: Vector3, amount: float) -> void:
+func launch(v: Vector3, amount: float, blow := {}) -> void:
 	if dead:
 		return
-	take_damage(amount, true, "up" if v.y > 0.0 else "gut")
+	take_damage(amount, true, "", blow)
 	if dead:
 		velocity = v
 		return
@@ -323,7 +347,7 @@ func launch(v: Vector3, amount: float) -> void:
 		t = 0.0
 
 
-func take_damage(amount: float, smash: bool, kind := "") -> void:
+func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 	if dead:
 		return
 	var main = get_parent()
@@ -337,8 +361,14 @@ func take_damage(amount: float, smash: bool, kind := "") -> void:
 			amount = minf(amount, maxf(hp - 1.0, 0.0))
 	hp -= amount
 	poise += amount
-	var chest := global_position + Vector3(0, 1.2, 0)
-	main.fx.impact(chest, smash)
+	if blow.is_empty():
+		blow = plain_blow(main.player.global_position, 1.3 if smash else 0.8)
+	# pego no meio do próprio ataque: a pancada pesa mais
+	var counter: bool = state in ["windup", "swing"] and blow["n"] != ""
+	if counter:
+		blow["power"] = minf(float(blow["power"]) * 1.35, 1.8)
+	main.fx.impact(blow["at"], smash or counter, blow["dir"])
+	knock(blow)
 	main.fx.sound("heavy" if smash else ("hit" if randf() < 0.5 else "hit2"))
 	if randf() < 0.3:
 		main.fx.voice("voz_dor1", tone * 0.85, -5.0)
@@ -349,7 +379,13 @@ func take_damage(amount: float, smash: bool, kind := "") -> void:
 		_start("estouro")
 		return
 	main.fx.shake(0.3 if smash else 0.08)
-	main.fx.hitstop(0.15 if smash else (0.03 if main.player.action == "flurry" else clampf(amount / maxf(main.player.dmg, 1.0) * 0.032, 0.04, 0.12)))
+	# pausa do impacto só nos dois: leve 0,07 s, pesado 0,18 s; quem apanha treme mais do que quem bate
+	var stop: float = 0.18 if smash else (0.035 if main.player.action == "flurry" else lerpf(0.055, 0.115, clampf((float(blow["power"]) - 0.5) / 1.1, 0.0, 1.0)))
+	if counter:
+		stop *= 1.5
+	freeze(stop, 0.055 if smash else 0.03, blow["dir"])
+	if blow["n"] != "":
+		main.player.freeze(stop)
 	var away: Vector3 = global_position - main.player.global_position
 	away.y = 0.0
 	away = away.normalized()
@@ -375,12 +411,24 @@ func take_damage(amount: float, smash: bool, kind := "") -> void:
 		move = ""
 		flash(Color(0, 0, 0, 0))
 		_set_state("launched")
-		velocity = away * 17.0 + Vector3(0, 5.0, 0)
+		# cada golpe final manda o corpo para um lado
+		var f: Vector3 = blow["dir"]
+		match blow["n"]:
+			"hammer":
+				velocity = away * 6.0 + Vector3(0, 9.0, 0)      # bate no chão e quica
+				main.fx.smash_ground(global_position, 2.0)
+			"upper":
+				velocity = away * 4.0 + Vector3(0, 15.0, 0)
+			"kick", "spin":
+				velocity = away * 11.0 + Vector3(f.x, 0, f.z) * 9.0 + Vector3(0, 6.0, 0)
+			_:
+				velocity = away * 19.0 + Vector3(0, 4.0, 0)
+		face(-velocity)
 		play("Hit_Knockback", 0.8, true, 0.04)
 	elif not armored and state != "launched" and (poise > 30.0 or state in ["chase", "stagger", "recover"]):
 		poise = 0.0
 		move = ""
 		flash(Color(0, 0, 0, 0))
 		_set_state("stagger")
-		velocity = away * 3.0
-		play("p/hurt_" + (kind if kind != "" else ["head", "l", "r", "gut"][randi() % 4]), 1.0, true, 0.05)
+		slide = away * (1.6 + 2.6 * float(blow["power"]))
+		play_hurt(blow)

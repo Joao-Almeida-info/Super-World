@@ -925,14 +925,269 @@ func _secondary() -> void:
 	_ease(get_process_delta_time())
 	_air(get_process_delta_time())
 	_look_at_gaze()
+	_flinch(get_process_delta_time())
 	_feet(get_process_delta_time())
 	_hands(get_process_delta_time())
+	_contact()
 	_soft(get_process_delta_time())
 	# braços guardados depois do contato das mãos: a próxima pose sai de onde a mão está de verdade
 	if not shown.is_empty():
 		for b in shown.size():
 			if ease_lag[b] > 0.12:
 				shown[b] = skeleton.get_bone_pose_rotation(b)
+
+
+# ---------------------------------------------------------------- contato
+# golpe -> [membro, alcance à frente (m), altura natural, onde mira, força no espaço de quem bate (direita, cima, frente)]
+const LIMB := {
+	"jab": ["hand_l", 0.49, 1.40, "head", Vector3(0, 0, 1)], "cross": ["hand_r", 0.66, 1.38, "head", Vector3(-0.15, 0, 1)],
+	"hook": ["hand_l", 0.50, 1.44, "head", Vector3(1, 0, 0.35)], "body": ["hand_l", 0.62, 1.00, "gut", Vector3(0.7, 0.25, 0.65)],
+	"upper": ["hand_r", 0.40, 1.50, "chin", Vector3(0, 1, 0.3)], "knee": ["foot_r", 1.08, 1.13, "chest", Vector3(0, 0.35, 1)],
+	"kick": ["foot_r", 1.22, 1.40, "head", Vector3(-1, 0.05, 0.4)], "palm": ["foot_r", 1.33, 1.20, "chest", Vector3(0, 0.1, 1)],
+	"hammer": ["foot_r", 1.02, 1.18, "chest", Vector3(0, -1, 0.3)], "spin": ["foot_r", 0.85, 1.50, "head", Vector3(1, 0.05, 0.4)],
+}
+var foe_hit: Node3D = null    # em quem este golpe vai encostar
+var hold := 0.0               # pausa do impacto: congela só os dois lutadores
+var hold_len := 0.1
+var hold_amp := 0.0
+var hold_dir := Vector3.ZERO
+var fl_c := Vector3.ZERO      # molas de quem apanha: tronco, cabeça e quadril
+var fl_cv := Vector3.ZERO
+var fl_h := Vector3.ZERO
+var fl_hv := Vector3.ZERO
+var fl_p := Vector3.ZERO
+var fl_pv := Vector3.ZERO
+var guard_up := false
+var latch := Vector3.INF      # onde o golpe encostou, no mundo
+var latch_n := ""
+var push_in := 0.0
+
+
+# some e volta com tudo: corpo e panos soltos
+func show_body(on: bool) -> void:
+	model.visible = on
+	for x in panos:
+		x.visible = on
+
+
+func _bone_at(b: String) -> Vector3:
+	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(b)).origin
+
+
+func strike_dir(n: String) -> Vector3:
+	var f: Vector3 = LIMB[n][4]
+	return (global_transform.basis.orthonormalized() * Vector3(f.x, f.y, -f.z)).normalized()
+
+
+# ponto do corpo em que o golpe acerta: [ponto na pele, região]
+func hit_spot(from: Node3D, n: String) -> Array:
+	var f: Vector3 = from.strike_dir(n)
+	var sc: float = model.scale.y
+	if guard_up:
+		return [(_bone_at("hand_l") + _bone_at("hand_r")) * 0.5 - f * 0.05, "guard"]
+	var head := _bone_at("Head") + skeleton.global_transform.basis.orthonormalized() * skeleton.get_bone_global_pose(skeleton.find_bone("Head")).basis.orthonormalized() * skeleton.get_bone_global_rest(skeleton.find_bone("Head")).basis.orthonormalized().inverse() * Vector3(0, 0.07, 0.02) * sc
+	var chest := _bone_at("spine_03")
+	var gut := _bone_at("spine_01")
+	var aim: String = from.LIMB[n][3]
+	var p: Vector3 = {"head": head, "chin": head - Vector3(0, 0.06, 0) * sc, "top": head, "chest": chest, "gut": gut}[aim]
+	# contra alguém muito maior ou menor, bate até onde o corpo alcança
+	var natural: float = from.global_position.y + from.LIMB[n][2] * from.model.scale.y
+	var y := clampf(p.y, natural - 0.42, natural + 0.36)
+	if absf(y - p.y) > 0.02:
+		y = clampf(y, _bone_at("pelvis").y, head.y)
+		p = gut.lerp(chest, clampf(inverse_lerp(gut.y, chest.y, y), 0.0, 1.0)) if y < chest.y else chest.lerp(head, clampf(inverse_lerp(chest.y, head.y, y), 0.0, 1.0))
+	var k := clampf(inverse_lerp(chest.y, head.y, p.y), 0.0, 1.0)
+	var region := "head" if k > 0.6 else ("chest" if p.y > lerpf(gut.y, chest.y, 0.6) else "gut")
+	return [p - f * lerpf(0.125 + thick, 0.105, k) * sc, region]
+
+
+# quanto falta (+) ou sobra (-) de chão para o golpe chegar exatamente na pele
+func strike_gap(foe: Node3D, n: String) -> float:
+	var L: Array = LIMB[n]
+	var fw := -global_transform.basis.z
+	var to: Vector3 = foe.hit_spot(self, n)[0] - global_position
+	return Vector2(to.x, to.z).dot(Vector2(fw.x, fw.z).normalized()) - (float(L[1]) + (0.07 if (L[4] as Vector3).z > 0.6 else 0.0)) * model.scale.y
+
+
+# chega na pele? para a frente e também para o lado: quem saiu da linha não leva
+func reaches(foe: Node3D, n: String) -> bool:
+	var to: Vector3 = foe.hit_spot(self, n)[0] - global_position
+	return strike_gap(foe, n) < 0.42 and absf(to.dot(global_transform.basis.x)) < 0.55 * model.scale.y + (0.25 if n in ["kick", "spin", "hook"] else 0.0)
+
+
+# o punho ou o pé vai até o ponto e fica preso nele enquanto dura o contato
+func _contact() -> void:
+	if foe_hit == null or not is_instance_valid(foe_hit) or not anim.is_playing():
+		return
+	var a := String(anim.assigned_animation).trim_prefix("p/")
+	var pos := anim.current_animation_position
+	var n := a
+	var w := 0.0
+	if a == "flurry":
+		var l := absf(fposmod(pos + 0.195, 0.44) - 0.22)
+		var r := absf(pos - 0.245)
+		n = "jab" if l < r else "cross"
+		w = 1.0 - smoothstep(0.03, 0.10, minf(l, r))
+	elif LIMB.has(a):
+		var tm: Array = Poses.times[a]
+		w = smoothstep(tm[0], tm[1] - 0.02, pos) * (1.0 - smoothstep(tm[2] - 0.02, tm[2] + 0.12, pos))
+	if w <= 0.01:
+		latch = Vector3.INF
+		return
+	var limb: String = LIMB[n][0]
+	var sd := limb.right(1)
+	var Si := skeleton.global_transform.affine_inverse()
+	# depois da pancada o membro fica no lugar em que bateu e empurra só mais um pouco
+	var spot: Vector3 = Si * ((latch + strike_dir(n) * push_in) if latch != Vector3.INF and latch_n == n else (foe_hit.hit_spot(self, n)[0] as Vector3))
+	if latch != Vector3.INF and hold <= 0.0:
+		push_in = move_toward(push_in, 0.14, get_process_delta_time() * 1.6)
+	var end := skeleton.get_bone_global_pose(skeleton.find_bone(limb)).origin
+	var up := skeleton.get_bone_global_pose(skeleton.find_bone(("lowerarm_" if limb.begins_with("hand") else "calf_") + sd)).origin
+	var tip := (end - up).normalized() * 0.085      # nós dos dedos, calcanhar
+	if n in ["knee", "kick"]:
+		tip = (skeleton.get_bone_global_pose(skeleton.find_bone("ball_" + sd)).origin - end) * (0.95 if n == "knee" else 0.45)
+	var goal := spot - tip
+	var off := goal.distance_to(end)
+	if off > 0.72:
+		return            # longe demais: errou, o braço não estica
+	w *= 1.0 - smoothstep(0.52, 0.72, off)
+	if limb.begins_with("hand"):
+		_arm(sd, goal, w, null)
+	else:
+		_leg(sd, skeleton.find_bone(limb), end.lerp(goal, w), Vector3.UP, 0.0)
+
+
+# descrição completa de um golpe em alguém: ponto, força, região
+func blow_on(foe: Node3D, n: String, power := 1.0) -> Dictionary:
+	var s: Array = foe.hit_spot(self, n)
+	latch = s[0]
+	latch_n = n
+	push_in = 0.0
+	return {"n": n, "at": s[0], "region": s[1], "dir": strike_dir(n), "power": power}
+
+
+# congela este lutador; quem apanha treme na direção da força e o tremor vai morrendo
+func freeze(d: float, amp := 0.0, dir := Vector3.ZERO) -> void:
+	hold = maxf(hold, d)
+	hold_len = maxf(hold, 0.01)
+	hold_amp = amp
+	hold_dir = dir if grounded else Vector3.UP
+	anim.speed_scale = 0.0 if amp > 0.0 else 0.07
+
+
+func frozen(delta: float) -> bool:
+	if hold <= 0.0:
+		return false
+	hold -= delta
+	if hold <= 0.0:
+		hold_amp = 0.0
+		anim.speed_scale = 1.0
+	return true
+
+
+# a força entra no ponto em que bateu: torce o tronco pela alavanca, joga a cabeça e empurra o quadril
+func knock(b: Dictionary) -> void:
+	var to_s := skeleton.global_transform.basis.orthonormalized().inverse()
+	var f: Vector3 = to_s * (b["dir"] as Vector3)
+	var at: Vector3 = skeleton.global_transform.affine_inverse() * (b["at"] as Vector3)
+	var p: float = b["power"]
+	var piv := skeleton.get_bone_global_pose(skeleton.find_bone("spine_01")).origin
+	var neck := skeleton.get_bone_global_pose(skeleton.find_bone("neck_01")).origin
+	var tq := (at - piv).limit_length(0.5).cross(f)
+	if b["region"] == "head":
+		fl_cv += tq * 11.0 * p
+		fl_hv += (at - neck + f * 0.05).normalized().cross(f) * 13.0 * p
+		fl_pv += f * 0.7 * p
+	elif b["region"] == "guard":
+		fl_cv += Vector3.UP.cross(f) * 2.4 * p
+		fl_pv += f * 0.9 * p
+	else:
+		# no tronco o corpo dobra em volta do golpe e a cabeça fica para trás
+		fl_cv -= Vector3.UP.cross(f) * 4.5 * p
+		fl_hv -= Vector3.UP.cross(f) * 6.0 * p
+		fl_pv += f * 2.2 * p
+	fl_cv = fl_cv.limit_length(9.0)
+	fl_hv = fl_hv.limit_length(17.0)
+	fl_pv = fl_pv.limit_length(3.2)
+
+
+func _flinch(delta: float) -> void:
+	if hold > 0.0 and hold_amp > 0.0:
+		var k := hold / hold_len
+		var cam := get_viewport().get_camera_3d()
+		var far := clampf((cam.global_position.distance_to(global_position) if cam else 5.0) / 6.0, 0.7, 2.2)
+		var s := (1.0 if Engine.get_process_frames() % 2 == 0 else -1.0) * hold_amp * k * far
+		model.position += global_transform.basis.orthonormalized().inverse() * hold_dir * s
+	if delta <= 0.0 or fl_c.length_squared() + fl_cv.length_squared() + fl_h.length_squared() + fl_hv.length_squared() + fl_p.length_squared() + fl_pv.length_squared() < 0.00004:
+		return
+	var left := minf(delta, 0.066) * (0.25 if hold > 0.0 else 1.0)
+	while left > 0.0:
+		var dt := minf(left, 0.011)
+		left -= dt
+		fl_cv += (fl_c * -170.0 - fl_cv * 13.0) * dt
+		fl_c += fl_cv * dt
+		fl_hv += (fl_h * -230.0 - fl_hv * 14.0) * dt
+		fl_h += fl_hv * dt
+		fl_pv += (fl_p * -190.0 - fl_pv * 15.0) * dt
+		fl_p += fl_pv * dt
+	fl_p = fl_p.limit_length(0.15)
+	if fl_p.length() > 0.002:
+		# o quadril cede e os pés ficam onde estavam
+		var fl := skeleton.find_bone("foot_l")
+		var fr := skeleton.find_bone("foot_r")
+		var al := skeleton.get_bone_global_pose(fl).origin
+		var ar := skeleton.get_bone_global_pose(fr).origin
+		var pel := skeleton.find_bone("pelvis")
+		var par := skeleton.get_bone_global_pose(skeleton.get_bone_parent(pel)) if skeleton.get_bone_parent(pel) >= 0 else Transform3D.IDENTITY
+		skeleton.set_bone_pose_position(pel, skeleton.get_bone_pose_position(pel) + par.basis.inverse() * fl_p)
+		if grounded:
+			_leg("l", fl, al, Vector3.UP, 0.0)
+			_leg("r", fr, ar, Vector3.UP, 0.0)
+	_rot("spine_02", fl_c * 0.5)
+	_rot("spine_03", fl_c * 0.5)
+	_rot("neck_01", fl_h * 0.4)
+	_rot("Head", fl_h * 0.6)
+
+
+func _rot(bone: String, v: Vector3) -> void:
+	var l := v.length()
+	if l < 0.001:
+		return
+	var i := skeleton.find_bone(bone)
+	var par := skeleton.get_bone_global_pose(skeleton.get_bone_parent(i)).basis.orthonormalized()
+	var g := Basis(v / l, minf(l, 0.7)) * skeleton.get_bone_global_pose(i).basis.orthonormalized()
+	skeleton.set_bone_pose_rotation(i, (par.inverse() * g).orthonormalized().get_rotation_quaternion())
+
+
+# escolhe como o corpo dobra: pelo lugar que levou e para onde a força vai
+func hurt_name(b: Dictionary) -> String:
+	var f: Vector3 = global_transform.basis.orthonormalized().inverse() * (b["dir"] as Vector3)
+	if f.y > 0.6:
+		return "p/hurt_up"
+	if f.y < -0.6:
+		return "p/hurt_down"
+	if f.z < -0.55:
+		return "p/hurt_back"
+	if b["region"] == "gut":
+		return "p/hurt_gut"
+	if absf(f.x) > 0.6:
+		return "p/hurt_l" if f.x < 0.0 else "p/hurt_r"
+	return "p/hurt_gut" if b["n"] in ["knee", "palm"] else "p/hurt_head"
+
+
+# entra na dor sem mistura, já no meio do movimento: é isso que tira a cara de boneco
+func play_hurt(b: Dictionary) -> void:
+	var n := hurt_name(b)
+	play(n, clampf(1.35 - 0.35 * float(b["power"]), 0.75, 1.3), true, 0.0)
+	anim.seek(0.012, true)      # congela no começo da dor, com o punho ainda no rosto
+
+
+# golpe que veio sem membro (ki, onda, explosão)
+func plain_blow(from: Vector3, power: float) -> Dictionary:
+	var d := global_position - from
+	d.y *= 0.3
+	d = d.normalized() if d.length() > 0.05 else global_transform.basis.z
+	return {"n": "", "at": _bone_at("spine_03") - d * 0.14, "region": "chest", "dir": d, "power": power}
 
 
 var world_ref = null
