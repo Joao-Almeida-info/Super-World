@@ -91,3 +91,17 @@ func wrap_up() -> void:
 	body_mat.set_shader_parameter("bulk", 0.022)
 	line_mat.set_shader_parameter("bulk", 0.022)
 	face_mat.set_shader_parameter("mummy", 1.0)
+
+
+# dentro de uma fantasia: o tronco some, ficam a cabeça e as pernas
+func in_costume() -> void:
+	for c in cloth:
+		c.visible = false
+	for x in panos + tails + extras:
+		if x is Node3D:
+			x.visible = false
+	for b in skeleton.get_children():
+		if b is BoneAttachment3D and not b.has_meta("fixed") and not b.bone_name in ["Head", "neck_01"]:
+			b.visible = false
+	body_mat.next_pass = null
+	body_mat.set_shader_parameter("pattern", 6.0)
