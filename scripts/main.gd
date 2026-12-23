@@ -120,7 +120,7 @@ func _ready() -> void:
 	add_child(places)
 	_build_ui()
 	_to_spawn()
-	if FileAccess.file_exists("user://viu_abertura_3.txt"):
+	if FileAccess.file_exists("user://viu_abertura_4.txt"):
 		_show_menu()
 	elif FileAccess.file_exists("user://personagem.json"):
 		play_intro()
@@ -407,7 +407,7 @@ func _build_ui() -> void:
 	creator.done.connect(func():
 		creator.Look.save(creator.d)
 		# a abertura é estrelada pelo herói do jogador: na primeira vez ela vem logo depois da criação
-		if FileAccess.file_exists("user://viu_abertura_3.txt"):
+		if FileAccess.file_exists("user://viu_abertura_4.txt"):
 			_show_menu()
 		else:
 			new_game = true
@@ -422,7 +422,7 @@ func _build_ui() -> void:
 	ui.add_child(intro)
 	intro.ended.connect(func():
 		seen_intro = true
-		var f := FileAccess.open("user://viu_abertura_3.txt", FileAccess.WRITE)
+		var f := FileAccess.open("user://viu_abertura_4.txt", FileAccess.WRITE)
 		if f:
 			f.store_string("1")
 		if new_game:

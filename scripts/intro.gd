@@ -1,12 +1,13 @@
 extends Control
 # Abertura: um voo só, do começo ao fim. O herói está atrasado para uma entrega e cada pessoa entra no caminho fazendo alguma coisa.
-# Cortes no tempo da música (165 bpm); a letra acompanha a voz. Tudo é calculado pelo relógio da música, então nunca sai do ritmo.
+# Cortes no tempo da música (105 bpm); a letra acompanha a voz. Tudo é calculado pelo relógio da música, então nunca sai do ritmo.
 signal ended
 const Ator = preload("res://scripts/ator.gd")
 const Look = preload("res://scripts/look.gd")
 const Story = preload("res://scripts/story.gd")
-const BEAT := 60.0 / 165.0
-const FIRST := 0.333
+const BEAT := 60.0 / 165.0      # tempo interno das cenas
+const BAR := 240.0 / 105.02     # compasso da música
+const FIRST := 0.385
 const SKY := Vector3(0, 5000, 0)
 const COLORS := [Color(0.35, 0.75, 0.4), Color(0.9, 0.42, 0.25), Color(0.78, 0.92, 1.0), Color(0.6, 0.35, 0.75), Color(0.32, 0.25, 0.38)]
 # quem ainda não tem lugar no jogo já aparece aqui
@@ -18,12 +19,15 @@ const NEW := {
 }
 # em que compasso cada cena começa
 const SHOTS := [
-	[0.0, "cozinha"], [2.0, "bronca"], [3.0, "marmita"], [4.0, "salto"], [6.0, "titulo"], [8.0, "rasante"], [12.0, "nave"], [14.0, "sahra"], [16.0, "brann"],
-	[18.0, "ilha"], [20.0, "ravel"], [22.0, "gigante"], [24.4, "grito"], [25.6, "subida"], [28.0, "nuvens"], [30.0, "trovao"],
-	[31.75, "golpe1"], [32.25, "golpe2"], [32.75, "golpe3"], [33.1, "peito"], [34.0, "luta"], [36.0, "arrasto"], [38.0, "sumico"], [40.0, "onda"],
-	[42.0, "ione"], [44.0, "juntos"], [45.75, "infinito"], [48.0, "bonito"], [49.75, "queda"], [51.75, "mao1"], [52.25, "mao2"], [52.75, "mao3"], [53.25, "entrega"],
+	[0, "cozinha"], [1.1, "bronca"], [1.7, "marmita"], [2.2, "salto"], [3.2, "titulo"], [4.0, "rasante"], [5.75, "nave"], [6.55, "sahra"],
+	[7.3, "brann"], [8.0, "ilha"], [9.0, "ravel"], [9.9, "gigante"], [11.05, "grito"], [11.55, "subida"], [12.95, "nuvens"], [13.95, "trovao"],
+	[15.0, "golpe1"], [15.22, "golpe2"], [15.44, "golpe3"], [15.7, "peito"], [16.25, "luta"], [17.15, "arrasto"], [18.05, "sumico"], [18.95, "onda"],
+	[19.9, "ione"], [20.75, "juntos"], [22.0, "infinito"], [23.0, "bonito"], [23.95, "queda"], [24.6, "mao1"], [24.85, "mao2"], [25.1, "mao3"],
+	[25.4, "entrega"],
 ]
-const END := 86.0
+# quanto cada cena durava quando foi coreografada: se o corte novo é mais curto, ela roda mais rápido e termina inteira
+const TAKE := {"cozinha": 3.242, "bronca": 1.455, "marmita": 1.455, "salto": 2.909, "titulo": 2.909, "rasante": 5.818, "nave": 2.909, "sahra": 2.909, "brann": 2.909, "ilha": 2.909, "ravel": 2.909, "gigante": 3.491, "grito": 1.745, "subida": 3.491, "nuvens": 2.909, "trovao": 2.545, "golpe1": 0.73, "golpe2": 0.73, "golpe3": 0.51, "peito": 1.31, "luta": 2.909, "arrasto": 2.909, "sumico": 2.909, "onda": 2.909, "ione": 2.909, "juntos": 2.545, "infinito": 3.27, "bonito": 2.55, "queda": 2.91, "mao1": 0.73, "mao2": 0.73, "mao3": 0.73, "entrega": 7.5}
+const END := 65.0
 const DAY := 0.40
 const GOLD := 0.729
 var main
@@ -483,7 +487,7 @@ func _at(u: float, when: float, id: String) -> bool:
 
 
 func _bar(b: float) -> float:
-	return FIRST + b * BEAT * 4.0
+	return FIRST + b * BAR
 
 
 func _wind(n: String, vel: Vector3, delta: float, rate := 60.0) -> void:
@@ -668,17 +672,17 @@ func _enter(i: int) -> void:
 		"queda", "mao2":
 			main.world.clock = 0.735
 			hold = false
-			_put("heroi", B, F, "p/drop", 0.3).mood = [1.25, 0.0, 0.7, -0.35, 0.0, 0.8, -0.1, 0.25, 0.0, 0.0, 0.0]
+			_put("ravel", B, F, "p/drop", 0.3, "yell")
 		"mao1":
 			main.world.clock = 0.735
-			_put("ravel", B, F, H, 1.0, "yell").air = true
+			_put("heroi", B, F, H, 1.0, "yell").air = true
 			hold = false
 			_pop(0.4)
 		"mao3":
 			main.world.clock = 0.735
 			hold = false
-			_put("heroi", B, F, "p/drop", 0.2, "happy")
 			_put("ravel", B, F, "p/drop", 0.2, "shout")
+			_put("heroi", B, F, "p/drop", 0.2, "happy").set_aura(true, ac, 0.8)
 			_pop(0.8)
 		"entrega":
 			main.world.clock = 0.30
@@ -753,14 +757,14 @@ func _process(delta: float) -> void:
 		i += 1
 	if i != shot:
 		_enter(i)
-	var bn := int(floorf((t - FIRST) / BEAT))
+	var bn := int(floorf((t - FIRST) / (BAR / 8.0)))
 	if bn != beat:
 		beat = bn
 		_on_beat(maxi(bn, 0))
 	var from := _bar(SHOTS[i][0]) if i > 0 else 0.0
 	var to := _bar(SHOTS[i + 1][0]) if i < SHOTS.size() - 1 else END
-	var u := t - from
-	var k := clampf(u / (to - from), 0.0, 1.0)
+	var u := (t - from) * clampf(float(TAKE[SHOTS[i][1]]) / maxf(to - from, 0.1), 1.0, 2.2)
+	var k := clampf((t - from) / (to - from), 0.0, 1.0)
 	white.color.a = maxf(0.0, white.color.a - delta * 4.5)
 	fade.color.a = clampf(maxf(1.0 - t / 0.4, (t - END + 1.8) / 1.8), 0.0, 1.0)
 	var cam: Camera3D = main.camera
@@ -1064,11 +1068,11 @@ func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 				fx.shake(0.9)
 			_look(p - F * lerpf(8.0, 10.0, k) + R * side * 3.2 + Vector3(0, [0.2, 2.4, -1.0][hitn - 1], 0), p - R * side * 2.6 + Vector3(0, 2.6, 0), 74.0, side * 0.16, 0.05)
 		"peito":
-			# contraluz: ele no sol, mão no peito
+			# contraluz: ele no sol, punho para o alto
 			_clouds(306.0, 3.0, u, 1.5)
 			var p := _p(0, 330.0, 0)
 			h.global_transform = Transform3D(Basis.looking_at(-F, Vector3.UP), p)
-			h.reach = {"r": [h.bone_at("spine_03") - F * 0.16 + Vector3(0, 0.05, 0), 1.0]}
+			h.reach = {"r": [h.bone_at("upperarm_r") + Vector3(0, 0.52, 0) - F * 0.10 + (h.bone_at("upperarm_r") - h.bone_at("upperarm_l")).normalized() * 0.24, smoothstep(0.0, 0.18, u)]}
 			_look(p - F * lerpf(1.7, 2.5, s) + R * 0.5 + Vector3(0, 1.15, 0), p + Vector3(0, 1.42, 0), 44.0, 0.05)
 		"luta":
 			var c := _g(0, 30)
@@ -1201,36 +1205,36 @@ func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 			_look(_p(lerpf(-4.6, -3.2, s), 325.9, lerpf(-0.6, -1.6, s)), _p(0.7, 325.0, 5.0), 50.0, 0.0, 0.03)
 			w.clock = lerpf(GOLD - 0.004, GOLD + 0.004, k)
 		"queda", "mao2":
-			# cai de costas, os olhos arregalados: o fim da história já está aqui
+			# Ravel cai de costas, com a mão estendida
+			var v = cast["ravel"]
 			var y := 300.0 - u * 16.0
 			var p := B + Vector3(0, y, 0)
 			var b := Basis.looking_at(Vector3.UP, F).rotated(Vector3.UP, u * 0.25)
-			h.global_transform = Transform3D(b, p)
-			var hd: Vector3 = h.bone_at("Head") + b * Vector3(0, 0, 0)
+			v.global_transform = Transform3D(b, p)
+			var hd: Vector3 = v.bone_at("Head") + b * Vector3(0, 0, 0)
 			var tp: Vector3 = b.y
 			var e: Vector3 = hd + tp * 0.1
-			var c := e + Vector3(0, lerpf(3.6, 0.72, smoothstep(0.0, 0.85, k)) if n == "queda" else 0.62, 0) + R * 0.1
-			main.camera.fov = 40.0
+			var c := e + Vector3(0, lerpf(4.2, 1.7, smoothstep(0.0, 0.85, k)) if n == "queda" else 1.45, 0) + R * 0.1
+			main.camera.fov = 48.0
 			main.camera.global_position = c
 			main.camera.look_at(e, tp)
-			h.blink_t = 1.0
-			h.gaze = c
-			h.reach = {"r": [h.bone_at("upperarm_r") + Vector3(0, 0.62, 0) + tp * 0.1, smoothstep(0.35, 0.9, k) if n == "queda" else 1.0]}
+			v.gaze = c
+			v.reach = {"r": [v.bone_at("upperarm_r") + Vector3(0, 0.62, 0) + tp * 0.1, smoothstep(0.35, 0.9, k) if n == "queda" else 1.0]}
 			if int(t * 40.0) % 2 == 0 and n == "queda":
 				fx.streak(p + Vector3(0, -6, 0), Vector3(0, 24, 0))
 		"mao1":
-			# Ravel mergulha atrás dele
+			# o herói mergulha atrás dele
 			var p := B + Vector3(0, 300.0 - u * 40.0, 0)
-			_fly("ravel", p, Vector3(0, -1, 0) + F * 0.1, 0.0, F)
-			cast["ravel"].reach = {"r": [p + Vector3(0, -2.4, 0) + F * 0.15, 1.0]}
+			_fly("heroi", p, Vector3(0, -1, 0) + F * 0.1, 0.0, F)
+			h.reach = {"r": [p + Vector3(0, -2.4, 0) + F * 0.15, 1.0]}
 			_look(p + Vector3(0, -2.35, 0) + F * 0.45 + R * 0.35, p + Vector3(0, -0.7, 0), 56.0, 0.15, 0.03)
 		"mao3":
 			# as mãos se encontram
 			var c := B + Vector3(0, 280.0, 0)
-			h.global_transform = Transform3D(Basis.looking_at(Vector3.UP, F), c + Vector3(0, -0.46, 0) - F * 1.34)
-			cast["ravel"].global_transform = Transform3D(Basis.looking_at(Vector3.DOWN, F), c + Vector3(0, 0.46, 0) - F * 1.34)
-			h.reach = {"r": [c, 1.0]}
-			cast["ravel"].reach = {"r": [c + Vector3(0, 0.03, 0), 1.0]}
+			cast["ravel"].global_transform = Transform3D(Basis.looking_at(Vector3.UP, F), c + Vector3(0, -0.46, 0) - F * 1.34)
+			h.global_transform = Transform3D(Basis.looking_at(Vector3.DOWN, F), c + Vector3(0, 0.46, 0) - F * 1.34)
+			cast["ravel"].reach = {"r": [c, 1.0]}
+			h.reach = {"r": [c + Vector3(0, 0.03, 0), 1.0]}
 			_look(c + R * lerpf(1.9, 1.5, k) + F * 0.4, c, 44.0, 0.08, 0.02)
 		"entrega":
 			# pousa derrapando, sem ar, e estende a marmita para quem está assistindo
@@ -1249,7 +1253,7 @@ func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 			sets["marmita"].global_transform = Transform3D(Basis.looking_at(F, Vector3.UP), m)
 			h.reach = {"r": [m + R * 0.14, smoothstep(0.5, 0.9, u)], "l": [m - R * 0.14, smoothstep(0.5, 0.9, u)]}
 			h.gaze = main.camera.global_position
-			var away := smoothstep(2.6, 5.4, u)
+			var away := smoothstep(1.4, 3.3, u)
 			_look(_g(lerpf(0.25, 0.0, away), lerpf(-10.75, -15.2, away), lerpf(1.42, 1.55, away)), _g(0, -9, lerpf(1.42, 1.75, away)), 48.0, 0.0, 0.015)
-			_logo(u - 3.6, 1.35, 0.24)
+			_logo(u - 2.3, 1.35, 0.24)
 			w.clock = lerpf(0.292, 0.31, k)
