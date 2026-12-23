@@ -38,7 +38,7 @@ const CH := [
 		"pre": ["#graca", "Zzz... não, vó... eu já comi...", "@Oskar? Eu vim lutar.", "Zzz... só mais um pedacinho, então...", "@Eu não sou a sua vó.", "Zzz... a senhora tá tão magrinha, vó...", "@...A vó tá comendo direitinho, meu filho.", "#silencio", "Zzz... mas a vó morreu faz dez anos...", "@...Eita. Agora *fudeu*."],
 		"spare": ["Oskar acorda e fica um tempo sentado, pensando. 'Sonhei com a minha vó', ele diz. 'Ela me deu uma surra.'"],
 		"absorb": ["Na revanche ele ronca mais alto. Você aprende a respirar no mesmo ritmo e quase dorme também. Mirel bate palma para acordar os dois. Só funciona com você."],
-		"end": ["Passo trinta e sete! O convite! Viu? Deu tudo certo!", "@Eu ainda tô de queijo.", "E ficou ótimo. Ó, isso aqui tava junto.", "@'Remetente: Umbra. Frágil, não chacoalhar.' ...Tem um desenho de bebê.", "É você?", "@Acho que sou eu.", "...", "Olha aqui no cantinho. 'Não deixar no frio. Gosta de música.'", "Quem manda embora não escreve isso.", "@...", "A Luma, de Viridia, morou em Umbra. Ela deve conhecer essa letra.", "E pode ficar com o queijo."],
+		"end": ["#graca", "O convite! Viu? Deu tudo certo!", "@Eu ainda tô de queijo.", "Ó, isso aqui tava junto.", "@'Remetente: Umbra. Frágil, não chacoalhar.'", "#silencio", "@...Tem um desenho de bebê.", "É você?", "@Acho que sou eu.", "...", "Olha aqui no cantinho. 'Não deixar no frio. Gosta de música.'", "Quem manda embora não escreve isso.", "@...", "A Luma, lá de Viridia, já morou em Umbra. Ela deve conhecer essa letra.", "Pode ficar com o queijo."],
 	},
 	{
 		"title": "Capítulo 4: A Floresta que Anda", "mentor": "Luma", "boss": "Nhara, a Rainha do Mato",
