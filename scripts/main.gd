@@ -642,7 +642,7 @@ func _begin(test: bool) -> void:
 		perf.label.visible = true
 		perf.start()
 	else:
-		_msg(Story.CH[progress.chapter]["title"] if progress.ended == "" else "A Copa acabou. A aventura, não.", 4.0)
+		_msg(Story.CH[progress.chapter]["title"] if progress.ended == "" else "A porta está tremendo. Continua em breve.", 4.0)
 
 
 func test_done() -> void:
@@ -1232,7 +1232,7 @@ func _start_arena(pl: Dictionary) -> void:
 		_spawn_enemy({"name": ch["boss"], "look": ch["look"], "hp": power})
 		var lines: Array = ch["pre"].duplicate()
 		if world.planet == 4 and not progress.spared.is_empty():
-			lines.append("(Na torcida: %s. Vorath já entra nervoso.)" % ", ".join(progress.spared))
+			lines.append("(Na arquibancada: %s. Vorath olha para lá mais de uma vez.)" % ", ".join(progress.spared))
 		await _say(ch["boss"], lines)
 		fx.voice("voz_impeto", 0.72)
 		fx.shake(0.7)
@@ -1279,7 +1279,7 @@ func _fight_won() -> void:
 func _boss_choice() -> void:
 	var ch: Dictionary = Story.CH[world.planet]
 	talking = true
-	var c: int = await talk.ask(ch["boss"], "%s caiu sentado, sem ar e com cara de quem gostou. E agora?" % str(ch["boss"]).get_slice(",", 0), ["Apertar a mão: ganhar um aliado (+ fama)", "Revanche agora: aprender na marra (+%d de treino)" % (300 + 100 * world.planet)])
+	var c: int = await talk.ask(ch["boss"], "%s não levanta. Ainda está respirando fundo." % str(ch["boss"]).get_slice(",", 0), ["Ajudar a levantar (+ fama, e a pessoa fica do seu lado)", "Pedir revanche (+%d de treino)" % (300 + 100 * world.planet)])
 	if c == 0:
 		progress.honor += 15
 		progress.spared.append(str(ch["boss"]).get_slice(",", 0))
