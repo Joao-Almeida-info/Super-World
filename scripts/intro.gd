@@ -1,5 +1,6 @@
 extends Control
-# Abertura no formato de anime de TV: 90 segundos, cortes no tempo da música (165 bpm) e letra acompanhando a voz.
+# Abertura: um voo só, do começo ao fim. O herói está atrasado para uma entrega e cada pessoa entra no caminho fazendo alguma coisa.
+# Cortes no tempo da música (165 bpm); a letra acompanha a voz. Tudo é calculado pelo relógio da música, então nunca sai do ritmo.
 signal ended
 const Ator = preload("res://scripts/ator.gd")
 const Look = preload("res://scripts/look.gd")
@@ -17,13 +18,14 @@ const NEW := {
 }
 # em que compasso cada cena começa
 const SHOTS := [
-	[0.0, "olho"], [1.0, "mundos"], [3.0, "vilao"], [4.0, "titulo"], [6.0, "corrida"], [10.0, "ceu"], [12.0, "estrelas"],
-	[14.0, "sahra"], [16.0, "brann"], [18.0, "zuca"], [19.0, "tavo"], [20.0, "passos"], [22.0, "medo"], [24.5, "soco"],
-	[25.6, "decola"], [28.0, "mirel"], [29.0, "oskar"], [30.0, "trovao"], [31.75, "tum1"], [32.25, "tum2"], [32.75, "tum3"], [33.0, "peito"],
-	[34.0, "luta1"], [36.0, "luta2"], [38.0, "ar"], [40.0, "ondas"], [42.0, "pratos"], [44.0, "todos"],
-	[45.75, "infinito"], [48.0, "bonito"], [49.75, "queda"], [51.75, "tum4"], [52.25, "tum5"], [52.75, "tum6"], [53.25, "final"],
+	[0.0, "cozinha"], [2.0, "bronca"], [3.0, "marmita"], [4.0, "salto"], [6.0, "titulo"], [8.0, "rasante"], [12.0, "nave"], [14.0, "sahra"], [16.0, "brann"],
+	[18.0, "ilha"], [20.0, "ravel"], [22.0, "gigante"], [24.4, "grito"], [25.6, "subida"], [28.0, "nuvens"], [30.0, "trovao"],
+	[31.75, "golpe1"], [32.25, "golpe2"], [32.75, "golpe3"], [33.1, "peito"], [34.0, "luta"], [36.0, "arrasto"], [38.0, "sumico"], [40.0, "onda"],
+	[42.0, "ione"], [44.0, "juntos"], [45.75, "infinito"], [48.0, "bonito"], [49.75, "queda"], [51.75, "mao1"], [52.25, "mao2"], [52.75, "mao3"], [53.25, "entrega"],
 ]
 const END := 86.0
+const DAY := 0.40
+const GOLD := 0.729
 var main
 var t := 0.0
 var shot := -1
@@ -39,12 +41,20 @@ var orbs: Array = []
 var cast := {}
 var line: Array = []      # elenco ainda por montar
 var stars
-var back: MeshInstance3D
-var props: Array = []
-var base := Vector3.ZERO
+var props: Array = []     # some no fim da cena
+var sets := {}            # cenário montado uma vez
+var base := Vector3.ZERO  # onde o jogador estava
+var home := Vector2.ZERO
+var B := Vector3.ZERO     # palco: centro, frente (para a montanha) e lado
+var F := Vector3.FORWARD
+var R := Vector3.RIGHT
+var peak := Vector3.ZERO
+var road: PackedFloat32Array = []
 var clock0 := 0.3
-var height := 1e9
-var roll := 0.0
+var done := {}
+var hold := false         # marmita nas costas
+var ac := Color.WHITE
+var ready_t := 0.0
 
 
 func _ready() -> void:
@@ -107,12 +117,14 @@ func start() -> void:
 	fade.color.a = 1.0
 	white.color.a = 0.0
 	letra.t = 0.0
-	letra.who = ""
 	base = main.player.global_position
+	home = main.world.to_abs(base)
 	clock0 = main.world.clock
 	main.ajustes.now = ""
 	main.ajustes.music("")
 	main.player.visible = false
+	ac = Look.AURAS[int(main.player.look.get("aura", 1))]
+	_stage()
 	# o elenco entra um por quadro, para não travar
 	line = [["heroi", main.player.look]]
 	for c in Story.CH:
@@ -123,16 +135,83 @@ func start() -> void:
 					line.append([k, c[p[1]]])
 	for k in NEW:
 		line.append([k, NEW[k]])
-	back = MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(235, 100)
-	back.mesh = q
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/fundo.gdshader")
-	back.material_override = m
-	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	back.visible = false
-	main.add_child(back)
+	var big: Dictionary = (Story.CH[4]["look"] as Dictionary).duplicate()
+	big["acc"] = 0
+	line.append(["gigante", big])
+	ready_t = 0.0
+
+
+# procura a montanha mais alta por perto e monta o palco num campo aberto virado para ela
+func _stage() -> void:
+	var w = main.world
+	var s: Vector2 = w.spawn
+	var top := -1e9
+	var pk := s
+	for a in 40:
+		for r in range(500, 2700, 100):
+			var p := s + Vector2(cos(TAU * a / 40.0), sin(TAU * a / 40.0)) * r
+			var h: float = w.ground(p.x - w.ox, p.y - w.oz)
+			if h > top:
+				top = h
+				pk = p
+	var way := (s - pk).normalized()
+	var best := 1e9
+	var at := pk + way * 900.0
+	for a in 9:
+		for d in [650.0, 800.0, 950.0, 1100.0]:
+			var p := pk + way.rotated((a - 4) * 0.35) * float(d)
+			var v := (pk - p).normalized()
+			var lo := 1e9
+			var hi := -1e9
+			for q in [Vector2.ZERO, v * 60, v * 140, v * 240, v * -40, v.orthogonal() * 40, v.orthogonal() * -40]:
+				var h: float = w.ground(p.x + q.x - w.ox, p.y + q.y - w.oz)
+				lo = minf(lo, h)
+				hi = maxf(hi, h)
+			var cost := hi - lo + (400.0 if lo < 7.0 else 0.0)
+			if cost < best:
+				best = cost
+				at = p
+	main.places.clear()
+	w.go_to(at)
+	B = Vector3(at.x - w.ox, 0, at.y - w.oz)
+	B.y = w.ground(B.x, B.z)
+	peak = Vector3(pk.x - w.ox, 0, pk.y - w.oz)
+	peak.y = w.ground(peak.x, peak.z)
+	F = Vector3(peak.x - B.x, 0, peak.z - B.z).normalized()
+	R = F.cross(Vector3.UP)
+	# altura de voo: o terreno alisado, sempre por cima do ponto mais alto em volta
+	var raw: PackedFloat32Array = []
+	for i in 140:
+		var p := B + F * (i * 10.0 - 200.0)
+		raw.append(maxf(maxf(w.ground(p.x, p.z), w.ground(p.x + R.x * 7, p.z + R.z * 7)), w.ground(p.x - R.x * 7, p.z - R.z * 7)))
+	road.clear()
+	for i in 140:
+		var m := 0.0
+		var n := 0.0
+		for j in range(-4, 5):
+			var h := raw[clampi(i + j, 0, 139)]
+			m = maxf(m, h - absf(j) * 0.6)
+			n += h / 9.0
+		road.append(lerpf(m, n, 0.35))
+
+
+func _alt(f: float) -> float:
+	var x := clampf((f + 200.0) / 10.0, 0.0, 138.9)
+	return lerpf(road[int(x)], road[int(x) + 1], x - floorf(x))
+
+
+# ponto no ar: lado, altura sobre o caminho, frente
+func _p(r: float, h: float, f: float) -> Vector3:
+	var p := B + R * r + F * f
+	p.y = _alt(f) + h
+	return p
+
+
+# ponto no chão
+func _g(r: float, f: float, h := 0.0) -> Vector3:
+	var p := B + R * r + F * f
+	p.y = main.world.ground(p.x, p.z) + h
+	return p
 
 
 func _gui_input(e: InputEvent) -> void:
@@ -151,12 +230,18 @@ func stop() -> void:
 	for k in cast:
 		cast[k].queue_free()
 	cast.clear()
+	for k in sets:
+		sets[k].queue_free()
+	sets.clear()
 	line.clear()
-	back.queue_free()
-	main.world.clock = clock0
-	main.world.advance(0.0)
+	var w = main.world
+	main.places.clear()
+	w.go_to(home)
+	w.clock = clock0
+	w.advance(0.0)
 	var p = main.player
-	p.global_position = base
+	p.global_position = Vector3(home.x - w.ox, 0, home.y - w.oz)
+	p.global_position.y = w.ground(p.global_position.x, p.global_position.z)
 	p.rotation.y = PI
 	p.visible = true
 	main.fx.charging(base, 0.0, Color.WHITE, 0.1)
@@ -227,315 +312,432 @@ func _space(yes: bool, with_stars := true) -> void:
 		stars = null
 
 
-# altura segura da câmera por cima do relevo
-func _over(x: float, z: float, up: float) -> Vector3:
-	var top: float = main.world.ground(x, z)
-	for d in [Vector2(20, 0), Vector2(-20, 0), Vector2(0, 20), Vector2(0, -20)]:
-		top = maxf(top, main.world.ground(x + d.x, z + d.y))
-	return Vector3(x, top + up, z)
+# ---------- cenário ----------
+func _mesh(make: Callable) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	make.call(st)
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = main.world.prop_mat
+	main.add_child(m)
+	return m
 
 
-func _bg(mode: int, a: Color, b: Color) -> void:
-	_space(true, false)
-	back.visible = true
-	var m: ShaderMaterial = back.material_override
-	m.set_shader_parameter("mode", mode)
-	m.set_shader_parameter("a", a)
-	m.set_shader_parameter("b", b)
+func _box(st: SurfaceTool, c: Vector3, s: Vector3, col: Color, turn := Basis.IDENTITY) -> void:
+	for ax in 3:
+		for sg in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[ax] = sg
+			var u := Vector3.ZERO
+			u[(ax + 1) % 3] = 1.0
+			var v := n.cross(u)
+			var q := []
+			for e in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
+				q.append(c + turn * ((n + u * e[0] + v * e[1]) * s * 0.5))
+			for i in [0, 2, 1, 0, 3, 2]:
+				st.set_color(col)
+				st.set_normal(turn * n)
+				st.set_uv(Vector2(q[i].x, q[i].z))
+				st.add_vertex(q[i])
 
 
-# põe alguém em cena
-func _put(n: String, at: Vector3, yaw: float, anim: String, speed := 1.0, feel := ""):
+func _build_sets() -> void:
+	var w = main.world
+	var wood := Color(0.46, 0.27, 0.15)
+	var red := Color(0.82, 0.2, 0.16)
+	var cream := Color(0.95, 0.9, 0.78)
+	# barraca de macarrão
+	sets["barraca"] = _mesh(func(st):
+		_box(st, Vector3(0, 0.86, 0), Vector3(3.4, 0.09, 0.8), wood)
+		_box(st, Vector3(0, 0.42, 0.30), Vector3(3.3, 0.8, 0.06), wood.darkened(0.25))
+		for x in [-1.75, 1.75]:
+			_box(st, Vector3(x, 1.4, 0.3), Vector3(0.12, 2.8, 0.12), wood.darkened(0.3))
+			_box(st, Vector3(x, 1.4, -2.0), Vector3(0.12, 2.8, 0.12), wood.darkened(0.3))
+		for i in 8:
+			var x := -1.75 + 0.5 * i
+			_box(st, Vector3(x, 2.86, -0.85), Vector3(0.5, 0.07, 3.0), red if i % 2 == 0 else cream, Basis(Vector3.RIGHT, 0.12))
+			_box(st, Vector3(x, 2.55, 0.66), Vector3(0.5, 0.36, 0.05), red if i % 2 == 0 else cream)
+		w._blob(st, Vector3(1.15, 1.12, -0.05), Vector3(0.3, 0.24, 0.3), Color(0.25, 0.27, 0.32), 10, 6))
+	sets["barraca"].global_transform = Transform3D(Basis.looking_at(-F, Vector3.UP).rotated(Vector3.UP, PI), _g(0, 0))
+	# nave de sucata da turma
+	sets["nave"] = _mesh(func(st):
+		w._blob(st, Vector3(0, 0, 0), Vector3(1.9, 0.95, 4.2), Color(0.93, 0.62, 0.18), 10, 7)
+		_box(st, Vector3(0, 0.55, 0.3), Vector3(2.6, 0.14, 4.4), wood)
+		_box(st, Vector3(0, 1.0, -1.9), Vector3(2.0, 0.8, 0.12), Color(0.55, 0.85, 0.95))
+		for sg in [-1.0, 1.0]:
+			_box(st, Vector3(sg * 2.9, 0.1, 0.9), Vector3(3.6, 0.14, 1.7), red, Basis(Vector3.UP, sg * -0.35) * Basis(Vector3.BACK, sg * 0.14))
+			w._blob(st, Vector3(sg * 1.5, 0.1, 3.4), Vector3(0.55, 0.55, 1.2), Color(0.35, 0.37, 0.43), 8, 5)
+			_box(st, Vector3(sg * 1.25, 1.0, 1.2), Vector3(0.08, 0.7, 2.6), wood.darkened(0.2))
+		_box(st, Vector3(0, 1.7, 3.3), Vector3(0.14, 1.9, 1.3), red, Basis(Vector3.RIGHT, -0.4))
+		_box(st, Vector3(-0.9, 1.1, 2.3), Vector3(0.7, 0.7, 0.7), Color(0.6, 0.42, 0.25))
+		_box(st, Vector3(0.7, 1.0, 2.5), Vector3(0.5, 0.5, 0.5), Color(0.35, 0.6, 0.45)))
+	# ilha que anda: pedra embaixo, mato e árvores em cima
+	sets["ilha"] = _mesh(func(st):
+		w._cone(st, -15.0, -1.0, 1.0, 9.5, Color(0.45, 0.36, 0.33), 9)
+		w._cone(st, -1.0, 0.2, 9.5, 10.5, Color(0.5, 0.4, 0.3), 9)
+		w._cone(st, 0.2, 0.7, 10.5, 9.0, Color(0.3, 0.68, 0.3), 9)
+		w._cone(st, 0.7, 0.75, 9.0, 0.0, Color(0.36, 0.74, 0.33), 9)
+		for q in [Vector3(-5, 0, -3), Vector3(5.5, 0, -2.5), Vector3(0, 0, 2.0)]:
+			_box(st, q + Vector3(0, 2.0, 0), Vector3(0.5, 3.0, 0.5), wood)
+			w._blob(st, q + Vector3(0, 4.6, 0), Vector3(2.4, 2.1, 2.4), Color(0.95, 0.55, 0.7), 8, 5))
+	# marmita embrulhada em pano
+	sets["marmita"] = _mesh(func(st):
+		_box(st, Vector3(0, 0, 0), Vector3(0.26, 0.15, 0.2), red)
+		_box(st, Vector3(0, 0.03, 0), Vector3(0.27, 0.03, 0.21), cream)
+		_box(st, Vector3(-0.05, 0.11, 0), Vector3(0.12, 0.05, 0.05), red, Basis(Vector3.BACK, 0.6))
+		_box(st, Vector3(0.05, 0.11, 0), Vector3(0.12, 0.05, 0.05), red, Basis(Vector3.BACK, -0.6)))
+	# nuvens de atravessar
+	sets["nuvens"] = Node3D.new()
+	main.add_child(sets["nuvens"])
+	var rg := RandomNumberGenerator.new()
+	rg.seed = 5
+	for i in 16:
+		var c := _mesh(func(st):
+			for q in 5:
+				w._blob(st, Vector3(rg.randf_range(-9, 9), rg.randf_range(-1.5, 2.0), rg.randf_range(-4, 4)), Vector3(rg.randf_range(4, 8), rg.randf_range(2.2, 3.8), rg.randf_range(3.5, 6)), Color(1, 1, 1), 10, 6))
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.97, 0.98, 1.0)
+		m.emission_enabled = true
+		m.emission = Color(0.55, 0.62, 0.72)
+		m.roughness = 1.0
+		c.material_override = m
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		c.reparent(sets["nuvens"])
+		var a := TAU * i / 16.0
+		c.position = Vector3(cos(a) * rg.randf_range(24, 75), rg.randf_range(-9, 2), sin(a) * rg.randf_range(24, 75))
+	for k in sets:
+		sets[k].visible = false
+
+
+# três tigelas e o pano por cima da terceira
+func _bowls(at: Transform3D, covered := true) -> void:
+	for k in 3:
+		var m := _mesh(func(st):
+			main.world._cone(st, 0.0, 0.1, 0.07, 0.15, Color(0.95, 0.93, 0.88), 14)
+			main.world._cone(st, 0.085, 0.086, 0.135, 0.0, Color(0.9, 0.68, 0.3), 14))
+		m.global_transform = at * Transform3D(Basis.IDENTITY, Vector3(-0.55 + 0.42 * k, 0.91, 0.12))
+		props.append(m)
+	if covered:
+		var c := _mesh(func(st): main.world._blob(st, Vector3(0, 0.1, 0), Vector3(0.185, 0.07, 0.185), Color(0.82, 0.2, 0.16), 14, 6))
+		c.global_transform = at * Transform3D(Basis.IDENTITY, Vector3(0.29, 0.91, 0.12))
+		props.append(c)
+
+
+# alguém maior que a montanha: só do peito para cima aparece por trás dela
+func _colossus(anim: String, speed: float) -> void:
+	var d := Vector2(peak.x - B.x, peak.z - B.z).length()
+	var g = _put("gigante", B, -F, anim, speed, "focus")
+	g.scale = Vector3.ONE * 430.0
+	g.global_position = B + F * (d + 120.0) + Vector3(0, peak.y - B.y - 1.13 * 430.0, 0)
+
+
+# ---------- atores ----------
+func _put(n: String, at: Vector3, dir: Vector3, anim: String, speed := 1.0, feel := ""):
 	var f = cast[n]
 	f.on(true)
-	f.global_position = at
-	f.rotation = Vector3(0, yaw, 0)
 	f.model.rotation = Vector3(0, PI, 0)
+	f.global_transform = Transform3D(Basis.looking_at(Vector3(dir.x, 0, dir.z).normalized(), Vector3.UP), at)
 	f.feel = feel
 	f.gaze = Vector3.INF
 	f.velocity = Vector3.ZERO
 	f.grounded = false
+	f.air = false
+	f.reach.clear()
 	f.ease_from = []
 	f.shown = []
 	f.play(anim, speed, true, 0.0)
 	return f
 
 
-func _g(x: float, z: float) -> Vector3:
-	var p := base + Vector3(x, 0, z)
-	return Vector3(p.x, main.world.ground(p.x, p.z), p.z)
+# voo: o corpo aponta para onde vai e deita na curva; gira pelo meio do corpo, não pelos pés
+func _fly(n: String, at: Vector3, vel: Vector3, bank := 0.0, up := Vector3.UP) -> void:
+	var f = cast[n]
+	var b := Basis.looking_at(vel.normalized(), up).rotated(vel.normalized(), bank)
+	f.global_transform = Transform3D(b, at - b.y * 0.95 * f.model.scale.y)
+	f.velocity = vel
 
 
-func _look(from: Vector3, to: Vector3, fov := 45.0, tilt := 0.0) -> void:
+func _look(from: Vector3, to: Vector3, fov := 45.0, tilt := 0.0, hand := 0.02) -> void:
 	var c: Camera3D = main.camera
 	c.fov = fov
-	c.global_position = from
-	c.look_at(to)
-	c.rotation.z = tilt
+	# câmera na mão: respira o tempo todo, nunca parada
+	var n := Vector3(sin(t * 3.1) + sin(t * 7.3) * 0.5, sin(t * 2.7 + 1.0) + sin(t * 8.9) * 0.5, sin(t * 3.7 + 2.0)) * hand
+	c.global_position = from + n
+	if from.y < 3000.0:
+		c.global_position.y = maxf(c.global_position.y, main.world.ground(from.x, from.z) + 0.25)
+	c.look_at(to + n * 0.5)
+	c.rotate_object_local(Vector3.BACK, tilt)
 
 
 func _pop(a := 0.8) -> void:
 	white.color.a = a
 
 
+# acontece uma vez, quando a cena passa daquele instante
+func _at(u: float, when: float, id: String) -> bool:
+	if u < when or done.has(id):
+		return false
+	done[id] = true
+	return true
+
+
 func _bar(b: float) -> float:
 	return FIRST + b * BEAT * 4.0
 
 
+func _wind(n: String, vel: Vector3, delta: float, rate := 60.0) -> void:
+	if randf() < rate * delta:
+		main.fx.streak(cast[n].global_position + Vector3(0, 1, 0), vel)
+
+
 func _enter(i: int) -> void:
 	shot = i
-	height = 1e9
-	letra.who = ""
+	done.clear()
 	logo.visible = false
 	for k in cast:
 		if cast[k].visible:
 			cast[k].set_aura(false)
 			cast[k].aura_size = 0.0
 			cast[k].on(false)
+			cast[k].scale = Vector3.ONE
 	_clear()
-	back.visible = false
+	for k in sets:
+		sets[k].visible = false
 	_space(false)
-	main.world.clock = 0.36
-	main.fx.charging(base, 0.0, Color.WHITE, 0.1)
-	var ac: Color = Look.AURAS[int(main.player.look.get("aura", 1))]
+	hold = true
+	main.world.clock = DAY
+	main.fx.charging(B, 0.0, Color.WHITE, 0.1)
+	var H := "p/fly_fast"
 	match SHOTS[i][1]:
-		"olho":
-			_bg(0, Color(0.10, 0.14, 0.35), Color(0.01, 0.01, 0.05))
-			_put("heroi", SKY, PI, "p/calm", 0.4, "focus")
-		"mundos":
-			_space(true)
-			for k in 5:
-				_ball(SKY, 58.0, COLORS[k])
-			_pop()
-		"vilao":
-			_bg(0, Color(0.55, 0.1, 0.65), Color(0.05, 0.0, 0.1))
-			_put("vorath", SKY, PI, "p/fold", 0.5, "focus").set_aura(true, Color(0.7, 0.25, 1.0), 0.9)
-			_pop(0.5)
+		"cozinha":
+			main.world.clock = 0.275
+			hold = false
+			sets["barraca"].visible = true
+			_bowls(sets["barraca"].global_transform)
+			sets["marmita"].visible = true
+			_put("ione", _g(-0.75, 0.95), -F, "p/calm", 0.7)
+		"bronca":
+			main.world.clock = 0.28
+			hold = false
+			sets["barraca"].visible = true
+			_put("ione", _g(-0.75, -2.7), R, "Idle_Talking_Loop", 1.7, "yell")
+			_put("heroi", _g(0.55, -2.7), -R, "p/check", 0.9, "happy")
+			main.fx.crater(_g(0.55, -2.7), 2.2)
+		"marmita":
+			main.world.clock = 0.28
+			_put("heroi", _g(0, -5), -F, "p/hip", 0.8, "happy")
+			_pop(0.25)
+		"salto":
+			main.world.clock = 0.285
+			sets["barraca"].visible = true
+			_put("heroi", _g(0, -5), F, "p/charge_in", 1.0, "shout")
+			_put("ione", _g(-1.1, -2.9), -F, "p/hip", 1.0)
 		"titulo":
-			main.world.clock = 0.262
-			_put("heroi", _g(0, 0), 0.0, "p/hip", 0.5)
-			logo.visible = true
-			_pop(1.0)
-		"corrida":
-			main.world.clock = 0.268
-			_put("heroi", _g(-40, 0), -PI * 0.5, "Sprint_Loop", 1.15, "happy")
-		"ceu":
-			_put("heroi", _g(0, 0), PI, "p/scout", 0.6)
-		"estrelas":
-			_space(true)
-			for k in 5:
-				_ball(SKY + Vector3([-190, 170, -120, 210, 40][k], [40, -50, -90, 80, 110][k], -260.0 - k * 130.0), 60.0, COLORS[k])
-			_put("heroi", SKY, 0.0, "p/fly_fast", 1.0, "happy").set_aura(true, ac, 0.8)
+			main.world.clock = 0.285
+			_put("heroi", _p(0, 40, 0), F, H, 1.0, "happy").air = true
+		"rasante":
+			main.world.clock = 0.31
+			_put("heroi", _p(0, 1, 0), F, H, 1.0, "happy").air = true
+		"nave":
+			sets["nave"].visible = true
+			_put("heroi", _p(0, 40, 0), F, H, 1.0, "happy").air = true
+			_put("tavo", B, F, "Sitting_Idle_Loop", 1.0, "yell")
+			_put("zuca", B, F, "p/wave", 1.6, "yell")
+			_put("mirel", B, F, "Dance_Loop", 1.2, "happy")
 		"sahra":
-			_bg(1, Color(1.0, 0.72, 0.25), Color(0.85, 0.25, 0.08))
-			_put("sahra", SKY, PI * 0.74, "Sprint_Loop", 1.5, "happy")
-			letra.card("SAHRA", "A MAIS RÁPIDA DE TODAS")
-			_pop(0.5)
+			_put("heroi", _p(0, 3, 0), F, H, 1.0, "").air = true
+			_put("sahra", _g(0, 0), F, "Sprint_Loop", 2.0, "happy")
 		"brann":
-			_bg(0, Color(0.95, 0.85, 0.45), Color(0.45, 0.28, 0.12))
-			_put("brann", SKY, PI + 0.25, "p/palmfist", 0.9, "happy")
-			letra.card("BRANN", "O PADEIRO DE PEDRA", false)
-			_pop(0.5)
-		"zuca":
-			_bg(2, Color(1.0, 0.65, 0.8), Color(0.85, 0.25, 0.5))
-			_put("zuca", SKY, PI - 0.3, "p/wave", 1.1, "happy")
-			letra.card("ZUCA", "NÃO ACEITA FIADO")
-			_pop(0.5)
-		"tavo":
-			_bg(2, Color(0.95, 0.6, 0.35), Color(0.4, 0.15, 0.1))
-			_put("tavo", SKY, PI + 0.3, "p/fold", 0.7)
-			letra.card("TAVO", "UMA ÚLTIMA CORRIDA", false)
-			_pop(0.5)
-		"passos":
-			main.world.clock = 0.712
-			_put("heroi", _g(-0.55, 0), PI, "Walk_Loop", 1.0, "happy")
-			_put("ravel", _g(0.6, 0.15), PI, "Walk_Formal_Loop", 1.0)
-			letra.card("RAVEL", "O RIVAL", false)
-		"medo":
-			_bg(0, Color(0.35, 0.05, 0.45), Color(0.02, 0.0, 0.05))
-			_put("vorath", SKY + Vector3(0.75, 0, -0.9), PI, "p/fold", 0.4)
-			_put("nox", SKY + Vector3(-0.7, 0, 0), PI + 0.15, "p/calm", 0.6)
-			letra.card("NOX", "QUEM É ELA?")
-		"soco":
-			_bg(0, Color(1.0, 0.85, 0.3), ac.darkened(0.3))
-			_put("heroi", SKY, PI, "p/cross", 0.8, "shout")
-			_pop()
-		"decola":
-			var f = _put("heroi", _g(0, 0), 0.0, "p/fly_up", 1.0, "happy")
-			f.set_aura(true, ac, 1.0)
-			main.fx.dust(f.global_position, 16, 3.0)
-			main.fx.ring(f.global_position + Vector3(0, 0.2, 0), ac, 9.0, 0.8)
-			_pop(0.9)
-		"mirel":
-			_bg(2, Color(0.75, 0.92, 1.0), Color(0.35, 0.45, 0.85))
-			_put("mirel", SKY, PI - 0.3, "Idle_Talking_Loop", 1.2, "happy")
-			letra.card("MIREL", "PLANO DE 37 PASSOS")
-			_pop(0.5)
-		"oskar":
-			_bg(2, Color(0.55, 0.75, 1.0), Color(0.1, 0.15, 0.4))
-			_put("oskar", SKY, PI + 0.3, "p/tired", 0.6).mood = [0.0, 0.0, 0.2, 0.0, 0.0, 0.8, 0.1, 0.35, 0.0, 0.0, 0.0]
-			letra.card("OSKAR", "LUTA DORMINDO", false)
-			_pop(0.5)
+			_put("heroi", _p(0, 6, 0), F, H, 1.0, "shout").air = true
+			_put("brann", _g(3, 210), -F, "p/hammer", 0.55, "happy")
+			props.append(_mesh(func(st): main.world._blob(st, Vector3.ZERO, Vector3(2.6, 1.7, 2.2), Color(0.86, 0.6, 0.3), 12, 8)))
+		"ilha":
+			sets["ilha"].visible = true
+			sets["ilha"].global_position = _p(0, 205, 120)
+			_put("luma", sets["ilha"].global_position + Vector3(0, 0.72, 0) + R * -2.4 - F * 6.3, -F, "p/calm", 1.0, "happy")
+			_put("nhara", sets["ilha"].global_position + Vector3(0, 0.72, 0) + R * -0.6 - F * 5.7, -F, "p/fold", 0.8)
+			_put("heroi", _p(0, 60, 60), F, H, 1.0, "happy").air = true
+		"ravel":
+			_put("heroi", _p(0, 60, 0), F, H, 1.0, "").air = true
+			_put("ravel", _p(3, 60, 0), F, H, 1.0, "focus").air = true
+		"gigante":
+			main.world.clock = 0.775
+			_colossus("p/fold", 0.12)
+			_put("heroi", _p(0, 46, 0), F, "p/fly_brake", 1.0, "").air = true
+			_put("nox", _p(-2.6, 47, 22), -F, "p/hover", 0.8).air = true
+		"grito":
+			main.world.clock = 0.775
+			_put("heroi", _p(0, 46, 0), F, "p/charge", 1.6, "yell").set_aura(true, ac, 1.4)
+			cast["heroi"].aura_size = 0.6
+			cast["heroi"].air = true
+		"subida":
+			main.world.clock = 0.36
+			_put("heroi", B, F, H, 1.2, "happy").set_aura(true, ac, 0.75)
+			_put("ravel", B, F, H, 1.1, "focus")
+			_put("sahra", B, F, "Sprint_Loop", 2.2, "happy")
+			sets["nave"].visible = true
+			_put("zuca", B, F, "p/wave", 1.8, "happy")
+			_pop(1.0)
+		"nuvens":
+			main.world.clock = 0.36
+			sets["nuvens"].visible = true
+			sets["nuvens"].global_position = B + Vector3(0, 420, 0)
+			sets["nave"].visible = true
+			for q in ["heroi", "ravel", "nox"]:
+				_put(q, B, F, H, 1.0, "happy" if q == "heroi" else "").air = true
+			cast["nox"].on(false)
+			_put("oskar", B, F, "p/tired", 0.3).mood = [0.0, 0.0, 0.2, 0.0, 0.0, 0.8, 0.1, 0.35, 0.0, 0.0, 0.0]
+			_put("tavo", B, F, "Sitting_Idle_Loop", 1.0, "happy")
 		"trovao":
-			_put("heroi", _g(0, 0), PI, "p/charge", 1.0, "rage").set_aura(true, ac, 1.3)
-		"tum1", "tum4":
-			_bg(0, Color(0.4, 1.0, 0.6), Color(0.05, 0.25, 0.15))
-			_put("luma" if SHOTS[i][1] == "tum1" else "ravel", SKY, PI, "p/calm", 1.0, "happy" if SHOTS[i][1] == "tum1" else "")
-			_pop(0.7)
-		"tum2", "tum5":
-			_bg(0, Color(0.95, 0.6, 1.0), Color(0.25, 0.05, 0.3))
-			_put("nhara" if SHOTS[i][1] == "tum2" else "nox", SKY, PI, "p/calm", 1.0)
-			_pop(0.7)
-		"tum3", "tum6":
-			_bg(0, Color(1.0, 0.8, 0.5), Color(0.4, 0.1, 0.05))
-			_put("ione", SKY, PI, "p/calm", 1.0, "happy")
-			_pop(0.7)
+			main.world.clock = 0.775
+			_put("heroi", _p(0, 60, 0), F, "p/charge", 1.0, "rage").set_aura(true, ac, 1.5)
+			cast["heroi"].air = true
+			_colossus("p/idle", 0.15)
+		"golpe1", "golpe2", "golpe3":
+			main.world.clock = 0.775
+			var gi = _put("gigante", B + F * 60 - Vector3(0, 78, 0), -F, "p/calm", 0.1, "hurt")
+			gi.scale = Vector3.ONE * 78.0
+			var n: String = {"golpe1": "heroi", "golpe2": "ravel", "golpe3": "heroi"}[SHOTS[i][1]]
+			_put(n, B, F, {"golpe1": "p/cross", "golpe2": "p/kick", "golpe3": "p/hammer"}[SHOTS[i][1]], 1.0, "yell").set_aura(true, ac if n == "heroi" else Color(0.8, 0.35, 1.0), 1.0)
+			cast[n].aura_size = 0.8
+			_pop(0.9)
 		"peito":
-			_bg(0, Color(1.0, 0.95, 0.7), ac)
-			_put("heroi", SKY, PI, "p/palmfist", 0.8, "happy").set_aura(true, ac, 0.8)
-			_pop()
-		"luta1", "luta2":
-			_put("heroi", _g(-0.62, 0), -PI * 0.5, "p/idle", 1.0, "shout")
-			_put("brann" if SHOTS[i][1] == "luta1" else "ravel", _g(0.62, 0), PI * 0.5, "p/idle", 1.0, "focus")
-			_pop(0.6)
-		"ar":
-			main.world.clock = 0.722
-			_put("heroi", _g(-0.7, 0) + Vector3(0, 60, 0), -PI * 0.5, "p/flurry", 1.3, "shout").set_aura(true, ac, 0.8)
-			_put("sahra", _g(0.7, 0) + Vector3(0, 60, 0), PI * 0.5, "p/flurry", 1.3, "focus").set_aura(true, Color(1.0, 0.35, 0.2), 0.8)
-			_pop(0.6)
-		"ondas":
-			main.world.clock = 0.80
-			_put("heroi", _g(-9, 0), -PI * 0.5, "p/beam_fire", 0.6, "yell").set_aura(true, ac, 1.1)
-			_put("vorath", _g(9, 0), PI * 0.5, "p/beam_fire", 0.6, "rage").set_aura(true, Color(0.7, 0.25, 1.0), 1.1)
-			for k in 2:
-				var c: Color = [ac, Color(0.7, 0.25, 1.0)][k]
-				var m := CylinderMesh.new()
-				m.top_radius = 0.42
-				m.bottom_radius = 0.42
-				m.height = 8.2
-				for z in 2:
-					var b := MeshInstance3D.new()
-					b.mesh = m
-					b.material_override = main.fx._mat(Color(1, 1, 1, 0.95) if z == 0 else Color(c.r, c.g, c.b, 0.45))
-					main.add_child(b)
-					b.scale = Vector3(0.45, 1, 0.45) if z == 0 else Vector3.ONE
-					b.rotation.z = PI * 0.5
-					b.global_position = _g(0, 0) + Vector3(-4.4 + 8.8 * k, 1.35, 0)
-					props.append(b)
-			var s := MeshInstance3D.new()
-			s.mesh = main.fx._sphere(1.0)
-			s.material_override = main.fx._mat(Color(1, 1, 1, 0.9))
-			main.add_child(s)
-			s.global_position = _g(0, 0) + Vector3(0, 1.35, 0)
-			props.append(s)
-			_pop(0.8)
-		"pratos":
-			# três pratos para duas pessoas: ninguém explica
-			_bg(2, Color(1.0, 0.75, 0.45), Color(0.35, 0.14, 0.08))
-			_put("ione", SKY + Vector3(0, 0, -0.55), PI, "p/calm", 0.6).gaze = SKY + Vector3(0.42, 0.95, 0.15)
-			var wood := StandardMaterial3D.new()
-			wood.albedo_color = Color(0.42, 0.24, 0.13)
-			var cup := StandardMaterial3D.new()
-			cup.albedo_color = Color(0.93, 0.9, 0.84)
-			var cloth := StandardMaterial3D.new()
-			cloth.albedo_color = Color(0.85, 0.25, 0.2)
-			var tb := BoxMesh.new()
-			tb.size = Vector3(1.7, 0.06, 0.6)
-			_prop(tb, wood, SKY + Vector3(0, 0.86, 0.1))
-			for k in 3:
-				var bw := CylinderMesh.new()
-				bw.top_radius = 0.13
-				bw.bottom_radius = 0.07
-				bw.height = 0.09
-				_prop(bw, cup, SKY + Vector3(-0.46 + 0.46 * k, 0.935, 0.14))
-			var cl := SphereMesh.new()
-			cl.radius = 0.155
-			cl.height = 0.14
-			_prop(cl, cloth, SKY + Vector3(0.46, 0.975, 0.14))
-		"todos":
-			var row := ["heroi", "ravel", "zuca", "tavo", "mirel", "luma", "sahra"]
-			for k in row.size():
-				var x: float = [0.0, 1.3, -1.3, 2.7, -2.6, 0.9, -0.8][k]
-				_put(row[k], _g(x, -[0.0, 0.8, 0.9, 1.7, 1.8, 2.6, 2.7][k]), PI, "Sprint_Loop" if k % 2 == 0 else "Jog_Fwd_Loop", 1.1 + 0.05 * k, "happy" if k != 1 else "focus")
-			_pop(0.5)
+			main.world.clock = GOLD
+			_put("heroi", _p(0, 60, 0), -F, "p/hover", 0.7, "happy").air = true
+			hold = false
+		"luta":
+			main.world.clock = 0.42
+			hold = false
+			_put("heroi", _g(-0.6, 30), R, "p/idle", 1.0, "shout")
+			_put("ravel", _g(0.6, 30), -R, "p/idle", 1.0, "focus")
+			_pop(0.4)
+		"arrasto":
+			main.world.clock = 0.42
+			hold = false
+			_put("heroi", _g(0, 20), F, "p/hurt_gut", 0.4, "hurt")
+		"sumico":
+			main.world.clock = 0.70
+			hold = false
+			_put("heroi", _p(0, 40, 0), R, "p/jab", 1.0, "shout").set_aura(true, ac, 0.7)
+			_put("ravel", _p(0, 40, 0), -R, "p/block", 1.0, "focus").set_aura(true, Color(0.8, 0.35, 1.0), 0.7)
+		"onda":
+			main.world.clock = 0.775
+			hold = false
+			_put("heroi", _g(0, 0, 6), F, "p/beam_fire", 0.5, "yell").set_aura(true, ac, 1.4)
+			_colossus("p/block", 0.15)
+			for z in 2:
+				var b := MeshInstance3D.new()
+				var cy := CylinderMesh.new()
+				cy.top_radius = [0.5, 1.1][z] * 14.0
+				cy.bottom_radius = [0.35, 0.8][z]
+				cy.height = 900.0
+				b.mesh = cy
+				b.material_override = main.fx._mat(Color(1, 1, 1, 0.95) if z == 0 else Color(ac.r, ac.g, ac.b, 0.4))
+				main.add_child(b)
+				props.append(b)
+			_pop(1.0)
+		"ione":
+			main.world.clock = GOLD
+			hold = false
+			sets["barraca"].visible = true
+			_bowls(sets["barraca"].global_transform, false)
+			_put("ione", _g(-0.05, 0.56), -F, "p/calm", 0.5)
+		"juntos":
+			main.world.clock = 0.36
+			sets["nave"].visible = true
+			for q in ["heroi", "ravel"]:
+				_put(q, B, F, H, 1.0, "happy" if q == "heroi" else "").air = true
+			for q in ["sahra", "brann", "luma", "nhara", "trombeta"]:
+				_put(q, B, F, "Sprint_Loop", 1.3, "happy")
+			_put("tavo", B, F, "Sitting_Idle_Loop", 1.0, "happy")
+			_put("zuca", B, F, "p/wave", 1.6, "happy")
+			_put("mirel", B, F, "Dance_Loop", 1.2, "happy")
 		"infinito":
 			_space(true)
 			for k in 5:
-				_ball(SKY + Vector3(cos(TAU * k / 5.0) * 200.0, sin(TAU * k / 5.0) * 130.0, -520), 58.0, COLORS[k])
-			_put("heroi", SKY, 0.0, "p/fly_fast", 1.0, "happy").set_aura(true, ac, 1.2)
+				_ball(SKY + Vector3([-34, 40, -30, 36, 0][k], [6, -10, -16, 14, 4][k], -160.0 - k * 150.0), [26.0, 30.0, 24.0, 28.0, 60.0][k], COLORS[k])
+			_put("heroi", SKY, Vector3.FORWARD, H, 1.2, "happy").set_aura(true, ac, 0.9)
 			_pop()
 		"bonito":
-			main.world.clock = 0.712
-			var row := ["heroi", "ravel", "zuca", "luma", "ione"]
-			for k in 5:
-				_put(row[k], _g(-2.2 + k * 1.1, 0.25 * absf(k - 2)), 0.0, ["p/hip", "p/fold", "p/wave", "p/calm", "p/calm"][k], 0.6)
-		"queda":
-			main.world.clock = 0.80
-			var f = _put("heroi", _g(0, 0) + Vector3(0, 40, 0), PI, "p/drop", 0.35)
-			f.mood = [1.25, 0.0, 0.7, -0.35, 0.0, 0.8, -0.1, 0.25, 0.0, 0.0, 0.0]
-		"final":
-			main.world.clock = 0.266
-			var row := [["heroi", 0.0, 0.0, "p/palmfist"], ["ravel", 1.15, 0.5, "p/fold"], ["zuca", -1.1, 0.45, "p/wave"], ["ione", -2.2, 0.8, "p/calm"], ["luma", 2.25, 0.8, "p/hip"], ["tavo", 3.3, 1.2, "p/fold"], ["mirel", -3.2, 1.2, "Idle_Talking_Loop"], ["brann", 1.75, 2.1, "p/palmfist"], ["sahra", -1.75, 2.0, "p/stretch"], ["oskar", 3.0, 2.6, "p/tired"], ["nhara", -3.0, 2.6, "p/hip"], ["trombeta", 0.35, 2.3, "p/scout"], ["nox", -4.6, 3.4, "p/calm"], ["vorath", 4.6, 3.4, "p/fold"]]
-			for r in row:
-				_put(r[0], _g(r[1] * 1.12, -r[2] * 0.8), PI, r[3], 0.7, "happy" if r[0] in ["heroi", "zuca", "brann", "mirel", "ione", "trombeta"] else "")
-			cast["oskar"].mood = [0.0, 0.0, 0.2, 0.0, 0.0, 0.8, 0.1, 0.35, 0.0, 0.0, 0.0]
-			cast["heroi"].mood = Look.MOOD[3]
-			logo.visible = true
-			_pop(1.0)
+			main.world.clock = GOLD
+			hold = false
+			sets["nave"].visible = true
+			for q in [["heroi", "Sitting_Idle_Loop"], ["ravel", "p/fold"], ["zuca", "Sitting_Idle_Loop"], ["mirel", "Sitting_Idle_Loop"], ["tavo", "p/calm"]]:
+				_put(q[0], B, F, q[1], 0.8, "happy")
+		"queda", "mao2":
+			main.world.clock = 0.735
+			hold = false
+			_put("heroi", B, F, "p/drop", 0.3).mood = [1.25, 0.0, 0.7, -0.35, 0.0, 0.8, -0.1, 0.25, 0.0, 0.0, 0.0]
+		"mao1":
+			main.world.clock = 0.735
+			_put("ravel", B, F, H, 1.0, "yell").air = true
+			hold = false
+			_pop(0.4)
+		"mao3":
+			main.world.clock = 0.735
+			hold = false
+			_put("heroi", B, F, "p/drop", 0.2, "happy")
+			_put("ravel", B, F, "p/drop", 0.2, "shout")
+			_pop(0.8)
+		"entrega":
+			main.world.clock = 0.30
+			hold = false
+			sets["barraca"].visible = true
+			_put("heroi", _g(0, -9), -F, "p/fly_brake", 1.0, "").mood = Look.MOOD[3]
+			_put("ione", _g(-1.6, -3.0), -F, "p/calm", 0.8, "happy")
+			_put("ravel", _g(1.9, -4.6), -F, "p/fold", 0.7)
+			_put("zuca", _g(-3.2, -4.2), -F, "p/wave", 1.0, "happy")
+			_put("sahra", _g(3.3, -3.4), -F, "p/stretch", 1.0, "happy")
+			_put("luma", _g(-4.4, -2.8), -F, "p/hip", 1.0, "happy")
+			_put("tavo", _g(4.6, -2.6), -F, "p/fold", 0.7)
+			_put("mirel", _g(-2.4, -1.6), -F, "Idle_Talking_Loop", 1.0, "happy")
+			_put("brann", _g(3.0, -0.8), -F, "p/hip", 0.8, "happy")
+			_put("nhara", _g(-5.6, -1.2), -F, "p/fold", 0.8)
+			_put("oskar", _g(5.9, -1.4), -F, "p/tired", 0.4).mood = [0.0, 0.0, 0.2, 0.0, 0.0, 0.8, 0.1, 0.35, 0.0, 0.0, 0.0]
+			_put("trombeta", _g(0.9, -2.0), -F, "Dance_Loop", 1.0, "happy")
 
 
-func _prop(m: Mesh, mat: Material, at: Vector3) -> void:
-	var b := MeshInstance3D.new()
-	b.mesh = m
-	b.material_override = mat
-	main.add_child(b)
-	b.global_position = at
-	props.append(b)
-
-
-# acontecimentos em cima da batida
 func _on_beat(n: int) -> void:
 	var s: String = SHOTS[shot][1] if shot >= 0 else ""
 	var fx = main.fx
 	match s:
-		"luta1", "luta2":
-			var a = cast["heroi"]
-			var b = cast["brann" if s == "luta1" else "ravel"]
-			var k := n % 4
-			var mine: bool = k < 2 or s == "luta2" and k == 3
-			var hit = a if mine else b
-			var got = b if mine else a
-			hit.play("p/" + (["cross", "hook", "upper", "palm"] if s == "luta1" else ["kick", "spin", "jab", "knee"])[k], 1.7, true, 0.05)
-			got.play("p/" + ["hurt_l", "block", "hurt_gut", "hurt_r"][k], 1.4, true, 0.05)
-			fx.impact(_g(0.25 if mine else -0.25, 0) + Vector3(0, 1.35, 0), k == 3)
-			roll = [0.10, -0.12, 0.06, -0.16][k]
-		"ar":
-			fx.impact(_g(randf_range(-0.2, 0.2), 0) + Vector3(0, 61.0 + randf_range(0.0, 0.7), 0), n % 2 == 0)
-			fx.ghost(cast["heroi" if n % 2 == 0 else "sahra"], Color(1.0, 0.8, 0.4), 0.3)
-		"trovao":
-			fx.shake(0.4)
-			fx.ring(_g(0, 0) + Vector3(0, 0.2, 0), cast["heroi"].ki_color, 7.0, 0.5)
-		"ondas":
-			fx.shake(0.5)
-			fx.ring_facing(_g(0, 0) + Vector3(0, 1.35, 0), Vector3.RIGHT, Color(1, 1, 1, 0.9), 4.0)
-		"soco":
-			if n % 2 == 1:
-				_pop(0.7)
+		"luta":
+			# troca de golpes: quem bate muda a cada tempo, e o outro reage ao golpe certo
+			var k := n % 8
+			var mine: bool = k in [0, 1, 3, 6, 7]
+			var hit = cast["heroi" if mine else "ravel"]
+			var got = cast["ravel" if mine else "heroi"]
+			hit.play("p/" + ["jab", "cross", "hook", "knee", "spin", "jab", "body", "upper"][k], 1.9, true, 0.05)
+			got.play("p/" + ["block", "hurt_l", "hurt_r", "hurt_gut", "dodge_l", "block", "hurt_gut", "hurt_up"][k], 1.5, true, 0.05)
+			fx.impact(_g(0.25 if mine else -0.25, 30, 1.35 if k != 3 else 1.0), k in [3, 7])
+			fx.shake(0.12)
+		"onda", "trovao", "grito":
+			fx.shake(0.45)
 
 
 func _process(delta: float) -> void:
 	if not on:
 		return
-	if not line.is_empty():
+	if not line.is_empty() or ready_t < 7.0:
 		wait_l.text = "Preparando a abertura..."
-		var one: Array = line.pop_front()
-		var f = Ator.new()
-		main.add_child(f)
-		f.build_body()
-		f.apply_look(Look.full((one[1] as Dictionary).duplicate()))
-		f.on(false)
-		cast[one[0]] = f
-		if line.is_empty():
+		var w = main.world
+		w.clock = DAY
+		w.advance(0.0)
+		w.update(B)
+		ready_t += delta
+		if sets.is_empty():
+			_build_sets()
+		if not line.is_empty():
+			var one: Array = line.pop_front()
+			var f = Ator.new()
+			main.add_child(f)
+			f.build_body()
+			f.apply_look(Look.full((one[1] as Dictionary).duplicate()))
+			f.on(false)
+			cast[one[0]] = f
+		elif w.missing() == 0 or ready_t > 6.0:
+			ready_t = 99.0
 			wait_l.text = ""
 			main.ajustes.music("abertura", 0.02)
 		return
@@ -559,164 +761,495 @@ func _process(delta: float) -> void:
 	var to := _bar(SHOTS[i + 1][0]) if i < SHOTS.size() - 1 else END
 	var u := t - from
 	var k := clampf(u / (to - from), 0.0, 1.0)
-	var s := smoothstep(0.0, 1.0, k)
-	var pulse := pow(1.0 - fposmod((t - FIRST) / BEAT, 1.0), 3.0)
-	white.color.a = maxf(0.0, white.color.a - delta * 3.6)
-	fade.color.a = clampf(maxf(1.0 - t / 0.5, (t - END + 2.0) / 2.0), 0.0, 1.0)
+	white.color.a = maxf(0.0, white.color.a - delta * 4.5)
+	fade.color.a = clampf(maxf(1.0 - t / 0.4, (t - END + 1.8) / 1.8), 0.0, 1.0)
 	var cam: Camera3D = main.camera
 	cam.h_offset = 0.0
 	cam.v_offset = 0.0
-	_frame(SHOTS[i][1], u, k, s, pulse, delta)
+	_frame(SHOTS[i][1], u, k, smoothstep(0.0, 1.0, k), delta)
+	# a marmita vai nas costas dele o tempo todo
+	if hold and cast["heroi"].visible:
+		var f = cast["heroi"]
+		var b: int = f.skeleton.find_bone("spine_03")
+		var g: Transform3D = f.skeleton.global_transform * f.skeleton.get_bone_global_pose(b) * f.skeleton.get_bone_global_rest(b).affine_inverse()
+		sets["marmita"].visible = true
+		sets["marmita"].global_transform = Transform3D(g.basis.orthonormalized() * Basis(Vector3.RIGHT, PI * 0.5), g * Vector3(0, 1.32, -0.24))
 	var sh: float = main.fx.shake_amount
 	if sh > 0.01:
 		cam.h_offset += randf_range(-sh, sh) * 0.12
 		cam.v_offset += randf_range(-sh, sh) * 0.12
-	if back.visible:
-		var fwd := -cam.global_transform.basis.z
-		back.global_transform = Transform3D(cam.global_transform.basis, cam.global_position + fwd * 60.0)
-		var wide := tan(deg_to_rad(cam.fov * 0.5)) * 120.0
-		back.scale = Vector3.ONE * wide / 100.0 * 1.02
-		var m: ShaderMaterial = back.material_override
-		m.set_shader_parameter("tempo", t)
-		m.set_shader_parameter("pulso", pulse)
 	main.world.advance(0.0)
-	main.world.update(base if cam.global_position.y > 3000.0 else cam.global_position)
+	main.world.update(B if cam.global_position.y > 3000.0 else cam.global_position)
 	if t >= END:
 		stop()
 
 
-func _frame(n: String, u: float, k: float, s: float, pulse: float, delta: float) -> void:
+func _logo(u: float, size_k: float, y: float) -> void:
+	logo.visible = u > 0.0
+	logo.k = clampf(u * 4.0, 0.0, 1.0)
+	var z := size_k + 1.8 * pow(1.0 - clampf(u * 4.5, 0.0, 1.0), 2.0)
+	logo.scale = Vector2(z, z)
+	logo.position = Vector2(size.x * 0.5 - 270.0 * z, size.y * y - 75.0 * z)
+
+
+# mar de nuvens: a altura delas e a velocidade com que passam
+func _clouds(h: float, speed: float, u: float, spread := 1.0) -> void:
+	sets["nuvens"].visible = true
+	sets["nuvens"].scale = Vector3.ONE * spread
+	sets["nuvens"].global_position = B + Vector3(0, h, 0) - F * (fmod(u * speed, 90.0) - 45.0)
+
+
+func _on_ship(n: String, off: Vector3, turn := 0.0) -> void:
+	var g: Transform3D = sets["nave"].global_transform
+	cast[n].global_transform = Transform3D(g.basis * Basis(Vector3.UP, turn), g * off)
+
+
+func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 	var w = main.world
-	var hs: float = cast["heroi"].model.scale.y
+	var fx = main.fx
+	var h = cast["heroi"]
 	match n:
-		"olho":
-			# bem perto dos olhos, que se abrem na primeira batida
-			_look(SKY + Vector3(lerpf(-0.05, 0.03, k), 1.665 * hs, 0.62), SKY + Vector3(0, 1.668 * hs, 0), 24.0 - 4.0 * s)
-			if u < 0.45:
-				cast["heroi"].blink_t = -0.07
-		"mundos":
-			var out := 1.0 - exp(-u * 1.8)
-			for q in orbs.size():
-				var a := TAU * q / 5.0 + 0.3 + u * 0.25
-				orbs[q].global_position = SKY + Vector3(cos(a) * 190.0 * out, sin(a) * 120.0 * out, sin(a * 2.0) * 60.0 * out)
-				orbs[q].rotation.y = t * 0.3
-			_look(SKY + Vector3(20, 20, 300 + out * 170), SKY, 45.0, 0.12 * k)
-		"vilao":
-			_look(SKY + Vector3(0.5, 1.15, 2.1 - 0.35 * k), SKY + Vector3(0, 1.55, 0), 42.0, -0.12)
+		"cozinha":
+			# as tigelas tremem na batida; na segunda, ele cai do céu atrás dela
+			var bt: Transform3D = sets["barraca"].global_transform
+			var boom := 1.79 - 0.0
+			var jump := absf(sin((u - boom) * 9.0)) * exp(-(u - boom) * 4.0) * 0.22 if u > boom else 0.012 * maxf(0.0, sin(u * 34.0))
+			for q in props.size():
+				props[q].global_transform = bt * Transform3D(Basis(Vector3.RIGHT, jump * 0.8 * (1 if q % 2 == 0 else -1)), Vector3(-0.55 + 0.42 * mini(q, 2), 0.91 + jump, 0.12))
+			sets["marmita"].global_transform = bt * Transform3D(Basis(Vector3.UP, 0.3), Vector3(-1.05, 0.98 + jump, 0.1))
+			var a := lerpf(-1.3, 0.35, s)
+			_look(_g(a * -0.9, -1.5, 1.34 + 0.12 * k), _g(a * -0.5, 0.6, 1.16 + 0.12 * k), 46.0, 0.04)
+			if u < boom:
+				cast["ione"].gaze = _g(0.2, -0.3, 0.9)
+			elif _at(u, boom, "queda"):
+				fx.smash_ground(_g(0.9, 2.6), 2.4)
+				fx.dust(_g(0.9, 2.6), 26, 3.4)
+				fx.debris(_g(0.9, 2.6), 14, 7.0)
+				fx.shake(0.9)
+				fx.sound("boom", 1.0, -4.0)
+				cast["ione"].feel = "shout"
+				_put("heroi", _g(0.9, 2.6), -F, "p/land", 0.7, "hurt")
+				hold = false
+		"bronca":
+			_look(_g(lerpf(0.25, -0.1, s), -5.4 + 0.5 * k, 0.75), _g(-0.05, -2.7, 1.32), 40.0, 0.05)
+			cast["ione"].lip = Vector2(0.5 + 0.5 * absf(sin(t * 17.0)), 0.5 + 0.5 * sin(t * 9.0))
+			cast["ione"].gaze = h.bone_at("Head")
+			h.gaze = _g(1.6, -5.4, 2.6)
+		"marmita":
+			# ele agarra a entrega e joga nas costas
+			var c := _g(0, -5)
+			_look(c - F * lerpf(1.05, 1.5, s) + R * 0.3 + Vector3(0, 1.45, 0), c + Vector3(0, 1.5, 0), 42.0, -0.06)
+			hold = u > 0.75
+			if not hold:
+				sets["marmita"].visible = true
+				var e := 1.0 - pow(1.0 - clampf(u / 0.4, 0.0, 1.0), 3.0)
+				var m := c - F * 0.42 + R * -0.06 + Vector3(0, lerpf(1.0, 1.5, e), 0)
+				sets["marmita"].global_transform = Transform3D(Basis.looking_at(F, Vector3.UP).rotated(R, 0.2), m)
+				h.reach = {"r": [m + R * 0.13, 1.0], "l": [m - R * 0.13, 1.0]}
+			else:
+				h.reach.clear()
+		"salto":
+			# agacha, o chão racha e ele sobe passando rente à câmera
+			var c := _g(0, -5)
+			if u < 0.72:
+				_look(c + F * -2.6 + R * 1.2 + Vector3(0, 0.45, 0), c + Vector3(0, 0.9, 0), 46.0, 0.1)
+				h.global_position = c - Vector3(0, 0.1 * smoothstep(0.0, 0.6, u), 0)
+			else:
+				if _at(u, 0.72, "vai"):
+					fx.smash_ground(c, 3.4)
+					fx.ring(c + Vector3(0, 0.2, 0), ac, 12.0, 0.8)
+					fx.dust(c, 24, 4.0)
+					fx.shake(0.8)
+					fx.sound("sonic", 1.0, -4.0)
+					_pop(0.7)
+					h.play("p/fly_fast", 1.0, true, 0.05)
+					h.air = true
+					h.set_aura(true, ac, 0.8)
+				var v := u - 0.72
+				var y := 1.0 + v * 13.0 + v * v * 9.0
+				_fly("heroi", c + Vector3(0, y, 0) + F * v * 2.0, Vector3(0, 1, 0) + F * 0.12, v * 2.2, -F)
+				_look(c + Vector3(0, 15.0, 0) + F * 1.5 + R * 1.3, c + Vector3(0, y, 0) + F * v * 2.0, 62.0, v * 0.35)
 		"titulo":
-			var g := _g(0, 0)
-			_look(g + Vector3(1.4 + 0.5 * k, 0.45, 4.6 + k), g + Vector3(0.2, 2.3, 0), 58.0)
-			logo.k = clampf(u * 4.0, 0.0, 1.0)
-			var z := 1.75 + 1.6 * pow(1.0 - clampf(u * 4.0, 0.0, 1.0), 2.0) + 0.05 * pulse
-			logo.scale = Vector2(z, z)
-			logo.position = Vector2(size.x * 0.5 - 270.0 * z, size.y * 0.36 - 75.0 * z)
-		"corrida":
-			var f = cast["heroi"]
-			var x := -40.0 + u * 8.6
-			f.global_position = _g(x, 0)
-			height = lerpf(height, f.global_position.y, 1.0 - exp(-6.0 * delta)) if height < 1e8 else f.global_position.y
-			var c := Vector3(f.global_position.x + 1.6 - 2.4 * k, height + 0.9, base.z + lerpf(6.2, 3.4, s))
-			c.y = maxf(c.y, w.ground(c.x, c.z) + 0.35)
-			_look(c, Vector3(f.global_position.x + 0.5, height + 1.1, base.z), 48.0)
-			w.clock = lerpf(0.266, 0.30, k)
-		"ceu":
-			var g := _g(0, 0)
-			var a := lerpf(0.5, -0.5, s)
-			_look(g + Vector3(sin(a) * 2.6, 0.7, cos(a) * 2.6), g + Vector3(0, 1.75 + 0.35 * s, 0), 46.0)
-			cast["heroi"].gaze = g + Vector3(0.5, 9, 6)
-		"estrelas", "infinito":
-			var f = cast["heroi"]
-			f.global_position = SKY + Vector3(sin(u * 1.7) * 1.4, cos(u * 1.3) * 0.7, -u * (30.0 if n == "estrelas" else 75.0))
-			f.model.rotation.z = sin(u * 1.7 + 1.2) * 0.4
-			f.pitch_extra = 0.0
-			var p: Vector3 = f.global_position + Vector3(0, 1.0, 0)
-			_look(p + Vector3(lerpf(2.6, -2.2, s), lerpf(-0.6, 1.5, s), lerpf(3.0, 5.6, s)), p + Vector3(0, 0, -5), 62.0, 0.2 * sin(u * 1.4))
+			# passa pela câmera e vai embora para a montanha; o nome entra atrás dele
+			var f := -9.0 + u * 27.0 + pow(maxf(u - 1.3, 0.0), 2.0) * 15.0
+			var p := _p(1.5 * sin(u * 1.4), 46.0 + 5.0 * u, f)
+			_fly("heroi", p, F * 60 + Vector3(0, 8, 0), 0.5 * sin(u * 1.4))
+			_look(_p(lerpf(2.0, 0.6, s), 45.0 + 5.0 * u, -7.0 + 24.0 * u), p.lerp(_p(0, 62, 220), 0.12) + Vector3(0, lerpf(0.5, 5.5, s), 0), 60.0, 0.12 * (1.0 - s), 0.05)
+			_wind("heroi", F * 60, delta)
+			if _at(u, 0.25, "zum"):
+				fx.sound("whoosh", 0.7, 0.0)
+			_logo(u - BEAT * 2.0, 1.7 + 0.06 * u, 0.33)
+			w.clock = lerpf(0.285, 0.295, k)
+		"rasante":
+			# rente ao mato, mão arrastando no capim; depois vira de barriga para cima e olha o céu
+			var turn := smoothstep(2.3, 3.3, u)
+			var f := u * 46.0
+			var p := _p(3.0 * sin(u * 1.1), lerpf(1.5, 3.6, turn), f)
+			_fly("heroi", p, F * 46 + R * 3.3 * cos(u * 1.1), -0.55 * cos(u * 1.1) * (1.0 - turn) + PI * turn)
+			var a := lerpf(0.4, 2.5, smoothstep(0.0, 1.0, k))
+			var c := p + R * sin(a) * lerpf(3.0, 1.9, turn) - F * cos(a) * 3.2 + Vector3(0, lerpf(-0.75, 1.1, turn), 0)
+			_look(c, p + F * lerpf(2.5, 0.2, turn) + Vector3(0, 0.1, 0), 62.0 - 12.0 * turn, 0.12 * sin(u), 0.06)
+			if turn < 0.5:
+				h.reach = {"r": [p + R * 0.75 - Vector3(0, 0.75, 0) + F * 0.35, 1.0 - turn * 2.0]}
+				if int(u * 18.0) % 2 == 0:
+					fx.dust(p - Vector3(0, 1.2, 0), 1, 0.6, Color(0.5, 0.85, 0.4, 0.5))
+			else:
+				h.reach.clear()
+			_wind("heroi", F * 46, delta, 45.0)
+		"nave":
+			# a turma quase bate nele: ele dá um tonneau em volta da nave
+			var f := 20.0 + u * 40.0
+			var c := _p(0, 235.0 + 2.0 * sin(u * 2.0), f)
+			var tilt := 0.22 * sin(u * 2.6)
+			_clouds(_alt(f) - B.y + 214.0, -40.0, u, 1.5)
+			sets["nave"].global_transform = Transform3D(Basis.looking_at(F + Vector3(0, 0.06 * cos(u * 2.0), 0), Vector3.UP).rotated(F, tilt), c)
+			_on_ship("tavo", Vector3(0, 0.62, -0.9))
+			_on_ship("zuca", Vector3(0.65, 0.62, 0.7), -1.5)
+			_on_ship("mirel", Vector3(-0.5, 0.62, 1.4), 0.6)
+			var a := lerpf(-0.6, 5.4, smoothstep(0.0, 1.0, k))
+			var p := c + R * cos(a) * 4.4 + Vector3(0, sin(a) * 2.7 + 2.6, 0) + F * lerpf(-7.0, 7.0, k)
+			_fly("heroi", p, F * 52 + (R * -sin(a) + Vector3(0, cos(a), 0)) * 9.0, a - PI * 0.5)
+			cast["zuca"].gaze = p
+			cast["mirel"].gaze = p
+			_look(c + R * (5.0 + 2.2 * sin(k * PI)) + Vector3(0, 2.6, 0) + F * lerpf(-14.0, 12.5, smoothstep(0.35, 1.0, k)), c.lerp(p, 0.3) + Vector3(0, 0.8, 0), 60.0, 0.12 * sin(u * 2.0), 0.07)
+			_wind("heroi", F * 52, delta)
+		"sahra":
+			# corrida: ela no chão, ele no ar; ela olha para ele, ri e passa
+			var lead := lerpf(-3.4, 5.4, smoothstep(0.25, 0.95, k))
+			var f := 10.0 + u * 34.0
+			var q := _g(1.3, f + lead)
+			cast["sahra"].global_transform = Transform3D(Basis.looking_at(F, Vector3.UP), q)
+			var p := _g(-0.9, f, 1.9 + 0.2 * sin(u * 3.0))
+			_fly("heroi", p, F * 34, 0.25 * sin(u * 2.0))
+			cast["sahra"].gaze = p if k < 0.7 else Vector3.INF
+			h.gaze = q + Vector3(0, 1.4, 0)
+			_look(_g(lerpf(5.0, 2.4, s), f + lerpf(1.5, 10.0, s), 1.0), _g(0.4, f + lead * 0.5, 1.15), 50.0, -0.08, 0.06)
+			if int(u * 26.0) % 2 == 0:
+				fx.dust(q - F * 0.6, 2, 1.0)
+			_wind("sahra", F * 40, delta, 50.0)
+		"brann":
+			# o padeiro arremessa um pão do tamanho de uma casa; ele atravessa de punho fechado
+			var hit := BEAT * 5.0
+			var f := 40.0 + u * 52.0
+			var p := _p(0, 7.0, f)
+			_fly("heroi", p, F * 52, u * 5.0 if u > hit - 0.4 else 0.0)
+			h.reach = {"r": [p + F * 2.2 + R * 0.1, 1.0]}
+			var fh := 40.0 + hit * 52.0 + 2.0
+			cast["brann"].global_position = _g(2.0, fh + 34.0)
+			if not props.is_empty() and is_instance_valid(props[0]):
+				var e := clampf(u / hit, 0.0, 1.0)
+				props[0].global_transform = Transform3D(Basis(R, u * 3.0) * Basis.from_scale(Vector3.ONE * 1.7), _p(1.0 * (1.0 - e), 7.0 + 9.0 * sin(e * PI), lerpf(fh + 34.0, fh, e)))
+			if _at(u, hit, "pao"):
+				var at := _p(0, 7.0, fh)
+				props[0].queue_free()
+				props.clear()
+				for q in 26:
+					var m := _mesh(func(st): w._blob(st, Vector3.ZERO, Vector3.ONE * randf_range(0.18, 0.7), Color(0.98, 0.86, 0.6) if q % 3 else Color(0.8, 0.52, 0.24), 6, 4))
+					m.global_position = at
+					m.set_meta("v", F * randf_range(4, 40) + Vector3(randf_range(-16, 16), randf_range(-8, 16), randf_range(-16, 16)))
+					props.append(m)
+				fx.shake(0.9)
+				fx.sound("heavy", 0.8)
+				_pop(0.75)
+			elif done.has("pao"):
+				for m in props:
+					var v: Vector3 = m.get_meta("v")
+					v.y -= 22.0 * delta
+					m.set_meta("v", v)
+					m.global_position += v * delta
+					m.rotate_y(delta * 7.0)
+			_look(p + R * lerpf(1.7, -2.0, s) + Vector3(0, lerpf(-0.5, 0.8, s), 0) - F * lerpf(3.2, -3.8, smoothstep(0.55, 0.95, k)), p + F * lerpf(6.0, 0.0, smoothstep(0.5, 0.9, k)), 62.0, 0.15 * sin(u * 2.0), 0.08)
+			_wind("heroi", F * 52, delta)
+		"ilha":
+			# respiro: vista de cima da ilha, ele é um risco passando lá embaixo
+			var c: Vector3 = sets["ilha"].global_position
+			_clouds(188.0, 5.0, u, 2.2)
+			sets["ilha"].global_position = _p(0, 205.0 + 0.5 * sin(u * 1.5), 120)
+			for q in ["luma", "nhara"]:
+				cast[q].global_position.y = c.y + 0.72
+			var f := 60.0 + u * 34.0
+			var p := _p(-6.5 + 2.2 * u, 204.5 + 5.0 * sin(k * PI), f)
+			_fly("heroi", p, F * 34 + R * 5.0 + Vector3(0, 26.0 * cos(k * PI), 0), -0.5)
+			for q in ["luma", "nhara"]:
+				cast[q].gaze = p
+			_look(c + F * lerpf(-3.4, -4.4, s) + R * lerpf(-5.2, 1.0, s) + Vector3(0, 2.2, 0), c + R * lerpf(-1.8, -1.6, s) + Vector3(0, 1.95, 0) - F * 6.0, 56.0, 0.03)
+			if _at(u, 0.9, "petala"):
+				fx.dust(c - F * 5 + Vector3(0, 2, 0), 18, 5.0, Color(1.0, 0.65, 0.8, 0.9))
+		"ravel":
+			# ele surge do outro lado, no mesmo ritmo; os dois se encaram e aceleram juntos
+			_clouds(296.0, -48.0, u, 1.4)
+			var f := u * 48.0
+			var near := smoothstep(0.0, 0.45, k)
+			var p := _p(-1.0, 310.0, f)
+			var q := _p(lerpf(13.0, 1.15, near), 310.0 + lerpf(9.0, 0.15, near) + 0.2 * sin(u * 2.3), f + 0.3)
+			_fly("heroi", p, F * 48, -0.2 * near)
+			_fly("ravel", q, F * 48, lerpf(1.0, 0.25, near))
+			h.gaze = q + F * 0.8 if k > 0.3 else Vector3.INF
+			cast["ravel"].gaze = p + F * 0.8 if k > 0.3 else Vector3.INF
+			_look(_p(lerpf(-2.6, 0.9, s), 310.0 + lerpf(0.9, -0.3, s), f + lerpf(4.4, 2.7, s)), _p(0.1, 310.05, f + 0.5), 46.0, lerpf(0.16, -0.12, s), 0.05)
+			_wind("heroi", F * 48, delta)
+		"gigante":
+			# freia: atrás da montanha há alguém do tamanho dela
+			var p := _p(0, 46.0, 6.0 * (1.0 - exp(-u * 3.0)))
+			h.global_transform = Transform3D(Basis.looking_at(F, Vector3.UP), p)
+			cast["nox"].global_position = _p(-3.2, 47.0 + 0.3 * sin(u * 2.0), 24.0 - 2.0 * u)
+			_look(p - F * lerpf(3.4, 11.0, s) + R * 1.4 + Vector3(0, lerpf(1.6, 0.2, s), 0), p + F * 60 + Vector3(0, lerpf(4.0, 13.0, s), 0), lerpf(50.0, 38.0, s), 0.05, 0.03)
+			if h.anim.assigned_animation == "p/fly_brake" and u > 0.8:
+				h.play("p/hover", 1.0, false, 0.4)
+			if _at(u, 0.3, "ronco"):
+				fx.sound("boom", 0.45, 2.0)
+				fx.shake(0.7)
+		"grito":
+			var p := _p(0, 46.0, 6.0)
+			h.global_transform = Transform3D(Basis.looking_at(-F, Vector3.UP), p)
+			_look(p - F * lerpf(2.6, 0.95, s) + Vector3(0, lerpf(1.0, 1.55, s), 0), p + Vector3(0, 1.5, 0), 48.0, 0.1 * sin(u * 20.0) * k, 0.06)
+			if _at(u, 0.05, "luz"):
+				_pop(0.8)
+				fx.explosion(p + Vector3(0, 1, 0), ac, 1.0)
+		"subida":
+			# montanha acima, na vertical, com todo mundo atrás
+			var d := maxf(30.0, Vector2(peak.x - B.x, peak.z - B.z).length())
+			var f := lerpf(d - 260.0, d - 20.0, pow(k, 0.9))
+			var p := _p(0, 9.0, f)
+			var nx := _p(0, 9.0, f + 6.0)
+			var v := (nx - p).normalized()
+			_fly("heroi", p, v * 60.0, 0.6 * sin(u * 3.0))
+			var p2 := _p(2.3 + 0.5 * sin(u * 2.0), 9.6, f - 2.2)
+			_fly("ravel", p2, v * 58.0, -0.5 * sin(u * 2.6))
+			var q := _g(-3.4, f - 3.0)
+			cast["sahra"].global_transform = Transform3D(Basis.looking_at(F, Vector3.UP), q)
+			sets["nave"].global_transform = Transform3D(Basis.looking_at(v, Vector3.UP).rotated(v, 0.3 * sin(u * 2.0)), _p(-3.0, 13.0, f - 13.0))
+			_on_ship("zuca", Vector3(0.65, 0.62, 0.0), 0.0)
+			_look(p + v * lerpf(3.0, 4.6, s) + R * lerpf(-1.6, 1.3, s) + Vector3(0, lerpf(-0.5, 1.5, s), 0), p - v * 1.2 + R * 0.9 * s, 60.0, lerpf(0.25, -0.2, s), 0.08)
+			if int(u * 22.0) % 2 == 0:
+				fx.dust(q, 2, 1.4)
+			_wind("heroi", v * 60.0, delta)
+			w.clock = 0.36
+		"nuvens":
+			# fura as nuvens; em cima da nave, Oskar dorme
+			var top := B + Vector3(0, 420, 0)
+			var a := lerpf(-0.5, 1.5, s)
+			var c := top + Vector3(0, 6.0, 0)
+			sets["nave"].global_transform = Transform3D(Basis.looking_at(F, Vector3.UP).rotated(F, 0.1 * sin(u * 1.6)), c)
+			_on_ship("tavo", Vector3(0, 0.62, -0.9))
+			_on_ship("oskar", Vector3(0.1, 0.62, 1.2), -1.2)
+			sets["nuvens"].global_position = top - F * fmod(u * 26.0, 60.0) + F * 20.0
+			for q in 2:
+				var an := u * 3.4 + PI * q
+				var p := c + (R * cos(an) + Vector3(0, sin(an), 0)) * 3.6 + F * (2.0 + 2.0 * sin(u * 1.3 + q))
+				_fly(["heroi", "ravel"][q], p, F * 40 + (R * -sin(an) + Vector3(0, cos(an), 0)) * 15.0, an - PI * 0.5)
+			_look(c + R * sin(a) * 7.4 - F * cos(a) * 7.8 + Vector3(0, 2.6, 0), c + Vector3(0, 0.9, 0), 58.0, 0.1 * sin(u * 1.4), 0.05)
+		"trovao":
+			var p := _p(0, 60.0, 0)
+			h.global_transform = Transform3D(Basis.looking_at(F, Vector3.UP), p)
+			var a := lerpf(0.4, 2.7, s)
+			_look(p + R * sin(a) * 4.2 - F * cos(a) * lerpf(4.8, 3.0, s) + Vector3(0, lerpf(-0.8, 1.6, s), 0), p + Vector3(0, 1.1, 0), 58.0, 0.12 * sin(u * 5.0), 0.05)
+			fx.charging(p, 0.9, ac, delta)
+		"golpe1", "golpe2", "golpe3":
+			# três batidas do coração, três golpes no rosto do gigante
+			var who: String = "ravel" if n == "golpe2" else "heroi"
+			var gi = cast["gigante"]
+			# a cada golpe ele tomba mais para trás
+			var hitn := int(n.right(1))
+			gi.global_position = B + F * (60.0 + 4.0 * hitn + 5.0 * k) - Vector3(0, 78, 0)
+			gi.rotation.z = [0.0, 0.10, -0.12, 0.05][hitn] * (0.4 + k)
+			var face: Vector3 = gi.bone_at("Head") + Vector3(0, 7.5, 0) - F * 10.5
+			var side := 1.0 if n == "golpe2" else -1.0
+			var p := face - F * lerpf(1.6, 0.9, minf(u * 6.0, 1.0)) + R * side * 3.0 - Vector3(0, 3.0, 0)
+			cast[who].global_transform = Transform3D(Basis.looking_at(F, Vector3.UP), p)
+			cast[who].anim.seek(minf(0.30 + u * 0.35, 0.52), true)
+			if _at(u, 0.0, "poc"):
+				fx.impact(p + F * 1.0 + Vector3(0, 1.3, 0), true)
+				fx.ring_facing(p + F * 1.2 + Vector3(0, 1.3, 0), F, Color(1, 1, 1, 0.9), 9.0)
+				fx.shake(0.9)
+			_look(p - F * lerpf(8.0, 10.0, k) + R * side * 3.2 + Vector3(0, [0.2, 2.4, -1.0][hitn - 1], 0), p - R * side * 2.6 + Vector3(0, 2.6, 0), 74.0, side * 0.16, 0.05)
+		"peito":
+			# contraluz: ele no sol, mão no peito
+			_clouds(306.0, 3.0, u, 1.5)
+			var p := _p(0, 330.0, 0)
+			h.global_transform = Transform3D(Basis.looking_at(-F, Vector3.UP), p)
+			h.reach = {"r": [h.bone_at("spine_03") - F * 0.16 + Vector3(0, 0.05, 0), 1.0]}
+			_look(p - F * lerpf(1.7, 2.5, s) + R * 0.5 + Vector3(0, 1.15, 0), p + Vector3(0, 1.42, 0), 44.0, 0.05)
+		"luta":
+			var c := _g(0, 30)
+			var a := lerpf(-0.7, 2.3, s)
+			_look(c + R * sin(a) * 2.7 - F * cos(a) * 2.7 + Vector3(0, 0.85 + 0.5 * k, 0), c + Vector3(0, 1.2, 0), 54.0, 0.1 * sin(u * 3.0), 0.05)
+		"arrasto":
+			# leva um chute, risca o chão, crava os pés e volta
+			var slide := 24.0 * (1.0 - exp(-u * 2.2))
+			var back := smoothstep(1.9, 2.9, u)
+			var p := _g(0, 34.0 - slide + 40.0 * back * back)
+			h.global_transform = Transform3D(Basis.looking_at(F, Vector3.UP), p)
+			if u < 1.7:
+				if int(u * 24.0) % 2 == 0:
+					fx.dust(p + F * 0.4, 3, 1.4)
+				if _at(u, 0.05, "risco"):
+					fx.shake(0.7)
+				if int(u * 9.0) != int((u - delta) * 9.0) and u < 1.1:
+					fx.debris(p, 4, 4.0)
+				_look(p - F * lerpf(3.4, 2.2, k) + R * lerpf(1.6, 0.5, k) + Vector3(0, 1.15, 0), p + Vector3(0, 1.05, 0), 56.0, -0.12, 0.05)
+			else:
+				if _at(u, 1.7, "volta"):
+					h.play("p/rush", 1.0, true, 0.1)
+					h.feel = "yell"
+					h.set_aura(true, ac, 1.0)
+					fx.smash_ground(p, 2.6)
+					fx.ring(p + Vector3(0, 0.2, 0), ac, 8.0, 0.6)
+					_pop(0.5)
+				_look(_g(0.7, 34.0 - 20.0 + 9.0 * (u - 1.7), 1.25), p + Vector3(0, 1.1, 0), 64.0, 0.14, 0.08)
+		"sumico":
+			# teleportes: a cada batida um some e aparece batendo do outro lado
+			var n8 := int(u / BEAT)
+			if _at(u, n8 * BEAT, "tp%d" % n8):
+				var mine := n8 % 2 == 0
+				var a := n8 * 2.1
+				var c := _p(0, 42.0 + 3.0 * sin(n8 * 1.7), 6.0 * cos(n8 * 1.3))
+				var d := R * cos(a) + F * sin(a)
+				var x = cast["heroi" if mine else "ravel"]
+				var y = cast["ravel" if mine else "heroi"]
+				fx.ghost(x, ac if mine else Color(0.8, 0.35, 1.0), 0.35)
+				x.global_transform = Transform3D(Basis.looking_at(-d, Vector3.UP), c + d * 0.62)
+				y.global_transform = Transform3D(Basis.looking_at(d, Vector3.UP), c - d * 0.62)
+				x.play("p/" + ["cross", "kick", "hook", "spin", "knee", "upper", "palm", "hammer"][n8 % 8], 1.9, true, 0.0)
+				x.anim.advance(0.12)
+				y.play("p/block" if n8 % 3 else "p/hurt_gut", 1.4, true, 0.0)
+				fx.impact(c + Vector3(0, 1.3, 0), n8 % 4 == 3)
+				fx.shake(0.25)
+				set_meta("c", c)
+				set_meta("d", d)
+			var c: Vector3 = get_meta("c")
+			var d: Vector3 = get_meta("d")
+			var sd := d.cross(Vector3.UP) * (1.0 if n8 % 2 == 0 else -1.0)
+			_look(c + sd * 3.1 + d * 0.8 + Vector3(0, 0.6 + 0.4 * sin(n8 * 2.0), 0), c + Vector3(0, 1.15, 0), 56.0, 0.2 * sin(n8 * 2.4), 0.06)
+		"onda":
+			var p := _p(0, 40.0, 0)
+			h.global_transform = Transform3D(Basis.looking_at(F, Vector3.UP).rotated(R, 0.0), p)
+			h.anim.seek(0.35, true)
+			var grow := 1.0 - exp(-u * 5.0)
+			var d := (F + Vector3(0, 0.17, 0)).normalized()
+			for b in props:
+				var bx := Basis(R, d, R.cross(d))
+				var th := 1.0 + 0.18 * sin(t * 40.0)
+				b.global_transform = Transform3D(Basis(bx.x * th, bx.y * maxf(grow, 0.01), bx.z * th), p + Vector3(0, 1.3, 0) + F * 0.8 + d * 450.0 * grow)
+			fx.shake(0.3)
+			_look(p - F * lerpf(2.6, 9.5, s) + R * lerpf(-1.8, 2.6, s) + Vector3(0, lerpf(1.7, 0.9, s), 0), p + F * lerpf(4.0, 40.0, s) + Vector3(0, lerpf(1.3, 8.5, s), 0), lerpf(62.0, 44.0, s), 0.1, 0.05)
+		"ione":
+			# silêncio: ela põe o terceiro prato, cobre, e olha um risco no céu
+			var cut := 1.55
+			var bt: Transform3D = sets["barraca"].global_transform
+			if u < cut:
+				var e := smoothstep(0.1, 1.0, u)
+				var hand := bt * Vector3(0.29, lerpf(1.32, 1.05, e), 0.12)
+				if props.size() == 3:
+					var cl := _mesh(func(st): w._blob(st, Vector3.ZERO, Vector3(0.185, 0.07, 0.185), Color(0.82, 0.2, 0.16), 14, 6))
+					props.append(cl)
+				props[3].global_position = bt * Vector3(0.29, lerpf(1.26, 1.01, e), 0.12)
+				cast["ione"].reach = {"l": [hand, 1.0]}
+				cast["ione"].gaze = hand
+				_look(bt * Vector3(lerpf(-0.5, -0.1, k), 1.62, 1.75), bt * Vector3(0.02, 1.2, 0), 46.0, 0.0, 0.01)
+			else:
+				if _at(u, cut, "risco"):
+					cast["ione"].reach.clear()
+					var m := MeshInstance3D.new()
+					m.mesh = fx._sphere(0.8)
+					m.material_override = fx._mat(Color(1, 1, 1, 1))
+					main.add_child(m)
+					props.append(m)
+					fx.sound("sonic", 1.4, -16.0)
+				var v := u - cut
+				var star := _g(0, 0) - F * 120 + R * lerpf(60.0, -50.0, v / 1.4) + Vector3(0, 27.0 + 5.0 * v, 0)
+				props[-1].global_position = star
+				if int(t * 60.0) % 2 == 0:
+					fx.streak(star, R * -30.0)
+				cast["ione"].gaze = star
+				_look(_g(0.75, 2.5, 1.62), _g(0.0, -6.0, 2.5), 50.0, 0.0, 0.01)
+		"juntos":
+			# todo mundo na mesma direção: por cima, por baixo, correndo e na nave
+			var f := u * 26.0
+			var i := 0
+			for q in ["sahra", "brann", "luma", "nhara", "trombeta"]:
+				var x: float = [1.6, -2.2, 3.6, -4.2, 0.0][i]
+				cast[q].global_transform = Transform3D(Basis.looking_at(F, Vector3.UP), _g(x, f + [2.4, 0.6, -0.4, -1.4, -2.2][i]))
+				i += 1
+			_fly("heroi", _p(-0.5, 3.4 + 0.3 * sin(u * 3), f + 3.6), F * 30, 0.3 * sin(u * 2.4))
+			_fly("ravel", _p(2.4, 4.3, f + 1.6), F * 30, -0.3 * sin(u * 2.0))
+			sets["nave"].global_transform = Transform3D(Basis.looking_at(F, Vector3.UP).rotated(F, 0.12 * sin(u * 2.0)), _p(-4.6, 6.6, f - 2.5))
+			_on_ship("tavo", Vector3(0, 0.62, -0.9))
+			_on_ship("zuca", Vector3(0.6, 0.62, 0.4), 0.0)
+			_on_ship("mirel", Vector3(-0.6, 0.62, 1.2), 0.0)
+			_look(_p(lerpf(4.2, -2.4, s), lerpf(1.0, 2.6, s), f + lerpf(9.5, 10.5, s)), _p(-0.6, 2.9, f), 62.0, lerpf(0.12, -0.1, s), 0.07)
+			if int(u * 20.0) % 2 == 0:
+				fx.dust(_g(0, f - 2), 3, 5.0)
+		"infinito":
+			# raspando nos planetas
+			var z := -u * 215.0
+			var p := SKY + Vector3(sin(u * 2.4) * 7.0, cos(u * 1.9) * 4.0, z)
+			_fly("heroi", p, Vector3(cos(u * 2.4) * 17.0, -sin(u * 1.9) * 8.0, -80.0), -0.9 * cos(u * 2.4))
+			_look(p + Vector3(lerpf(2.4, -2.2, s), lerpf(0.9, -0.7, s), lerpf(4.4, 3.4, s)), p + Vector3(sin(u * 2.4 + 0.5) * 3.0, 0, -14), 76.0, 0.3 * sin(u * 2.4), 0.06)
+			_wind("heroi", Vector3(0, 0, -80), delta, 80.0)
 			for q in orbs.size():
 				orbs[q].rotation.y = t * 0.2
-		"sahra", "brann", "zuca", "tavo", "mirel", "oskar":
-			# apresentação: entra rápido, freia e desliza devagar
-			var in_k := 1.0 - pow(1.0 - clampf(u / 0.3, 0.0, 1.0), 3.0)
-			var side := 1.0 if letra.left else -1.0
-			var who = cast[n]
-			var tall: float = who.model.scale.y
-			var far := lerpf(3.6, 2.15, in_k) - 0.22 * k
-			_look(SKY + Vector3(-0.95 * side, 1.12 * tall, far * tall), SKY + Vector3(-0.62 * side, 1.28 * tall, 0), 44.0, 0.07 * side)
-		"passos":
-			for q in 2:
-				var f = cast[["heroi", "ravel"][q]]
-				f.global_position = _g([-0.55, 0.6][q], u * 1.35 + 0.15 * q)
-			var g := _g(0, u * 1.35)
-			_look(g + Vector3(lerpf(-0.7, 0.4, s), 1.05, 3.3), g + Vector3(0.0, 1.25, 0), 42.0)
-			w.clock = lerpf(0.712, 0.726, k)
-		"medo":
-			_look(SKY + Vector3(lerpf(-0.5, 0.35, s), 0.85, 2.7 - 0.4 * k), SKY + Vector3(0.05, 1.45, -0.4), 46.0, 0.08)
-		"soco":
-			_look(SKY + Vector3(0.25, 1.38, 1.75 + 0.5 * k), SKY + Vector3(0, 1.38, 0), 58.0, -0.1)
-		"decola":
-			var f = cast["heroi"]
-			var up := 2.0 + pow(u, 2.2) * 13.0
-			f.global_position = _g(0, -u * 9.0) + Vector3(0, up, 0)
-			var p: Vector3 = f.global_position
-			var c := p + Vector3(lerpf(3.2, 1.4, s), lerpf(-1.7, -3.2, s), lerpf(4.2, 6.0, s))
-			c.y = maxf(c.y, w.ground(c.x, c.z) + 0.4)
-			_look(c, p + Vector3(0, 1.4, 0), 64.0, 0.1 * sin(u * 2.0))
-		"trovao":
-			var g := _g(0, 0)
-			_look(g + Vector3(lerpf(0.9, 0.0, s), lerpf(0.5, 1.5, s), lerpf(4.6, 1.5, s)), g + Vector3(0, lerpf(1.15, 1.5, s), 0), 50.0, 0.05 * sin(u * 9.0))
-			main.fx.charging(g, 0.8, cast["heroi"].ki_color, delta)
-		"tum1", "tum2", "tum3", "tum4", "tum5", "tum6":
-			var who: String = {"tum1": "luma", "tum2": "nhara", "tum3": "ione", "tum4": "ravel", "tum5": "nox", "tum6": "ione"}[n]
-			var tall: float = cast[who].model.scale.y
-			_look(SKY + Vector3(0.0, 1.62 * tall, 1.0 - 0.14 * pulse), SKY + Vector3(0, 1.6 * tall, 0), 40.0)
-		"peito":
-			_look(SKY + Vector3(0.35, 1.3, 1.9 + 0.5 * k), SKY + Vector3(0, 1.32, 0), 46.0, 0.06)
-		"luta1", "luta2":
-			var g := _g(0, 0)
-			var a: float = [0.30, -0.42, 0.12, -0.2][int(u / (BEAT * 2.0)) % 4]
-			var far := 2.9 - 0.25 * pulse
-			var c := g + Vector3(sin(a) * far, 0.95 + 0.45 * absf(a), cos(a) * far)
-			c.y = maxf(c.y, w.ground(c.x, c.z) + 0.3)
-			_look(c, g + Vector3(0, 1.2, 0), 52.0, roll)
-		"ar":
-			var g := _g(0, 0) + Vector3(0, 61.1, 0)
-			var a := lerpf(-1.1, 1.3, k)
-			_look(g + Vector3(sin(a) * 3.4, -0.7 + 1.2 * k, cos(a) * 3.4), g, 56.0, 0.25 * sin(u * 3.0))
-		"ondas":
-			var g := _g(0, 0)
-			_look(g + Vector3(lerpf(-4.0, 3.0, s), 1.3 + k, lerpf(8.5, 7.0, s)), g + Vector3(0, 1.7, 0), 66.0, 0.08)
-			if props.size() > 4:
-				props[4].scale = Vector3.ONE * (1.0 + 0.5 * k + 0.35 * pulse)
-			cast["heroi"].anim.seek(minf(cast["heroi"].anim.current_animation_position, 0.35))
-		"pratos":
-			_look(SKY + Vector3(lerpf(-0.35, 0.3, s), 1.5, 2.25 - 0.3 * s), SKY + Vector3(lerpf(0.0, 0.18, s), 1.24, 0), 46.0)
-		"todos":
-			var g := _g(0, 0)
-			_look(g + Vector3(lerpf(-1.2, 0.8, s), 0.65, 3.7), g + Vector3(0, 1.25, -0.9), 58.0, 0.05 * sin(u * 8.0))
 		"bonito":
-			var g := _g(0, 0)
-			_look(g + Vector3(lerpf(-0.8, 0.8, s), 1.5, 4.4 + 1.6 * s), g + Vector3(0, 1.75, -4), 56.0)
-			w.clock = lerpf(0.710, 0.730, k)
-		"queda":
-			# o olho arregalado do final já está aqui
-			var f = cast["heroi"]
-			f.global_position = _g(0, 0) + Vector3(0, 46.0 - u * 3.0, 0)
-			f.model.rotation = Vector3(-1.35, PI, 0)
-			var hb: int = f.skeleton.find_bone("Head")
-			var h: Transform3D = f.skeleton.global_transform * f.skeleton.get_bone_global_pose(hb)
-			var out: Vector3 = f.model.global_transform.basis.orthonormalized() * Vector3(0, 0, 1)
-			var eye: Vector3 = h.origin + f.model.global_transform.basis.orthonormalized() * Vector3(0, 0.09, 0)
-			var c := eye + out * lerpf(2.4, 0.62, s) + Vector3(0.25 * (1.0 - s), 0, 0)
-			main.camera.fov = 34.0
+			# parados pela primeira vez: sentados na asa, comendo, olhando o sol
+			_clouds(306.0, 4.0, u, 1.5)
+			sets["nave"].global_transform = Transform3D(Basis.looking_at(F, Vector3.UP).rotated(F, 0.03 * sin(u * 1.4)), _p(0, 324.0 + 0.25 * sin(u * 1.3), 0))
+			_on_ship("heroi", Vector3(0.5, 0.42, -2.9), 0.1)
+			_on_ship("zuca", Vector3(-0.35, 0.42, -3.0), -0.1)
+			_on_ship("mirel", Vector3(-1.1, 0.42, -2.7), -0.25)
+			_on_ship("ravel", Vector3(1.35, 0.62, -1.6), 0.0)
+			_on_ship("tavo", Vector3(-0.2, 0.62, -0.6), 0.0)
+			_look(_p(lerpf(-4.6, -3.2, s), 325.9, lerpf(-0.6, -1.6, s)), _p(0.7, 325.0, 5.0), 50.0, 0.0, 0.03)
+			w.clock = lerpf(GOLD - 0.004, GOLD + 0.004, k)
+		"queda", "mao2":
+			# cai de costas, os olhos arregalados: o fim da história já está aqui
+			var y := 300.0 - u * 16.0
+			var p := B + Vector3(0, y, 0)
+			var b := Basis.looking_at(Vector3.UP, F).rotated(Vector3.UP, u * 0.25)
+			h.global_transform = Transform3D(b, p)
+			var hd: Vector3 = h.bone_at("Head") + b * Vector3(0, 0, 0)
+			var tp: Vector3 = b.y
+			var e: Vector3 = hd + tp * 0.1
+			var c := e + Vector3(0, lerpf(3.6, 0.72, smoothstep(0.0, 0.85, k)) if n == "queda" else 0.62, 0) + R * 0.1
+			main.camera.fov = 40.0
 			main.camera.global_position = c
-			main.camera.look_at(eye, f.model.global_transform.basis.y.normalized())
-			f.blink_t = 1.0
-			f.gaze = c
-		"final":
-			var g := _g(0, 0)
-			var e := 1.0 - exp(-u * 1.3)
-			_look(g + Vector3(0, lerpf(1.2, 1.55, e), lerpf(2.6, 5.3, e)), g + Vector3(0, lerpf(1.45, 1.72, e), 0), 52.0)
-			logo.k = clampf(u * 3.0 - 0.4, 0.0, 1.0)
-			var z := 1.25 + 1.2 * pow(1.0 - clampf(u * 3.0 - 0.4, 0.0, 1.0), 2.0) + 0.03 * pulse
-			logo.scale = Vector2(z, z)
-			logo.position = Vector2(size.x * 0.5 - 270.0 * z, 58.0)
-			w.clock = lerpf(0.264, 0.30, k)
+			main.camera.look_at(e, tp)
+			h.blink_t = 1.0
+			h.gaze = c
+			h.reach = {"r": [h.bone_at("upperarm_r") + Vector3(0, 0.62, 0) + tp * 0.1, smoothstep(0.35, 0.9, k) if n == "queda" else 1.0]}
+			if int(t * 40.0) % 2 == 0 and n == "queda":
+				fx.streak(p + Vector3(0, -6, 0), Vector3(0, 24, 0))
+		"mao1":
+			# Ravel mergulha atrás dele
+			var p := B + Vector3(0, 300.0 - u * 40.0, 0)
+			_fly("ravel", p, Vector3(0, -1, 0) + F * 0.1, 0.0, F)
+			cast["ravel"].reach = {"r": [p + Vector3(0, -2.4, 0) + F * 0.15, 1.0]}
+			_look(p + Vector3(0, -2.35, 0) + F * 0.45 + R * 0.35, p + Vector3(0, -0.7, 0), 56.0, 0.15, 0.03)
+		"mao3":
+			# as mãos se encontram
+			var c := B + Vector3(0, 280.0, 0)
+			h.global_transform = Transform3D(Basis.looking_at(Vector3.UP, F), c + Vector3(0, -0.46, 0) - F * 1.34)
+			cast["ravel"].global_transform = Transform3D(Basis.looking_at(Vector3.DOWN, F), c + Vector3(0, 0.46, 0) - F * 1.34)
+			h.reach = {"r": [c, 1.0]}
+			cast["ravel"].reach = {"r": [c + Vector3(0, 0.03, 0), 1.0]}
+			_look(c + R * lerpf(1.9, 1.5, k) + F * 0.4, c, 44.0, 0.08, 0.02)
+		"entrega":
+			# pousa derrapando, sem ar, e estende a marmita para quem está assistindo
+			var stopk := 1.0 - exp(-u * 3.2)
+			var p := _g(0, lerpf(2.0, -9.0, stopk))
+			var land := smoothstep(0.0, 0.5, u)
+			h.global_transform = Transform3D(Basis.looking_at(-F, Vector3.UP), p + Vector3(0, 1.8 * (1.0 - land), 0))
+			if u < 0.8 and int(u * 24.0) % 2 == 0:
+				fx.dust(p, 3, 1.4)
+			if _at(u, 0.75, "ufa"):
+				h.play("p/calm", 1.6, false, 0.4)
+				h.feel = "happy"
+			var give := smoothstep(0.85, 1.35, u)
+			var m := p - F * lerpf(0.30, 0.52, give) + Vector3(0, lerpf(0.98, 1.17, give), 0)
+			sets["marmita"].visible = u > 0.6
+			sets["marmita"].global_transform = Transform3D(Basis.looking_at(F, Vector3.UP), m)
+			h.reach = {"r": [m + R * 0.14, smoothstep(0.5, 0.9, u)], "l": [m - R * 0.14, smoothstep(0.5, 0.9, u)]}
+			h.gaze = main.camera.global_position
+			var away := smoothstep(2.6, 5.4, u)
+			_look(_g(lerpf(0.25, 0.0, away), lerpf(-10.75, -15.2, away), lerpf(1.42, 1.55, away)), _g(0, -9, lerpf(1.42, 1.75, away)), 48.0, 0.0, 0.015)
+			_logo(u - 3.6, 1.35, 0.24)
+			w.clock = lerpf(0.292, 0.31, k)

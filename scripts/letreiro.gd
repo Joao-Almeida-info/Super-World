@@ -1,5 +1,5 @@
 extends Control
-# Letra da música palavra por palavra e o nome de quem aparece.
+# Letra da música, acendendo palavra por palavra junto com a voz.
 # cada palavra: [texto, começo, fim]
 const W := [
 	[["Acordei", 14.90, 15.40], ["com", 15.46, 15.56], ["o", 15.58, 15.66], ["céu", 15.78, 16.22], ["chamando", 16.30, 16.98], ["por", 17.08, 17.24], ["mim", 17.30, 17.58]],
@@ -18,22 +18,11 @@ const W := [
 	[["Tum,", 75.62, 75.98], ["tum,", 76.36, 76.66], ["tum!", 77.08, 77.40], ["É", 77.50, 77.58], ["o", 77.62, 77.74], ["meu", 77.78, 77.96], ["coração!", 78.00, 79.20]],
 ]
 var t := 0.0
-var who := ""
-var what := ""
-var who_t := 0.0
-var left := true
 
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-
-
-func card(n: String, w: String, on_left := true) -> void:
-	who = n
-	what = w
-	left = on_left
-	who_t = t
 
 
 func _process(_d: float) -> void:
@@ -43,12 +32,10 @@ func _process(_d: float) -> void:
 
 func _draw() -> void:
 	var f := get_theme_default_font()
-	if who != "":
-		_name(f)
 	for line in W:
-		if t < line[0][1] - 0.25 or t > line[-1][2] + 0.45:
+		if t < line[0][1] - 0.12 or t > line[-1][2] + 0.45:
 			continue
-		if t > line[-1][2] and _next_starts(line):
+		if _next_starts(line):
 			continue
 		var fs := 34
 		var gap := 11.0
@@ -68,20 +55,4 @@ func _draw() -> void:
 
 func _next_starts(line: Array) -> bool:
 	var i := W.find(line)
-	return i + 1 < W.size() and t >= W[i + 1][0][1] - 0.25
-
-
-# nome gigante inclinado, entrando de lado
-func _name(f: Font) -> void:
-	var k := 1.0 - pow(1.0 - clampf((t - who_t) / 0.22, 0.0, 1.0), 3.0)
-	var fs := 92
-	var wide := f.get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var x := (60.0 if left else size.x - maxf(wide, f.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x) - 120.0) + (1.0 - k) * (-500.0 if left else 500.0) + (t - who_t) * (9.0 if left else -9.0)
-	var y := size.y - 170.0
-	draw_set_transform_matrix(Transform2D(Vector2(1, 0), Vector2(-0.16, 1), Vector2(x + 20.0, y)))
-	draw_rect(Rect2(-40, 14, maxf(wide, f.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x) + 80, 42), Color(0.03, 0.04, 0.12, 0.88))
-	draw_string_outline(f, Vector2.ZERO, who, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 26, Color(0.03, 0.04, 0.12))
-	draw_string_outline(f, Vector2.ZERO, who, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 10, Color(0.85, 0.25, 0.05))
-	draw_string(f, Vector2.ZERO, who, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.95, 0.75))
-	draw_string(f, Vector2(0, 44), what, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1.0, 0.8, 0.3))
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+	return i + 1 < W.size() and t >= W[i + 1][0][1] - 0.12
