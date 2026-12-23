@@ -28,6 +28,8 @@ func start(k: String) -> void:
 			main.fx.sound("bipe", 0.62, -12.0)
 		"queijo":
 			_queijo()
+		"plantados":
+			_plantados()
 
 
 func stop() -> void:
@@ -126,6 +128,11 @@ func _process(delta: float) -> void:
 	if kind == "":
 		return
 	t += delta
+	if kind == "plantados":
+		for i in cheese.size():
+			# as pernas balançam, sem pressa
+			cheese[i][0].rotation.z = PI + sin(t * (2.1 + i * 0.4) + i) * 0.05
+		return
 	if kind == "queijo":
 		_queijo_move(delta)
 		return
@@ -159,6 +166,10 @@ func frame() -> bool:
 	c.h_offset = 0.0
 	c.v_offset = 0.0
 	match kind:
+		"plantados":
+			c.fov = 44.0
+			c.global_position = global_position + Vector3(lerpf(-0.5, 0.35, minf(t / 4.0, 1.0)), 0.95, 4.6)
+			c.look_at(global_position + Vector3(0, 0.42, 0), Vector3.UP)
 		"queijo":
 			c.fov = 40.0
 			var k := minf(t * 0.02, 0.2)
@@ -330,3 +341,43 @@ func _queijo_move(delta: float) -> void:
 		r.rotation.y = 0.0
 		r.position.x -= delta * (4.4 + fmod(i * 0.37, 1.0))
 		r.position.y = absf(sin(run_t * 22.0 + i * 1.7)) * 0.10
+
+
+# os Cobradores que foram "conversar" com a Luma: de cabeça na terra, só as pernas de fora
+func _plantados() -> void:
+	_box(Vector3(0, -0.5, -10), Vector3(90, 1.0, 60), Color(0.36, 0.66, 0.26))
+	for k in 9:
+		var x := -11.0 + k * 2.8
+		var z := -9.0 - fmod(k * 3.7, 4.0)
+		_box(Vector3(x, 1.0, z), Vector3(0.35, 2.4, 0.35), Color(0.42, 0.28, 0.18))
+		_ball(self, Vector3(1.4, 1.2, 1.4), Vector3(x, 2.9, z), Color(0.95, 0.55, 0.70) if k % 3 == 0 else Color(0.24, 0.55, 0.28))
+	for i in 4:
+		var n := Node3D.new()
+		add_child(n)
+		n.position = Vector3([-1.35, 0.15, 1.75, 0.95][i], [0.88, 0.92, 0.86, 0.90][i], [0.3, 0.0, 0.2, -2.1][i])
+		n.rotation = Vector3(0, i * 1.3, PI)
+		var f = Ator.new()
+		n.add_child(f)
+		f.build_body()
+		var d := Look.random()
+		d["tail"] = 0
+		d["c1"] = 6
+		d["c2"] = 4
+		f.apply_look(d)
+		f.grounded = false
+		f.play(["p/calm", "Jog_Fwd_Loop", "p/idle", "p/calm"][i], 0.5, true, 0.0)
+		cheese.append([n, f])
+		# terra levantada em volta
+		for a in 9:
+			_ball(self, Vector3(0.13, 0.09, 0.13), n.position * Vector3(1, 0, 1) + Vector3(cos(a * TAU / 9.0) * 0.36, 0.02, sin(a * TAU / 9.0) * 0.36), Color(0.44, 0.31, 0.20))
+	# e a Luma lá atrás, dando tchauzinho
+	var l = Ator.new()
+	add_child(l)
+	l.build_body()
+	l.apply_look(main.Story.CH[3]["mlook"])
+	l.grounded = false
+	l.position = Vector3(-0.62, 0, -2.6)
+	l.rotation.y = PI
+	l.feel = "happy"
+	l.play("p/wave", 0.8, true, 0.0)
+	l.anim.animation_finished.connect(func(_n): l.play("p/wave", 0.8, true, 0.0))
