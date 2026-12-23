@@ -129,7 +129,7 @@ func _target(radius: float) -> Node3D:
 
 
 func power() -> float:
-	return (1.0 + dmg_bonus) * (1.35 if impeto > 0.0 else 1.0)
+	return (1.0 + dmg_bonus) * ([1.35, 1.6, 2.0, 2.4][form] if impeto > 0.0 else 1.0)
 
 
 func _start_hit(i: int) -> void:
@@ -411,6 +411,7 @@ func revive() -> void:
 	action = ""
 	idle_t = 0.0
 	impeto = 0.0
+	set_form(0)
 	hair_glow(Color(0, 0, 0, 0))
 	face_mat.set_shader_parameter("eye_style", float(look.get("eyes", 0)))
 	play("Idle_Loop", 1.0, true)
@@ -448,6 +449,8 @@ func _do_hit() -> void:
 		if absf(to.y) < 1.6 and reaches(target, n) and (-global_transform.basis.z).dot(Vector3(to.x, 0, to.z).normalized()) > 0.2:
 			target.take_damage(dmg * HITS[chain[combo]][3] * power(), combo == chain.size() - 1, "", blow_on(target, n, clampf(float(HITS[chain[combo]][3]) / 2.4, 0.55, 1.6)))
 			pursuits = 0
+			if form > 0:
+				main.fx.fury(blow_on(target, n, 1.0)["at"], aura_color, form, combo == chain.size() - 1, grounded, global_position)
 			if combo == chain.size() - 1 and not warned.has("pers"):
 				warned["pers"] = true
 				main._msg("Atacar de novo: PERSEGUIR!", 1.6)
@@ -849,9 +852,9 @@ func _physics_process(delta: float) -> void:
 	if impeto > 0.0:
 		impeto -= delta
 		if impeto <= 0.0:
+			main._msg("O ímpeto acabou" if form == 0 else "Você voltou ao normal", 1.5)
+			set_form(0)
 			hair_glow(Color(0, 0, 0, 0))
-			face_mat.set_shader_parameter("shine", 1.0 if eyes_lit else 0.0)
-			main._msg("O ímpeto acabou", 1.5)
 	if grounded or flying:
 		falling = false
 	var fast := flying and velocity.length() > 7.0
@@ -859,7 +862,7 @@ func _physics_process(delta: float) -> void:
 	if charging:
 		size = 0.0 if charge_time < 0.2 else 0.95 + 0.35 * strength
 	elif impeto > 0.0:
-		size = 0.4 if not fast else 0.55
+		size = (0.4 if not fast else 0.55) + 0.22 * form
 	if yell_t > 0.3:
 		size = 1.35
 	set_aura(size > 0.0 and (yell_t > 0.3 or charging or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry"]), aura_color, size)
@@ -876,6 +879,8 @@ func _physics_process(delta: float) -> void:
 	spin = TAU * smoothstep(0.04, 0.96, spin_t) if spin_t < 1.0 and flying else 0.0
 	apply_lean(delta, 0.25 if flying else 1.0)
 	update_aura(delta)
+	if form > 0:
+		crackle(delta, (0.45 if form == 1 else 0.95) * (1.0 if form < 3 else 0.35), aura_color)
 
 	if not charging:
 		ki = minf(max_ki, ki + 2.5 * delta)
@@ -969,9 +974,28 @@ func _charge_pose(delta: float) -> void:
 		play("p/charge", 1.0, false, 0.12)
 
 
+# vira a forma já despertada na história
+func transform_to(main, n: int, quiet := false) -> void:
+	impeto = 45.0 if n == 1 else 75.0
+	set_form(n, aura_color)
+	if quiet:
+		return
+	main.fx.voice("voz_impeto", tone, 3.0)
+	main.fx.sound("boom")
+	main.fx.sound("zap", 0.8)
+	main.fx.explosion(global_position + Vector3(0, 0.6, 0), aura_color, 0.9)
+	main.fx.smash_ground(global_position, 2.8 + n)
+	main.fx.ring(global_position + Vector3(0, 0.3, 0), Color(1, 1, 1, 0.9), 13.0, 0.6)
+	main.fx.shake(1.0)
+	main._msg(["", "PRIMEIRA FORMA", "SEGUNDA FORMA", "..."][n], 2.0)
+
+
 # ímpeto: ki cheio e ainda carregando. Mais dano por alguns segundos
 func _impeto(main) -> void:
 	impeto = 22.0
+	if main.forms() > 0:
+		transform_to(main, main.forms())
+		return
 	main.fx.voice("voz_impeto", tone, 2.0)
 	main.fx.sound("boom")
 	main.fx.explosion(global_position + Vector3(0, 0.6, 0), aura_color, 0.6)

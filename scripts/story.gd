@@ -50,7 +50,7 @@ const CH := [
 		"pre": ["Quer treinar? Segura isso aqui.", "@Isso o qu-", "#pedra", "Já volto.", "#fase2", "#fase3", "#fase4", "KKKKKKKKKKKKK!", "@...", "#fase5", "#", "#ataca"],
 		"spare": ["Nhara, sentada no chão, olha para a sua testa e começa a rir de novo. 'Na final eu vou estar lá', ela diz, enxugando o olho. 'Leva um chapéu.'"],
 		"absorb": ["Você pede revanche. Nhara vai buscar outra pedra. Você sai correndo. Ela chama isso de treino de velocidade."],
-		"end": ["Deixa eu ver a etiqueta.", "...É a letra da Nox. O braço direito do Barão.", "@Você conhece ela?", "Conhecia.", "#silencio", "Chegou recado da sua vila. Levaram a Ione.", "#vazia", "#fase1", "#fase2", "#", "@...", "@Luma. Tem um buraco na parede da nave.", "Tem.", "@Foi o vento?", "Não.", "Dessa vez fui eu."],
+		"end": ["Deixa eu ver a etiqueta.", "...É a letra da Nox. O braço direito do Barão.", "@Você conhece ela?", "Conhecia.", "#silencio", "Chegou recado da sua vila. Levaram a Ione.", "#vazia", "#fase1", "#fase2", "#", "@...", "@Luma. Tem um buraco na parede da nave.", "Tem.", "@Foi o vento?", "Não.", "Dessa vez fui eu.", "#despertar", "#fase1", "@Ela cobriu o prato.", "#fase2", "@Ela sabia que eu ia demorar... e cobriu o prato.", "#fase3", "#fase4", "@Cadê a nave?", "#"],
 	},
 	{
 		"title": "Capítulo 5: O Grande Estrondo", "mentor": "Mestra Ione", "boss": "Barão Vorath",
@@ -123,3 +123,6 @@ static func babble(who: String, line: String, voice := 1) -> Array:
 
 # primeira vez na câmara de gravidade, com o Tavo
 const GRAV := ["#graca", "Gravidade dez vezes. Pronto?", "@Nasci pron-", "#gravidade", "Tudo bem aí?", "@Tô... procurando... uma moeda.", "Achou?", "@...Tem duas.", "#fase2", "...Quem ficou lá fora para desligar?", "#"]
+
+# no meio da final. Ele não diz uma palavra
+const ODIO := ["#silencio", "#odio", "#fase1", "Ela sempre foi mole.", "#fase2", "...Para aí.", "#fase3", "EU MANDEI PARAR!", "#fase4", "#"]

@@ -128,10 +128,22 @@ void fragment() {
 	float up = side > 0.0 ? 1.0 : 0.0;
 	float bh = brow_a.z + brow_e.x * 0.0055 + brow_e.z * up * 0.0062 + (eye_a.y - 0.0165) * 0.7;
 	float by = e.y - bh - e.x * (0.14 + brow_e.y * 0.62) + brow_a.y * (e.x * e.x * 24.0 - 0.0022) + e.x * e.x * 5.0;
-	float bt = brow_a.x * smoothstep(-1.12, -0.72, ub) * (1.0 - 0.82 * smoothstep(0.05, 1.12, ub));
+	float bt = brow_a.x * (1.0 + 0.55 * smoothstep(1.1, 1.5, brow_e.y)) * smoothstep(-1.12, -0.72, ub) * (1.0 - 0.82 * smoothstep(0.05, 1.12, ub));
 	put(c, a, brow, inside(bt - abs(by), px) * step(abs(ub), 1.12));
 	// vinco de raiva entre as sobrancelhas
 	put(c, a, skin * vec3(0.66, 0.5, 0.48), inside(0.0006 - abs(abs(q.x) - 0.0052 - (q.y - 1.712) * 0.18), px) * step(abs(q.y - 1.709), 0.0058) * smoothstep(0.55, 0.9, brow_e.y));
+	// raiva de verdade: a ruga entre as sobrancelhas afunda, junta em V e franze o osso do nariz
+	float fury = smoothstep(1.1, 1.5, brow_e.y);
+	if (fury > 0.0) {
+		vec3 fold = skin * vec3(0.46, 0.42, 0.44);
+		float gy = q.y - 1.7115;
+		float gl = 1.0 - abs(gy) / 0.0105;
+		put(c, a, skin * vec3(0.80, 0.72, 0.72), inside(0.0050 * gl - abs(q.x), px) * step(0.0, gl) * fury * 0.75);
+		put(c, a, fold, inside(0.0014 * gl - abs(abs(q.x) - 0.0036 - gy * 0.30), px) * step(0.0, gl) * fury);
+		float ny = q.y - 1.6985 + abs(q.x) * 0.55;
+		put(c, a, fold, inside(0.0008 - abs(ny), px) * step(abs(q.x), 0.0062) * fury);
+		put(c, a, fold, inside(0.0006 - abs(ny + 0.0042), px) * step(abs(q.x), 0.0046) * fury * 0.8);
+	}
 	// ---- nariz
 	vec3 ns = skin * vec3(0.6, 0.42, 0.4);
 	vec2 np = vec2(q.x, q.y - 1.6465);

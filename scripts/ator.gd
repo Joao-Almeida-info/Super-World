@@ -73,8 +73,6 @@ func _fingers(sd: String, curl: float) -> void:
 			skeleton.set_bone_pose_rotation(i, (pr.inverse() * c * pr * skeleton.get_bone_rest(i).basis.orthonormalized()).get_rotation_quaternion())
 
 
-func bone_at(n: String) -> Vector3:
-	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(n)).origin
 
 
 # vira múmia: some roupa, cabelo e acessório; fica a faixa e os olhos

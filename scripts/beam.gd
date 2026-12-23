@@ -18,10 +18,13 @@ var base_ball: MeshInstance3D
 
 
 func _ready() -> void:
-	core = _part(_cyl(0.52), color, 0.0, 9.0)
-	outer = _part(_cyl(0.95), color, 1.0, 9.0)
-	head = _part(_ball(1.0), color, 0.0, 2.0)
-	base_ball = _part(_ball(0.7), color, 0.0, 2.0)
+	var fat := 1.0
+	if from_player and get_parent().player.form > 0:
+		fat = 1.25 + 0.3 * get_parent().player.form
+	core = _part(_cyl(0.52 * fat), color, 0.0, 9.0)
+	outer = _part(_cyl(0.95 * fat), color, 1.0, 9.0)
+	head = _part(_ball(1.0 * fat), color, 0.0, 2.0)
+	base_ball = _part(_ball(0.7 * fat), color, 0.0, 2.0)
 
 
 func _part(mesh: Mesh, c: Color, soft: float, bands: float) -> MeshInstance3D:

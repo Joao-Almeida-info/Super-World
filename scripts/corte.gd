@@ -2,6 +2,7 @@ extends Node3D
 # Corte de cena no meio da conversa: monta um cenariozinho longe do mapa, a câmera vai lá e volta.
 const Ator = preload("res://scripts/ator.gd")
 const Look = preload("res://scripts/look.gd")
+const Poses = preload("res://scripts/poses.gd")
 var main
 var kind := ""
 var t := 0.0
@@ -38,6 +39,10 @@ func start(k: String) -> void:
 			_guardas()
 		"nox":
 			_nox()
+		"despertar":
+			_despertar()
+		"odio":
+			_odio()
 		"gravidade":
 			_gravidade()
 
@@ -141,6 +146,12 @@ func _process(delta: float) -> void:
 	if kind == "":
 		return
 	t += delta
+	if kind == "despertar":
+		_despertar_move(delta)
+		return
+	if kind == "odio":
+		_odio_move(delta)
+		return
 	if kind == "gravidade":
 		_gravidade_move(delta)
 		return
@@ -194,6 +205,10 @@ func frame() -> bool:
 	c.h_offset = 0.0
 	c.v_offset = 0.0
 	match kind:
+		"despertar":
+			_despertar_cam(c)
+		"odio":
+			_odio_cam(c)
 		"gravidade":
 			# câmera no chão, na altura do nariz
 			c.fov = 42.0
@@ -502,7 +517,7 @@ func _pedra() -> void:
 
 
 func phase(n: int) -> void:
-	if kind in ["vazia", "nox", "gravidade"]:
+	if kind in ["vazia", "nox", "gravidade", "despertar", "odio"]:
 		ph = n
 		ph_t = 0.0
 		return
@@ -801,6 +816,10 @@ func _guardas_move(delta: float) -> void:
 
 # quanto cada pausa sem fala dura
 func wait(n: int) -> float:
+	if kind == "despertar":
+		return [0.0, 3.2, 3.6, 7.4, 3.0][n]
+	if kind == "odio":
+		return [0.0, 3.4, 9.2, 1.7, 1.75][n]
 	if kind == "gravidade":
 		return 2.3
 	if kind == "nox":
@@ -832,15 +851,10 @@ func _nox() -> void:
 	who.position = Vector3(-0.62, 0, 0)
 	who.rotation.y = -PI * 0.5 - 0.45
 	who.play("p/calm", 0.7, true, 0.0)
-	# mesma raça, mesma pele, mesma cor de cabelo e de olho que o jogador escolheu
-	var d: Dictionary = main.player.look.duplicate()
-	d["hair"] = 5 if d.get("hair", 0) != 5 else 0
-	for k in {"build": 1, "beard": 0, "voice": 2, "marks": 0, "mood": 0, "cut": 3, "c1": 6, "c2": 4, "c3": 3, "acc": 0, "brows": 2, "height": 1}:
-		d[k] = {"build": 1, "beard": 0, "voice": 2, "marks": 0, "mood": 0, "cut": 3, "c1": 6, "c2": 4, "c3": 3, "acc": 0, "brows": 2, "height": 1}[k]
 	var nx = Ator.new()
 	add_child(nx)
 	nx.build_body()
-	nx.apply_look(d)
+	nx.apply_look(_nox_look())
 	nx.grounded = false
 	nx.position = Vector3(0.62, 0, 0)
 	nx.rotation.y = PI * 0.5 + 0.95
@@ -1001,3 +1015,478 @@ func _gravidade_move(delta: float) -> void:
 			ta.get_parent().position.x = 2.15 + sin(t * 37.0) * 0.004
 	else:
 		ta.gaze = who.bone_at("Head")
+
+
+# mesma raça, mesma pele, mesma cor de cabelo e de olho que o jogador escolheu
+func _nox_look() -> Dictionary:
+	var d: Dictionary = main.player.look.duplicate()
+	d["hair"] = 5 if d.get("hair", 0) != 5 else 0
+	d.merge({"build": 1, "beard": 0, "voice": 2, "marks": 0, "mood": 0, "cut": 3, "c1": 6, "c2": 4, "c3": 3, "acc": 0, "brows": 2, "height": 1}, true)
+	return d
+
+
+func _man(d: Dictionary, at: Vector3, yaw: float, pose := "p/calm"):
+	var f = Ator.new()
+	add_child(f)
+	f.build_body()
+	f.apply_look(d)
+	f.grounded = false
+	f.position = at
+	f.rotation.y = yaw
+	f.play(pose, 0.8, true, 0.0)
+	return f
+
+
+# chão rachado: lascas levantadas em roda, sem depender do relevo do mapa
+func _crack(at: Vector3, size: float, c: Color) -> void:
+	var n := int(5 + size * 4)
+	for i in n:
+		var a := i * TAU / n + randf() * 0.4
+		var r := size * randf_range(0.55, 1.0)
+		var s := size * randf_range(0.25, 0.5)
+		var b := _box(at + Vector3(cos(a) * r, 0.0, sin(a) * r), Vector3(s, 0.10, s * 0.8), c.darkened(randf() * 0.25))
+		b.rotation = Vector3(0, -a, randf_range(0.3, 0.7))
+	for i in n:
+		# fendas escuras saindo do pé
+		var a := i * TAU / n + randf() * 0.5
+		var l := size * randf_range(0.8, 1.9)
+		var b := _box(at + Vector3(cos(a), 0, sin(a)) * l * 0.5 + Vector3(0, 0.006, 0), Vector3(l, 0.012, 0.05 * size), Color(0.07, 0.06, 0.08))
+		b.rotation.y = -a
+
+
+func _heart(vol := -8.0, pitch := 0.42) -> void:
+	main.fx.sound("heavy", pitch, vol)
+	main.ajustes.buzz(45)
+
+
+# ---- primeira forma: ele sozinho, a pensar no terceiro prato
+func _despertar() -> void:
+	ph = 1
+	ph_t = 0.0
+	clock0 = main.world.clock
+	main.world.clock = 0.755
+	bits = {"rocks": [], "beat": 0.6, "jolt": 0.0}
+	_box(Vector3(0, -0.5, 0), Vector3(90, 1.0, 90), Color(0.24, 0.33, 0.24))
+	for k in 16:
+		var a := k * TAU / 16.0
+		var p := Vector3(cos(a), 0, sin(a)) * (13.0 + (k * 7 % 5))
+		_box(p + Vector3(0, 1.4, 0), Vector3(0.45, 3.0, 0.45), Color(0.22, 0.15, 0.13))
+		_ball(self, Vector3(1.9, 1.6, 1.9), p + Vector3(0, 3.7, 0), Color(0.16, 0.30, 0.24))
+	# a nave, com o buraco do "vento"
+	var hull := Color(0.52, 0.50, 0.56)
+	_ball(self, Vector3(3.6, 1.7, 1.9), Vector3(-4.6, 1.5, -5.6), hull)
+	_ball(self, Vector3(1.1, 0.8, 0.5), Vector3(-5.9, 2.0, -4.1), Color(0.35, 0.65, 0.80))
+	_ball(self, Vector3(0.62, 0.70, 0.30), Vector3(-3.7, 1.55, -3.84), Color(0.05, 0.05, 0.07))
+	who = _man(main.player.look, Vector3.ZERO, 0.0)
+	bits["lu"] = _man(main.Story.CH[3]["mlook"], Vector3(0.9, 0, -0.5), -PI * 0.75, "Walk_Loop")
+	for i in 26:
+		var a := randf() * TAU
+		var r := randf_range(0.8, 3.4)
+		var s := randf_range(0.03, 0.11)
+		var b := _box(Vector3(cos(a) * r, 0.03, sin(a) * r), Vector3(s, s * 0.8, s * 1.1), Color(0.40, 0.35, 0.32).darkened(randf() * 0.3))
+		bits["rocks"].append([b, 0.2 + i * 0.13, randf_range(0.5, 2.4), randf() * TAU])
+
+
+func _despertar_move(delta: float) -> void:
+	ph_t += delta
+	bits["jolt"] = maxf(0.0, bits["jolt"] - delta * 1.6)
+	var lu = bits["lu"]
+	who.lip = main.talk.lip() if main.talk.who_now == "@" else Vector2(-1, 0)
+	var ac: Color = main.player.aura_color
+	match ph:
+		1:
+			lu.position += Vector3(1, 0, -1).normalized() * delta * 1.15
+			who.feel = ""
+			who.gaze = who.global_position + Vector3(0, 0.9, -1.4)
+		2:
+			lu.visible = false
+			who.feel = "hurt"
+			who.gaze = who.global_position + Vector3(0, 0.7, -1.2)
+			who.crackle(delta, 0.0, ac)
+		3:
+			_despertar_burst(delta, ac)
+		4:
+			lu.visible = true
+			if ph_t < 1.0:
+				lu.position = Vector3(3.4, 0, 3.6).lerp(Vector3(1.05, 0, 2.3), ph_t)
+				if not bits.has("run"):
+					bits["run"] = true
+					lu.rotation.y = 0.75
+					lu.play("Jog_Fwd_Loop", 1.2, true, 0.0)
+			elif not bits.has("halt"):
+				bits["halt"] = true
+				lu.play("p/calm", 0.8, true, 0.2)
+			lu.feel = "shout" if ph_t > 1.0 and ph_t < 1.5 else "hurt"
+			lu.lip = Vector2(0.35, 0.3) if ph_t > 1.0 else Vector2(-1, 0)
+			lu.gaze = who.bone_at("Head")
+			# vira só o rosto, devagar
+			who.feel = "focus"
+			who.gaze = who.global_position + Vector3(0, 1.62, -1.5).lerp(Vector3(1.6, 1.62, 0.25), smoothstep(1.3, 2.7, ph_t))
+			who.crackle(delta, 0.4, ac)
+			who.set_aura(false)
+	# pedrinhas: uma, depois outra, depois todas
+	if ph >= 2:
+		var tt: float = ph_t if ph == 2 else 9.0
+		for q in bits["rocks"]:
+			var up := smoothstep(q[1], q[1] + 1.6, tt)
+			if ph == 3 and ph_t > 2.75:
+				up += (ph_t - 2.75) * 0.5
+			if ph == 4:
+				up = 0.0
+			q[0].position.y = 0.03 + up * q[2] + sin(t * 2.0 + q[3]) * 0.03 * up
+			q[0].rotation += Vector3(0.7, 0.9, 0.4) * delta * up
+
+
+func _despertar_burst(delta: float, ac: Color) -> void:
+	# o coração acelera; o cabelo levanta e cai três vezes antes de ficar
+	bits["beat"] -= delta
+	if ph_t < 2.7 and bits["beat"] <= 0.0:
+		bits["beat"] = lerpf(0.62, 0.20, ph_t / 2.7)
+		_heart(lerpf(-10.0, 0.0, ph_t / 2.7), lerpf(0.40, 0.55, ph_t / 2.7))
+		bits["jolt"] = maxf(bits["jolt"], 0.25)
+	var on: bool = ph_t > 2.75 or (ph_t > 0.7 and ph_t < 0.85) or (ph_t > 1.45 and ph_t < 1.70) or (ph_t > 2.1 and ph_t < 2.4)
+	if on != (who.form == 1):
+		who.set_form(1 if on else 0, ac)
+		if on:
+			main.fx.sound("zap", 0.9, -2.0)
+	who.crackle(delta, clampf(ph_t / 3.2, 0.1, 1.0), ac)
+	who.gaze = who.global_position + Vector3(0, 0.9 + 0.7 * smoothstep(1.2, 2.4, ph_t), -1.4)
+	if ph_t < 2.75:
+		who.feel = "hate" if ph_t > 0.5 else "hurt"
+		who.set_aura(on, ac, 0.5)
+		return
+	if not bits.has("burst"):
+		bits["burst"] = true
+		who.play("p/charge", 1.0, true, 0.06)
+		who.gaze = Vector3.INF
+		main.fx.voice("voz_impeto", main.player.tone, 4.0)
+		main.fx.sound("boom", 0.7, 4.0)
+		main.fx.sound("crack", 0.7, 0.0)
+		main.fx.ring(who.global_position + Vector3(0, 0.25, 0), Color(1, 1, 1, 0.9), 14.0, 0.7)
+		main.fx.ring(who.global_position + Vector3(0, 0.8, 0), ac, 9.0, 0.9)
+		main.fx.flash(who.global_position + Vector3(0, 1.1, 0), Color.WHITE, 4.0)
+		main.fx.dust(who.global_position, 14, 4.0)
+		_crack(Vector3(0, 0, 0), 1.7, Color(0.36, 0.31, 0.27))
+		main.ajustes.buzz(400)
+		bits["jolt"] = 1.0
+	who.feel = "yell" if ph_t < 6.2 else "focus"
+	who.set_aura(true, ac, 1.45 if ph_t < 6.2 else 0.7)
+	if ph_t < 6.0:
+		bits["jolt"] = maxf(bits["jolt"], 0.30)
+		if fmod(ph_t, 0.5) < delta:
+			main.fx.dust(who.global_position, 4, 3.0)
+	elif who.anim.assigned_animation == "p/charge":
+		who.play("p/calm", 0.8, true, 0.5)
+
+
+func _despertar_cam(c: Camera3D) -> void:
+	var g := global_position
+	var j: float = bits["jolt"] * 0.05
+	var sh := Vector3(randf_range(-j, j), randf_range(-j, j), 0)
+	match ph:
+		1:
+			# de costas, sozinho
+			c.fov = 46.0
+			c.global_position = g + Vector3(0.95, 1.5, 4.4 - minf(t, 8.0) * 0.10)
+			c.look_at(g + Vector3(-0.35, 1.25, 0), Vector3.UP)
+		2:
+			# de frente, baixo: o rosto e as pedrinhas
+			c.fov = 40.0
+			c.global_position = g + Vector3(-0.55, 0.85, -2.7 + minf(ph_t, 8.0) * 0.07)
+			c.look_at(g + Vector3(0, 1.25, 0), Vector3.UP)
+		3:
+			var h: Vector3 = who.bone_at("Head")
+			if ph_t < 2.75:
+				c.fov = lerpf(34.0, 24.0, ph_t / 2.75)
+				c.global_position = h + Vector3(-0.35, -0.02, -1.45) + sh
+				c.look_at(h + Vector3(0, 0.05, 0) + sh, Vector3.UP)
+			else:
+				var k := smoothstep(2.75, 5.8, ph_t)
+				c.fov = lerpf(62.0, 50.0, k)
+				c.global_position = g + Vector3(-0.5 - k * 0.9, 0.45 + k * 0.5, -2.2 - k * 2.6) + sh * 2.0
+				c.look_at(g + Vector3(0, 1.45, 0) + sh, Vector3.UP)
+		4:
+			c.fov = 36.0
+			c.global_position = g + Vector3(-0.75, 1.58, -2.7)
+			c.look_at(g + Vector3(0.22, 1.42, 0), Vector3.UP)
+
+
+# ---- segunda forma: a Nox entra na frente do golpe. Ele anda
+func _odio() -> void:
+	ph = 1
+	ph_t = 0.0
+	clock0 = main.world.clock
+	main.world.clock = 0.745
+	bits = {"jolt": 0.0, "step": 0, "stepx": -2.3}
+	_box(Vector3(0, -0.5, 0), Vector3(60, 1.0, 60), Color(0.50, 0.46, 0.48))
+	_box(Vector3(0, 1.2, -9.0), Vector3(60, 2.4, 0.5), Color(0.36, 0.30, 0.38))
+	for r in 4:
+		for i in 22:
+			var c := Color.from_hsv(fmod(i * 0.37 + r * 0.21, 1.0), 0.38, 0.55)
+			_ball(self, Vector3(0.34, 0.46, 0.3), Vector3(-15.0 + i * 1.42 + (r % 2) * 0.7, 2.5 + r * 0.85, -9.8 - r * 1.1), c)
+	who = _man(main.player.look, Vector3(-2.3, 0, 0), -PI * 0.5, "p/hurt_gut")
+	who.set_form(1, main.player.aura_color)
+	bits["vo"] = _man(main.Story.CH[4]["look"], Vector3(2.9, 0, 0), PI * 0.5, "p/calm")
+	bits["nx"] = _man(_nox_look(), Vector3(-1.6, 0, -4.2), PI, "Jog_Fwd_Loop")
+	var m := Node3D.new()
+	add_child(m)
+	bits["orb"] = m
+	_ball(m, Vector3.ONE * 0.42, Vector3.ZERO, Color(0.70, 0.25, 1.0))
+	_ball(m, Vector3.ONE * 0.27, Vector3(0, 0, 0.2), Color(1.0, 0.9, 1.0))
+	for q in m.get_children():
+		(q.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.visible = false
+
+
+func _odio_move(delta: float) -> void:
+	ph_t += delta
+	bits["jolt"] = maxf(0.0, bits["jolt"] - delta * 2.4)
+	var vo = bits["vo"]
+	var nx = bits["nx"]
+	var orb: Node3D = bits["orb"]
+	var ac: Color = main.player.aura_color
+	vo.lip = main.talk.lip()
+	who.lip = Vector2(-1, 0)
+	if ph != 1:
+		vo.gaze = who.bone_at("Head")
+	match ph:
+		1:
+			if ph_t < 3.4:
+				_odio_nox(delta, vo, nx, orb)
+			vo.feel = "happy" if ph_t > 3.2 else "shout" if ph_t > 0.5 and ph_t < 1.2 else ""
+			who.feel = "hurt"
+			who.gaze = nx.bone_at("Head")
+			who.set_aura(true, ac, 0.4)
+		2:
+			_odio_walk(delta, vo, orb, ac)
+		3:
+			# mais um passo, e o chão inteiro responde
+			vo.feel = "hurt"
+			who.feel = "hate"
+			who.gaze = vo.bone_at("Head")
+			who.crackle(delta, 1.0, ac)
+			who.set_aura(true, ac, 1.0)
+			who.position.x = lerpf(0.55, 1.0, smoothstep(0.1, 0.8, ph_t))
+			if ph_t > 0.75 and not bits.has("last"):
+				bits["last"] = true
+				who.play("p/calm", 0.6, true, 0.25)
+				_foot(1.5)
+				main.fx.sound("boom", 0.6, 2.0)
+		4:
+			_odio_end(delta, vo, ac)
+
+
+func _odio_nox(_delta: float, vo, nx, orb: Node3D) -> void:
+	if not bits.has("cast") and ph_t > 0.35:
+		bits["cast"] = true
+		vo.play("p/beam_fire", 1.0, true, 0.1)
+		main.fx.sound("beamcharge", 1.2, -4.0)
+	# ela chega correndo de lado e abre os braços
+	nx.position = Vector3(-1.6, 0, -4.2).lerp(Vector3(-1.15, 0, 0), smoothstep(0.45, 1.05, ph_t)) if ph_t < 1.32 else nx.position
+	nx.rotation.y = PI if ph_t < 0.85 else -PI * 0.5
+	if ph_t > 0.95 and ph_t < 1.32:
+		if not bits.has("arms"):
+			bits["arms"] = true
+			nx.play("p/calm", 0.8, true, 0.05)
+			nx.feel = "shout"
+		var n: Vector3 = nx.global_position
+		nx.reach = {"l": [n + Vector3(0.15, 1.35, -0.75), 1.0], "r": [n + Vector3(0.15, 1.35, 0.75), 1.0]}
+	if ph_t > 0.72 and ph_t < 1.30:
+		if not orb.visible:
+			orb.visible = true
+			main.fx.sound("blast", 0.7, 2.0)
+		orb.position = Vector3(2.0, 1.25, 0).lerp(Vector3(-0.85, 1.2, 0), (ph_t - 0.72) / 0.58)
+	elif ph_t >= 1.30 and not bits.has("boom"):
+		bits["boom"] = true
+		orb.visible = false
+		nx.reach.clear()
+		nx.feel = "hurt"
+		nx.play("p/hurt_head", 0.6, true, 0.02)
+		main.fx.flash(global_position + Vector3(-0.8, 1.2, 0), Color.WHITE, 4.0)
+		main.fx.ring_facing(global_position + Vector3(-0.8, 1.2, 0), Vector3.RIGHT, Color(0.8, 0.4, 1.0), 4.0)
+		main.fx.sound("boom", 0.8, 3.0)
+		main.ajustes.buzz(150)
+		bits["jolt"] = 1.0
+	if ph_t > 1.32:
+		# cai aos pés dele
+		if ph_t > 1.55 and not bits.has("fall"):
+			bits["fall"] = true
+			nx.play("Death01", 1.1, true, 0.1)
+		nx.position = nx.position.lerp(Vector3(-1.5, 0, 0.55), 1.0 - exp(-3.0 * _delta))
+		if ph_t > 2.4:
+			nx.blink_t = -0.07 + _delta
+
+
+# cada pisada racha o chão
+func _foot(size := 0.8) -> void:
+	var p: Vector3 = to_local(who.bone_at("foot_l" if bits["step"] % 2 == 0 else "foot_r"))
+	p.y = 0.0
+	bits["step"] += 1
+	_crack(p, size, Color(0.56, 0.51, 0.52))
+	main.fx.sound("crack", randf_range(0.6, 0.75), 0.0)
+	main.fx.sound("heavy", 0.5, 0.0)
+	main.fx.dust(to_global(p), 5, 1.4)
+	main.fx.ring(to_global(p + Vector3(0, 0.05, 0)), Color(1, 1, 1, 0.5), 2.4 * size + 0.8, 0.3)
+	main.ajustes.buzz(60)
+	bits["jolt"] = 0.7
+
+
+func _odio_walk(delta: float, vo, orb: Node3D, ac: Color) -> void:
+	bits["nx"].blink_t = -0.07 + delta
+	if ph_t < 2.6:
+		# olha para ela. O coração falha. A arquibancada completa
+		who.feel = "hurt" if ph_t < 0.9 else "hate"
+		who.gaze = to_global(Vector3(-1.4, 0.2, 0.6)).lerp(vo.bone_at("Head"), smoothstep(1.7, 2.3, ph_t))
+		for q in [[0.25, "a"], [0.85, "b"]]:
+			if ph_t > q[0] and not bits.has(q[1]):
+				bits[q[1]] = true
+				_heart(-4.0)
+		if ph_t > 1.55 and not bits.has("crowd"):
+			bits["crowd"] = true
+			main.fx.sound("boom", 0.55, 4.0)
+			main.ajustes.buzz(120)
+			bits["jolt"] = 0.6
+			who.set_form(2, ac)
+			who.play("p/calm", 0.7, true, 0.25)
+			main.fx.sound("zap", 0.7, 2.0)
+			main.fx.ring(who.global_position + Vector3(0, 0.3, 0), Color.WHITE, 7.0, 0.5)
+		who.crackle(delta, 1.0 if bits.has("crowd") else 0.2, ac)
+		who.set_aura(true, ac, 1.0 if bits.has("crowd") else 0.3)
+		return
+	who.feel = "hate"
+	who.gaze = vo.bone_at("Head")
+	who.crackle(delta, 1.0, ac)
+	who.set_aura(true, ac, 1.0)
+	vo.feel = "hurt" if ph_t > 7.2 else ""
+	if not bits.has("walk"):
+		bits["walk"] = true
+		who.play("Walk_Loop", 0.62, true, 0.25)
+	var k := clampf((ph_t - 2.6) / 6.6, 0.0, 1.0)
+	who.position.x = lerpf(-2.3, 0.55, k)
+	# a passada marca o som: um pé no chão a cada meia volta da animação
+	var a: float = who.anim.current_animation_position / maxf(who.anim.current_animation_length, 0.01)
+	var half := int(a * 2.0)
+	if half != int(bits.get("half", half)) and ph_t > 2.9:
+		_foot()
+	bits["half"] = half
+	# a rajada do Vorath: um tapa, sem parar de andar
+	if ph_t > 6.0 and ph_t < 6.42:
+		if not bits.has("shot"):
+			bits["shot"] = true
+			vo.play("p/beam_fire", 1.3, true, 0.08)
+			main.fx.sound("blast", 0.8, 0.0)
+			orb.visible = true
+		orb.position = Vector3(2.1, 1.3, 0).lerp(Vector3(who.position.x + 0.5, 1.35, 0.1), (ph_t - 6.0) / 0.42)
+	elif ph_t >= 6.42 and ph_t < 6.95:
+		if not bits.has("slap"):
+			bits["slap"] = true
+			main.fx.sound("heavy", 1.1, 3.0)
+			main.fx.flash(orb.global_position, Color.WHITE, 2.0)
+			bits["jolt"] = 0.6
+		orb.position += Vector3(2.0, 5.0, -16.0) * delta
+	elif ph_t >= 6.95 and not bits.has("far"):
+		bits["far"] = true
+		orb.visible = false
+		main.fx.flash(orb.global_position, Color(0.8, 0.5, 1.0), 5.0)
+		main.fx.ring(orb.global_position, Color(0.8, 0.5, 1.0), 6.0, 0.5)
+		main.fx.sound("boom", 1.0, 0.0)
+		vo.play("p/back", 0.8, true, 0.2)
+	if ph_t > 6.28 and ph_t < 6.8:
+		var h: Vector3 = who.global_position
+		var s := smoothstep(6.28, 6.5, ph_t)
+		who.reach = {"r": [h + Vector3(0.5, 1.35, 0.25).lerp(Vector3(0.25, 1.55, -0.75), s), minf(1.0, (ph_t - 6.28) * 9.0)]}
+	else:
+		who.reach.clear()
+
+
+func _odio_end(delta: float, vo, ac: Color) -> void:
+	who.feel = "hate"
+	who.crackle(delta, 1.0, ac)
+	if ph_t < 0.28:
+		vo.feel = "shout"
+		return
+	if not bits.has("gone"):
+		bits["gone"] = true
+		who.visible = false
+		who.bolts.visible = false
+		main.fx.sound("teleport", 0.8, 2.0)
+		main.fx.ink(who.global_position, ac)
+		vo.feel = "hurt"
+	if ph_t > 0.72 and not bits.has("in"):
+		# o soco já entrou
+		bits["in"] = true
+		who.visible = true
+		who.bolts.visible = true
+		who.position = Vector3(vo.position.x - 0.78, 0, 0)
+		who.play("p/body", 1.0, true, 0.0)
+		who.anim.seek(Poses.times["body"][1], true)
+		who.anim.speed_scale = 0.0
+		vo.play("p/hurt_gut", 0.35, true, 0.03)
+		main.fx.impact(vo.global_position + Vector3(-0.2, 1.15, 0), true, Vector3.RIGHT)
+		main.fx.ring_facing(vo.global_position + Vector3(0.3, 1.15, 0), Vector3.RIGHT, Color.WHITE, 6.0)
+		main.fx.fury(vo.global_position + Vector3(-0.15, 1.15, 0), ac, 3, true, false, who.global_position)
+		main.fx.sound("heavy", 0.6, 5.0)
+		main.fx.sound("boom", 0.7, 3.0)
+		main.ajustes.buzz(300)
+		_crack(Vector3(vo.position.x - 0.7, 0, 0), 1.6, Color(0.56, 0.51, 0.52))
+		bits["jolt"] = 1.3
+	if bits.has("in"):
+		vo.position.x += delta * 0.5
+		who.set_aura(true, ac, 1.1)
+
+
+func _odio_cam(c: Camera3D) -> void:
+	var g := global_position
+	var j: float = bits["jolt"] * 0.05
+	var sh := Vector3(randf_range(-j, j), randf_range(-j, j), randf_range(-j, j))
+	var h: Vector3 = who.bone_at("Head")
+	var v: Vector3 = bits["vo"].bone_at("Head")
+	c.fov = 44.0
+	var from := g + Vector3(0.2, 1.5, 6.2)
+	var to := g + Vector3(0.1, 1.05, 0)
+	if ph == 1 and ph_t > 1.25 and ph_t < 3.35:
+		# ela caindo, ele vendo
+		from = g + Vector3(-0.2, 0.75, 3.1)
+		to = g + Vector3(-1.75, 0.85, 0)
+	elif ph == 1 and ph_t >= 3.35 or ph == 2 and ph_t > 9.0 or ph == 4 and ph_t < 0.28:
+		# o rosto do Vorath
+		c.fov = 34.0
+		from = v + Vector3(-1.5, -0.12, 0.85)
+		to = v + Vector3(0, -0.02, 0)
+	elif ph == 2:
+		if ph_t < 2.6:
+			c.fov = lerpf(34.0, 25.0, ph_t / 2.6)
+			from = h + Vector3(1.45, -0.05, 0.75)
+			to = h + Vector3(0, 0.03, 0)
+		elif ph_t < 4.4:
+			# só os pés
+			c.fov = 40.0
+			from = g + Vector3(who.position.x + 1.7, 0.28, 1.5)
+			to = g + Vector3(who.position.x + 0.1, 0.32, 0)
+		elif ph_t < 5.9:
+			# o ódio no rosto, a câmera recua no passo dele
+			c.fov = 28.0
+			from = h + Vector3(1.6, -0.10, 0.42)
+			to = h + Vector3(0, 0.02, 0)
+		elif ph_t < 7.2:
+			from = g + Vector3(0.6, 1.25, 5.0)
+			to = g + Vector3(0.7, 1.15, 0)
+		else:
+			# por trás do Vorath, ele vindo
+			c.fov = 40.0
+			from = g + Vector3(4.3, 1.85, 1.0)
+			to = g + Vector3(0.6, 1.15, 0)
+	elif ph == 3:
+		c.fov = 44.0
+		from = g + Vector3(2.5, 0.35, 1.5)
+		to = g + Vector3(0.95, 0.75, 0)
+	elif ph == 4:
+		if ph_t < 0.72:
+			from = g + Vector3(4.6, 1.75, 1.6)
+			to = g + Vector3(1.0, 1.1, 0)
+		else:
+			c.fov = 40.0
+			from = g + Vector3(2.2, 0.9, 3.0)
+			to = g + Vector3(2.5, 1.15, 0)
+	c.global_position = from + sh
+	c.look_at(to + sh, Vector3.UP)

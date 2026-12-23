@@ -8,7 +8,29 @@ static var cache := {}
 
 # fileira: phi (altura, 0 = topo), a0..a1 (0 = testa, 180 = nuca), n, comprimento, largura,
 # lift (quanto levanta da cabeça), droop (peso), dir (para onde penteia), curl (onda), flex (balanço)
+# cabelo de quem se transformou: lâminas grossas em pé. Na segunda são mais, mais longas e mais finas na ponta
+const FORMS := ["Forma 1", "Forma 2", "Forma 3"]
 const STYLES := {
+	"Forma 1": [
+		{"phi": 108, "a0": 118, "a1": 242, "n": 7, "len": 0.11, "w": 0.040, "lift": 0.35, "droop": -0.05, "dir": Vector3(0, 0.25, -0.9), "tan": 0.0, "flex": 0.12},
+		{"phi": 84, "a0": 76, "a1": 284, "n": 10, "len": 0.20, "w": 0.050, "lift": 0.75, "droop": -0.22, "dir": Vector3(0, 0.38, -0.40), "tan": 0.0, "flex": 0.12},
+		{"phi": 58, "a0": 52, "a1": 308, "n": 9, "len": 0.27, "w": 0.056, "lift": 0.75, "droop": -0.22, "dir": Vector3(0, 0.55, -0.30), "tan": 0.0, "flex": 0.12},
+		{"phi": 30, "a0": 0, "a1": 320, "n": 8, "len": 0.33, "w": 0.060, "lift": 0.7, "droop": -0.10, "dir": Vector3(0, 0.55, -0.25), "tan": 0.0, "flex": 0.10},
+		{"phi": 46, "a0": -44, "a1": 44, "n": 5, "len": 0.27, "w": 0.050, "lift": 0.8, "droop": -0.10, "dir": Vector3(0.1, 0.75, 0.05), "tan": 0.0, "flex": 0.12},
+		{"phi": 50, "a0": 26, "a1": 38, "n": 2, "len": 0.13, "w": 0.028, "lift": 0.8, "droop": 0.75, "dir": Vector3(0.45, 0, 0.5), "flex": 0.4}],
+	"Forma 2": [
+		{"phi": 112, "a0": 116, "a1": 244, "n": 9, "len": 0.17, "w": 0.040, "lift": 0.4, "droop": -0.12, "dir": Vector3(0, 0.4, -0.9), "tan": 0.0, "flex": 0.12},
+		{"phi": 88, "a0": 74, "a1": 286, "n": 13, "len": 0.27, "w": 0.046, "lift": 0.8, "droop": -0.30, "dir": Vector3(0, 0.42, -0.45), "tan": 0.0, "flex": 0.12},
+		{"phi": 62, "a0": 52, "a1": 308, "n": 12, "len": 0.36, "w": 0.052, "lift": 0.8, "droop": -0.26, "dir": Vector3(0, 0.60, -0.35), "tan": 0.0, "flex": 0.12},
+		{"phi": 32, "a0": 0, "a1": 326, "n": 10, "len": 0.44, "w": 0.056, "lift": 0.65, "droop": -0.12, "dir": Vector3(0, 0.60, -0.30), "tan": 0.0, "flex": 0.10},
+		{"phi": 46, "a0": -46, "a1": 46, "n": 7, "len": 0.35, "w": 0.046, "lift": 0.8, "droop": -0.14, "dir": Vector3(0.1, 0.80, 0.0), "tan": 0.0, "flex": 0.12},
+		{"phi": 50, "a0": 32, "a1": 33, "n": 1, "len": 0.15, "w": 0.026, "lift": 0.8, "droop": 0.8, "dir": Vector3(0.4, 0, 0.5), "flex": 0.45}],
+	"Forma 3": [
+		{"phi": 106, "a0": 112, "a1": 248, "n": 9, "len": 0.40, "w": 0.042, "lift": 0.35, "droop": 0.35, "dir": Vector3(0, 0, -0.6), "tan": 0.0, "flex": 0.8},
+		{"phi": 80, "a0": 76, "a1": 284, "n": 12, "len": 0.42, "w": 0.046, "lift": 0.55, "droop": 0.20, "dir": Vector3(0, 0.45, -0.7), "tan": 0.0, "flex": 0.7},
+		{"phi": 52, "a0": 50, "a1": 310, "n": 11, "len": 0.38, "w": 0.050, "lift": 0.6, "droop": 0.05, "dir": Vector3(0, 0.8, -0.6), "tan": 0.0, "flex": 0.5},
+		{"phi": 26, "a0": 0, "a1": 320, "n": 8, "len": 0.32, "w": 0.050, "lift": 0.6, "droop": 0.0, "dir": Vector3(0, 1.0, -0.4), "tan": 0.0, "flex": 0.4},
+		{"phi": 46, "a0": -42, "a1": 42, "n": 6, "len": 0.24, "w": 0.036, "lift": 0.8, "droop": 0.30, "dir": Vector3(0.2, 0.7, 0.3), "tan": 0.0, "flex": 0.5}],
 	"Curto": [
 		{"phi": 108, "a0": 122, "a1": 238, "n": 11, "len": 0.062, "w": 0.018, "droop": 0.5, "flex": 0.2},
 		{"phi": 82, "a0": 78, "a1": 282, "n": 17, "len": 0.1, "w": 0.021, "droop": 0.4, "flex": 0.25},

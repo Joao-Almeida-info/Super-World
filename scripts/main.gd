@@ -192,7 +192,7 @@ func _exit_tree() -> void:
 # desenha uma vez, bem pequeno, tudo que costuma aparecer de repente: evita travar na hora da luta
 func _warm() -> void:
 	const F = preload("res://scripts/fighter.gd")
-	F.Hair.warm(F.Look.HAIRS)
+	F.Hair.warm(F.Look.HAIRS + F.Hair.FORMS)
 	var x = F.new()
 	add_child(x)
 	x.build_body()
@@ -1276,6 +1276,7 @@ func _start_arena(pl: Dictionary) -> void:
 	var main_boss: bool = progress.chapter == world.planet and progress.step == 3 and goal.get("id", "") == pl["id"]
 	fight = {"id": pl["id"], "kind": "arena", "left": 0, "at": pl["pos"], "story": main_boss}
 	fight_wait = 99.0
+	hatred = false
 	player.flying = false
 	if main_boss:
 		var power: float = 3.6 + 0.5 * world.planet
@@ -1415,13 +1416,52 @@ func boss_landed() -> void:
 		bark([l[randi() % l.size()]])
 
 
+# formas despertadas: a primeira no fim do capítulo 4, a segunda no meio da luta com o Vorath
+var hatred := false
+var hatred_seen := false     # se perder e voltar, a cena não repete
+
+func forms() -> int:
+	if progress.ended != "" or hatred:
+		return 2
+	return 1 if progress.chapter >= 4 else 0
+
+
+# a Nox cai. Ele não diz nada
+func _odio(e) -> void:
+	hatred = true
+	barks.clear()
+	var at: float = e.song_t
+	if not hatred_seen:
+		hatred_seen = true
+		await _say(e.boss["name"], Story.ODIO)
+	if not is_instance_valid(e) or e.dead:
+		return
+	e.song_t = at
+	player.hp = maxf(player.hp, player.max_hp * 0.7)
+	player.ki = player.max_ki
+	player.transform_to(self, 2, true)
+	var d: Vector3 = e.global_position - player.global_position
+	d.y = 0.0
+	d = d.normalized() if d.length() > 0.1 else Vector3.FORWARD
+	player.global_position = e.global_position - d * 1.6
+	player.face(d)
+	locked = true
+	fx.smash_ground(player.global_position, 3.4)
+	fx.explosion(e.global_position + Vector3(0, 1.1, 0), player.aura_color, 1.0)
+	e.open_up()
+
+
 func boss_phase(e) -> void:
+	if e.phase == 2 and world.planet == 4 and fight.get("story", false):
+		_odio.call_deferred(e)
+		return
 	_msg(("%s ficou sério!" if e.phase == 2 else "%s dá tudo no refrão final!") % str(e.boss["name"]).get_slice(",", 0), 2.0)
 	fx.voice("voz_impeto", 0.7, 2.0)
 	fx.explosion(e.global_position + Vector3(0, 1.2, 0), Color(0.75, 0.25, 1.0), 1.6)
 
 
 func _fight_won() -> void:
+	hatred = false
 	var f := fight
 	fight = {}
 	if f["id"] != "":

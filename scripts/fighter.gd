@@ -207,6 +207,12 @@ func apply_look(d: Dictionary) -> void:
 	face_mat.set_shader_parameter("eye_b", es[1])
 	face_mat.set_shader_parameter("shine", 1.0 if d["eyes"] == 2 else 0.0)
 	eyes_lit = d["eyes"] == 2
+	form = 0
+	rise = 0.0
+	hair_node = null
+	base_hair = hairc
+	base_iris = Look.IRIS[d["iris"]]
+	base_tip = Color(0, 0, 0, 0) if d.get("tipc", 0) == 0 else Look.HAIRC[d["tipc"] - 1]
 	face_mat.set_shader_parameter("brow_a", Look.BROW_SHAPE[d["brows"]])
 	face_mat.set_shader_parameter("nose", float(d["nose"]))
 	face_mat.set_shader_parameter("lips", float(d["mouth"]))
@@ -475,6 +481,8 @@ func _hair(style: String, color: Color, tip := Color(0, 0, 0, 0)) -> void:
 	hair_mats.append(m)
 	var mi := _part(h, Hair.mesh(style), m)
 	mi.extra_cull_margin = 0.5
+	hair_node = mi
+	hair_style = style
 
 
 func _locks_on(bone: String, locks: Array, mat: Material, head := false) -> Node3D:
@@ -618,6 +626,98 @@ func _lock(st: SurfaceTool, root: Vector3, dir: Vector3, bend: Vector3, width: f
 		prev = cur
 
 
+# formas: o cabelo levanta e troca de cor, os olhos acendem, os raios correm no corpo
+var form := 0
+var rise := 0.0
+var hair_node: MeshInstance3D
+var hair_style := ""
+var base_hair := Color.BLACK
+var base_tip := Color(0, 0, 0, 0)
+var base_iris := Color.BLACK
+var bolts: MeshInstance3D
+var bolt_t := 0.0
+
+
+# a cor da forma vem da aura escolhida; se já for a cor do cabelo, vira dourado
+static func form_color(aura: Color, hair: Color) -> Color:
+	var c := aura.lightened(0.28)
+	return Color(1.0, 0.86, 0.30) if Vector3(c.r - hair.r, c.g - hair.g, c.b - hair.b).length() < 0.62 else c
+
+
+func set_form(n: int, aura := Color(1.0, 0.8, 0.12)) -> void:
+	form = n
+	rise = [0.0, 0.7, 1.1, 0.4][n]
+	if hair_node and is_instance_valid(hair_node):
+		hair_node.mesh = Hair.mesh(hair_style if n == 0 else Hair.FORMS[n - 1])
+	var c := form_color(aura, base_hair)
+	var hair_c: Color = [base_hair, c, Color(0.97, 0.98, 1.0), Color(0.97, 0.98, 1.0)][n]
+	var tip: Color = [base_tip, Color(1.0, 0.97, 0.72, 0.6), Color(c.r, c.g, c.b, 1.0), Color(0.86, 0.93, 1.0, 1.0)][n]
+	for m in hair_mats:
+		m.set_shader_parameter("buzz", 1.0 if n == 0 and hair_style == "Raspado" else 0.0)
+		m.set_shader_parameter("color", hair_c)
+		m.set_shader_parameter("tip", tip)
+		m.set_shader_parameter("glow", Color(0, 0, 0, 0) if n == 0 else Color(hair_c.r, hair_c.g, hair_c.b, 0.22))
+	face_mat.set_shader_parameter("brow", base_hair.darkened(0.45) if n == 0 else c.darkened(0.74))
+	face_mat.set_shader_parameter("iris", base_iris if n == 0 else c)
+	face_mat.set_shader_parameter("shine", 1.0 if eyes_lit else 0.0)
+	if n == 0 and bolts:
+		(bolts.mesh as ImmediateMesh).clear_surfaces()
+
+
+# raios colados no corpo: nascem num membro e saltam para fora; poucos triângulos
+func crackle(delta: float, power: float, color: Color) -> void:
+	if bolts == null:
+		bolts = MeshInstance3D.new()
+		bolts.mesh = ImmediateMesh.new()
+		bolts.top_level = true
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.no_depth_test = false
+		bolts.material_override = m
+		bolts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(bolts)
+		bolts.global_transform = Transform3D.IDENTITY
+	bolt_t -= delta
+	if bolt_t > 0.0:
+		return
+	bolt_t = randf_range(0.04, 0.075)
+	var im: ImmediateMesh = bolts.mesh
+	im.clear_surfaces()
+	var cam := get_viewport().get_camera_3d()
+	if power <= 0.0 or cam == null or randf() > 0.45 + power * 0.4:
+		return
+	bolts.global_transform = Transform3D(Basis.IDENTITY, global_position)
+	var names := ["hand_l", "hand_r", "lowerarm_l", "lowerarm_r", "upperarm_l", "upperarm_r", "calf_l", "calf_r", "spine_03", "Head", "thigh_l", "foot_r"]
+	for i in 1 + int(randf() * power * 4.0):
+		var a: Vector3 = bone_at(names[randi() % names.size()]) - global_position
+		var out := Vector3(randf() - 0.5, randf_range(-0.35, 0.6), randf() - 0.5).normalized()
+		_bolt(im, a + out * 0.06, a + out * randf_range(0.35, 0.55 + power * 0.75), 0.010 + 0.010 * power, color, cam)
+
+
+func _bolt(im: ImmediateMesh, a: Vector3, b: Vector3, w: float, color: Color, cam: Camera3D) -> void:
+	var side := (b - a).cross(cam.global_transform.basis.z).normalized()
+	w *= clampf(cam.global_position.distance_to(global_position) / 4.5, 0.32, 2.0)
+	var pts := []
+	for i in 7:
+		var k := i / 6.0
+		var p := a.lerp(b, k)
+		if i > 0 and i < 6:
+			p += (side * randf_range(-1, 1) + cam.global_transform.basis.z * randf_range(-0.5, 0.5)) * a.distance_to(b) * 0.17
+		pts.append(p)
+	# contorno na cor, miolo branco
+	for lay in 2:
+		im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		im.surface_set_color(color if lay == 0 else Color.WHITE)
+		for i in 7:
+			var ww: float = w * (2.4 if lay == 0 else 1.0) * (1.0 - i / 6.6)
+			var lift: Vector3 = cam.global_transform.basis.z * 0.012 * lay
+			im.surface_add_vertex(pts[i] - side * ww + lift)
+			im.surface_add_vertex(pts[i] + side * ww + lift)
+		im.surface_end()
+
+
 func hair_glow(c: Color) -> void:
 	for m in hair_mats:
 		m.set_shader_parameter("glow", c)
@@ -680,6 +780,9 @@ func _face(delta: float) -> void:
 			want = [0.1, 0.62, 0.8, 0.1, -0.6, 0.5, 1.05, -0.7, 0.5, 0.35, 1.0, 0.0]
 		"happy":
 			want = [0.75, 0.75, 0.85, 0.75, -0.2, 0.0, 1.35, 1.2, 0.8, 0.0, 0.0, 0.5]
+		"hate":
+			# ódio: olho arregalado e parado, testa toda franzida, dente travado
+			want = [0.78, 0.70, 0.95, -0.95, 1.5, 0.0, 1.42, -0.95, 0.95 + 0.06 * sin(clock * 37.0), 0.0, 1.0, 0.0]
 		"focus":
 			want = [0.88, 0.84, 0.3, -0.4, 0.85, m[5] * 0.5, m[6], m[7] * 0.4 - 0.2, 0.0, m[9] * 0.6, 0.0, 0.0]
 		"talk":
@@ -729,7 +832,7 @@ func _face(delta: float) -> void:
 	if blink_t < -0.2:
 		blink_t = 0.12 if randf() < 0.18 else randf_range(1.6, 5.0)
 	var b := 1.0
-	if blink_t < 0.0 and not feel in ["effort", "shout", "rage", "yell"]:
+	if blink_t < 0.0 and not feel in ["effort", "shout", "rage", "yell", "hate"]:
 		b = smoothstep(0.0, 1.0, absf(blink_t + 0.07) / (0.07 if blink_t > -0.07 else 0.13))
 	var n := face_now
 	face_mat.set_shader_parameter("open", Vector2(n[0], n[1]) * b)
@@ -1445,7 +1548,8 @@ func _soft(delta: float) -> void:
 	var goal := Vector3.DOWN / (1.0 + sp * 0.03) - last_vel.limit_length(26.0) * 0.05 - acc * 0.011
 	# o ki empurra tudo para cima
 	goal += Vector3.UP * aura_size * (1.75 if sp < 4.0 else 0.4)
-	goal = goal.limit_length(1.9)
+	goal += Vector3.UP * rise
+	goal = goal.limit_length(1.9 + rise * 0.4)
 	var dt := minf(delta, 0.033)
 	pull_v += ((goal - pull) * 95.0 - pull_v * 8.5) * dt
 	pull += pull_v * dt
@@ -1612,3 +1716,7 @@ func play_rest(delta: float) -> void:
 		play(rest_pick, 0.72, true, 0.7)
 	elif rest_pick == "":
 		play("p/calm", 1.0, false, 0.6)
+
+
+func bone_at(n: String) -> Vector3:
+	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(n)).origin

@@ -368,6 +368,42 @@ var sparks: CPUParticles3D
 var bolt_t := 0.0
 
 
+# golpe de quem está transformado: raio no contato, chão rachando nos pesados
+func fury(at: Vector3, color: Color, form: int, last: bool, floor_hit: bool, feet: Vector3) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var mi := MeshInstance3D.new()
+	var im := ImmediateMesh.new()
+	mi.mesh = im
+	var m := _mat(Color.WHITE)
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	add_child(mi)
+	mi.global_position = at
+	for i in (3 if not last else 6) + form:
+		var d := Vector3(randf() - 0.5, randf() - 0.35, randf() - 0.5).normalized()
+		main_bolt(im, d * 0.12, d * randf_range(0.8, 1.3 + 0.45 * form), 0.018 + 0.006 * form, color, cam)
+	var tw := mi.create_tween()
+	tw.tween_interval(0.05)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.10)
+	tw.tween_callback(mi.queue_free)
+	shake(0.10 + 0.08 * form + (0.25 if last else 0.0))
+	if last:
+		sound("zap", 0.9, -3.0)
+		ring(at, color, 3.0 + form, 0.3)
+		if floor_hit:
+			smash_ground(feet, 1.1 + 0.5 * form)
+			debris(feet, 4, 5.0, 1.4)
+	elif randf() < 0.4:
+		sound("zap", 1.3, -10.0)
+
+
+func main_bolt(im: ImmediateMesh, a: Vector3, b: Vector3, w: float, color: Color, cam: Camera3D) -> void:
+	get_parent().player._bolt(im, a, b, w, color, cam)
+
+
 func _setup_charge() -> void:
 	bolt.mesh = ImmediateMesh.new()
 	bolt_mat = _mat(Color.WHITE)
