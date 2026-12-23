@@ -73,9 +73,9 @@ func honor_name() -> String:
 	if honor >= 40:
 		return "Lenda"
 	if honor >= 12:
-		return "Honrado"
+		return "Estrela"
 	if honor > -12:
-		return "Andarilho"
+		return "Novato"
 	if honor > -40:
-		return "Temido"
-	return "Flagelo"
+		return "Encrenqueiro"
+	return "Terror da Vizinhança"

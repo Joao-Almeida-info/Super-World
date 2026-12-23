@@ -16,15 +16,15 @@ var stars
 var base := Vector3.ZERO
 # início, duração, legenda: só o mundo, sem personagem
 const SHOTS := [
-	[0.0, 6.0, "Há mil anos, existia um mundo só."],
-	[6.0, 5.5, "Uma noite, alguém o partiu em cinco. Chamam isso de a Fratura."],
-	[11.5, 4.2, "Terranova. Campos abertos e muralhas erguidas à mão."],
-	[15.7, 4.2, "Rubra. Um deserto de torres, onde o vento corta."],
-	[19.9, 4.2, "Glacius. O gelo que guarda cada som."],
-	[24.1, 4.2, "Viridia. Onde as árvores lembram."],
-	[28.3, 4.2, "Umbra. Onde a noite não acaba."],
-	[32.5, 6.5, "Cada pedaço guarda uma Centelha. Cada Centelha tem um Guardião."],
-	[39.0, 6.0, "Mas algo com fome espera no vazio entre eles."],
+	[0.0, 6.0, "Cinco mundos. Uma Copa. E muita gente querendo brigar."],
+	[6.0, 5.5, "De dez em dez anos, começa a Copa Estrondo!"],
+	[11.5, 4.2, "Terranova. Terra do padeiro que amassa pedra."],
+	[15.7, 4.2, "Rubra. Aqui, quem pisca perde a corrida."],
+	[19.9, 4.2, "Glacius. O campeão daqui luta dormindo."],
+	[24.1, 4.2, "Viridia. A floresta anda. E tem ciúme."],
+	[28.3, 4.2, "Umbra. A arena do Barão, que não perde há trinta anos."],
+	[32.5, 6.5, "E no meio disso tudo, alguém que só veio entregar macarrão."],
+	[39.0, 6.0, "Com o coração mais barulhento do universo."],
 	[45.0, 6.5, ""],
 ]
 const COLORS := [Color(0.35, 0.75, 0.4), Color(0.9, 0.42, 0.25), Color(0.78, 0.92, 1.0), Color(0.6, 0.35, 0.75), Color(0.32, 0.25, 0.38)]

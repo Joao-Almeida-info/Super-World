@@ -75,7 +75,6 @@ var goal := {}            # lugar da missão atual
 var goal_key := ""
 var fight := {}           # luta de lugar em andamento: id, tipo, restantes
 var fight_wait := 0.0
-var orb: Node3D
 var goal_label: Label
 var boss_label: Label
 var save_t := 0.0
@@ -393,6 +392,7 @@ func _build_ui() -> void:
 	ui.add_child(creator)
 	ui.add_child(perf)
 	talk = Talk.new()
+	talk.main = self
 	ui.add_child(talk)
 	creator.visible = false
 	creator.done.connect(_show_menu)
@@ -597,7 +597,7 @@ func _begin(test: bool) -> void:
 	started = true
 	mode = "jogo"
 	player.rests = ["p/stretch", "p/scout", "p/fold", "p/hip", "p/palmfist"]
-	player.rest_wait = 6.5
+	player.rest_wait = 14.0
 	player.ki_show = 0.0
 	player.feel = ""
 	menu.visible = false
@@ -619,8 +619,7 @@ func _begin(test: bool) -> void:
 		perf.label.visible = true
 		perf.start()
 	else:
-		_drop_orb()
-		_msg(Story.CH[progress.chapter]["title"] if progress.ended == "" else "O mundo está em paz. Por enquanto.", 4.0)
+		_msg(Story.CH[progress.chapter]["title"] if progress.ended == "" else "A Copa acabou. A aventura, não.", 4.0)
 
 
 func test_done() -> void:
@@ -755,8 +754,13 @@ func _physics_process(delta: float) -> void:
 		var tt := Time.get_ticks_msec() * 0.001
 		# de perto só o rosto se mexe; de corpo inteiro ele faz gestos
 		var close: bool = mode == "criar" and creator.focus[1] < 1.6
-		player.rests = ["p/fold", "p/palmfist", "p/hip", "p/show", "p/stretch", "p/scout"]
-		player.rest_wait = 3.2
+		player.rests = ["p/fold", "p/hip", "p/scout", "p/stretch"]
+		player.rest_wait = 11.0
+		# no menu também tem chão: sem isto os pés não se ajustavam ao terreno
+		player.velocity = Vector3.ZERO
+		player.pitch_extra = 0.0
+		player.global_position.y = world.ground(player.global_position.x, player.global_position.z)
+		player.grounded = true
 		if player.ki_show > 0.0:
 			var before: float = player.ki_show
 			player.ki_show -= delta
@@ -773,7 +777,7 @@ func _physics_process(delta: float) -> void:
 		elif close:
 			player.idle_t = 0.0
 			player.rest_pick = ""
-			player.play("Idle_Loop", 1.0, false, 0.4)
+			player.play("p/calm", 1.0, false, 0.6)
 		else:
 			player.play_rest(delta)
 		player.update_aura(delta)
@@ -844,6 +848,9 @@ func _physics_process(delta: float) -> void:
 		if room_left < 1.7:
 			# parede colada nas costas: sobe por cima do ombro
 			pos = head + back * 1.2 + Vector3(0, 1.5 - maxf(room_left, 0.0) * 0.6, 0)
+	if _talk_camera(delta):
+		world.update(player.global_position)
+		return
 	camera.global_position = pos
 	camera.look_at(cam_focus, Vector3.UP)
 	camera.fov = lerpf(camera.fov, 65.0 + 13.0 * maxf(player.turbo, clampf((-player.velocity.y - 14.0) / 45.0, 0.0, 1.0) if player.falling else 0.0), 1.0 - exp(-4.0 * delta))
@@ -946,6 +953,7 @@ func _end_clash() -> void:
 
 func _process(delta: float) -> void:
 	_cinema(delta)
+	_mouths()
 	joy_knob.position = joy_base.position + Vector2(55, 55) + joy_vec * 60.0
 
 	if started and not testing and player and not player_dead:
@@ -974,7 +982,7 @@ func _process(delta: float) -> void:
 		ki_bar.value = player.ki
 		sta_bar.max_value = player.max_stamina
 		sta_bar.value = player.stamina
-		status_label.text = "%s  |  Essência %d" % [progress.honor_name(), progress.essence]
+		status_label.text = "%s, %s  |  Treino %d" % [creator.hero_name(), progress.honor_name(), progress.essence]
 		if player.impeto > 0.0:
 			status_label.text += "  |  ÍMPETO %d s" % ceili(player.impeto)
 		if in_room:
@@ -1009,6 +1017,88 @@ func _remove_enemy() -> void:
 	enemy = null
 
 
+# cada momento tem a sua música; a troca espera um pouco para não ficar pulando
+var safe_now := {}
+var song := "estrada"
+var song_t := 0.0
+
+func _song() -> String:
+	var n := "estrada"
+	if is_instance_valid(enemy) and not enemy.dead:
+		n = "chefe" if not enemy.boss.is_empty() else "combate"
+	elif player.flying and player.turbo > 0.4:
+		n = "voo"
+	elif not safe_now.is_empty() and safe_now["kind"] == "vila" and not player.flying:
+		n = "vila"
+	if n == song:
+		song_t = 0.0
+	else:
+		song_t += get_process_delta_time()
+		if song_t > (0.0 if n in ["combate", "chefe"] else 5.0):
+			song = n
+	return song
+
+
+# quem fala mexe a boca; a câmera mostra o rosto de quem está com a palavra
+var speaker = null
+var face_t := 0.0
+
+func _speaker():
+	if not talk.visible:
+		return null
+	if talk.who_now == "@":
+		return player
+	if is_instance_valid(enemy) and not enemy.boss.is_empty() and str(enemy.boss["name"]) == talk.who_now:
+		return enemy
+	if talk.who_now != "" and use_now.has("npc") and is_instance_valid(use_now["npc"]) and use_now["npc"].who == talk.who_now:
+		return use_now["npc"]
+	return null
+
+
+func _mouths() -> void:
+	var s = _speaker()
+	if s != speaker:
+		if speaker != null and is_instance_valid(speaker):
+			speaker.lip = Vector2(-1, 0)
+			if speaker == player and player.feel == "talk":
+				player.feel = ""
+		speaker = s
+	if s != null:
+		s.lip = talk.lip()
+		if s == player:
+			player.feel = "talk" if s.lip.x >= 0.0 else ""
+
+
+# plano de rosto durante a conversa: por cima do ombro de quem escuta
+func _talk_camera(delta: float) -> bool:
+	var s = speaker if speaker != null and is_instance_valid(speaker) else null
+	if not talking or s == null:
+		face_t = 0.0
+		return false
+	var other = player
+	if s == player:
+		if is_instance_valid(enemy):
+			other = enemy
+		elif use_now.has("npc") and is_instance_valid(use_now["npc"]):
+			other = use_now["npc"]
+	var h: float = 1.6 * s.model.scale.y
+	var head_p: Vector3 = s.global_position + Vector3(0, h, 0)
+	var dir: Vector3 = other.global_position - s.global_position
+	dir.y = 0.0
+	dir = dir.normalized() if other != s and dir.length() > 0.3 else -s.global_transform.basis.z
+	var side := dir.cross(Vector3.UP) * (1.0 if s == player else -1.0)
+	face_t += delta
+	var at: Vector3 = head_p + dir * (1.3 - minf(face_t, 9.0) * 0.015) + side * 0.5 + Vector3(0, 0.03, 0)
+	at.y = maxf(at.y, world.ground(at.x, at.z) + 0.3)
+	camera.global_position = at
+	# o rosto fica acima da caixa de texto
+	camera.look_at(head_p + Vector3(0, -0.16, 0), Vector3.UP)
+	camera.fov = 42.0
+	camera.h_offset = 0.0
+	camera.v_offset = 0.0
+	return true
+
+
 # ---------- mundo vivo ----------
 func _world_logic(delta: float) -> void:
 	if player_dead or map_open or talking:
@@ -1018,8 +1108,6 @@ func _world_logic(delta: float) -> void:
 		save_t = 0.0
 		progress.save()
 	use_now = places.near(player.global_position) if player.altitude() < 4.0 and not is_instance_valid(enemy) else {}
-	if is_instance_valid(orb) and orb.global_position.distance_to(player.global_position) < 2.6:
-		use_now = {"kind": "orbe", "label": "Recuperar", "node": orb}
 	if use_now.get("kind", "") == "bau" and progress.cleared.has(use_now["id"]):
 		use_now = {}
 	buttons["use"].visible = not use_now.is_empty()
@@ -1047,13 +1135,14 @@ func _world_logic(delta: float) -> void:
 		if pl["kind"] == "acampamento":
 			fight = {"id": pl["id"], "kind": "acampamento", "left": 3 + mini(world.planet, 2), "at": pl["pos"]}
 			fight_wait = 0.6
-			_msg("ACAMPAMENTO DO ECO", 2.0)
+			_msg("COBRADORES!", 2.0)
 			return
 		if pl["kind"] == "arena" and player.altitude() < 12.0 and places.inside(player.global_position, 21.0) == pl:
 			_start_arena(pl)
 			return
 	# emboscadas são raras e nunca perto de vilas ou santuários
 	var safe: Dictionary = places.inside(player.global_position, 90.0)
+	safe_now = safe
 	var quiet: bool = safe.is_empty() or not safe["kind"] in ["vila", "santuario"]
 	calm = calm + delta if quiet and player.velocity.length() < 16.0 and player.altitude() < 25.0 and not in_room else 0.0
 	if calm > 40.0:
@@ -1100,12 +1189,12 @@ func _start_arena(pl: Dictionary) -> void:
 		_spawn_enemy({"name": ch["boss"], "look": ch["look"], "hp": power})
 		var lines: Array = ch["pre"].duplicate()
 		if world.planet == 4 and not progress.spared.is_empty():
-			lines.append("(%s já estão aqui. Vorath chega ferido para a luta.)" % ", ".join(progress.spared))
+			lines.append("(Na torcida: %s. Vorath já entra nervoso.)" % ", ".join(progress.spared))
 		await _say(ch["boss"], lines)
 		fx.voice("voz_impeto", 0.72)
 		fx.shake(0.7)
 	else:
-		var names := ["Campeão de Pedra", "Lâmina Sem Nome", "O Penitente", "Gêmea do Eco", "Punho Cinzento"]
+		var names := ["Campeão de Pedra", "Zé Relâmpago", "Tio Marreta", "Dona Ventania", "Punho de Fubá"]
 		var d: Dictionary = Look.random()
 		d["build"] = 3
 		d["eyes"] = 2
@@ -1147,7 +1236,7 @@ func _fight_won() -> void:
 func _boss_choice() -> void:
 	var ch: Dictionary = Story.CH[world.planet]
 	talking = true
-	var c: int = await talk.ask(ch["boss"], "O Guardião caiu. A Centelha brilha no peito dele, ao alcance da sua mão.", ["Poupar: devolver a Centelha (+ honra)", "Absorver: tomar a força para você (+%d de essência)" % (300 + 100 * world.planet)])
+	var c: int = await talk.ask(ch["boss"], "%s caiu sentado, sem ar e com cara de quem gostou. E agora?" % str(ch["boss"]).get_slice(",", 0), ["Apertar a mão: ganhar um aliado (+ fama)", "Revanche agora: aprender na marra (+%d de treino)" % (300 + 100 * world.planet)])
 	if c == 0:
 		progress.honor += 15
 		progress.spared.append(str(ch["boss"]).get_slice(",", 0))
@@ -1280,26 +1369,19 @@ func _use() -> void:
 		"bau":
 			progress.cleared[u["id"]] = true
 			_gain(90 + 40 * world.planet)
-			_msg("Baú: +%d de essência" % (90 + 40 * world.planet), 2.5)
+			_msg("Baú: +%d de treino" % (90 + 40 * world.planet), 2.5)
 			fx.sound("quest")
 			if progress.job.get("tipo", "") == "reliquia" and progress.job.get("id", "") == u["id"]:
 				_job_done()
 			fight = {"id": "", "kind": "emboscada", "left": 1}
 			fight_wait = 1.6
 			progress.save()
-		"orbe":
-			_gain(int(progress.lost.get("valor", 0)))
-			_msg("Essência recuperada", 2.0)
-			fx.sound("quest")
-			progress.lost = {}
-			orb.queue_free()
-			progress.save()
 
 
 func _mentor(who: String) -> void:
 	var ch: Dictionary = Story.CH[world.planet]
 	if progress.chapter != world.planet or progress.ended != "":
-		await _say(who, ["Siga o Pulso. Ele sabe a direção antes de você." if progress.ended == "" else "Você podia estar em qualquer lugar. E voltou aqui. Gostei disso."])
+		await _say(who, [Story.MENTOR[0 if progress.ended == "" else 1]])
 		return
 	match progress.step:
 		0:
@@ -1312,12 +1394,12 @@ func _mentor(who: String) -> void:
 			else:
 				_next_step()
 		_:
-			await _say(who, ["Ainda não acabou. A estrela no mapa mostra onde ir."])
+			await _say(who, [Story.MENTOR[2]])
 
 
 func _ending(who: String) -> void:
 	talking = true
-	var c: int = await talk.ask(who, "O que você faz com as Centelhas?", ["Unir os cinco mundos e deixar de ser quem você é", "Manter os mundos separados e ficar guardando a Fome"])
+	var c: int = await talk.ask(who, "A porta é sua. O que você faz?", ["Abrir a porta para todo mundo", "Guardar a chave: quem quiser passar, que ganhe a Copa"])
 	progress.ended = "unir" if c == 0 else "guardar"
 	progress.honor += 25
 	fx.sound("sonic", 0.6)
@@ -1330,18 +1412,12 @@ func _ending(who: String) -> void:
 func _shrine() -> void:
 	talking = true
 	_free_touch()
-	# descansar: cura, enche os frascos, vira ponto de retorno; os bandos voltam
+	# fonte de ki: cura, enche os bolinhos, vira ponto de retorno
 	player.hp = player.max_hp
 	player.ki = player.max_ki
 	progress.flasks = progress.max_flasks()
 	var a: Vector2 = world.to_abs(player.global_position)
 	progress.rest = {"planeta": world.planet, "x": a.x, "z": a.y}
-	for k in progress.cleared.keys():
-		var parts: PackedStringArray = str(k).split(":")
-		if parts.size() == 3 and int(parts[0]) == world.planet:
-			var pl: Dictionary = world.place(Vector2i(int(parts[1]), int(parts[2])))
-			if pl.get("kind", "") == "acampamento" and goal.get("id", "") != k:
-				progress.cleared.erase(k)
 	goal_key = ""
 	fx.sound("rest")
 	fx.ring(player.global_position + Vector3(0, 0.3, 0), Color(0.4, 0.95, 1.0, 0.9), 6.0, 0.9)
@@ -1356,7 +1432,7 @@ func _shrine() -> void:
 		for k in names:
 			opt.append("Subir %s (nível %d)" % [names[k], progress.lv[k]])
 		opt.append("Levantar")
-		var r: int = await talk.ask("Santuário", "Você descansou. Essência: %d. Próximo nível custa %d." % [progress.essence, c], opt)
+		var r: int = await talk.ask("Fonte de ki", "Você está novinho em folha. Treino: %d. Próximo nível custa %d." % [progress.essence, c], opt)
 		if r == 4:
 			break
 		if progress.essence >= c:
@@ -1373,10 +1449,10 @@ func _job_offer(u: Dictionary) -> void:
 	var who: String = u["npc"].who
 	if not progress.job.is_empty():
 		if progress.job.get("tipo", "") == "entrega" and progress.job["id"] == u["id"]:
-			await _say(who, ["Chegou inteiro! Achei que nunca mais ia ver isso."])
+			await _say(who, [Story.JOB_TALK[0]])
 			_job_done()
 			return
-		await _say(who, ["Termine primeiro o que você já prometeu."])
+		await _say(who, [Story.JOB_TALK[1]])
 		return
 	var kinds := ["bando", "reliquia", "entrega"]
 	var k: String = kinds[(int(u["seed"]) + progress.essence) % 3]
@@ -1384,9 +1460,9 @@ func _job_offer(u: Dictionary) -> void:
 	skip[u["id"]] = true
 	var pl: Dictionary = world.nearest({"bando": "acampamento", "reliquia": "ruina", "entrega": "vila"}[k], u["pos"], skip)
 	if pl.is_empty():
-		await _say(who, ["Hoje está tudo calmo. Aproveite."])
+		await _say(who, [Story.JOB_TALK[2]])
 		return
-	var talk_line: String = {"bando": "O Eco levou o nosso gado e dois vizinhos. Os vizinhos voltaram mudos. Pode dar um jeito no bando?", "reliquia": "Minha família guardava um medalhão numa ruína aqui perto. Se achar o baú, fique com o que tiver dentro. Só quero saber se ainda existe.", "entrega": "Escrevi uma carta para minha irmã. Faz onze anos que escrevo. Leva esta?"}[k]
+	var talk_line: String = Story.JOB[k]
 	talking = true
 	var c: int = await talk.ask(who, talk_line, ["Aceitar", "Agora não"])
 	talking = false
@@ -1403,34 +1479,9 @@ func _job_done() -> void:
 	progress.honor += 5
 	_gain(130 + 50 * world.planet)
 	bigmap.target = Vector2(INF, INF)
-	_msg("Pedido cumprido: +%d de essência" % (130 + 50 * world.planet), 3.0)
+	_msg("Pedido cumprido: +%d de treino" % (130 + 50 * world.planet), 3.0)
 	fx.sound("quest")
 	progress.save()
-
-
-# essência caída no lugar da última derrota
-func _drop_orb() -> void:
-	if is_instance_valid(orb):
-		orb.queue_free()
-	orb = null
-	if int(progress.lost.get("planeta", -1)) != world.planet:
-		return
-	var x: float = progress.lost["x"] - world.ox
-	var z: float = progress.lost["z"] - world.oz
-	if Vector2(x, z).length() > 9000.0:
-		return
-	var m := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 0.35
-	s.height = 0.7
-	m.mesh = s
-	var mt := StandardMaterial3D.new()
-	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mt.albedo_color = Color(0.5, 0.95, 1.0)
-	m.material_override = mt
-	add_child(m)
-	m.global_position = Vector3(x, world.ground(x, z) + 1.0, z)
-	orb = m
 
 
 func spawn_blast(origin: Vector3, dir: Vector3, damage: float, from_player: bool) -> void:
@@ -1461,13 +1512,9 @@ func on_player_defeated() -> void:
 		return
 	player_dead = true
 	fight = {}
-	# a essência fica onde você caiu; cair de novo antes de buscar perde tudo
-	var a: Vector2 = world.to_abs(player.global_position)
-	progress.lost = {"planeta": world.planet, "x": a.x, "z": a.y, "valor": progress.essence} if progress.essence > 0 else {}
-	progress.essence = 0
 	progress.flasks = progress.max_flasks()
 	progress.save()
-	_msg("VOCÊ CAIU\nSua essência ficou no lugar da queda", 3.5)
+	_msg("NOCAUTE!\nLevanta, que ainda não acabou", 3.5)
 	get_tree().create_timer(3.5).timeout.connect(_respawn_player)
 
 
@@ -1480,7 +1527,6 @@ func _respawn_player() -> void:
 		_to_spawn()
 	player.revive()
 	player_dead = false
-	_drop_orb()
 
 
 # aros dos botões mostram recurso e recarga; música acompanha a luta
@@ -1492,4 +1538,4 @@ func _hud_state() -> void:
 	buttons["ki"].set_ready(player.ki / player.max_ki)
 	buttons["lock"].set_ready(1.0 if locked else 0.0)
 	if not testing:
-		ajustes.music("combate" if is_instance_valid(enemy) and not enemy.dead else "estrada", 1.6)
+		ajustes.music(_song(), 1.6)

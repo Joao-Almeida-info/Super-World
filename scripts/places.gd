@@ -120,9 +120,9 @@ func _build(pl: Dictionary) -> Node3D:
 	match pl["kind"]:
 		"vila":
 			_people(n, pl)
-			_use(n, Vector3(0, 0, 21), {"kind": "santuario", "label": "Santuário"})
+			_use(n, Vector3(0, 0, 21), {"kind": "santuario", "label": "Fonte de ki"})
 		"santuario":
-			_use(n, Vector3(0, 0, 2.4), {"kind": "santuario", "label": "Santuário"})
+			_use(n, Vector3(0, 0, 2.4), {"kind": "santuario", "label": "Fonte de ki"})
 		"ruina":
 			_use(n, Vector3(0, 0, -6), {"kind": "bau", "label": "Abrir baú", "id": pl["id"]})
 	return n

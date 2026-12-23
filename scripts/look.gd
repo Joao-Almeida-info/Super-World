@@ -257,6 +257,8 @@ static func load_saved() -> Dictionary:
 			for k in out:
 				out[k] = posmod(int(d.get(k, out[k])), int(SIZES[k]))
 			out["race"] = d["race"]
+			out["name"] = str(d.get("name", "")).left(14)
+			out["typed"] = bool(d.get("typed", false))
 			return out
 	return preset("Humano")
 

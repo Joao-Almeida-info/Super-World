@@ -196,7 +196,7 @@ func _controls() -> void:
 	g.add_theme_constant_override("h_separation", 22)
 	g.add_theme_constant_override("v_separation", 8)
 	body.add_child(g)
-	for r in [["atk", "Atacar: toque em sequência. De longe, com mira travada, investe"], ["dodge", "Esquiva: aponte o lado. No meio dela nada acerta"], ["blk", "Bloquear golpes amarelos. Voando sem inimigo, desce"], ["pulo", "Pular. Voando, sobe"], ["ki", "Segure para carregar. Cheio, continue: entra em Ímpeto"], ["blast", "Rajada: esfera de ki"], ["beam", "Onda: responda ao brilho roxo para o choque"], ["tp", "Teleporte: aparece atrás do inimigo"], ["fly", "Voar e pousar. Direcional todo à frente liga o turbo"], ["lock", "Travar ou soltar a mira"], ["heal", "Frasco de cura: enche nos santuários"], ["use", "Falar, descansar, abrir"]]:
+	for r in [["atk", "Atacar: toque em sequência. De longe, com mira travada, investe"], ["dodge", "Esquiva: aponte o lado. No meio dela nada acerta"], ["blk", "Bloquear golpes amarelos. Voando sem inimigo, desce"], ["pulo", "Pular. Voando, sobe"], ["ki", "Segure para carregar. Cheio, continue: entra em Ímpeto"], ["blast", "Rajada: esfera de ki"], ["beam", "Onda: responda ao brilho roxo para o choque"], ["tp", "Teleporte: aparece atrás do inimigo"], ["fly", "Voar e pousar. Direcional todo à frente liga o turbo"], ["lock", "Travar ou soltar a mira"], ["heal", "Bolinho: recupera a vida. Enche nas fontes de ki"], ["use", "Falar, descansar, abrir"]]:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 12)
 		var i := TextureRect.new()

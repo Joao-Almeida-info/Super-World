@@ -8,6 +8,16 @@ var text_l: Label
 var opts: VBoxContainer
 var full := ""
 var shown := 0.0
+var speed := 55.0
+var main
+var who_now := ""        # "@" = protagonista, "" = locutor
+var voice: AudioStreamPlayer
+var queue: Array = []    # frases gravadas a tocar
+var lips := ""
+var tone_now := 1.0
+var clock := 0.0
+const Story = preload("res://scripts/story.gd")
+const Bocas = preload("res://scripts/bocas.gd")
 
 
 func _ready() -> void:
@@ -24,6 +34,10 @@ func _ready() -> void:
 	box.add_theme_stylebox_override("panel", sb)
 	box.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(box)
+	voice = AudioStreamPlayer.new()
+	voice.bus = "Voz"
+	add_child(voice)
+	voice.finished.connect(_next_voice)
 	box.anchor_left = 0.12
 	box.anchor_right = 0.88
 	box.anchor_top = 1.0
@@ -50,6 +64,21 @@ func _ready() -> void:
 
 
 func _put(who: String, t: String) -> void:
+	var tone := int(main.player.look.get("voice", 1))
+	var ids: Array = Story.babble(who, t, tone)
+	who_now = who
+	queue.clear()
+	voice.stop()
+	tone_now = 1.0
+	lips = ""
+	if t.begins_with("@"):
+		who = main.creator.hero_name()
+		who_now = "@"
+		t = t.substr(1)
+		tone_now = 0.93 if tone == 0 else 1.0
+	for id in ids:
+		if Bocas.B.has(id):
+			queue.append(id)
 	for c in opts.get_children():
 		c.queue_free()
 	name_l.text = who
@@ -59,11 +88,55 @@ func _put(who: String, t: String) -> void:
 	shown = 0.0
 	text_l.visible_ratio = 0.0
 	visible = true
+	clock = 0.0
+	speed = 55.0
+	if not queue.is_empty():
+		var secs := 0.0
+		for q in queue:
+			secs += Bocas.B[q].length() / 50.0
+		speed = maxf(t.length() / maxf(secs, 0.5), 16.0)
+		_next_voice()
+
+
+func _next_voice() -> void:
+	lips = ""
+	if queue.is_empty() or not visible:
+		return
+	var q: String = queue.pop_front()
+	var f := "res://vozes/%s.ogg" % q
+	if ResourceLoader.exists(f):
+		lips = Bocas.B[q]
+		voice.stream = load(f)
+		voice.pitch_scale = tone_now * randf_range(0.975, 1.025)
+		voice.play()
+
+
+# boca neste instante: pela gravação; sem gravação, pelas letras que estão aparecendo
+func lip() -> Vector2:
+	if not visible:
+		return Vector2(-1, 0)
+	if voice.playing and lips != "":
+		var at := voice.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+		var i := clampi(int(at * 25.0), 0, lips.length() / 2 - 1)
+		return Vector2(lips.unicode_at(i * 2) - 48, lips.unicode_at(i * 2 + 1) - 48) / 9.0
+	if text_l.visible_ratio < 1.0 and full != "":
+		var c := full[clampi(int(clock * 13.0), 0, full.length() - 1)].to_lower()
+		if c in "aáàãâ":
+			return Vector2(0.85, 0.5)
+		if c in "oóôõuú":
+			return Vector2(0.55, 0.05)
+		if c in "eéêií":
+			return Vector2(0.4, 0.95)
+		return Vector2(0.0, 0.5) if c in "mbp .,!?" else Vector2(0.18, 0.5)
+	return Vector2(-1, 0)
 
 
 func _process(delta: float) -> void:
+	clock += delta
+	if not visible and voice.playing:
+		voice.stop()
 	if visible and text_l.visible_ratio < 1.0:
-		shown += delta * 55.0
+		shown += delta * speed
 		text_l.visible_ratio = clampf(shown / maxf(1.0, full.length()), 0.0, 1.0)
 
 

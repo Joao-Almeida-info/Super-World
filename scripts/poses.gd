@@ -215,24 +215,35 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	var tk_l := Vector3(0.22, 1.30, 0.34)
 	var tk_r := Vector3(-0.24, 1.18, 0.16)
 	var sup := [Vector3(0.08, -0.98, 0.16), Vector3(0.02, -0.99, -0.12)]        # perna de apoio, joelho macio
+	var leg_of := func(d: Dictionary, bend_to: Vector3, ankle: float) -> void:
+		d["vr"] = _e(d["hip"]).inverse() * bend_to * 0.45
+		d["fr"] = ankle
 	var piv := func(deg: float) -> Array: return sup.map(func(q): return Basis(Vector3.UP, deg_to_rad(deg)) * (q as Vector3))
 	var push_leg := [Vector3(-0.16, -0.96, -0.24), Vector3(-0.08, -0.80, -0.60)]
 	# ap chagi: joelho sobe reto, a perna estica e o quadril empurra a sola do pé
 	var ap_p: Dictionary = fig.call(Vector3(6, -24, 0), Vector3(8, 0, 0), Vector3(4, -4, 0), chin_l, dn_l, chin_r, dn_r, sup, push_leg)
 	var ap_a: Dictionary = fig.call(Vector3(-4, 4, 0), Vector3(4, -4, 0), Vector3(4, -2, 0), tk_l, dn_l, tk_r, dn_r, piv.call(14.0), [Vector3(-0.08, 0.30, 0.95), Vector3(-0.02, -0.98, -0.20)])
 	var ap_h: Dictionary = fig.call(Vector3(-14, 16, 0), Vector3(-6, -4, 0), Vector3(6, -4, 0), tk_l + Vector3(0.04, -0.06, -0.06), dn_l, Vector3(-0.32, 1.08, -0.06), dn_r, piv.call(26.0), [Vector3(-0.02, 0.18, 0.98), Vector3(0.0, 0.20, 0.98)])
+	leg_of.call(ap_a, Vector3(0, -1, -0.2), 8.0)
+	leg_of.call(ap_h, Vector3(0, -1, 0), 28.0)
 	_strike(sk, "knee", [0.18, 0.34, 0.46, 0.58, 1.05], g, ap_p, ap_a, ap_h, p(ap_a, {}))
 	# dollyo chagi: joelho aponta para o alvo com o calcanhar no quadril, o apoio gira, o quadril vira e o peito do pé estala
 	var do_a: Dictionary = fig.call(Vector3(-4, 34, -12), Vector3(2, -8, -4), Vector3(4, 0, -4), tk_l, dn_l, tk_r, dn_r, piv.call(52.0), [Vector3(-0.42, 0.26, 0.87), Vector3(-0.42, -0.42, -0.80)])
 	var do_h: Dictionary = fig.call(Vector3(-2, 82, -30), Vector3(0, -26, -8), Vector3(2, 0, -10), Vector3(0.26, 1.32, 0.14), dn_l, Vector3(-0.10, 1.00, -0.34), Vector3(-0.4, -0.6, -0.6), piv.call(112.0), [Vector3(-0.08, 0.34, 0.94), Vector3(0.10, 0.40, 0.91)])
+	leg_of.call(do_a, Vector3(-0.8, -0.5, -0.5), 35.0)
+	leg_of.call(do_h, Vector3(-0.85, -0.5, 0), 58.0)
 	_strike(sk, "kick", [0.20, 0.38, 0.52, 0.63, 1.18], g, ap_p, do_a, do_h, p(do_a, {}))
 	# yop chagi: recolhe o joelho no peito, o corpo fica de lado e o calcanhar empurra em linha reta
 	var yo_a: Dictionary = fig.call(Vector3(0, 74, -14), Vector3(4, -20, 0), Vector3(4, 0, -4), tk_l, dn_l, Vector3(-0.06, 1.22, 0.30), dn_r, piv.call(96.0), [Vector3(0.40, 0.30, 0.72), Vector3(-0.50, -0.40, 0.40)])
 	var yo_h: Dictionary = fig.call(Vector3(0, 100, -42), Vector3(0, -22, 4), Vector3(0, 0, -14), Vector3(0.24, 1.30, 0.02), dn_l, Vector3(-0.04, 1.04, 0.14), dn_r, piv.call(132.0), [Vector3(0.02, 0.14, 0.99), Vector3(0.0, 0.14, 0.99)])
+	leg_of.call(yo_a, Vector3(-1, -0.4, 0), 0.0)
+	leg_of.call(yo_h, Vector3(-1, -0.25, 0), -6.0)
 	_strike(sk, "palm", [0.23, 0.44, 0.57, 0.72, 1.32], g, ap_p, yo_a, yo_h, p(yo_a, {}))
 	# naeryo chagi: a perna sobe esticada acima da cabeça e o calcanhar desce como machado
 	var na_a: Dictionary = fig.call(Vector3(-10, 14, 0), Vector3(-2, -4, 0), Vector3(4, -4, 0), tk_l + Vector3(0.10, 0, -0.10), dn_l, Vector3(-0.36, 1.14, 0.0), dn_r, [Vector3(0.05, -1.0, 0.02), Vector3(0.0, -1.0, -0.04)], [Vector3(-0.06, 0.84, 0.54), Vector3(-0.03, 0.90, 0.43)])
 	var na_h: Dictionary = fig.call(Vector3(6, 14, 0), Vector3(14, -6, 0), Vector3(12, -4, 0), tk_l + Vector3(0.06, -0.06, -0.10), dn_l, Vector3(-0.34, 1.04, -0.12), dn_r, piv.call(26.0), [Vector3(-0.05, -0.06, 0.99), Vector3(-0.02, -0.26, 0.96)])
+	leg_of.call(na_a, Vector3(0, -1, 0), 10.0)
+	leg_of.call(na_h, Vector3(0, -1, 0), 18.0)
 	_strike(sk, "hammer", [0.24, 0.50, 0.64, 0.80, 1.38], g, ap_p, na_a, na_h, p(ap_p, {}))
 	# dwi huryeo chagi: gira pelas costas, a cabeça chega antes, o calcanhar varre
 	var tw := func(yaw: float, thigh: Vector3, calf: Vector3, roll: float) -> Dictionary:
@@ -240,6 +251,8 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 		q["ll"] = [Vector3(0.05, -0.99, 0.1), Vector3(0.0, -1.0, -0.08)]
 		q["lr"] = [thigh, calf]
 		q["head"] = Vector3(0, -34, 6)
+		q["vr"] = Vector3(0, -0.05, -0.45)
+		q["fr"] = 20.0
 		q["al"] = [Vector3(0.45, -0.75, 0.40), Vector3(-0.35, 0.35, 0.86)]
 		q["ar"] = [Vector3(-0.45, -0.80, 0.25), Vector3(0.20, 0.10, 0.95)]
 		return q
@@ -354,6 +367,8 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 		_add(sk, "settle_" + sd, [[0.0, plant], [0.2, sink, "out"], [0.52, joined, "io"], [0.95, inhale, "io"], [1.5, exhale, "io"], [1.95, stand, "io"]])
 		_add(sk, "rest_" + sd, [[0.0, p(plant, {"hip": Vector3(1, -4 * g1, 0), "spine": Vector3(2, 5 * g1, 0), "l" + sd: leg.call(0.09, -0.95, 0.27, -0.99, -0.02, g1), "l" + o1: leg.call(0.11, -0.97, -0.16, -0.93, -0.36, -g1)})], [0.34, joined, "io"], [0.75, stand, "io"]])
 	# rola os ombros e estala o pescoço de um lado para o outro
+	var calm_b := p(stand, {"spine": Vector3(-1.5, 1, -3), "head": Vector3(1, 2, 0), "al": [Vector3(0.27, -0.96, 0.0), Vector3(0.10, -0.96, 0.24)], "ar": [Vector3(-0.27, -0.96, -0.02), Vector3(-0.10, -0.96, 0.26)]})
+	_add(sk, "calm", [[0.0, stand], [2.1, calm_b, "io"], [4.4, stand, "io"], [6.4, p(calm_b, {"head": Vector3(0, -4, 1)}), "io"], [8.8, stand, "io"]], true)
 	_add(sk, "stretch", [[0.0, stand],
 		[0.7, p(stand, {"spine": Vector3(-12, 0, -2), "head": Vector3(-14, 0, 0), "al": [Vector3(0.5, -0.8, -0.35), Vector3(0.3, -0.7, 0.5)], "ar": [Vector3(-0.5, -0.8, -0.35), Vector3(-0.3, -0.7, 0.5)]})],
 		[1.3, p(stand, {"spine": Vector3(4, 0, -4), "head": Vector3(6, 0, 26)}), "io"], [1.8, p(stand, {"spine": Vector3(4, 0, -4), "head": Vector3(6, 0, 29)})],
@@ -491,8 +506,10 @@ static func _solve(sk: Skeleton3D, pose: Dictionary) -> Dictionary:
 		elif n.begins_with("thigh") or n.begins_with("calf"):
 			var d: Vector3 = pose["l" + side][0 if n.begins_with("thigh") else 1]
 			gb = _aim(sk, i, ("calf_" if n.begins_with("thigh") else "foot_") + side, gb, hip * d.normalized())
-			gb = _hinge(sk, gb, "thigh_" + side, "calf_" + side, "foot_" + side, Vector3(0, 0, -1), hip * pose["l" + side][0].normalized(), hip * pose["l" + side][1].normalized(), n.begins_with("calf"))
+			gb = _hinge(sk, gb, "thigh_" + side, "calf_" + side, "foot_" + side, Vector3(0, 0, -1), hip * pose["l" + side][0].normalized(), hip * pose["l" + side][1].normalized(), n.begins_with("calf"), hip * (pose.get("v" + side, Vector3(0, 0, -0.10)) as Vector3))
 		elif n.begins_with("foot") and not pose.get("air", false):
+			# tornozelo: positivo estica o peito do pé, negativo puxa os dedos para a canela
+			gb = pg * sk.get_bone_global_rest(par).basis.orthonormalized().inverse() * Basis(Vector3.RIGHT, deg_to_rad(float(pose.get("f" + side, 0.0)))) * rest
 			# pé apoiado fica plano no chão; o de trás levanta o calcanhar
 			var up := smoothstep(0.03, 0.2, ankle[side] - lowest)
 			var out := yaw * Basis(Vector3.UP, 0.22 if side == "l" else -0.22) * rest
@@ -532,8 +549,9 @@ static func _solve(sk: Skeleton3D, pose: Dictionary) -> Dictionary:
 
 # cotovelo e joelho são dobradiças: o osso gira em torno de si até a dobra cair do lado certo.
 # v0 = para onde a ponta vai quando dobra, na pose de descanso (cotovelo: frente; joelho: trás)
-static func _hinge(sk: Skeleton3D, gb: Basis, up: String, mid: String, tip: String, v0: Vector3, U: Vector3, F: Vector3, lower: bool) -> Basis:
+static func _hinge(sk: Skeleton3D, gb: Basis, up: String, mid: String, tip: String, v0: Vector3, U: Vector3, F: Vector3, lower: bool, hint := Vector3.ZERO) -> Basis:
 	var bend := F - U * F.dot(U)
+	bend += hint - U * hint.dot(U)
 	var w := smoothstep(0.05, 0.22, bend.length())
 	if w <= 0.0:
 		return gb

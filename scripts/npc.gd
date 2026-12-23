@@ -48,18 +48,21 @@ func _physics_process(delta: float) -> void:
 	var p: Vector3 = main.player.global_position - global_position
 	velocity = Vector3.ZERO
 	gaze = Vector3.INF
-	feel = "happy" if anim.assigned_animation == "p/wave" else ("talk" if anim.assigned_animation == "Idle_Talking_Loop" else "")
+	feel = "happy" if anim.assigned_animation == "p/wave" else ("talk" if lip.x >= 0.0 else "")
 	if p.length() > 90.0:
 		anim.pause()
 		return
 	if p.length() < 5.0:
-		turn(p, delta, 6.0)
+		turn(p, delta, 9.0 if main.talking else 6.0)
 		gaze = main.player.global_position + Vector3(0, 1.5, 0)
-		if not greeted:
+		if main.talking and anim.assigned_animation == "p/wave":
+			play("Idle_Loop", 1.0, false, 0.5)
+			greeted = true
+		elif not greeted and not main.talking:
 			greeted = true
 			play("p/wave", 1.0, true, 0.2)
 		elif anim.assigned_animation != "p/wave" or not anim.is_playing():
-			play("Idle_Talking_Loop" if p.length() < 3.6 else "Idle_Loop", 1.0, false, 0.3)
+			play("Idle_Talking_Loop" if lip.x >= 0.0 else "Idle_Loop", 1.0, false, 0.45)
 	elif here.distance_to(goal) > 0.6 and roam > 0.0 and habit == "Idle_Loop":
 		greeted = greeted and p.length() < 25.0
 		var d := (goal - here).normalized()

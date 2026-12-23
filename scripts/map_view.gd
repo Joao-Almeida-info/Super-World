@@ -194,7 +194,7 @@ func _place(q: Vector2, pl: Dictionary) -> void:
 	draw_polyline(pts + PackedVector2Array([pts[0]]), Color.BLACK, 2.0)
 	if not mini and span < 9000.0:
 		var font := get_theme_default_font()
-		var nm: String = {"vila": "Vila", "acampamento": "Acampamento", "santuario": "Santuário", "ruina": "Ruína", "arena": "Arena"}[pl["kind"]]
+		var nm: String = {"vila": "Vila", "acampamento": "Acampamento", "santuario": "Fonte de ki", "ruina": "Ruína", "arena": "Arena"}[pl["kind"]]
 		draw_string_outline(font, q + Vector2(13, 6), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color.BLACK)
 		draw_string(font, q + Vector2(13, 6), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
 

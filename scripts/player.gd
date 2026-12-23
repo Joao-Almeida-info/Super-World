@@ -253,7 +253,7 @@ func on_button(key: String) -> void:
 				rest_pick = ""
 				idle_t = 0.0
 				if anim.assigned_animation in rests:
-					play("p/hover" if flying else "Idle_Loop", 1.0, false, 0.12)
+					play("p/hover" if flying else "p/calm", 1.0, false, 0.12)
 		"beam":
 			if not busy() and ki >= 35.0:
 				ki -= 35.0
@@ -579,8 +579,14 @@ func _physics_process(delta: float) -> void:
 	if not main.started or main.map_open or main.talking:
 		if main.talking and not dead:
 			velocity = Vector3.ZERO
-			play("p/hover" if flying else "Idle_Loop", 1.0, false, 0.3)
+			play("p/hover" if flying else "p/calm", 1.0, false, 0.6)
 			set_aura(false)
+			# conversa olhando para a pessoa
+			var with = main.enemy if is_instance_valid(main.enemy) else main.use_now.get("npc")
+			if with != null and is_instance_valid(with):
+				var to: Vector3 = with.global_position - global_position
+				turn(to, delta, 9.0)
+				gaze = with.global_position + Vector3(0, 1.55, 0)
 			main.fx.charging(global_position, 0.0, aura_color, delta)
 			main.fx.loop_sound("charge", false)
 			main.fx.loop_sound("wind", false)

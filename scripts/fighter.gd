@@ -62,7 +62,7 @@ var tired := 0.0            # 0 descansado, 1 exausto
 var breath := 0.0
 var rest_pick := ""
 var rests: Array = ["p/stretch", "p/scout", "p/fold", "p/hip", "p/palmfist"]
-var rest_wait := 6.5
+var rest_wait := 14.0
 
 
 func build_body() -> void:
@@ -654,6 +654,7 @@ func effort(on: bool) -> void:
 
 # rosto vivo: parte do jeito da pessoa e reage ao que acontece
 var mood: Array = Look.MOOD[0]
+var lip := Vector2(-1, 0)   # boca de quem está falando; x negativo = calado
 var feel := ""              # effort, shout, hurt, talk, happy, focus; vazio = o jeito dela
 var face_now: Array = []
 var eyes_lit := false
@@ -682,9 +683,14 @@ func _face(delta: float) -> void:
 		"focus":
 			want = [0.88, 0.84, 0.3, -0.4, 0.85, m[5] * 0.5, m[6], m[7] * 0.4 - 0.2, 0.0, m[9] * 0.6, 0.0, 0.0]
 		"talk":
-			want[8] = clampf(0.28 + 0.34 * sin(clock * 11.0) + 0.24 * sin(clock * 17.3), 0.0, 0.8)
 			want[3] += 0.4 * maxf(0.0, sin(clock * 1.9))
 			want[5] += 0.35 * maxf(0.0, sin(clock * 1.3))
+	if lip.x >= 0.0:
+		# falando: a boca segue a voz (x = abertura, y = largura)
+		want[8] = lip.x * 1.15
+		want[6] = lerpf(0.62, 1.28, lip.y)
+		want[9] = 0.0
+		want[10] = 0.0
 	if feel == "":
 		# pequenas reações de quem está pensando em alguma coisa
 		micro_t -= delta
@@ -717,7 +723,7 @@ func _face(delta: float) -> void:
 		face_now = want.duplicate()
 	var k := 1.0 - exp(-(22.0 if feel in ["hurt", "effort", "shout", "rage", "yell"] else 11.0) * delta)
 	for i in want.size():
-		face_now[i] = lerpf(face_now[i], want[i], k)
+		face_now[i] = lerpf(face_now[i], want[i], 1.0 - exp(-30.0 * delta) if lip.x >= 0.0 and i in [6, 8, 9] else k)
 	# piscada: fecha rápido, abre mais devagar; às vezes pisca duas vezes
 	blink_t -= delta
 	if blink_t < -0.2:
@@ -745,7 +751,67 @@ func play(n: String, speed := 1.0, restart := false, blend := 0.16) -> void:
 	if restart or anim.assigned_animation != n or not anim.is_playing():
 		if not restart and anim.assigned_animation == n and anim.get_animation(n).loop_mode == Animation.LOOP_NONE:
 			return
+		if blend >= 0.2 and anim.assigned_animation != "" and is_inside_tree() and not shown.is_empty():
+			# parte da pose que está na tela e o corpo chega nela em ondas: quadril, tronco, braços, mãos
+			ease_from = shown.duplicate()
+			ease_hip = shown_hip
+			ease_t = 0.0
+			ease_len = clampf(blend * 1.5, 0.35, 0.95)
+			blend = 0.0
+		else:
+			ease_from = []
 		anim.play(n, blend, speed)
+
+
+# pose que estava na tela, por osso, e o atraso de cada parte do corpo
+var shown: Array = []
+var shown_hip := Vector3.ZERO
+var ease_from: Array = []
+var ease_hip := Vector3.ZERO
+var ease_t := 0.0
+var ease_len := 0.6
+var ease_lag: PackedFloat32Array = []
+
+func _ease(delta: float) -> void:
+	var n := skeleton.get_bone_count()
+	var hip := skeleton.find_bone("pelvis")
+	if ease_lag.is_empty():
+		for i in n:
+			var b := skeleton.get_bone_name(i).to_lower()
+			var lag := 0.0
+			if b.begins_with("spine") or b.begins_with("neck"):
+				lag = 0.10
+			elif b.begins_with("head"):
+				lag = 0.05   # o olhar chega antes do peito
+			elif b.begins_with("clavicle"):
+				lag = 0.14
+			elif b.begins_with("upperarm"):
+				lag = 0.18
+			elif b.begins_with("lowerarm"):
+				lag = 0.26
+			elif b.contains("hand") or b.contains("thumb") or b.contains("index") or b.contains("middle") or b.contains("ring") or b.contains("pinky"):
+				lag = 0.34
+			if b.ends_with("_l") and lag > 0.12:
+				lag += 0.07   # os dois braços nunca saem juntos
+			ease_lag.append(lag)
+	if not ease_from.is_empty():
+		ease_t += delta
+		var going := false
+		for i in n:
+			var k := clampf((ease_t - ease_lag[i] * ease_len) / ease_len, 0.0, 1.0)
+			if k >= 1.0:
+				continue
+			going = true
+			k = k * k * k * (k * (k * 6.0 - 15.0) + 10.0)
+			skeleton.set_bone_pose_rotation(i, (ease_from[i] as Quaternion).slerp(skeleton.get_bone_pose_rotation(i), k))
+			if i == hip:
+				skeleton.set_bone_pose_position(i, ease_hip.lerp(skeleton.get_bone_pose_position(i), k))
+		if not going:
+			ease_from = []
+	shown.resize(n)
+	for i in n:
+		shown[i] = skeleton.get_bone_pose_rotation(i)
+	shown_hip = skeleton.get_bone_pose_position(hip)
 
 
 func flash(color: Color) -> void:
@@ -856,11 +922,17 @@ func _on_top() -> bool:
 
 # por cima da animação: a cabeça e o pescoço acompanham o que interessa
 func _secondary() -> void:
+	_ease(get_process_delta_time())
 	_air(get_process_delta_time())
 	_look_at_gaze()
 	_feet(get_process_delta_time())
 	_hands(get_process_delta_time())
 	_soft(get_process_delta_time())
+	# braços guardados depois do contato das mãos: a próxima pose sai de onde a mão está de verdade
+	if not shown.is_empty():
+		for b in shown.size():
+			if ease_lag[b] > 0.12:
+				shown[b] = skeleton.get_bone_pose_rotation(b)
 
 
 var world_ref = null
@@ -990,7 +1062,11 @@ func _hands(delta: float) -> void:
 	if TOUCH.has(a):
 		var c: Array = TOUCH[a]
 		on = anim.current_animation_position > c[5] and anim.current_animation_position < c[6]
-		touch_a = a
+		# solta o gesto anterior antes de encostar no novo
+		if touch_a != a and touch_w > 0.0:
+			on = false
+		else:
+			touch_a = a
 	touch_w = move_toward(touch_w, 1.0 if on else 0.0, delta * 3.2)
 	if touch_w > 0.0 and touch_a != "":
 		var c: Array = TOUCH[touch_a]
@@ -1271,13 +1347,13 @@ func play_rest(delta: float) -> void:
 		return
 	idle_t += delta
 	if rest_pick != "":
-		if anim.assigned_animation == rest_pick and anim.is_playing() and (rest_pick != "p/fold" or idle_t < 9.0):
+		if anim.assigned_animation == rest_pick and anim.is_playing() and (rest_pick != "p/fold" or idle_t < 16.0):
 			return
 		rest_pick = ""
 		idle_t = 0.0
 	if idle_t > rest_wait:
 		rest_pick = rests[randi() % rests.size()]
 		idle_t = 0.0
-		play(rest_pick, 1.0, true, 0.45)
+		play(rest_pick, 0.72, true, 0.7)
 	elif rest_pick == "":
-		play("Idle_Loop", 1.0, false, 0.4)
+		play("p/calm", 1.0, false, 0.6)

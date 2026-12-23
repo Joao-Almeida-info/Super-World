@@ -10,6 +10,7 @@ var tab_btns: Array = []
 var info: Label
 var spin := 0.0
 var hero_i := -1
+var name_e: LineEdit
 const TABS := [
 	["HERÓI", [["hero", "Herói pronto"], ["race", "Raça"], ["build", "Porte"], ["height", "Altura"], ["skin", "Pele"], ["voice", "Voz"], ["aura", "Aura"]]],
 	["ROSTO", [["mood", "Jeito"], ["eyes", "Olhos"], ["iris", "Cor dos olhos"], ["brows", "Sobrancelha"], ["nose", "Nariz"], ["mouth", "Boca"], ["marks", "Cicatriz e marca"]]],
@@ -58,6 +59,8 @@ func _ready() -> void:
 		page.size_flags_vertical = SIZE_EXPAND_FILL
 		box.add_child(page)
 		pages.append(page)
+		if t[0] == "HERÓI":
+			_name_row(page)
 		for r in t[1]:
 			var row := HBoxContainer.new()
 			var l := Label.new()
@@ -78,7 +81,7 @@ func _ready() -> void:
 	var end := HBoxContainer.new()
 	end.add_theme_constant_override("separation", 10)
 	end.add_child(btn("SORTEAR", Vector2(170, 66), func():
-		d = Look.random()
+		_swap(Look.random())
 		hero_i = -1
 		_refresh(true)))
 	var ok := btn("PRONTO", Vector2(316, 66), func(): done.emit())
@@ -88,6 +91,35 @@ func _ready() -> void:
 	box.add_child(end)
 	_tab(0)
 	_refresh(false)
+
+
+# nome escolhido pelo jogador
+func _name_row(page: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	page.add_child(row)
+	var l := Label.new()
+	l.text = "Nome"
+	l.custom_minimum_size.x = 66
+	l.add_theme_font_size_override("font_size", 20)
+	row.add_child(l)
+	name_e = LineEdit.new()
+	name_e.max_length = 14
+	name_e.placeholder_text = "Toque e escreva"
+	name_e.custom_minimum_size = Vector2(420, 58)
+	name_e.add_theme_font_size_override("font_size", 22)
+	name_e.text = str(d.get("name", ""))
+	name_e.text_changed.connect(func(t):
+		d["name"] = t.strip_edges()
+		d["typed"] = true
+		Look.save(d))
+	name_e.text_submitted.connect(func(_t): name_e.release_focus())
+	row.add_child(name_e)
+
+
+func hero_name() -> String:
+	var n := str(d.get("name", "")).strip_edges()
+	return n if n != "" else "Faísca"
 
 
 static func style(c: Color, r := 9) -> StyleBoxFlat:
@@ -131,13 +163,24 @@ func _tab(i: int) -> void:
 		tab_btns[k].add_theme_stylebox_override("normal", style(Color(0.85, 0.42, 0.12) if k == i else Color(0.16, 0.2, 0.36)))
 
 
+# troca a aparência sem perder o nome
+func _swap(n: Dictionary) -> void:
+	for k in ["name", "typed"]:
+		if d.has(k):
+			n[k] = d[k]
+	d = n
+
+
 func _step(k: String, by: int) -> void:
 	_aim(k)
 	if k == "hero":
 		hero_i = posmod(hero_i + by, Look.HEROES.size()) if hero_i >= 0 else (0 if by > 0 else Look.HEROES.size() - 1)
-		d = Look.hero(hero_i)
+		_swap(Look.hero(hero_i))
+		if not d.get("typed", false):
+			d["name"] = Look.HEROES[hero_i]["name"]
+			name_e.text = d["name"]
 	elif k == "race":
-		d = Look.preset(Look.RACES[posmod(Look.RACES.find(d["race"]) + by, Look.RACES.size())])
+		_swap(Look.preset(Look.RACES[posmod(Look.RACES.find(d["race"]) + by, Look.RACES.size())]))
 		hero_i = -1
 	else:
 		d[k] = posmod(int(d[k]) + by, int(Look.SIZES[k]))
