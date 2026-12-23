@@ -30,6 +30,8 @@ func start(k: String) -> void:
 			_queijo()
 		"plantados":
 			_plantados()
+		"pedra":
+			_pedra()
 
 
 func stop() -> void:
@@ -41,6 +43,9 @@ func stop() -> void:
 	cheese.clear()
 	rats.clear()
 	run_t = -1.0
+	if clock0 >= 0.0:
+		main.world.clock = clock0
+		clock0 = -1.0
 	for c in get_children():
 		c.queue_free()
 	main.camera.fov = fov0
@@ -128,6 +133,9 @@ func _process(delta: float) -> void:
 	if kind == "":
 		return
 	t += delta
+	if kind == "pedra":
+		_pedra_move(delta)
+		return
 	if kind == "plantados":
 		for i in cheese.size():
 			# as pernas balançam, sem pressa
@@ -166,6 +174,19 @@ func frame() -> bool:
 	c.h_offset = 0.0
 	c.v_offset = 0.0
 	match kind:
+		"pedra":
+			c.fov = 44.0
+			if ph == 5:
+				var j: float = maxf(0.0, 0.10 - absf(ph_t - 0.34) * 0.3)
+				c.fov = lerpf(44.0, 58.0, smoothstep(0.35, 0.9, ph_t))
+				c.global_position = global_position + Vector3(0.55 + randf_range(-j, j), 1.6 + randf_range(-j, j), 4.3)
+				c.look_at(global_position + Vector3(0.45, 1.25, 0), Vector3.UP)
+			elif ph < 4:
+				c.global_position = global_position + Vector3(0.2, 1.7, 7.4 - minf(t, 6.0) * 0.06)
+				c.look_at(global_position + Vector3(0, 1.45, 0), Vector3.UP)
+			else:
+				c.global_position = global_position + Vector3(0.45, 1.72, 3.7 - minf(ph_t, 3.0) * 0.16)
+				c.look_at(global_position + Vector3(0.45, 1.36, 0), Vector3.UP)
 		"plantados":
 			c.fov = 44.0
 			c.global_position = global_position + Vector3(lerpf(-0.5, 0.35, minf(t / 4.0, 1.0)), 0.95, 4.6)
@@ -370,3 +391,204 @@ func _plantados() -> void:
 		# terra levantada em volta
 		for a in 9:
 			_ball(self, Vector3(0.13, 0.09, 0.13), n.position * Vector3(1, 0, 1) + Vector3(cos(a * TAU / 9.0) * 0.36, 0.02, sin(a * TAU / 9.0) * 0.36), Color(0.44, 0.31, 0.20))
+
+
+# a Nhara manda segurar uma pedra e vai embora: noite, neve, primavera
+var clock0 := -1.0
+var ph := 1
+var ph_t := 0.0
+var bits := {}
+
+func _tint(mi: MeshInstance3D, c: Color) -> void:
+	(mi.material_override as StandardMaterial3D).albedo_color = c
+
+
+func _pedra() -> void:
+	ph = 1
+	ph_t = 0.0
+	bits = {"trees": [], "snow": [], "caps": []}
+	clock0 = main.world.clock
+	main.world.clock = 0.42
+	bits["ground"] = _box(Vector3(0, -0.5, -10), Vector3(90, 1.0, 60), Color(0.36, 0.66, 0.26))
+	for k in 9:
+		var x := -11.0 + k * 2.8
+		var z := -9.0 - fmod(k * 3.7, 4.0)
+		_box(Vector3(x, 1.0, z), Vector3(0.35, 2.4, 0.35), Color(0.42, 0.28, 0.18))
+		bits["trees"].append(_ball(self, Vector3(1.4, 1.2, 1.4), Vector3(x, 2.9, z), Color(0.24, 0.55, 0.28)))
+	who = Ator.new()
+	add_child(who)
+	who.build_body()
+	who.apply_look(main.player.look)
+	who.grounded = false
+	who.rotation.y = PI
+	who.position = Vector3(-0.35, 0, 0)
+	who.play("p/idle", 0.7, true, 0.0)
+	# a pedra: várias bolotas juntas, maior que ele
+	var top: float = 2.06 * who.model.scale.y
+	var rock := Node3D.new()
+	add_child(rock)
+	rock.position = Vector3(-0.35, top + 1.0, 0)
+	bits["rock"] = rock
+	for q in [[0, 0, 0, 1.55, 1.05, 1.2], [0.8, 0.25, 0.1, 0.95, 0.9, 0.9], [-0.85, 0.15, -0.1, 0.9, 0.8, 0.95], [0.1, 0.65, 0.0, 1.05, 0.75, 0.9]]:
+		_ball(rock, Vector3(q[3], q[4], q[5]), Vector3(q[0], q[1], q[2]), Color(0.50, 0.49, 0.53))
+	var nh = Ator.new()
+	add_child(nh)
+	nh.build_body()
+	nh.apply_look(main.Story.CH[3]["look"])
+	nh.grounded = false
+	nh.position = Vector3(1.1, 0, 0.2)
+	nh.rotation.y = -PI * 0.5
+	nh.play("Walk_Loop", 1.0, true, 0.0)
+	bits["nh"] = nh
+
+
+func phase(n: int) -> void:
+	if kind != "pedra":
+		return
+	ph = n
+	ph_t = 0.0
+	var w = main.world
+	var nh = bits["nh"]
+	nh.visible = n == 5
+	match n:
+		5:
+			# cansou: larga a pedra e vai para cima dela
+			who.reach.clear()
+			who.gaze = Vector3.INF
+			who.feel = "yell"
+			who.play("p/upper", 1.6, true, 0.05)
+			bits["fall"] = 0.0
+			main.fx.sound("whoosh", 0.6)
+		2:
+			w.clock = 0.80
+			main.fx.sound("dodge", 0.5, -14.0)
+		3:
+			w.clock = 0.40
+			_tint(bits["ground"], Color(0.93, 0.96, 1.0))
+			for q in bits["trees"]:
+				_tint(q, Color(0.90, 0.95, 1.0))
+			who.flash(Color(0.55, 0.80, 1.0, 0.55))
+			who.feel = "hurt"
+			# neve em cima da pedra, da cabeça e dos ombros
+			bits["caps"].append(_ball(bits["rock"], Vector3(1.25, 0.35, 1.0), Vector3(0.1, 1.25, 0), Color(1, 1, 1)))
+			for q in [[0, 1.80, 0, 0.13, 0.07], [-0.21, 1.52, 0, 0.11, 0.05], [0.21, 1.52, 0, 0.11, 0.05]]:
+				bits["caps"].append(_ball(self, Vector3(q[3], q[4], q[3]), who.position + Vector3(q[0], q[1] * who.model.scale.y, q[2]), Color(1, 1, 1)))
+			for i in 90:
+				bits["snow"].append(_ball(self, Vector3.ONE * randf_range(0.015, 0.035), Vector3(randf_range(-4, 4), randf_range(0, 4.4), randf_range(-3, 3.5)), Color(1, 1, 1)))
+			main.fx.sound("wind", 1.0, -10.0)
+		4:
+			w.clock = 0.36
+			_tint(bits["ground"], Color(0.45, 0.76, 0.32))
+			for i in bits["trees"].size():
+				_tint(bits["trees"][i], Color(0.98, 0.62, 0.76) if i % 2 == 0 else Color(0.40, 0.74, 0.36))
+			for q in bits["caps"] + bits["snow"]:
+				q.queue_free()
+			bits["caps"].clear()
+			bits["snow"].clear()
+			who.flash(Color(0, 0, 0, 0))
+			# ninho e passarinho na cabeça
+			var head: Vector3 = to_local(who.bone_at("Head")) + Vector3(0, 0.23, 0)
+			var nest := Node3D.new()
+			add_child(nest)
+			bits["nest"] = nest
+			for a in 14:
+				_ball(nest, Vector3(0.055, 0.03, 0.055), head + Vector3(cos(a * TAU / 14.0) * 0.12, 0.0 + (a % 3) * 0.012, sin(a * TAU / 14.0) * 0.12), Color(0.50, 0.34, 0.18).lightened(0.12 * (a % 2)))
+			var bird := Node3D.new()
+			add_child(bird)
+			bird.position = head + Vector3(0, 0.07, 0.02)
+			_ball(bird, Vector3(0.075, 0.07, 0.09), Vector3.ZERO, Color(0.25, 0.62, 0.95))
+			_ball(bird, Vector3(0.055, 0.055, 0.055), Vector3(0.0, 0.085, -0.055), Color(0.25, 0.62, 0.95))
+			_ball(bird, Vector3(0.016, 0.014, 0.035), Vector3(0.0, 0.08, -0.115), Color(1.0, 0.70, 0.15))
+			for z in [-1.0, 1.0]:
+				_ball(bird, Vector3(0.012, 0.014, 0.012), Vector3(0.042 * z, 0.10, -0.085), Color(0.04, 0.04, 0.06))
+			_ball(bird, Vector3(0.03, 0.018, 0.06), Vector3(0, 0.01, 0.10), Color(0.16, 0.45, 0.80))
+			bird.rotation.y = 0.35
+			bits["bird"] = bird
+			bits["head"] = head
+			nh.visible = true
+			nh.position = Vector3(1.05, 0, 0.1)
+			nh.rotation.y = PI * 0.5 + 0.55
+			nh.play("p/calm", 1.0, true, 0.0)
+			who.feel = "focus"
+
+
+func _pedra_move(delta: float) -> void:
+	ph_t += delta
+	var up := Vector3.UP
+	var under: Vector3 = to_global(who.position) + up * (2.03 * who.model.scale.y)
+	if ph == 5:
+		_pedra_rage(delta)
+		return
+	var tr := sin(t * 34.0) * 0.006 * (3.0 if ph == 3 else 1.0)
+	bits["rock"].position.x = -0.35 + tr
+	who.reach = {"r": [under + Vector3(-0.24 + tr, 0, 0.03), 1.0, Vector3(-0.35, 0.15, -0.9), Vector3(0, -1, 0), 0.15], "l": [under + Vector3(0.24 + tr, 0, 0.03), 1.0, Vector3(0.35, 0.15, -0.9), Vector3(0, -1, 0), 0.15]}
+	var nh = bits["nh"]
+	match ph:
+		1:
+			nh.position.x += delta * 1.05
+			who.feel = "hurt" if t > 0.6 else ""
+		3:
+			for s in bits["snow"]:
+				s.position.y -= delta * 1.3
+				s.position.x += sin(t * 2.0 + s.position.z * 3.0) * delta * 0.4
+				if s.position.y < 0.0:
+					s.position.y = 4.4
+		4:
+			var bird: Node3D = bits["bird"]
+			bird.position.y = bits["head"].y + 0.07 + absf(sin(ph_t * 5.0)) * 0.012
+			if ph_t > 0.75 and not bits.has("poop"):
+				bits["poop"] = _ball(bits["nest"], Vector3(0.022, 0.03, 0.022), bits["head"] + Vector3(0.03, 0.05, 0.13), Color(1, 1, 0.96))
+				main.fx.sound("dodge", 2.2, -10.0)
+			if bits.has("poop"):
+				var pp: MeshInstance3D = bits["poop"]
+				var stop: float = bits["head"].y - 0.10
+				if pp.position.y > stop:
+					pp.position.y -= delta * 0.9
+				elif not bits.has("splat"):
+					bits["splat"] = true
+					pp.scale = Vector3(0.05, 0.04, 0.022)
+					_ball(bits["nest"], Vector3(0.018, 0.045, 0.014), pp.position + Vector3(0.018, -0.045, 0.004), Color(1, 1, 0.96))
+					main.fx.sound("hit2", 2.0, -8.0)
+					nh.play("p/hurt_gut", 0.5, true, 0.2)
+			if bits.has("splat"):
+				# ela se dobra de rir; ele só vira os olhos para ela
+				nh.feel = "happy"
+				nh.lip = Vector2(0.9 if int(ph_t * 9.0) % 2 == 0 else 0.35, 0.8)
+				nh.anim.seek(0.022 + absf(sin(ph_t * 11.0)) * 0.020, true)
+				nh.position.y = absf(sin(ph_t * 11.0)) * 0.025
+				who.gaze = nh.global_position + Vector3(0, 1.5, 0)
+				who.feel = "focus"
+
+
+func _pedra_rage(_delta: float) -> void:
+	var nh = bits["nh"]
+	var rock: Node3D = bits["rock"]
+	# a pedra cai atrás dele, o chão treme
+	var g := clampf(ph_t / 0.34, 0.0, 1.0)
+	rock.position = Vector3(-0.35 - 1.5 * g, lerpf(bits["head"].y + 1.05, 0.7, g * g), -1.1 * g)
+	bits["bird"].position += Vector3(-0.03, 0.05, 0.0)
+	bits["nest"].position += Vector3(-0.02, -0.02 - ph_t * 0.35, 0.0)
+	bits["nest"].rotation.z += 0.05
+	if ph_t > 0.34 and not bits.has("thud"):
+		bits["thud"] = true
+		main.fx.sound("boom", 0.8, 2.0)
+		main.fx.dust(rock.global_position - Vector3(0, 0.6, 0), 14, 2.4)
+		nh.feel = "shout"
+		nh.play("p/hurt_head", 0.4, true, 0.1)
+	if ph_t > 0.42:
+		if not bits.has("go"):
+			bits["go"] = true
+			who.air = true
+			who.rotation.y = -PI * 0.5
+			who.set_aura(true, main.player.aura_color, 1.0)
+			who.play("p/fly_fast", 1.0, true, 0.05)
+			main.fx.sound("sonic", 1.0, -2.0)
+		var k := clampf((ph_t - 0.42) / 0.45, 0.0, 1.0)
+		who.position = Vector3(-0.35, 0, 0).lerp(Vector3(0.55, 0.25, 0.1), k * k)
+		if k >= 1.0 and not bits.has("bam"):
+			bits["bam"] = true
+			main.fx.impact(nh.global_position + Vector3(-0.2, 1.3, 0.1), true, Vector3.RIGHT)
+			main.fx.sound("heavy", 0.8, 2.0)
+			nh.play("Hit_Knockback", 1.2, true, 0.03)
+		if k >= 1.0:
+			nh.position.x += _delta * 7.0

@@ -37,6 +37,7 @@ var wins := 0
 var msg_timer := 0.0
 var bark_l
 var corte
+var pounce := false      # a luta começa com o herói voando em cima do chefe
 var comic := ""         # "graca" toca a música boba, "silencio" corta tudo
 var barks: Array = []        # falas na fila
 var bark_t := 0.0
@@ -1282,6 +1283,11 @@ func _start_arena(pl: Dictionary) -> void:
 		if world.planet == 4 and not progress.spared.is_empty():
 			lines.append("(Na arquibancada: %s. Vorath olha para lá mais de uma vez.)" % ", ".join(progress.spared))
 		await _say(ch["boss"], lines)
+		if pounce and is_instance_valid(enemy):
+			pounce = false
+			locked = true
+			player.face(enemy.global_position - player.global_position)
+			player.on_button("atk")
 		fx.voice("voz_impeto", 0.72)
 		fx.shake(0.7)
 	else:

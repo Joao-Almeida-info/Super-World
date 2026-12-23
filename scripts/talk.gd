@@ -163,6 +163,13 @@ func say(who: String, lines: Array) -> void:
 				visible = false
 				main.dash_gag(l)
 				await get_tree().create_timer(0.85 if l == "#some" else 0.25).timeout
+			elif l.begins_with("#fase"):
+				# o tempo passa sem ninguém falar
+				visible = false
+				main.corte.phase(int(l.substr(5)))
+				await get_tree().create_timer(1.25 if l == "#fase5" else 1.9).timeout
+			elif l == "#ataca":
+				main.pounce = true
 			elif l == "#":
 				main.corte.stop()
 			else:

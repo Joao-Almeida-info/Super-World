@@ -47,7 +47,7 @@ const CH := [
 		"intro": ["#graca", "Oi! Cuidado onde pisa, que a ilha anda.", "@Quem quebrou essa árvore?", "O vento.", "@E aquela pedra?", "O vento também.", "@Tem a marca de uma mão nela.", "...", "Ventou forte.", "@Tem cinco ded-", "VENTOU FORTE.", "Mudando de assunto! Os Cobradores amarraram a ilha. Eu fui lá pedir com educação.", "@E aí?", "#plantados", "Ventou.", "#", "Ainda sobrou a metade deles. Solta a ilha para mim? Depois procura a Nhara, que ela treina quem vai para a final."],
 		"camp": ["A corda arrebenta e a ilha sai correndo de alegria. A vila inteira vai junto, segurando a louça, com a calma de quem passa por isso toda terça."],
 		"shrine": ["A água treme junto com o seu peito. Uma batida falha e falta ar por um segundo. Do outro lado da fonte, Luma para de falar no meio da frase."],
-		"pre": ["Três.", "@Três o quê?", "De dez. A sua chegada.", "@Eu só andei até aqui!", "Dois.", "@Calma, eu tô falando com você!", "Falar também conta. Um e meio.", "@...", "Isso. Em silêncio foi cinco.", "@Obaaa!", "Perdeu o cinco."],
+		"pre": ["Quer treinar? Segura isso aqui.", "@Isso o qu-", "#pedra", "Já volto.", "#fase2", "#fase3", "#fase4", "KKKKKKKKKKKKK!", "@...", "#fase5", "#", "#ataca"],
 		"spare": ["Nhara levanta, bate a poeira e olha você de cima a baixo. 'Seis.' Luma derruba a xícara. Ninguém nunca tirou seis."],
 		"absorb": ["Na revanche você tira seis e meio. Nhara arredonda para seis."],
 		"end": ["Deixa eu ver a etiqueta.", "...É a letra da Nox. O braço direito do Barão.", "@Você conhece ela?", "Conhecia.", "Escuta. Chegou recado da sua vila. Ela levou a Ione hoje cedo.", "@...", "Já pus as coisas na nave. Vamos.", "@Luma. Tem um buraco na parede da nave.", "Tem.", "@Foi o vento?", "Não. Dessa vez fui eu."],
