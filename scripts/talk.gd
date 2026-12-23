@@ -17,6 +17,7 @@ var queue: Array = []    # frases gravadas a tocar
 var lips := ""
 var tone_now := 1.0
 var clock := 0.0
+var full_t := 0.0         # há quanto tempo a frase está inteira na tela
 var cut_short := false    # fala interrompida: a próxima entra por cima, sem toque
 const Story = preload("res://scripts/story.gd")
 const Bocas = preload("res://scripts/bocas.gd")
@@ -94,11 +95,12 @@ func _put(who: String, t: String) -> void:
 	name_l.visible = who != ""
 	full = t.replace("*", "")
 	text_l.set_line(t)
-	shown = 0.0
+	shown = -0.28 * 30.0      # a câmera corta primeiro, a fala vem logo depois
+	full_t = 0.0
 	text_l.visible_ratio = 0.0
 	visible = true
 	clock = 0.0
-	speed = 55.0
+	speed = 30.0
 	if not queue.is_empty():
 		var secs := 0.0
 		for q in queue:
@@ -147,9 +149,12 @@ func _process(delta: float) -> void:
 	if visible and text_l.visible_ratio < 1.0:
 		shown += delta * speed
 		text_l.visible_ratio = clampf(shown / maxf(1.0, full.length()), 0.0, 1.0)
-	elif visible and cut_short:
-		cut_short = false
-		advanced.emit()
+	elif visible:
+		full_t += delta
+		# cortado no meio, mas com tempo de ler
+		if cut_short and full_t > maxf(0.75, full.length() / 24.0):
+			cut_short = false
+			advanced.emit()
 
 
 func say(who: String, lines: Array) -> void:
@@ -167,7 +172,7 @@ func say(who: String, lines: Array) -> void:
 				# o tempo passa sem ninguém falar
 				visible = false
 				main.corte.phase(int(l.substr(5)))
-				await get_tree().create_timer(main.corte.wait(int(l.substr(5)))).timeout
+				await get_tree().create_timer(main.corte.wait(int(l.substr(5))) + 0.6).timeout
 			elif l == "#ataca":
 				main.pounce = true
 			elif l == "#":
@@ -220,5 +225,6 @@ func _gui_input(e: InputEvent) -> void:
 		if text_l.visible_ratio < 1.0:
 			text_l.visible_ratio = 1.0
 			shown = 9999.0
-		else:
+			full_t = 0.0
+		elif full_t > 0.35 and not cut_short:
 			advanced.emit()

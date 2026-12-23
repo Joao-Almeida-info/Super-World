@@ -12,7 +12,7 @@ var world
 
 
 func _ready() -> void:
-	for n in ["hit", "heavy", "whoosh", "teleport", "blast", "boom", "crack", "charge", "wind", "beam", "beamcharge", "block", "warn", "kistart", "dodge", "hit2", "zap", "sonic", "rest", "quest", "bipe", "ronco", "coracao", "tosse", "tosse2", "risadinha", "risada_dela", "rasga", "pisada", "torcida", "porta_abre", "porta_fecha", "suga", "ferve", "pano", "splat", "desliga", "raio", "vira", "moeda", "pedrao", "vapor", "tapa", "fire", "voz_golpe1", "voz_golpe2", "voz_golpe3", "voz_dor1", "voz_dor2", "voz_ki", "voz_impeto", "voz_onda"]:
+	for n in ["hit", "heavy", "whoosh", "teleport", "blast", "boom", "crack", "charge", "wind", "beam", "beamcharge", "block", "warn", "kistart", "dodge", "hit2", "zap", "sonic", "rest", "quest", "bipe", "ronco", "coracao", "tosse", "tosse2", "risada_dela", "rasga", "pisada", "torcida", "porta_abre", "porta_fecha", "suga", "ferve", "pano", "splat", "desliga", "raio", "vira", "moeda", "pedrao", "vapor", "tapa", "fire", "voz_golpe1", "voz_golpe2", "voz_golpe3", "voz_dor1", "voz_dor2", "voz_ki", "voz_impeto", "voz_onda"]:
 		streams[n] = load("res://sounds/%s.wav" % n)
 	for i in 14:
 		var a := AudioStreamPlayer.new()

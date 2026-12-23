@@ -227,8 +227,30 @@ const SCENES := [
 	["Repetiram", 4, "intro"], ["A Nox", 4, "camp"], ["Comprei fiado", 4, "pre"], ["Ódio (forma 2)", 4, "ODIO"], ["O FINAL", 4, "end"],
 ]
 
+var at_scene := -1       # última cena vista
+var run_all := false
+
+func _watch(i: int) -> void:
+	at_scene = i
+	main.watch(SCENES[i][1], SCENES[i][2])
+
+
+# acabou uma cena: segue para a próxima, ou volta à lista
+func scene_done() -> void:
+	if run_all and at_scene + 1 < SCENES.size():
+		_watch(at_scene + 1)
+		return
+	run_all = false
+	_scenes()
+
+
 func _scenes() -> void:
 	_open("CENAS")
+	var all := C.btn("ASSISTIR TUDO EM ORDEM" if at_scene < 0 or at_scene + 1 >= SCENES.size() else "CONTINUAR DA CENA %d" % (at_scene + 2), Vector2(610, 60), func():
+		run_all = true
+		_watch(0 if at_scene + 1 >= SCENES.size() else at_scene + 1))
+	all.add_theme_stylebox_override("normal", _hot())
+	body.add_child(all)
 	body.add_child(C.btn("ABERTURA", Vector2(300, 56), func(): main.play_intro()))
 	var warn := _text("Contém a história inteira, inclusive o final.", 17, Color(1.0, 0.75, 0.6))
 	body.add_child(warn)
@@ -237,8 +259,15 @@ func _scenes() -> void:
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
 	body.add_child(g)
-	for r in SCENES:
-		var b := C.btn("%d. %s" % [r[1] + 1, r[0]], Vector2(300, 56), func(): main.watch(r[1], r[2]))
+	for i in SCENES.size():
+		var r: Array = SCENES[i]
+		if i == 0 or SCENES[i - 1][1] != r[1]:
+			while g.get_child_count() % 2 == 1:
+				g.add_child(Control.new())
+			var tl := _text("CAPÍTULO %d" % (r[1] + 1), 18, Color(1.0, 0.82, 0.3))
+			g.add_child(tl)
+			g.add_child(Control.new())
+		var b := C.btn("%s%d. %s" % ["✓ " if i <= at_scene else "", i + 1, r[0]], Vector2(300, 56), func(): _watch(i))
 		b.add_theme_font_size_override("font_size", 18)
 		g.add_child(b)
 

@@ -1698,13 +1698,9 @@ func _porta_move(delta: float) -> void:
 				ta.anim.speed_scale = 0.0
 				ta.position.y = lerpf(ta.position.y, -0.20, 1.0 - exp(-4.0 * delta))
 		8:
-			# só uma risadinha
+			# não responde nada; só sorri
 			_hold()
 			who.feel = "smile"
-			who.position.y = absf(sin(ph_t * 15.0)) * 0.012 * clampf(1.5 - ph_t, 0.0, 1.0)
-			if not bits.has("heh"):
-				bits["heh"] = true
-				main.fx.sound("risadinha", 1.0, -3.0)
 		9:
 			# a canção de ninar; ela não consegue direito
 			_hold()

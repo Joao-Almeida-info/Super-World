@@ -676,11 +676,36 @@ func _begin(test: bool) -> void:
 		_msg(Story.CH[progress.chapter]["title"] if progress.ended == "" else "Um ano depois... o epílogo chega em breve.", 4.0)
 
 
-# CENAS, no menu: toca uma cena sem mexer no progresso
+# CENAS, no menu: leva ao planeta e ao lugar da cena, com quem participa dela; o progresso não muda
+var curtain: ColorRect
+var watching := false
+
 func watch(k: int, part: String) -> void:
-	_begin(false)
-	msg_timer = 0.05
+	if watching:
+		return
+	watching = true
+	if curtain == null:
+		var cl := CanvasLayer.new()
+		cl.layer = 50
+		add_child(cl)
+		curtain = ColorRect.new()
+		curtain.color = Color.BLACK
+		curtain.mouse_filter = Control.MOUSE_FILTER_STOP
+		curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cl.add_child(curtain)
+	curtain.visible = true
+	curtain.modulate.a = 1.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var planet0: int = world.planet
 	var ch: Dictionary = Story.CH[k]
+	_begin(false)
+	talking = true
+	msg_timer = 0.05
+	if world.planet != k:
+		change_planet(k)
+	else:
+		_to_spawn()
 	var who: String = ch["mentor"]
 	var lines: Array
 	match part:
@@ -689,29 +714,80 @@ func watch(k: int, part: String) -> void:
 		"ODIO":
 			who = ch["boss"]
 			lines = Story.ODIO
+		"camp":
+			who = ch.get("camp_by", "")
+			lines = ch[part]
 		_:
-			lines = ch[part].duplicate()
-	if part == "camp":
-		who = ch.get("camp_by", "")
-	if part == "pre":
+			lines = ch[part]
+	if part in ["pre", "ODIO"]:
 		who = ch["boss"]
+		var ar: Dictionary = world.nearest("arena", world.spawn, {})
+		if not ar.is_empty():
+			travel(ar["pos"])
 		fight = {"id": "", "kind": "arena", "left": 0, "at": world.to_abs(player.global_position + Vector3(0, 0, -5)), "story": false}
 		fight_wait = 99.0
+	# espera o chão e a vila aparecerem
+	for i in 25:
+		await get_tree().process_frame
+	player.flying = false
+	player.global_position.y = world.ground(player.global_position.x, player.global_position.z)
+	var guest: Node3D = null
+	if part in ["pre", "ODIO"]:
 		_spawn_enemy({"name": who, "look": ch["look"], "hp": 4.0})
 		var p: Vector3 = player.global_position + Vector3(0, 0, -3.4)
 		p.y = world.ground(p.x, p.z)
 		enemy.global_position = p
 		enemy.face(player.global_position - p)
 		player.face(p - player.global_position)
+	elif part != "camp":
+		# o mentor de verdade mora ali perto; se ainda não apareceu, entra um igual
+		for i in 100:
+			for c in places.get_children():
+				if c.get("who") == who:
+					guest = c
+			if guest != null:
+				break
+			await get_tree().process_frame
+		if guest == null:
+			guest = CharacterBody3D.new()
+			guest.set_script(load("res://scripts/npc.gd"))
+			guest.who = who
+			guest.fixed = ch["mlook"]
+			guest.roam = 0.0
+			guest.sd = 7
+			var g: Vector3 = player.global_position + Vector3(0, 0, -2.3)
+			guest.home = world.to_abs(g)
+			places.add_child(guest)
+			guest.global_position = Vector3(g.x, world.ground(g.x, g.z), g.z)
+			guest.set_meta("cena", true)
+		guest.greeted = true
+		var f: Vector3 = guest.global_position + Vector3(0, 0, 2.3)
+		player.global_position = Vector3(f.x, world.ground(f.x, f.z), f.z)
+		player.face(guest.global_position - player.global_position)
+		use_now = {"kind": "npc", "id": "", "npc": guest, "label": ""}
+	for i in 6:
+		await get_tree().process_frame
+	create_tween().tween_property(curtain, "modulate:a", 0.0, 0.5)
+	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	await _say(who, lines)
+	curtain.mouse_filter = Control.MOUSE_FILTER_STOP
+	curtain.modulate.a = 1.0
 	pounce = false
+	use_now = {}
+	if is_instance_valid(guest) and guest.has_meta("cena"):
+		guest.queue_free()
 	if is_instance_valid(baby):
 		baby.queue_free()
 		baby = null
 	if is_instance_valid(enemy):
 		enemy.queue_free()
 	enemy = null
+	if world.planet != planet0:
+		change_planet(planet0)
 	_to_menu()
+	curtain.visible = false
+	watching = false
+	menu.scene_done()
 
 
 func test_done() -> void:
