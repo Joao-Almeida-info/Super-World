@@ -26,7 +26,7 @@ const CH := [
 		"pre": ["Oi! Então é você que-", "#some", "#volta", "...Voltei.", "@Onde você foi?", "Beber água. No mar. Continuando, eu-", "#some", "#bebe", "Voltei! Peguei um para você.", "@Um o quê?", "Não deu para ver, eu tava correndo.", "@...Sahra. Isso é um bebê.", "Foi mal kkkkk", "#some", "#volta"],
 		"spare": ["Sahra cai sentada e fica olhando a linha de chegada. 'Então perder é assim.' Ela pensa um pouco. 'Demora, né?'"],
 		"absorb": ["Sahra pede outra. Enquanto você diz 'me dá um minuto', ela já foi, voltou e lanchou. Ensina a arrancada dela para ver se você termina as frases mais rápido."],
-		"end": ["Eu vi a corrida inteira daqui.", "@Durou três segundos.", "Eu espirrei no meio, mas vi.", "@E esse cartaz? O que o Barão quer com um coração barulhento?", "Ele tem uma porta que não abre. Faz trinta anos que ele empurra.", "@Alguém já tentou puxar?", "...Olha. É capaz de ninguém ter tentado.", "Procura a Mirel, em Glacius. Ela abre qualquer porta. A minha ela abriu ontem, e eu nem conheço ela.", "E leva a panela.", "@O capacete?", "Respeita."],
+		"end": ["Eu vi a corrida inteira daqui.", "@Durou três segundos.", "Eu espirrei no meio, mas vi.", "@O que o Barão quer com um coração barulhento?", "Ele tem uma porta que não abre. Faz trinta anos que ele empurra.", "@Alguém já tentou puxar?", "...", "...Rapaz.", "Vai lá em Glacius e fala com a Mirel, que ela entende de porta.", "@Tá. E a panela?", "Que panela?"],
 	},
 	{
 		"title": "Capítulo 3: O Grande Roubo do Gelo", "mentor": "Mirel", "boss": "Oskar, o Dorminhoco",
