@@ -39,6 +39,10 @@ func start(k: String) -> void:
 			_guardas()
 		"nox":
 			_nox()
+		"porta":
+			_porta()
+		"prato":
+			_prato()
 		"despertar":
 			_despertar()
 		"odio":
@@ -62,6 +66,8 @@ func stop() -> void:
 	for c in get_children():
 		c.queue_free()
 	main.camera.fov = fov0
+	main.fx.loop_sound("suga", false)
+	main.fx.loop_sound("ferve", false)
 
 
 func _box(at: Vector3, s: Vector3, c: Color, glow := false, turn := Vector3.ZERO) -> MeshInstance3D:
@@ -146,6 +152,12 @@ func _process(delta: float) -> void:
 	if kind == "":
 		return
 	t += delta
+	if kind == "porta":
+		_porta_move(delta)
+		return
+	if kind == "prato":
+		_prato_move(delta)
+		return
 	if kind == "despertar":
 		_despertar_move(delta)
 		return
@@ -205,6 +217,12 @@ func frame() -> bool:
 	c.h_offset = 0.0
 	c.v_offset = 0.0
 	match kind:
+		"porta":
+			_porta_cam(c)
+		"prato":
+			c.fov = 38.0
+			c.global_position = global_position + Vector3(-0.42 + minf(ph_t, 9.0) * 0.03, 1.62, 3.1 - minf(ph_t, 9.0) * 0.10)
+			c.look_at(global_position + Vector3(-0.25, 1.22, 0), Vector3.UP)
 		"despertar":
 			_despertar_cam(c)
 		"odio":
@@ -517,7 +535,7 @@ func _pedra() -> void:
 
 
 func phase(n: int) -> void:
-	if kind in ["vazia", "nox", "gravidade", "despertar", "odio"]:
+	if kind in ["vazia", "nox", "gravidade", "despertar", "odio", "porta", "prato"]:
 		ph = n
 		ph_t = 0.0
 		return
@@ -626,7 +644,8 @@ func _pedra_move(delta: float) -> void:
 					bits["splat"] = true
 					pp.scale = Vector3(0.05, 0.04, 0.022)
 					_ball(bits["nest"], Vector3(0.018, 0.045, 0.014), pp.position + Vector3(0.018, -0.045, 0.004), Color(1, 1, 0.96))
-					main.fx.sound("hit2", 2.0, -8.0)
+					main.fx.sound("splat", 1.0, 0.0)
+					main.fx.sound("risada_dela", 1.0, -1.0)
 					nh.play("p/hurt_gut", 0.5, true, 0.2)
 			if bits.has("splat"):
 				# ela se dobra de rir; ele só vira os olhos para ela
@@ -649,7 +668,7 @@ func _pedra_rage(_delta: float) -> void:
 	bits["nest"].rotation.z += 0.05
 	if ph_t > 0.34 and not bits.has("thud"):
 		bits["thud"] = true
-		main.fx.sound("boom", 0.8, 2.0)
+		main.fx.sound("pedrao", 1.0, 3.0)
 		main.fx.dust(rock.global_position - Vector3(0, 0.6, 0), 14, 2.4)
 		nh.feel = "shout"
 		nh.play("p/hurt_head", 0.4, true, 0.1)
@@ -722,6 +741,7 @@ func _vazia() -> void:
 
 func _vazia_move(delta: float) -> void:
 	ph_t += delta
+	main.fx.loop_sound("ferve", true)
 	bits["lid"].position.y = 1.30 + maxf(0.0, sin(t * 21.0)) * 0.012
 	bits["lid"].rotation.z = sin(t * 17.0) * 0.03
 	for i in bits["steam"].size():
@@ -816,6 +836,10 @@ func _guardas_move(delta: float) -> void:
 
 # quanto cada pausa sem fala dura
 func wait(n: int) -> float:
+	if kind == "porta":
+		return [0.0, 1.0, 1.6, 2.6, 4.2, 4.6, 2.0, 4.2, 2.6, 6.5, 3.6, 3.4, 9.0, 15.0, 8.5, 10.5][n]
+	if kind == "prato":
+		return 9.0
 	if kind == "despertar":
 		return [0.0, 3.2, 3.6, 7.4, 3.0][n]
 	if kind == "odio":
@@ -883,7 +907,7 @@ func _nox_move(delta: float) -> void:
 		on = 1.0 if ph_t < 0.35 or (ph_t < 0.95 and int(ph_t * 14.0) % 3 == 0) else 0.0
 		if ph_t > 0.95 and not bits.has("off"):
 			bits["off"] = true
-			main.fx.sound("block", 0.5, -8.0)
+			main.fx.sound("desliga", 1.0, 0.0)
 	elif ph > 2:
 		on = 0.0
 	for g in bits["glow"]:
@@ -996,6 +1020,7 @@ func _gravidade_move(delta: float) -> void:
 			# entra todo contente, de olho nas moedas
 			if not bits.has("walk"):
 				bits["walk"] = true
+				main.fx.sound("moeda", 1.0, -4.0)
 				ta.play("Walk_Loop", 1.1, true, 0.1)
 				ta.rotation.y = PI * 0.5 + 0.2
 			ta.feel = "happy"
@@ -1055,7 +1080,7 @@ func _crack(at: Vector3, size: float, c: Color) -> void:
 
 
 func _heart(vol := -8.0, pitch := 0.42) -> void:
-	main.fx.sound("heavy", pitch, vol)
+	main.fx.sound("coracao", pitch / 0.42, vol + 5.0)
 	main.ajustes.buzz(45)
 
 
@@ -1148,7 +1173,10 @@ func _despertar_burst(delta: float, ac: Color) -> void:
 	if on != (who.form == 1):
 		who.set_form(1 if on else 0, ac)
 		if on:
-			main.fx.sound("zap", 0.9, -2.0)
+			main.fx.sound("raio", 1.0, 0.0)
+	if ph_t > 1.62 and not bits.has("vira"):
+		bits["vira"] = true
+		main.fx.sound("vira", 1.0, 4.0)
 	who.crackle(delta, clampf(ph_t / 3.2, 0.1, 1.0), ac)
 	who.gaze = who.global_position + Vector3(0, 0.9 + 0.7 * smoothstep(1.2, 2.4, ph_t), -1.4)
 	if ph_t < 2.75:
@@ -1323,8 +1351,7 @@ func _foot(size := 0.8) -> void:
 	p.y = 0.0
 	bits["step"] += 1
 	_crack(p, size, Color(0.56, 0.51, 0.52))
-	main.fx.sound("crack", randf_range(0.6, 0.75), 0.0)
-	main.fx.sound("heavy", 0.5, 0.0)
+	main.fx.sound("pisada", 1.0, 3.0)
 	main.fx.dust(to_global(p), 5, 1.4)
 	main.fx.ring(to_global(p + Vector3(0, 0.05, 0)), Color(1, 1, 1, 0.5), 2.4 * size + 0.8, 0.3)
 	main.ajustes.buzz(60)
@@ -1343,12 +1370,12 @@ func _odio_walk(delta: float, vo, orb: Node3D, ac: Color) -> void:
 				_heart(-4.0)
 		if ph_t > 1.55 and not bits.has("crowd"):
 			bits["crowd"] = true
-			main.fx.sound("boom", 0.55, 4.0)
+			main.fx.sound("torcida", 1.0, 4.0)
 			main.ajustes.buzz(120)
 			bits["jolt"] = 0.6
 			who.set_form(2, ac)
 			who.play("p/calm", 0.7, true, 0.25)
-			main.fx.sound("zap", 0.7, 2.0)
+			main.fx.sound("raio", 0.8, 3.0)
 			main.fx.ring(who.global_position + Vector3(0, 0.3, 0), Color.WHITE, 7.0, 0.5)
 		who.crackle(delta, 1.0 if bits.has("crowd") else 0.2, ac)
 		who.set_aura(true, ac, 1.0 if bits.has("crowd") else 0.3)
@@ -1380,7 +1407,7 @@ func _odio_walk(delta: float, vo, orb: Node3D, ac: Color) -> void:
 	elif ph_t >= 6.42 and ph_t < 6.95:
 		if not bits.has("slap"):
 			bits["slap"] = true
-			main.fx.sound("heavy", 1.1, 3.0)
+			main.fx.sound("tapa", 1.0, 3.0)
 			main.fx.flash(orb.global_position, Color.WHITE, 2.0)
 			bits["jolt"] = 0.6
 		orb.position += Vector3(2.0, 5.0, -16.0) * delta
@@ -1490,3 +1517,657 @@ func _odio_cam(c: Camera3D) -> void:
 			to = g + Vector3(2.5, 1.15, 0)
 	c.global_position = from + sh
 	c.look_at(to + sh, Vector3.UP)
+
+
+# ---- o final: a placa, a despedida e a porta
+const FACES := ["Ione", "Nox", "Mirel", "Tavo", "Oskar", "Luma", "Vorath"]
+
+func _porta() -> void:
+	ph = 1
+	ph_t = 0.0
+	clock0 = main.world.clock
+	main.world.clock = 0.745
+	bits = {"jolt": 0.0, "gap": 0.0, "leaf": [], "bits": [], "run": [], "beat": 0.8, "gapbeat": 0.9, "sm": 0.0}
+	var stone := Color(0.50, 0.46, 0.48)
+	_box(Vector3(0, -0.5, 6), Vector3(60, 1.0, 40), stone)
+	_box(Vector3(-9.6, 4.0, -3.4), Vector3(14, 10.0, 0.9), Color(0.34, 0.29, 0.37))
+	_box(Vector3(9.6, 4.0, -3.4), Vector3(14, 10.0, 0.9), Color(0.34, 0.29, 0.37))
+	_box(Vector3(0, 7.0, -3.4), Vector3(6, 4.0, 0.9), Color(0.34, 0.29, 0.37))
+	for x in [-2.75, 2.75]:
+		_box(Vector3(x, 2.5, -3.1), Vector3(0.5, 5.4, 0.9), Color(0.24, 0.21, 0.29))
+	# o que tem do outro lado
+	bits["void"] = _box(Vector3(0, 2.5, -4.1), Vector3(5.2, 5.4, 0.1), Color(0.86, 0.66, 1.0), true)
+	for sd in [-1.0, 1.0]:
+		var n := Node3D.new()
+		add_child(n)
+		n.position = Vector3(1.25 * sd, 0, -3.0)
+		for q in [[Vector3(0, 2.5, 0), Vector3(2.5, 5.0, 0.35), Color(0.30, 0.25, 0.36)], [Vector3(0, 4.2, 0.2), Vector3(2.3, 0.18, 0.12), Color(0.62, 0.50, 0.28)], [Vector3(0, 0.8, 0.2), Vector3(2.3, 0.18, 0.12), Color(0.62, 0.50, 0.28)], [Vector3(-1.0 * sd, 1.6, 0.26), Vector3(0.10, 0.75, 0.14), Color(0.72, 0.60, 0.34)]]:
+			_box(q[0], q[1], q[2]).reparent(n, false)
+		bits["leaf"].append(n)
+	# a placa, encardida
+	var pl := _box(Vector3(0.0, 2.35, 0.22), Vector3(1.0, 0.36, 0.05), Color(0.78, 0.72, 0.58))
+	pl.reparent(bits["leaf"][1], false)
+	var l := Label3D.new()
+	l.text = "PUXE"
+	l.font_size = 120
+	l.pixel_size = 0.0024
+	l.modulate = Color(0.16, 0.12, 0.12)
+	l.outline_size = 0
+	bits["leaf"][1].add_child(l)
+	l.position = Vector3(0.0, 2.35, 0.26)
+	for q in [Vector3(-0.32, 2.42, 0.255), Vector3(0.38, 2.27, 0.255), Vector3(0.1, 2.22, 0.255)]:
+		_ball(self, Vector3(0.13, 0.05, 0.004), q, Color(0.45, 0.38, 0.30)).reparent(bits["leaf"][1], false)
+	# a máquina de empurrar
+	var mc := Node3D.new()
+	add_child(mc)
+	bits["machine"] = mc
+	mc.position = Vector3(0, 0, 13.5)
+	for q in [[Vector3(0, 1.9, 0.6), Vector3(4.4, 3.0, 3.0), Color(0.42, 0.26, 0.24)], [Vector3(0, 2.0, -1.7), Vector3(1.0, 1.0, 2.6), Color(0.58, 0.58, 0.64)], [Vector3(0, 2.0, -3.1), Vector3(2.4, 2.4, 0.4), Color(0.72, 0.60, 0.30)], [Vector3(-1.5, 3.9, 1.0), Vector3(0.5, 1.6, 0.5), Color(0.20, 0.19, 0.23)], [Vector3(1.5, 3.9, 1.0), Vector3(0.5, 1.6, 0.5), Color(0.20, 0.19, 0.23)]]:
+		_box(q[0], q[1], q[2]).reparent(mc, false)
+	for x in [-2.3, 2.3]:
+		for z in [-0.4, 1.6]:
+			_ball(self, Vector3(0.22, 0.75, 0.75), Vector3(x, 0.75, z), Color(0.16, 0.15, 0.19)).reparent(mc, false)
+	var em := Label3D.new()
+	em.text = "EMPURRADOR 3000"
+	em.font_size = 90
+	em.pixel_size = 0.0035
+	em.modulate = Color(1.0, 0.85, 0.45)
+	mc.add_child(em)
+	em.position = Vector3(0, 3.95, -0.93)
+	em.rotation.y = PI
+	var S = main.Story.CH
+	who = _man(main.player.look, Vector3(-0.32, 0, -0.5), -PI * 0.5 - 0.3)
+	bits["cast"] = {
+		"Ione": _man(S[0]["mlook"], Vector3(0.45, 0, -0.4), PI * 0.5 + 0.3),
+		"Nox": _man(_nox_look(), Vector3(-1.1, 0, 0.7), 0.0),
+		"Mirel": _man(S[2]["mlook"], Vector3(-2.1, 0, 1.2), -0.2),
+		"Tavo": _man(S[1]["mlook"], Vector3(1.7, 0, 0.9), 0.25),
+		"Oskar": _man(S[2]["look"], Vector3(2.7, 0, 1.6), 0.4),
+		"Luma": _man(S[3]["mlook"], Vector3(0.4, 0, 1.6), 0.1),
+		"Vorath": _man(S[4]["look"], Vector3(-0.35, 0, 3.4), 0.0),
+	}
+	# pó e lascas que a porta suga
+	for i in 40:
+		var s := randf_range(0.02, 0.075)
+		var b := _box(Vector3(randf_range(-4, 4), randf_range(0.1, 4), randf_range(0, 9)), Vector3(s, s, s * 1.6), stone.darkened(randf() * 0.5))
+		b.visible = false
+		bits["bits"].append([b, randf_range(5.0, 11.0)])
+	# a panela
+	var pot := CylinderMesh.new()
+	pot.top_radius = 0.19
+	pot.bottom_radius = 0.17
+	pot.height = 0.22
+	var pm := StandardMaterial3D.new()
+	pm.albedo_color = Color(0.17, 0.17, 0.21)
+	var p := MeshInstance3D.new()
+	p.mesh = pot
+	p.material_override = pm
+	add_child(p)
+	p.visible = false
+	bits["pot"] = p
+
+
+# quem está falando agora, sem o título
+func _talker() -> String:
+	var n: String = main.talk.who_now
+	for k in FACES:
+		if n.contains(k):
+			return k
+	return "@" if n == "@" else ""
+
+
+func _hold(k := 1.0) -> void:
+	# as duas mãos nas folhas da porta
+	var g: float = bits["gap"]
+	var w: Vector3 = global_position + who.position
+	var y: float = 1.16 * who.model.scale.y
+	who.reach = {"l": [w + Vector3(-clampf(g * 0.5, 0.30, 0.62), y, -0.42), k, Vector3(-0.2, 0.9, -0.3), Vector3(0.9, 0, 0.3), 0.55], "r": [w + Vector3(clampf(g * 0.5, 0.30, 0.62), y, -0.42), k, Vector3(0.2, 0.9, -0.3), Vector3(-0.9, 0, 0.3), 0.55]}
+
+
+func _set_tears(f, k: float) -> void:
+	f.face_mat.set_shader_parameter("tears", clampf(k, 0.0, 1.0))
+
+
+func _porta_move(delta: float) -> void:
+	ph_t += delta
+	bits["jolt"] = maxf(0.0, bits["jolt"] - delta * 1.8)
+	var cast: Dictionary = bits["cast"]
+	var tk := _talker()
+	var said: Vector2 = main.talk.lip()
+	who.lip = said if tk == "@" else Vector2(-1, 0)
+	bits["machine"].visible = ph < 13
+	if ph < 5:
+		for k in cast:
+			cast[k].visible = ph > 2 or k == "Ione"
+	for k in cast:
+		cast[k].lip = said if tk == k else Vector2(-1, 0)
+	var ac: Color = main.player.aura_color
+	var g: float = bits["gap"]
+	# a força da porta
+	if ph >= 4 and ph < 14:
+		main.fx.loop_sound("suga", true)
+		for q in bits["bits"]:
+			var b: MeshInstance3D = q[0]
+			# nunca na cara da câmera
+			b.visible = (ph < 13 or g > 0.25) and b.global_position.distance_to(main.camera.global_position) > 1.7
+			b.position += (Vector3(0, 1.8, -3.6) - b.position).normalized() * q[1] * delta
+			b.rotation += Vector3(4, 3, 5) * delta
+			if b.position.z < -3.0:
+				b.position = Vector3(randf_range(-5, 5), randf_range(0.1, 4.5), randf_range(5, 11))
+		_tint(bits["void"], Color(0.86, 0.66, 1.0).lerp(Color(1, 0.95, 1), 0.5 + 0.5 * sin(t * 9.0)))
+	else:
+		main.fx.loop_sound("suga", false)
+	for i in 2:
+		var sd := -1.0 if i == 0 else 1.0
+		bits["leaf"][i].position.x = sd * (1.25 + bits["gap"] * 0.5) + (sin(t * 43.0 + i) * 0.012 if ph >= 4 and ph < 14 else 0.0)
+	match ph:
+		1, 2:
+			who.gaze = cast["Ione"].bone_at("Head") if ph == 1 else to_global(Vector3(1.2, 2.3, -3.0))
+			cast["Ione"].gaze = who.bone_at("Head") if ph == 1 else to_global(Vector3(1.2, 2.3, -3.0))
+		3:
+			# todo mundo se vira para ele
+			for k in cast:
+				if k != "Vorath":
+					cast[k].rotation.y = lerp_angle(cast[k].rotation.y, PI + (0.3 if cast[k].position.x > 0 else -0.3), 1.0 - exp(-5.0 * delta))
+					cast[k].gaze = cast["Vorath"].bone_at("Head")
+			who.rotation.y = lerp_angle(who.rotation.y, PI, 1.0 - exp(-5.0 * delta))
+			who.gaze = cast["Vorath"].bone_at("Head")
+			cast["Vorath"].feel = "talk"
+			if ph_t > 0.9 and not bits.has("vapor"):
+				bits["vapor"] = true
+				main.fx.sound("vapor", 1.0, -2.0)
+			cast["Vorath"].gaze = to_global(Vector3(2.0, 0.6, 1.0)) if ph_t > 1.2 else to_global(Vector3(1.2, 2.3, -3.0))
+		4:
+			_porta_open(delta, cast)
+		5:
+			_hold()
+			_shirt()
+		6:
+			_hold()
+			for k in cast:
+				cast[k].feel = "hurt"
+		7:
+			_hold()
+			var ta = cast["Tavo"]
+			ta.feel = "happy" if ph_t < 1.3 else "cry"
+			_set_tears(ta, (ph_t - 0.9) / 1.6)
+			if ph_t > 1.5 and not bits.has("knees"):
+				bits["knees"] = true
+				ta.play("p/hurt_gut", 0.35, true, 0.35)
+			if ph_t > 2.0:
+				ta.anim.speed_scale = 0.0
+				ta.position.y = lerpf(ta.position.y, -0.20, 1.0 - exp(-4.0 * delta))
+		8:
+			# só uma risadinha
+			_hold()
+			who.feel = "smile"
+			who.position.y = absf(sin(ph_t * 15.0)) * 0.012 * clampf(1.5 - ph_t, 0.0, 1.0)
+			if not bits.has("heh"):
+				bits["heh"] = true
+				main.fx.sound("risadinha", 1.0, -3.0)
+		9:
+			# a canção de ninar; ela não consegue direito
+			_hold()
+			var nx = cast["Nox"]
+			nx.feel = "cry"
+			nx.lip = Vector2(0.14 + 0.12 * sin(t * 2.4), 0.35)
+			nx.gaze = who.bone_at("Head")
+			_set_tears(nx, ph_t / 3.0)
+			who.feel = "smile"
+		10:
+			_porta_cough(delta)
+		11:
+			_hold()
+			who.feel = "smile"
+			_leave(delta, cast, ["Mirel", "Tavo", "Oskar", "Nox", "Vorath"])
+			for k in ["Mirel", "Oskar", "Luma"]:
+				_set_tears(cast[k], ph_t / 2.0)
+			cast["Ione"].feel = "cry"
+		12:
+			_porta_last(delta, cast, ac)
+		13:
+			_porta_long(delta, cast, ac)
+		14:
+			_porta_end(delta)
+		15:
+			_porta_wait(delta, cast)
+	if ph in [5, 6, 7, 8, 9, 10, 11]:
+		for k in cast:
+			if ph != 11 or k in ["Ione", "Luma"]:
+				cast[k].gaze = who.bone_at("Head")
+		# de costas, o rosto por cima do ombro
+		if ph > 5 or ph_t > 2.6:
+			who.rotation.y = lerp_angle(who.rotation.y, 0.75, 1.0 - exp(-4.0 * delta))
+			who.gaze = to_global(who.position + Vector3(-1.6, 1.55, 0.95))
+	if ph == 11:
+		var io = cast["Ione"]
+		_set_tears(io, 0.4 + ph_t * 0.03)
+		who.crackle(delta, 0.25, ac)
+		_set_tears(who, clampf((ph_t - 14.0) / 6.0, 0.0, 0.7))
+
+
+func _porta_open(delta: float, cast: Dictionary) -> void:
+	if ph_t > 0.35 and not bits.has("open"):
+		bits["open"] = true
+		main.fx.sound("porta_abre", 1.0, 5.0)
+		main.fx.flash(to_global(Vector3(0, 2, -2.6)), Color(0.9, 0.7, 1.0), 7.0)
+		main.ajustes.buzz(300)
+		bits["jolt"] = 1.4
+		for k in cast:
+			cast[k].feel = "shout"
+	if ph_t > 0.35 and ph_t < 2.0:
+		bits["gap"] = minf(1.9, bits["gap"] + delta * 2.6)
+		bits["jolt"] = maxf(bits["jolt"], 0.35)
+	for k in cast:
+		cast[k].rotation.y = lerp_angle(cast[k].rotation.y, -0.12 * cast[k].position.x, 1.0 - exp(-7.0 * delta))
+		cast[k].gaze = to_global(Vector3(0, 1.6, -2.4))
+	# ele corre e segura
+	who.rotation.y = lerp_angle(who.rotation.y, 0.0, 1.0 - exp(-9.0 * delta))
+	who.gaze = to_global(Vector3(0, 1.7, -4.0))
+	if ph_t > 1.5 and ph_t < 2.1:
+		if not bits.has("dash"):
+			bits["dash"] = true
+			who.play("Jog_Fwd_Loop", 1.8, true, 0.08)
+			main.fx.sound("whoosh", 0.9)
+		who.position = Vector3(-0.32, 0, -0.5).lerp(Vector3(0, 0, -2.42), smoothstep(1.5, 2.1, ph_t))
+	elif ph_t >= 2.1:
+		if not bits.has("grab"):
+			bits["grab"] = true
+			who.play("p/calm", 0.7, true, 0.12)
+			main.fx.sound("heavy", 0.6, 4.0)
+			main.fx.sound("block", 0.6, 2.0)
+			main.fx.dust(who.global_position, 8, 2.0)
+			_crack(Vector3(0, 0, -2.42), 0.9, Color(0.50, 0.46, 0.48))
+			bits["jolt"] = 1.0
+			cast["Ione"].position = Vector3(0.75, 0, 0.35)
+			cast["Vorath"].position = Vector3(-2.9, 0, 2.2)
+		bits["gap"] = lerpf(bits["gap"], 1.15, 1.0 - exp(-5.0 * delta))
+		who.position = Vector3(0, 0, -2.42)
+		who.feel = "effort"
+		_hold(clampf((ph_t - 2.1) * 7.0, 0.0, 1.0))
+
+
+# rasga a camisa, se tiver
+func _shirt() -> void:
+	who.feel = "yell" if ph_t < 1.9 else "effort"
+	if ph_t > 0.9 and not bits.has("shirt"):
+		bits["shirt"] = true
+		main.fx.voice("voz_impeto", main.player.tone, 3.0)
+		main.fx.sound("rasga", 1.0, 4.0)
+		bits["jolt"] = 0.9
+		var d: Dictionary = main.player.look.duplicate()
+		if int(d.get("cut", 0)) != 5:
+			var c: Color = Look.CLOTH[d["c1"]]
+			d["cut"] = 5
+			d["acc"] = 0
+			who.apply_look(d)
+			for i in 22:
+				var s := randf_range(0.06, 0.17)
+				var b := _box(who.position + Vector3(randf_range(-0.3, 0.3), randf_range(1.0, 1.6), randf_range(-0.15, 0.2)), Vector3(s, s * 0.7, 0.012), c.darkened(randf() * 0.3))
+				b.rotation = Vector3(randf(), randf(), randf()) * TAU
+				var tw := b.create_tween()
+				tw.tween_property(b, "position", b.position + Vector3(randf_range(-2.2, 2.2), randf_range(-0.2, 1.4), randf_range(0.6, 3.0)), randf_range(0.5, 1.1)).set_ease(Tween.EASE_OUT)
+				tw.parallel().tween_property(b, "rotation", b.rotation + Vector3(9, 7, 5), 1.0)
+				tw.tween_property(b, "position:y", 0.01, 0.6)
+
+
+func _porta_cough(delta: float) -> void:
+	_hold()
+	var hit := 0.0
+	for q in [0.15, 0.51, 1.35, 1.72]:
+		hit = maxf(hit, exp(-9.0 * absf(ph_t - q)))
+		var k := "c%d" % int(q * 100)
+		if ph_t > q and not bits.has(k):
+			bits[k] = true
+			if q in [0.15, 1.35]:
+				main.fx.sound("tosse" if q < 1.0 else "tosse2", 1.0, 4.0)
+			main.ajustes.buzz(140)
+			bits["jolt"] = 0.4
+			var m: Vector3 = to_local(who.bone_at("Head")) + Vector3(-0.10, -0.03, 0.03)
+			for i in 9:
+				var b := _ball(self, Vector3.ONE * randf_range(0.007, 0.018), m, Color(0.62, 0.03, 0.06))
+				var tw := b.create_tween()
+				var to := m + Vector3(randf_range(-0.55, -0.12), randf_range(-0.12, 0.12), randf_range(-0.2, 0.25))
+				tw.tween_property(b, "position", to, 0.16)
+				tw.tween_property(b, "position", Vector3(to.x - 0.15, 0.01, to.z), 0.34).set_ease(Tween.EASE_IN)
+	who.feel = "hurt" if ph_t < 2.2 else "smile"
+	who.lip = Vector2(0.95 * hit, 0.4) if hit > 0.2 else Vector2(-1, 0)
+	who.position.y = -0.05 * hit
+	who.face_mat.set_shader_parameter("blood", clampf((ph_t - 0.2) / 1.4, 0.0, 1.0))
+	bits["cast"]["Nox"].feel = "shout" if ph_t < 1.8 else "cry"
+	bits["cast"]["Nox"].lip = Vector2(-1, 0)
+	bits["gap"] = lerpf(bits["gap"], 1.15 + 0.35 * hit, 1.0 - exp(-12.0 * delta))
+
+
+func _leave(delta: float, cast: Dictionary, names: Array) -> void:
+	for k in names:
+		var f = cast[k]
+		if not f.has_meta("go"):
+			f.set_meta("go", true)
+			f.anim.speed_scale = 1.0
+			f.position.y = 0.0
+			f.play("Jog_Fwd_Loop", 1.0, true, 0.2)
+			f.feel = "cry"
+			f.gaze = Vector3.INF
+		f.rotation.y = lerp_angle(f.rotation.y, PI + 0.12 * f.position.x, 1.0 - exp(-6.0 * delta))
+		f.position += Vector3(0.10 * signf(f.position.x), 0, 1) * delta * 3.4
+		if f.position.z > 14.0:
+			f.on(false)
+
+
+func _porta_last(delta: float, cast: Dictionary, ac: Color) -> void:
+	_hold()
+	var io = cast["Ione"]
+	var lu = cast["Luma"]
+	# a Luma leva a Ione, que vai olhando para trás
+	io.feel = "cry"
+	_set_tears(io, 1.0)
+	_set_tears(lu, 1.0)
+	if ph_t > 1.4:
+		for f in [io, lu]:
+			if not f.has_meta("go"):
+				f.set_meta("go", true)
+				f.play("Walk_Loop", 1.0, true, 0.25)
+			f.rotation.y = lerp_angle(f.rotation.y, PI, 1.0 - exp(-4.0 * delta))
+			f.position.z += delta * 1.5
+		lu.position.x = lerpf(lu.position.x, io.position.x - 0.42, 1.0 - exp(-4.0 * delta))
+		lu.position.z = lerpf(lu.position.z, io.position.z + 0.05, 1.0 - exp(-4.0 * delta))
+		lu.reach = {"r": [io.global_position + Vector3(0.12, 1.32, 0.12), 0.9]}
+		io.gaze = io.global_position + Vector3(-1.4, 1.5, -0.5)
+	_set_tears(who, clampf(0.7 + ph_t * 0.1, 0.0, 1.0))
+	if ph_t < 5.2:
+		# sorri até ninguém mais estar olhando
+		who.feel = "smile"
+		who.rotation.y = 0.75
+		who.gaze = to_global(who.position + Vector3(-1.6, 1.55, 0.95))
+	else:
+		who.feel = "hurt" if ph_t < 6.6 else "focus"
+		who.rotation.y = lerp_angle(who.rotation.y, 0.0, 1.0 - exp(-3.0 * delta))
+		who.gaze = to_global(Vector3(0, 1.75, -4.0))
+	if ph_t > 7.0:
+		if who.form != 3:
+			# sem grito
+			who.set_form(3, ac)
+			main.fx.ring(who.global_position + Vector3(0, 0.3, 0), Color(1, 1, 1, 0.7), 9.0, 1.4)
+			main.fx.sound("kistart", 0.6, -6.0)
+			_heart(-2.0)
+		who.set_aura(true, Color(0.92, 0.96, 1.0), 0.8)
+		who.crackle(delta, 0.25, ac)
+
+
+func _porta_long(delta: float, cast: Dictionary, ac: Color) -> void:
+	# o povo saindo; a porta fecha aos poucos; as batidas vão ficando longe
+	_hold()
+	who.feel = "focus"
+	who.set_aura(true, Color(0.92, 0.96, 1.0), lerpf(0.8, 0.15, ph_t / 14.0))
+	who.crackle(delta, 0.3 * (1.0 - ph_t / 14.0), ac)
+	bits["gap"] = lerpf(1.15, 0.0, smoothstep(5.0, 13.6, ph_t))
+	bits["beat"] -= delta
+	if bits["beat"] <= 0.0 and ph_t < 13.0:
+		bits["gapbeat"] = float(bits["gapbeat"]) * 1.22
+		bits["beat"] = bits["gapbeat"]
+		_heart(lerpf(0.0, -9.0, ph_t / 13.0), lerpf(0.44, 0.34, ph_t / 13.0))
+	if bits["run"].is_empty():
+		for k in cast:
+			cast[k].on(false)
+		for i in 7:
+			var d := Look.random()
+			d["tail"] = 0
+			var f = _man(d, Vector3(randf_range(-3.6, 3.6), 0, -0.6 + i * 1.0), PI, "Jog_Fwd_Loop")
+			f.feel = "hurt"
+			if i == 0:
+				# o último a passar é uma criança
+				f.scale = Vector3.ONE * 0.62
+				f.position = Vector3(1.3, 0, -9.0)
+				f.visible = false
+			bits["run"].append(f)
+	for i in bits["run"].size():
+		var f = bits["run"][i]
+		if i == 0:
+			if ph_t > 9.4 and not f.visible:
+				f.visible = true
+				f.position = Vector3(1.5, 0, -0.9)
+		elif f.position.z > 9.0 and ph_t < 7.2:
+			f.position = Vector3(randf_range(-3.6, 3.6), 0, -1.0)
+		f.position.z += delta * (3.4 if i > 0 else 2.6)
+	if ph_t > 13.7 and not bits.has("shut"):
+		bits["shut"] = true
+		bits["gap"] = 0.0
+		main.fx.sound("porta_fecha", 1.0, 5.0)
+		main.ajustes.buzz(200)
+		bits["jolt"] = 0.7
+
+
+func _porta_end(_delta: float) -> void:
+	if ph_t < 0.7:
+		_hold(1.0 - smoothstep(0.1, 0.7, ph_t))
+	else:
+		who.reach.clear()
+	if not bits.has("normal"):
+		bits["normal"] = true
+		for f in bits["run"]:
+			f.on(false)
+		who.set_aura(false)
+		who.crackle(1.0, 0.0, Color.WHITE)
+	if ph_t > 3.0 and who.form == 3:
+		who.set_form(0)
+	who.lip = Vector2(-1, 0)
+	# se vira para ver se todo mundo saiu. Sorri. E fica assim, de pé, de olhos abertos
+	who.rotation.y = lerp_angle(0.0, PI, smoothstep(0.5, 1.7, ph_t))
+	who.gaze = to_global(Vector3(0.1, 1.62, 6.0))
+	who.feel = "smile" if ph_t < 4.2 else "gone"
+	if ph_t > 3.4:
+		who.anim.speed_scale = 0.0
+
+
+func _porta_wait(_delta: float, cast: Dictionary) -> void:
+	who.feel = "gone"
+	who.anim.speed_scale = 0.0
+	if not bits.has("back"):
+		bits["back"] = true
+		var i := 0
+		for k in ["Nox", "Ione", "Tavo", "Luma", "Mirel", "Oskar", "Vorath"]:
+			var f = cast[k]
+			f.on(true)
+			f.reach.clear()
+			f.position = Vector3(-3.0 + i * 1.0, 0, 3.4 + absf(i - 3) * 0.25)
+			f.rotation.y = 0.0
+			f.play("p/calm", 0.6, true, 0.0)
+			f.feel = "cry"
+			f.gaze = who.bone_at("Head")
+			i += 1
+	# batem o pé para completar a batida, como na luta. Uma pessoa, depois outra, depois todas
+	var beats := [1.0, 2.1, 2.9, 3.6, 4.2, 4.8, 5.4]
+	for n in beats.size():
+		if ph_t > beats[n] and not bits.has("st%d" % n):
+			bits["st%d" % n] = true
+			var many := minf(1.0, n / 4.0)
+			main.fx.sound("torcida" if n > 2 else "pisada", 1.0, lerpf(-9.0, 5.0, many))
+			main.ajustes.buzz(int(40 + 120 * many))
+			bits["jolt"] = 0.10 + 0.45 * many
+			var j := 0
+			for k in ["Nox", "Ione", "Tavo", "Luma", "Mirel", "Oskar", "Vorath"]:
+				if j <= n * 2:
+					bits["sm"] = 1.0
+					main.fx.dust(cast[k].global_position + Vector3(0.1, 0, -0.1), 2, 0.7)
+				j += 1
+	bits["sm"] = maxf(0.0, bits["sm"] - _delta * 5.0)
+	var jj := 0
+	for k in ["Nox", "Ione", "Tavo", "Luma", "Mirel", "Oskar", "Vorath"]:
+		cast[k].position.y = -0.035 * float(bits["sm"]) if ph_t > beats[mini(jj / 2, 6)] else 0.0
+		jj += 1
+
+
+func _porta_cam(c: Camera3D) -> void:
+	var g := global_position
+	var j: float = bits["jolt"] * 0.05
+	var sh := Vector3(randf_range(-j, j), randf_range(-j, j), 0)
+	var cast: Dictionary = bits["cast"]
+	var h: Vector3 = who.bone_at("Head")
+	var tk := _talker()
+	c.fov = 40.0
+	var from := g + Vector3(0, 1.6, 4.4)
+	var to := g + Vector3(0, 1.5, 0)
+	# o rosto dele, por cima do ombro; o rosto de quem ficou
+	var over_from := h + Vector3(-1.45, 0.06, 0.52)
+	var over_to := h + Vector3(0.10, -0.03, 0.04)
+	match (0 if ph == 6 and main.talk.visible else ph):
+		1:
+			c.fov = 36.0
+			from = g + Vector3(0.05, 1.55, 2.0)
+			to = g + Vector3(0.05, 1.42, -0.5)
+		2:
+			c.fov = 30.0
+			from = g + Vector3(1.35, 1.6, 0.5)
+			to = g + Vector3(1.25, 2.32, -3.0)
+		3:
+			c.fov = lerpf(50.0, 42.0, smoothstep(0.0, 2.0, ph_t))
+			from = g + Vector3(0.9, 1.9, -2.3)
+			to = g + Vector3(-0.1, 1.75, 4.0)
+		4:
+			if ph_t < 1.5:
+				from = g + Vector3(0.6, 1.3, 4.6)
+				to = g + Vector3(0, 1.9, -3.0)
+				c.fov = 52.0
+			elif tk == "Nox" and ph_t > 4.2:
+				var n: Vector3 = cast["Nox"].bone_at("Head")
+				c.fov = 32.0
+				from = n + Vector3(0.45, 0.0, -1.5)
+				to = n
+			elif ph_t > 4.2:
+				# de dentro da porta: o rosto dele na frente, os amigos no fundo
+				c.fov = 46.0
+				from = h + Vector3(0.18, -0.02, -1.15)
+				to = h + Vector3(0.0, -0.03, 0)
+			else:
+				from = g + Vector3(-0.35, 1.5, 0.45)
+				to = g + Vector3(0, 1.5, -2.6)
+				c.fov = 50.0
+		5:
+			if ph_t < 2.6:
+				c.fov = 44.0
+				from = g + Vector3(0.0, 1.35, 0.35)
+				to = g + Vector3(0, 1.5, -2.6)
+			else:
+				c.fov = 34.0
+				from = over_from
+				to = over_to
+		6:
+			from = g + Vector3(0.5, 1.75, -1.7)
+			to = g + Vector3(0, 1.35, 2.0)
+			c.fov = 58.0
+		12:
+			if ph_t < 1.4 or ph_t > 3.4 and ph_t < 6.4:
+				c.fov = lerpf(32.0, 26.0, clampf(ph_t / 6.0, 0.0, 1.0))
+				from = over_from
+				to = over_to
+			elif ph_t <= 3.4:
+				var io: Vector3 = cast["Ione"].bone_at("Head")
+				c.fov = 34.0
+				from = io + Vector3(-0.35, 0.05, -1.9)
+				to = io + Vector3(-0.1, -0.05, 0)
+			else:
+				c.fov = 46.0
+				from = g + Vector3(0.0, 1.2, 1.4 + (ph_t - 6.4) * 0.3)
+				to = g + Vector3(0, 1.7, -2.6)
+		13:
+			# de longe, contra a luz; depois do lado; depois perto
+			if ph_t < 6.0:
+				c.fov = 48.0
+				from = g + Vector3(0.4, 1.9, 8.5 + ph_t * 0.15)
+				to = g + Vector3(0, 1.7, -2.6)
+			elif ph_t < 10.6:
+				c.fov = 42.0
+				from = g + Vector3(2.9, 1.1, -0.2)
+				to = g + Vector3(0.35, 1.25, -2.1)
+			else:
+				c.fov = 34.0
+				from = h + Vector3(-1.15, 0.05, 0.25)
+				to = h + Vector3(0.02, 0.0, -0.05)
+		14:
+			c.fov = lerpf(38.0, 20.0, smoothstep(1.0, 8.0, ph_t))
+			from = h + Vector3(0.35, 0.02, 1.55)
+			to = h + Vector3(0.0, 0.03, 0)
+		15:
+			if ph_t < 6.4:
+				c.fov = 46.0
+				from = g + Vector3(0.0, 1.55, 6.6)
+				to = g + Vector3(0, 1.5, -2.6)
+			else:
+				# esperam
+				c.fov = 34.0
+				var io: Vector3 = cast["Ione"].bone_at("Head")
+				from = io + Vector3(0.4, 0.0, -1.35 + (ph_t - 6.4) * 0.04)
+				to = io + Vector3(0, -0.02, 0)
+		_:
+			# quem fala aparece; ele, sempre por cima do ombro
+			c.fov = 34.0
+			var k := tk
+			if ph == 7 and not main.talk.visible:
+				k = "Tavo"
+			elif ph == 8 or ph == 10:
+				k = "@"
+			elif ph == 9:
+				k = "Nox"
+			if ph == 8 and main.talk.visible and tk == "Nox":
+				k = "Nox"
+			if k == "@" or k == "":
+				from = over_from
+				to = over_to
+			else:
+				var f: Vector3 = cast[k].bone_at("Head")
+				var near: float = 1.55 if k == "Tavo" else 1.15
+				from = f + Vector3(-0.40 * signf(f.x - g.x), 0.03, -near)
+				to = f + Vector3(0, -0.14 if k == "Tavo" else -0.03, 0)
+				if ph == 11 and ph_t < 3.4 and not main.talk.visible:
+					c.fov = 50.0
+					from = g + Vector3(-0.4, 1.7, -1.6)
+					to = g + Vector3(0.2, 1.3, 3.0)
+	# a panela nas mãos do Tavo
+	var pot: MeshInstance3D = bits["pot"]
+	pot.visible = ph in [6, 7] and (tk == "Tavo" or tk == "@" or ph == 7)
+	if pot.visible:
+		var ta = cast["Tavo"]
+		var p: Vector3 = ta.global_position + ta.global_transform.basis * Vector3(0, 1.12, -0.42)
+		pot.global_position = p
+		var bx: Vector3 = ta.global_transform.basis.x
+		ta.reach = {"l": [p - bx * 0.20, 1.0], "r": [p + bx * 0.20, 1.0]}
+	c.global_position = from + sh
+	c.look_at(to + sh, Vector3.UP)
+
+
+# de noite, a Ione cobre o prato
+func _prato() -> void:
+	_vazia()
+	main.world.clock = 0.87
+	who = _man(main.Story.CH[0]["mlook"], Vector3(-0.28, 0, -0.62), PI)
+	_set_tears(who, 0.8)
+	_ball(self, Vector3(0.09, 0.12, 0.09), Vector3(0.9, 2.05, 0.3), Color(1.0, 0.72, 0.30)).material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.72, 0.40)
+	l.light_energy = 1.6
+	l.omni_range = 4.5
+	add_child(l)
+	l.position = Vector3(0.7, 1.9, 0.7)
+	# o pano ainda está na mão dela
+	for q in get_children():
+		if q is MeshInstance3D and q.position.is_equal_approx(Vector3(-0.10, 1.0, 0.18)):
+			bits["cloth"] = q
+			q.position = Vector3(-0.1, 1.42, 0.0)
+
+
+func _prato_move(delta: float) -> void:
+	_vazia_move(delta)
+	who.feel = "hurt"
+	who.lip = Vector2(-1, 0)
+	who.gaze = to_global(Vector3(-0.1, 0.9, 0.5))
+	if ph_t > 4.1 and not bits.has("pano"):
+		bits["pano"] = true
+		main.fx.sound("pano", 1.0, 0.0)
+	var k := smoothstep(2.4, 4.6, ph_t)
+	if bits.has("cloth"):
+		var b: MeshInstance3D = bits["cloth"]
+		b.position = Vector3(-0.10, lerpf(1.36, 1.0, k), lerpf(-0.12, 0.18, k))
+		var w := global_position + b.position
+		var a := 1.0 - smoothstep(5.4, 6.6, ph_t)
+		who.reach = {"l": [w + Vector3(0.15, 0.05, -0.04), a], "r": [w + Vector3(-0.15, 0.05, -0.04), a]}

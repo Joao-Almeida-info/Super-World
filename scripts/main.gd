@@ -673,7 +673,45 @@ func _begin(test: bool) -> void:
 		perf.label.visible = true
 		perf.start()
 	else:
-		_msg(Story.CH[progress.chapter]["title"] if progress.ended == "" else "A porta está tremendo. Continua em breve.", 4.0)
+		_msg(Story.CH[progress.chapter]["title"] if progress.ended == "" else "Um ano depois... o epílogo chega em breve.", 4.0)
+
+
+# CENAS, no menu: toca uma cena sem mexer no progresso
+func watch(k: int, part: String) -> void:
+	_begin(false)
+	msg_timer = 0.05
+	var ch: Dictionary = Story.CH[k]
+	var who: String = ch["mentor"]
+	var lines: Array
+	match part:
+		"GRAV":
+			lines = Story.GRAV
+		"ODIO":
+			who = ch["boss"]
+			lines = Story.ODIO
+		_:
+			lines = ch[part].duplicate()
+	if part == "camp":
+		who = ch.get("camp_by", "")
+	if part == "pre":
+		who = ch["boss"]
+		fight = {"id": "", "kind": "arena", "left": 0, "at": world.to_abs(player.global_position + Vector3(0, 0, -5)), "story": false}
+		fight_wait = 99.0
+		_spawn_enemy({"name": who, "look": ch["look"], "hp": 4.0})
+		var p: Vector3 = player.global_position + Vector3(0, 0, -3.4)
+		p.y = world.ground(p.x, p.z)
+		enemy.global_position = p
+		enemy.face(player.global_position - p)
+		player.face(p - player.global_position)
+	await _say(who, lines)
+	pounce = false
+	if is_instance_valid(baby):
+		baby.queue_free()
+		baby = null
+	if is_instance_valid(enemy):
+		enemy.queue_free()
+	enemy = null
+	_to_menu()
 
 
 func test_done() -> void:
@@ -1660,7 +1698,6 @@ func _ending(who: String) -> void:
 	progress.ended = "porta"
 	progress.honor += 25
 	fx.sound("sonic", 0.6)
-	await talk.say("", Story.FINAL)
 	talking = false
 	goal_key = ""
 	progress.save()

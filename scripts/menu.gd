@@ -37,7 +37,7 @@ func _ready() -> void:
 	side.position = Vector2(58, 208)
 	side.add_theme_constant_override("separation", 10)
 	add_child(side)
-	for b in [["CONTINUAR", _play], ["PERSONAGEM", func(): main.show_creator()], ["AJUSTES", _settings], ["CONTROLES", _controls], ["ABERTURA", func(): main.play_intro()], ["CRÉDITOS", _credits]]:
+	for b in [["CONTINUAR", _play], ["PERSONAGEM", func(): main.show_creator()], ["AJUSTES", _settings], ["CONTROLES", _controls], ["CENAS", _scenes], ["CRÉDITOS", _credits]]:
 		var n := C.btn(b[0], Vector2(330, 62), b[1])
 		n.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		n.add_theme_font_size_override("font_size", 25)
@@ -218,9 +218,34 @@ func _controls() -> void:
 		g.add_child(h)
 
 
+# rever a história: cada cena toca do começo e volta para cá
+const SCENES := [
+	["O formulário", 0, "intro"], ["Senha 42", 0, "pre"], ["Cebolinha", 0, "end"],
+	["Que panela?", 1, "intro"], ["A câmara de gravidade", 1, "GRAV"], ["A mais rápida", 1, "pre"], ["Trinta anos empurrando", 1, "end"],
+	["O plano de 37 passos", 2, "intro"], ["Zzz... vó", 2, "pre"], ["A etiqueta", 2, "end"],
+	["Ventou forte", 3, "intro"], ["Segura isso aqui", 3, "pre"], ["O prato coberto (forma 1)", 3, "end"],
+	["Repetiram", 4, "intro"], ["A Nox", 4, "camp"], ["Comprei fiado", 4, "pre"], ["Ódio (forma 2)", 4, "ODIO"], ["O FINAL", 4, "end"],
+]
+
+func _scenes() -> void:
+	_open("CENAS")
+	body.add_child(C.btn("ABERTURA", Vector2(300, 56), func(): main.play_intro()))
+	var warn := _text("Contém a história inteira, inclusive o final.", 17, Color(1.0, 0.75, 0.6))
+	body.add_child(warn)
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 10)
+	body.add_child(g)
+	for r in SCENES:
+		var b := C.btn("%d. %s" % [r[1] + 1, r[0]], Vector2(300, 56), func(): main.watch(r[1], r[2]))
+		b.add_theme_font_size_override("font_size", 18)
+		g.add_child(b)
+
+
 func _credits() -> void:
 	_open("CRÉDITOS")
-	var l := _text("Criação e direção: João Almeida\n\nHistória, letra da abertura, personagens, efeitos, ícones e mundos: originais do Super World\nMúsicas e canto: feitos com ElevenLabs\n\n\"Monkeys Spinning Monkeys\" Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0\nhttps://creativecommons.org/licenses/by/4.0/ (trecho editado)\n\nCorpo base e parte das animações: Quaternius (CC0)\nMotor: Godot Engine (licença MIT)\n\nFeito inteiro pelo celular.", 22)
+	var l := _text("Criação e direção: João Almeida\n\nHistória, letra da abertura, personagens, efeitos, ícones e mundos: originais do Super World\nMúsicas e canto: feitos com ElevenLabs\n\n\"Monkeys Spinning Monkeys\" Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0\nhttps://creativecommons.org/licenses/by/4.0/ (trecho editado)\n\n\"Wet Cough\" unfa (freesound.org), CC BY 3.0 (trecho)\nOutros sons: Freesound, rubberduck, Warfork (CC0)\n\nCorpo base e parte das animações: Quaternius (CC0)\nMotor: Godot Engine (licença MIT)\n\nFeito inteiro pelo celular.", 22)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(l)
 

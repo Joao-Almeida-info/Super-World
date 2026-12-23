@@ -982,7 +982,7 @@ func transform_to(main, n: int, quiet := false) -> void:
 		return
 	main.fx.voice("voz_impeto", tone, 3.0)
 	main.fx.sound("boom")
-	main.fx.sound("zap", 0.8)
+	main.fx.sound("raio", 0.9, 2.0)
 	main.fx.explosion(global_position + Vector3(0, 0.6, 0), aura_color, 0.9)
 	main.fx.smash_ground(global_position, 2.8 + n)
 	main.fx.ring(global_position + Vector3(0, 0.3, 0), Color(1, 1, 1, 0.9), 13.0, 0.6)

@@ -6,3 +6,12 @@ Efeitos montados por tools/mixar.py com gravações CC0 1.0 (domínio público):
 - garsipal (Red Eclipse ambience): vento e fogo
 Reunidas em https://github.com/Robj1925/free-sfx-library
 quest.wav e rest.wav: sintetizados por tools/sons.py
+
+coracao, tosse, rasga, pisada, torcida, porta_abre, porta_fecha, suga, ferve, pano, splat, desliga, raio, vira, moeda, pedrao, vapor, tapa, ronco: sintetizados para o jogo (tools/sons2.py)
+
+Gravações de pessoas (Freesound, via ESC-50):
+- tosse: "Male sick cough", tgfcoder, CC0
+- tosse2: "Wet Cough", unfa, CC BY 3.0 (recortada)
+- risadinha: "Male Laughter", Eneasz, CC0
+- risada_dela: "FemaleLaughing", morningfrost, CC0
+Pedra, porta, panela, moedas, camisa: rubberduck e outros, CC0, misturados com sons próprios

@@ -3,6 +3,7 @@ uniform vec3 flow = vec3(0.0);
 uniform vec3 flow2 = vec3(0.0);
 uniform float gust = 0.0; // fase acumulada, sem trancos
 uniform float air = 0.0;
+uniform float surge = 0.0; // ki correndo no cabelo: 0 parado, 1 aura, 2 transformado
 const vec3 HC = vec3(0.0, 1.73, -0.006);
 const vec3 HR = vec3(0.103, 0.112, 0.119);
 vec3 turn_by(vec3 v, vec3 ax, float a) {
@@ -23,6 +24,16 @@ void bend(inout vec3 vert, inout vec3 nor, vec4 root, float t, float rnd) {
 	float ang = min(s * 0.95, 1.15) * root.w * pow(t, 0.85);
 	vert = root.xyz + turn_by(r, ax / s, ang);
 	nor = turn_by(nor, ax / s, ang);
+	if (surge > 0.01) {
+		// labareda: a onda sobe da raiz para a ponta, cada mecha no seu tempo, com um tranco de vez em quando
+		float w = TIME * (9.0 + 3.5 * surge) + rnd * 31.0 + root.x * 23.0 - t * 4.5;
+		float kick = pow(max(sin(TIME * 2.7 + rnd * 9.0), 0.0), 6.0);
+		vec3 d = normalize(vert - root.xyz + vec3(0.0001));
+		vec3 sidev = normalize(cross(d, vec3(0.13, 0.31, 0.94)));
+		float amp = t * t * surge * l;
+		vert += sidev * sin(w) * amp * 0.050 + cross(d, sidev) * cos(w * 0.83) * amp * 0.040;
+		vert += (d * 0.6 + vec3(0.0, 0.4, 0.0)) * amp * (0.045 * sin(w * 0.61) + 0.10 * kick);
+	}
 	vec3 q = (vert - HC) / HR;
 	float ql = length(q);
 	if (ql < 1.0) vert = HC + q / ql * HR;

@@ -175,7 +175,16 @@ func say(who: String, lines: Array) -> void:
 			else:
 				main.corte.start(l.substr(1))
 			continue
-		_put(who, l)
+		# "[Nome]fala" troca quem fala só nesta linha
+		var by := who
+		if l.begins_with("["):
+			by = l.substr(1, l.find("]") - 1)
+			l = l.substr(l.find("]") + 1)
+		# "~" = sem fôlego, letra por letra
+		var slow: bool = l.contains("~")
+		_put(by, l.replace("~", ""))
+		if slow:
+			speed = 9.0
 		cut_short = l.ends_with("-")
 		await advanced
 	main.corte.stop()

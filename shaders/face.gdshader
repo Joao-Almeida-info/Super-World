@@ -24,6 +24,8 @@ uniform vec4 mouth = vec4(1.0, 0.15, 0.0, 0.0); // largura, sorriso, abertura, t
 uniform float teeth = 0.0;      // 1 dentes cerrados
 uniform float fang = 0.0;
 uniform float blush = 0.0;
+uniform float tears = 0.0;      // lágrima escorrendo, 0 a 1
+uniform float blood = 0.0;      // fio de sangue no canto da boca, 0 a 1
 uniform float mummy = 0.0;      // só a fresta dos olhos aparece
 uniform vec4 ki : source_color = vec4(0.0);
 
@@ -193,6 +195,27 @@ void fragment() {
 		put(c, a, mix(lc, vec3(1.0, 0.8, 0.78), 0.18), inside(0.0033 * cap * step(abs(mu), 0.84) - abs(line + o2 + 0.0027 * cap), px) * lim * step(line, -o2 - 0.0009));
 	} else {
 		put(c, a, skin * vec3(0.76, 0.6, 0.58), inside(0.0006 - abs(m.y + 0.0072 + 0.0155 * op_m), px) * step(abs(m.x), 0.0046) * 0.8);
+	}
+	if (tears > 0.0) {
+		// brilho juntando na pálpebra e dois fios que descem pela bochecha
+		float td = bot - e.y;
+		float tl = 0.042 * tears;
+		float wob = sin(e.y * 210.0) * 0.0007;
+		for (int k = 0; k < 2; k++) {
+			float tx = e.x - (k == 0 ? 0.0035 : -0.0085) - td * (k == 0 ? 0.10 : -0.16) - wob;
+			float ln = tl * (k == 0 ? 1.0 : 0.72);
+			float tw = 0.0012 + 0.0010 * smoothstep(ln * 0.7, ln, td);
+			float on = inside(tw - abs(tx), px) * step(0.0, td) * step(td, ln);
+			put(c, a, vec3(0.80, 0.93, 1.0), on * 0.92);
+			put(c, a, vec3(1.0), inside(tw * 0.35 - abs(tx + 0.0003), px) * step(0.0, td) * step(td, ln));
+		}
+		put(c, a, vec3(0.86, 0.95, 1.0), inside(0.0012 - abs(e.y - bot - 0.0008), px) * step(abs(u), 0.72) * min(tears * 3.0, 1.0));
+	}
+	if (blood > 0.0) {
+		float bd = -(m.y - mouth.y * 0.004);
+		float bx = m.x - mw * 0.72 - bd * 0.16 - sin(bd * 260.0) * 0.0006;
+		float bl2 = 0.034 * blood;
+		put(c, a, vec3(0.62, 0.04, 0.07), inside(0.0016 + 0.0008 * smoothstep(bl2 * 0.75, bl2, bd) - abs(bx), px) * step(-0.001, bd) * step(bd, bl2));
 	}
 	ALPHA_SCISSOR_THRESHOLD = 0.04;
 	ALPHA = a;

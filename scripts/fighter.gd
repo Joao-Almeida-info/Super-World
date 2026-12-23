@@ -629,6 +629,7 @@ func _lock(st: SurfaceTool, root: Vector3, dir: Vector3, bend: Vector3, width: f
 # formas: o cabelo levanta e troca de cor, os olhos acendem, os raios correm no corpo
 var form := 0
 var rise := 0.0
+var surge_now := 0.0
 var hair_node: MeshInstance3D
 var hair_style := ""
 var base_hair := Color.BLACK
@@ -783,6 +784,13 @@ func _face(delta: float) -> void:
 		"hate":
 			# ódio: olho arregalado e parado, testa toda franzida, dente travado
 			want = [0.78, 0.70, 0.95, -0.95, 1.5, 0.0, 1.42, -0.95, 0.95 + 0.06 * sin(clock * 37.0), 0.0, 1.0, 0.0]
+		"cry":
+			want = [0.62, 0.60, 0.95, 0.75, -1.1, 0.0, 1.10, -0.85, 0.42 + 0.10 * sin(clock * 17.0), 0.0, 1.0, 0.4]
+		"smile":
+			# sorrindo com dor
+			want = [0.66, 0.64, 0.85, 0.70, -0.75, 0.0, 1.10, 0.85, 0.0, 0.0, 0.0, 0.2]
+		"gone":
+			want = [0.95, 0.95, 0.0, 0.25, -0.2, 0.0, 0.85, -0.1, 0.12, 0.0, 0.0, 0.0]
 		"focus":
 			want = [0.88, 0.84, 0.3, -0.4, 0.85, m[5] * 0.5, m[6], m[7] * 0.4 - 0.2, 0.0, m[9] * 0.6, 0.0, 0.0]
 		"talk":
@@ -832,7 +840,7 @@ func _face(delta: float) -> void:
 	if blink_t < -0.2:
 		blink_t = 0.12 if randf() < 0.18 else randf_range(1.6, 5.0)
 	var b := 1.0
-	if blink_t < 0.0 and not feel in ["effort", "shout", "rage", "yell", "hate"]:
+	if blink_t < 0.0 and not feel in ["effort", "shout", "rage", "yell", "hate", "gone"]:
 		b = smoothstep(0.0, 1.0, absf(blink_t + 0.07) / (0.07 if blink_t > -0.07 else 0.13))
 	var n := face_now
 	face_mat.set_shader_parameter("open", Vector2(n[0], n[1]) * b)
@@ -1562,6 +1570,8 @@ func _soft(delta: float) -> void:
 			x.set_shader_parameter("pull", to_model * pull)
 			x.set_shader_parameter("wind", wind)
 			x.set_shader_parameter("gust", gust)
+	# o ki corre no cabelo: pouco com a aura, muito transformado; estoura quando carrega
+	surge_now = lerpf(surge_now, clampf(aura_size, 0.0, 1.4) * 0.8 + [0.0, 0.55, 0.95, 0.35][form], 1.0 - exp(-7.0 * delta))
 	skip += 1
 	if far > 14.0 and skip % 3 != 0:
 		return
@@ -1572,6 +1582,7 @@ func _soft(delta: float) -> void:
 			x.set_shader_parameter("flow", head * pull - Vector3.DOWN)
 			x.set_shader_parameter("flow2", head * pull_b - Vector3.DOWN)
 			x.set_shader_parameter("air", wind)
+			x.set_shader_parameter("surge", surge_now)
 			x.set_shader_parameter("gust", gust)
 	if panos.is_empty() and tails.is_empty():
 		return

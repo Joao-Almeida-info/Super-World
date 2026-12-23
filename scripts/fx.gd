@@ -12,20 +12,20 @@ var world
 
 
 func _ready() -> void:
-	for n in ["hit", "heavy", "whoosh", "teleport", "blast", "boom", "crack", "charge", "wind", "beam", "beamcharge", "block", "warn", "kistart", "dodge", "hit2", "zap", "sonic", "rest", "quest", "bipe", "ronco", "fire", "voz_golpe1", "voz_golpe2", "voz_golpe3", "voz_dor1", "voz_dor2", "voz_ki", "voz_impeto", "voz_onda"]:
+	for n in ["hit", "heavy", "whoosh", "teleport", "blast", "boom", "crack", "charge", "wind", "beam", "beamcharge", "block", "warn", "kistart", "dodge", "hit2", "zap", "sonic", "rest", "quest", "bipe", "ronco", "coracao", "tosse", "tosse2", "risadinha", "risada_dela", "rasga", "pisada", "torcida", "porta_abre", "porta_fecha", "suga", "ferve", "pano", "splat", "desliga", "raio", "vira", "moeda", "pedrao", "vapor", "tapa", "fire", "voz_golpe1", "voz_golpe2", "voz_golpe3", "voz_dor1", "voz_dor2", "voz_ki", "voz_impeto", "voz_onda"]:
 		streams[n] = load("res://sounds/%s.wav" % n)
 	for i in 14:
 		var a := AudioStreamPlayer.new()
 		a.bus = "Efeitos"
 		add_child(a)
 		pool.append(a)
-	for n in ["charge", "wind", "beam", "fire"]:
+	for n in ["charge", "wind", "beam", "fire", "suga", "ferve"]:
 		var s: AudioStreamWAV = streams[n]
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_end = int(s.get_length() * s.mix_rate)
 		var a := AudioStreamPlayer.new()
 		a.stream = s
-		a.volume_db = -5.0
+		a.volume_db = {"ferve": -17.0, "suga": -3.0}.get(n, -5.0)
 		a.bus = "Efeitos"
 		add_child(a)
 		loops[n] = a
