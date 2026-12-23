@@ -227,7 +227,7 @@ func build(pl: Dictionary) -> Node3D:
 	body.name = "corpo"
 	n.add_child(body)
 	places._begin_mesh()
-	var col: Color = (w.data["rock"] as Color).lightened(0.22)
+	var col := Color((w.data["rock"] as Color).lightened(0.22), 0.6)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = pl["seed"]
 	var yaw := rng.randf() * TAU
@@ -299,7 +299,7 @@ func build(pl: Dictionary) -> Node3D:
 			places.gl_used = true
 			n.set_meta("arcos", [yaw, 34.0])
 		"ossada":
-			var bone := Color(0.93, 0.90, 0.80)
+			var bone := Color(0.86, 0.82, 0.70, 0.4)
 			var b := Basis(Vector3.UP, yaw)
 			for i in 15:
 				var z := -30.0 + i * 4.2
@@ -330,7 +330,7 @@ func build(pl: Dictionary) -> Node3D:
 			places.boxes.append([hc, Vector3(11, 9, 13), yaw])
 			chest = b * Vector3(0, 0, -20)
 		"navio":
-			var wood := Color(0.46, 0.31, 0.21)
+			var wood := Color(0.46, 0.33, 0.24, 0.8)
 			var b := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, 0.20) * Basis(Vector3.RIGHT, -0.10)
 			var last: Array = []
 			for i in 13:
@@ -359,7 +359,7 @@ func build(pl: Dictionary) -> Node3D:
 					_quad(b * Vector3(x0, q[1] - 2.0, q[0]), b * Vector3(x0 + 3.9, q[1] - 2.0, q[0]), b * Vector3(x0 + 3.6, lo + 3.0, q[0] + 2.2), b * Vector3(x0 + 0.3, lo, q[0] + 2.6), Color(0.88, 0.82, 0.70).darkened(0.06 * s))
 			chest = Vector3(-cos(yaw), 0, sin(yaw)) * 13.0
 		"sino":
-			var red := Color(0.72, 0.24, 0.18)
+			var red := Color(0.62, 0.23, 0.18, 0.8)
 			var b := Basis(Vector3.UP, yaw)
 			for s in [-1.0, 1.0]:
 				_limb(b * Vector3(s * 13.0, -14.0, 0), b * Vector3(s * 11.2, 30.0, 0), 2.0, red)
@@ -368,7 +368,7 @@ func build(pl: Dictionary) -> Node3D:
 			places._box(places.st, b * Vector3(0, 24.0, 0), Vector3(27.0, 1.8, 1.8), red, yaw)
 			for i in 9:
 				var x := -18.0 + i * 4.5
-				places._box(places.st, b * Vector3(x, 31.0 + pow(absf(x) / 18.0, 2.4) * 3.2, 0), Vector3(4.9, 2.0, 3.6), Color(0.24, 0.20, 0.24), yaw, signf(x) * pow(absf(x) / 18.0, 1.4) * 0.30)
+				places._box(places.st, b * Vector3(x, 31.0 + pow(absf(x) / 18.0, 2.4) * 3.2, 0), Vector3(4.9, 2.0, 3.6), Color(0.30, 0.27, 0.30, 0.7), yaw, signf(x) * pow(absf(x) / 18.0, 1.4) * 0.30)
 			_bell(Vector3(0, 11.0, 0), Color(0.62, 0.50, 0.24))
 			_limb(Vector3(0, 21.0, 0), Vector3(0, 24.0, 0), 0.4, Color(0.2, 0.18, 0.18))
 			places.boxes.append([Vector3(0, 15.5, 0), Vector3(7.0, 9.0, 7.0), 0.0])
@@ -393,7 +393,7 @@ func build(pl: Dictionary) -> Node3D:
 			chest = Vector3(0, sr.castle_top(), 0)
 		"torre":
 			var c := Vector3.ZERO
-			var brick := Color(0.80, 0.72, 0.60)
+			var brick := Color(0.74, 0.66, 0.55, 0.6)
 			for i in 11:
 				var r := 7.0 - i * 0.32
 				var o := Vector3(pow(i / 10.0, 1.8) * 13.0, 0, 0)
@@ -422,7 +422,7 @@ func build(pl: Dictionary) -> Node3D:
 				places.boxes.append([Vector3(sin(a) * (4.0 + i * 0.7), 9.0 + i * 3.4, cos(a) * (4.0 + i * 0.7)), Vector3(3.6, 2.2, 3.2), a])
 			places.gl_used = true
 	# o que ele guarda
-	places._box(places.st, chest + Vector3(0, 0.42, 0), Vector3(1.4, 0.8, 0.9), Color(0.5, 0.3, 0.16), yaw)
+	places._box(places.st, chest + Vector3(0, 0.42, 0), Vector3(1.4, 0.8, 0.9), Color(0.5, 0.33, 0.2, 0.8), yaw)
 	places._box(places.st, chest + Vector3(0, 0.42, 0), Vector3(1.46, 0.16, 0.96), Color(0.86, 0.66, 0.22), yaw)
 	places._use(n, chest, {"kind": "bau", "label": "Abrir baú", "id": pl["id"]})
 	places._end_mesh(n, body)

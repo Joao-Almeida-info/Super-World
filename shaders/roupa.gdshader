@@ -45,6 +45,12 @@ void fragment() {
 	if (!FRONT_FACING) c *= vec3(0.5, 0.45, 0.58);
 	// vale das dobras, como traço de sombra
 	c *= 1.0 - 0.24 * smoothstep(0.22, 0.12, fold) * step(kind, 6.0);
+	// trama do pano e desbotado de uso
+	float px = max(fwidth(p.x), fwidth(p.y));
+	float wv = sin(p.x * 1500.0 + p.z * 900.0) * sin(p.y * 1500.0);
+	c *= 1.0 + 0.10 * wv * (1.0 - smoothstep(0.00025, 0.0007, px));
+	c *= 0.94 + 0.10 * sin(p.y * 17.0 + sin(p.x * 23.0) * 1.3) * sin(p.x * 19.0 + p.z * 11.0);
+	c *= 0.86 + 0.14 * smoothstep(0.05, 0.55, fold);
 	ALBEDO = mix(c, glow.rgb, glow.a);
 	float rim = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 2.0);
 	EMISSION = glow.rgb * glow.a * 0.5 + ki.rgb * ki.a * rim;

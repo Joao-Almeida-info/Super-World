@@ -1,6 +1,6 @@
 extends MultiMeshInstance3D
 # Campo de grama em volta do jogador. Os tufos são reaproveitados: quem fica para trás nasce na frente.
-const CELL := 0.62
+const CELL := 0.78
 const DENS := [1.0, 0.16, 0.0, 1.0, 0.14]
 var world
 var n := 0
@@ -16,6 +16,8 @@ func setup(w, grain: Texture2D) -> void:
 	world = w
 	mat.shader = load("res://shaders/grama.gdshader")
 	mat.set_shader_parameter("grain", grain)
+	mat.set_shader_parameter("chao", world.tex["chao"])
+	mat.set_shader_parameter("folhas", world.tex["folhas"])
 	material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-4000, -600, -4000), Vector3(8000, 1600, 8000))
@@ -43,38 +45,60 @@ func size(count: int) -> void:
 
 
 func _tuft() -> ArrayMesh:
-	var v := PackedVector3Array()
-	var u := PackedVector2Array()
-	var nn := PackedVector3Array()
-	var idx := PackedInt32Array()
-	var r := RandomNumberGenerator.new()
-	r.seed = 5
-	for b in blades:
-		var a := TAU * b / blades + r.randf() * 0.7
-		var o := Vector3(cos(a), 0, sin(a)) * r.randf_range(0.05, 0.27)
-		var side := Vector3(-sin(a + 0.6), 0, cos(a + 0.6)) * r.randf_range(0.024, 0.036)
-		var h := r.randf_range(0.26, 0.46)
-		var tip := o * r.randf_range(1.2, 1.9) + Vector3(0, h, 0)
-		var mid := o * 1.12 + Vector3(0, h * 0.55, 0)
-		var f := v.size()
-		var fl := 1.0 if b == 0 else 0.0
-		for q in [[o - side, 0.0], [o + side, 0.0], [mid - side * 0.8, 0.55], [mid + side * 0.8, 0.55], [tip, 1.0]]:
-			v.append(q[0])
-			u.append(Vector2(fl, q[1]))
-			nn.append(Vector3.UP)
-		idx.append_array([f, f + 2, f + 1, f + 1, f + 2, f + 3, f + 2, f + 4, f + 3])
-	var A := []
-	A.resize(Mesh.ARRAY_MAX)
-	A[Mesh.ARRAY_VERTEX] = v
-	A[Mesh.ARRAY_NORMAL] = nn
-	A[Mesh.ARRAY_TEX_UV] = u
-	A[Mesh.ARRAY_INDEX] = idx
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
-	return m
+	return world.mata.tuft(1.15, 0.44)
+
+
+# pétala, folha seca ou cinza no vento, conforme o bosque em volta
+var petals: CPUParticles3D
+var petal_t := 0.0
+
+func _petals(pos: Vector3) -> void:
+	if petals == null:
+		petals = CPUParticles3D.new()
+		petals.amount = 46
+		petals.lifetime = 7.0
+		petals.local_coords = false
+		petals.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		petals.emission_box_extents = Vector3(16, 5, 16)
+		petals.gravity = Vector3(0, -0.35, 0)
+		petals.direction = Vector3(1, -0.15, 0.4)
+		petals.spread = 25.0
+		petals.initial_velocity_min = 0.8
+		petals.initial_velocity_max = 2.2
+		petals.angular_velocity_min = -160.0
+		petals.angular_velocity_max = 160.0
+		petals.angle_max = 360.0
+		petals.scale_amount_min = 0.6
+		petals.scale_amount_max = 1.3
+		var q := QuadMesh.new()
+		q.size = Vector2(0.085, 0.085)
+		petals.mesh = q
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.billboard_keep_scale = true
+		m.vertex_color_use_as_albedo = true
+		m.albedo_texture = load("res://sky/petala.png")
+		petals.material_override = m
+		petals.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		petals.emitting = false
+		petals.extra_cull_margin = 40.0
+		world.add_child(petals)
+	petal_t -= get_process_delta_time()
+	if petal_t > 0.0:
+		return
+	petal_t = 0.5
+	var a: Vector2 = world.to_abs(pos)
+	var k: int = world.species(Vector2i(int(floor(a.x / 128.0)), int(floor(a.y / 128.0))))
+	petals.emitting = n > 0 and k >= 0 and pos.y - world.ground(pos.x, pos.z) < 22.0 and not world.empty
+	petals.global_position = pos + Vector3(-5, 4.5, -2)
+	var dim: float = lerpf(1.0, 0.35, world.night)
+	petals.color = ([Color(0.52, 0.56, 0.22), Color(0.62, 0.50, 0.20), Color(0.98, 0.72, 0.80), Color(0.44, 0.36, 0.20), Color(0.70, 0.74, 0.36)][k] if k >= 0 else Color.WHITE) * Color(dim, dim, dim, 1)
 
 
 func update(pos: Vector3) -> void:
+	_petals(pos)
 	if n == 0:
 		return
 	var high: float = pos.y - world.ground(pos.x, pos.z)
@@ -113,7 +137,7 @@ func update(pos: Vector3) -> void:
 		cell = c
 	position = Vector3(base.x - world.ox, 0, base.y - world.oz)
 	mat.set_shader_parameter("who", pos)
-	mat.set_shader_parameter("offset", Vector2(fposmod(world.ox, 10000.0), fposmod(world.oz, 10000.0)))
+	mat.set_shader_parameter("offset", Vector2(fposmod(world.ox, 12800.0), fposmod(world.oz, 12800.0)))
 	var left := 110 if queue.size() < 1200 else 260
 	var h := n / 2
 	while left > 0 and not queue.is_empty():
@@ -135,9 +159,9 @@ func _put(q: Vector2i) -> void:
 	var y: float = world.ground(x - world.ox, z - world.oz)
 	var ok: bool = y > 4.2 and y < 165.0 and r3 <= DENS[planet] and world.open_field(x, z)
 	if ok:
-		var s := 0.75 + 0.75 * r3 if DENS[planet] >= 1.0 else 0.8 + r1 * 0.5
+		var s := 0.62 + 0.75 * r3 if DENS[planet] >= 1.0 else 0.8 + r1 * 0.5
 		var nor: Vector3 = Vector3.UP
-		multimesh.set_instance_transform(i, Transform3D(Basis(nor, r1 * TAU).scaled(Vector3(s, s * (0.8 + 0.5 * r2), s)), Vector3(x - base.x, y - 0.02, z - base.y)))
+		multimesh.set_instance_transform(i, Transform3D(Basis(nor, r1 * TAU).scaled(Vector3(s, s * (0.8 + 0.5 * r2), s)), Vector3(x - base.x, y - 0.05, z - base.y)))
 		var col: Color = world.color_at(x, z, y, 1.0)
 		col.a = 1.0 if (hs >> 5) % 23 == 0 else 0.0
 		multimesh.set_instance_color(i, col)

@@ -88,7 +88,36 @@ func answer(a: String) -> void:
 		get_tree().create_timer(randf_range(0.0, 0.5)).timeout.connect(func(): wait = randf_range(1.0, 4.0))
 
 
+# de longe ninguém vê o contorno nem a sombra dele: some, e a vila fica pela metade do peso
+var lod := 0
+var lod_t := 0.0
+var lines: Array = []
+
+func _lod(delta: float) -> void:
+	lod_t -= delta
+	if lod_t > 0.0:
+		return
+	lod_t = 0.25 + rng.randf() * 0.1
+	var c := get_viewport().get_camera_3d()
+	if c == null:
+		return
+	var d := c.global_position.distance_to(global_position)
+	var want := 0 if d < 9.0 else (1 if d < 85.0 else 2)
+	if want == lod and not lines.is_empty():
+		return
+	if lines.is_empty():
+		for m in find_children("*", "MeshInstance3D", true, false):
+			if m.material_override and m.material_override.next_pass:
+				lines.append([m, m.material_override, m.material_override.next_pass, m.cast_shadow])
+	lod = want
+	for q in lines:
+		if is_instance_valid(q[0]):
+			q[1].next_pass = q[2] if want == 0 else null
+			q[0].cast_shadow = q[3] if want == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _physics_process(delta: float) -> void:
+	_lod(delta)
 	var main = get_parent().get_parent()
 	var w = main.world
 	var here: Vector2 = w.to_abs(global_position)

@@ -18,6 +18,7 @@ func _ready() -> void:
 	glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow_mat.vertex_color_use_as_albedo = true
 	fire_mat.shader = load("res://shaders/fire.gdshader")
+	fire_mat.set_shader_parameter("grain", main.world.ground_mat.get_shader_parameter("grain"))
 
 
 func clear() -> void:
@@ -182,6 +183,20 @@ func _build(pl: Dictionary) -> Node3D:
 		n.add_child(g)
 	for f in m["fires"]:
 		_fire(n, f)
+	if not (m.get("trees", []) as Array).is_empty():
+		# a praça ganha a árvore mais bonita do planeta
+		var sp: int = [2, 3, 3, 2, 1][w.planet]
+		for i in m["trees"].size():
+			var kind: int = sp if i % 3 != 2 else w.mata.WHERE[w.planet][0]
+			if w.trees[kind][0] == null:
+				continue
+			var tr := MeshInstance3D.new()
+			tr.mesh = w.trees[kind][0]
+			tr.material_override = w.tree_mat
+			tr.position = m["trees"][i]
+			tr.rotation.y = i * 1.7
+			tr.scale = Vector3.ONE * (0.95 + 0.12 * (i % 3))
+			n.add_child(tr)
 	var body := StaticBody3D.new()
 	n.add_child(body)
 	for b in m["boxes"]:
@@ -331,10 +346,10 @@ func _house(at: Vector3, yaw: float, k: int, wall: Color, roof: Color) -> void:
 	_box(st, at + Vector3(0, 0.25, 0), Vector3(w + 0.5, 0.5, d + 0.5), wall.darkened(0.45), yaw)
 	for sx in [-1, 1]:
 		for sz in [-1, 1]:
-			_box(st, at + b * Vector3(sx * w * 0.5, h * 0.5, sz * d * 0.5), Vector3(0.3, h, 0.3), Color(0.36, 0.23, 0.16), yaw)
+			_box(st, at + b * Vector3(sx * w * 0.5, h * 0.5, sz * d * 0.5), Vector3(0.3, h, 0.3), Color(0.42, 0.29, 0.21, 0.8), yaw)
 	_roof(at + Vector3(0, h, 0), Vector3(w + 1.5, 2.3, d + 1.4), roof, yaw)
 	_box(st, at + b * Vector3(w * 0.25, h + 1.8, -d * 0.2), Vector3(0.7, 2.0, 0.7), wall.darkened(0.3), yaw)
-	_box(st, at + b * Vector3(0, 1.1, d * 0.5 + 0.03), Vector3(1.2, 2.2, 0.12), Color(0.3, 0.18, 0.12), yaw)
+	_box(st, at + b * Vector3(0, 1.1, d * 0.5 + 0.03), Vector3(1.2, 2.2, 0.12), Color(0.38, 0.25, 0.18, 0.8), yaw)
 	for sx in [-1, 1]:
 		_box(gl, at + b * Vector3(sx * w * 0.3, h * 0.58, d * 0.5 + 0.03), Vector3(0.8, 0.8, 0.08), Color(1.0, 0.84, 0.45), yaw)
 	gl_used = true
@@ -360,8 +375,8 @@ func _make(kind: String, v: int) -> Dictionary:
 			# mural dos procurados, com os cartazes tortos
 			var mu := Vector3(-4.5, 0, 6.4)
 			for sx in [-1.25, 1.25]:
-				_box(st, mu + Vector3(sx, 1.25, 0), Vector3(0.16, 2.5, 0.16), Color(0.36, 0.23, 0.16))
-			_box(st, mu + Vector3(0, 1.55, 0), Vector3(2.6, 1.5, 0.1), Color(0.55, 0.38, 0.24))
+				_box(st, mu + Vector3(sx, 1.25, 0), Vector3(0.16, 2.5, 0.16), Color(0.42, 0.29, 0.21, 0.8))
+			_box(st, mu + Vector3(0, 1.55, 0), Vector3(2.6, 1.5, 0.1), Color(0.55, 0.38, 0.24, 0.8))
 			_roof(mu + Vector3(0, 2.45, 0), Vector3(3.2, 0.45, 0.9), roofs[(v + 2) % 4], 0.0)
 			for i in 10:
 				# dos dois lados da tábua
@@ -375,7 +390,7 @@ func _make(kind: String, v: int) -> Dictionary:
 			_shrine(Vector3(0, 0, 23.5), 0.55)
 		"acampamento":
 			var cloth := [Color(0.86, 0.72, 0.52), Color(0.80, 0.48, 0.38), Color(0.62, 0.66, 0.74)]
-			var wood := Color(0.62, 0.44, 0.30)
+			var wood := Color(0.62, 0.44, 0.30, 0.8)
 			for i in 5:
 				var a := TAU * i / 5.0 + 0.3
 				_tent(Vector3(sin(a) * 10.5, 0, cos(a) * 10.5), a + PI, cloth[(i + v) % 3], wood)
@@ -449,7 +464,7 @@ func _make(kind: String, v: int) -> Dictionary:
 					boxes.append([Vector3(s * 7.0, h * 0.5, -8 + i * 4.5), Vector3(1.2, h, 1.2), 0.0])
 			_box(st, Vector3(2.0, 0.6, 5), Vector3(6.5, 1.1, 1.1), c, 0.5, 0.06)
 			_box(st, Vector3(0, 0.12, -1), Vector3(12, 0.24, 18), c.darkened(0.25))
-			_box(st, Vector3(0, 0.6, -6.6), Vector3(1.4, 0.8, 0.9), Color(0.5, 0.3, 0.16))
+			_box(st, Vector3(0, 0.6, -6.6), Vector3(1.4, 0.8, 0.9), Color(0.5, 0.3, 0.16, 0.8))
 			_box(gl, Vector3(0, 0.75, -6.12), Vector3(0.3, 0.3, 0.1), Color(1.0, 0.8, 0.25))
 			gl_used = true
 		"arena":

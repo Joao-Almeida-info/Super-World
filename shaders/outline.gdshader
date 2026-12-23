@@ -16,6 +16,6 @@ void vertex() {
 	VERTEX.x += sin(TIME * 3.2 - UV.x * 4.0) * k;
 	VERTEX.y += cos(TIME * 2.5 - UV.x * 5.0) * k * 0.4;
 	float d = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
-	VERTEX += NORMAL * width * (1.0 - 0.72 * step(0.5, UV2.y)) * (1.0 - taper * smoothstep(0.55, 1.0, UV.x)) * clamp(d * 0.22, 0.55, 2.5);
+	VERTEX += NORMAL * width * 0.55 * (1.0 - 0.72 * step(0.5, UV2.y)) * (1.0 - taper * smoothstep(0.55, 1.0, UV.x)) * clamp(d * 0.22, 0.55, 2.5);
 }
-void fragment() { ALBEDO = ink; }
+void fragment() { ALBEDO = ink + vec3(0.03, 0.015, 0.01); }

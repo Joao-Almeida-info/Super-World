@@ -55,7 +55,7 @@ float scale_h(vec2 q, out float edge, out float id) {
 void fragment() {
 	vec3 c = COLOR.rgb;
 	c = pow(c, vec3(1.9));
-	vec3 n = normalize(NORMAL) * (FRONT_FACING ? 1.0 : -1.0);
+	vec3 n = normalize(NORMAL);
 	float rough = 0.55;
 	float spec = 0.35;
 	float near = 1.0 - smoothstep(60.0, 260.0, cam);

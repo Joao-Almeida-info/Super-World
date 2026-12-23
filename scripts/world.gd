@@ -53,7 +53,10 @@ var sun := DirectionalLight3D.new()
 var prop_mesh: Array = []
 var prop_mat := ShaderMaterial.new()
 var tree_mat := ShaderMaterial.new()   # copas, com vento
-var tree_hi: Mesh
+var tuft_mat := ShaderMaterial.new()
+var tex := {}
+var mata = preload("res://scripts/mata.gd").new()
+var trees: Array = []      # por espécie: [de perto, de longe]
 var campo = preload("res://scripts/campo.gd").new()
 var quality := 1
 var sky_t := 0.0
@@ -70,15 +73,29 @@ func _ready() -> void:
 	var gimg := gn.get_seamless_image(128, 128)
 	gimg.generate_mipmaps()
 	var grain := ImageTexture.create_from_image(gimg)
-	ground_mat.shader = load("res://shaders/ground.gdshader")
+	ground_mat.shader = load("res://shaders/terra.gdshader")
+	for q in ["chao", "obra", "folhas"]:
+		var ti: Image = (load("res://texturas/%s.png" % q) as Texture2D).get_image()
+		ti.generate_mipmaps()
+		tex[q] = ImageTexture.create_from_image(ti)
+	ground_mat.set_shader_parameter("chao", tex["chao"])
 	ground_mat.set_shader_parameter("grain", grain)
 	sea_mat.shader = load("res://shaders/sea.gdshader")
 	sea_mat.set_shader_parameter("grain", grain)
 	sea_mat.render_priority = -20     # o mar primeiro: respingo, fumaça e nuvem vêm por cima dele
 	sea_mat.set_shader_parameter("clouds", load("res://sky/nuvens.png"))
-	prop_mat.shader = load("res://shaders/ground.gdshader")
+	prop_mat.shader = load("res://shaders/obra.gdshader")
+	prop_mat.set_shader_parameter("chao", tex["chao"])
+	prop_mat.set_shader_parameter("obra", tex["obra"])
 	prop_mat.set_shader_parameter("grain", grain)
-	tree_mat.shader = prop_mat.shader
+	tree_mat.shader = load("res://shaders/arvore.gdshader")
+	tree_mat.set_shader_parameter("chao", tex["chao"])
+	tree_mat.set_shader_parameter("folhas", tex["folhas"])
+	tuft_mat.shader = load("res://shaders/grama.gdshader")
+	tuft_mat.set_shader_parameter("grain", grain)
+	tuft_mat.set_shader_parameter("chao", tex["chao"])
+	tuft_mat.set_shader_parameter("folhas", tex["folhas"])
+	tuft_mat.set_shader_parameter("reach", 150.0)
 	tree_mat.set_shader_parameter("grain", grain)
 	tree_mat.set_shader_parameter("sway", 1.0)
 	campo.setup(self, grain)
@@ -95,7 +112,8 @@ func _ready() -> void:
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)
 	for m in [far_mat, mid_mat]:
-		m.shader = load("res://shaders/horizonte.gdshader")
+		m.shader = ground_mat.shader
+		m.set_shader_parameter("chao", tex["chao"])
 		m.set_shader_parameter("grain", grain)
 	mid_mesh.material_override = mid_mat
 	mid_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -136,8 +154,8 @@ func set_quality(q: int) -> void:
 	grass = q > 0
 	sun.shadow_enabled = q > 0
 	get_viewport().scaling_3d_scale = [0.65, 0.78, 0.92, 0.82][q]
-	campo.size([0, 34, 46, 54][q])
-	for m in [ground_mat, prop_mat, tree_mat, sea_mat, far_mat, mid_mat]:
+	campo.size([22, 38, 52, 60][q])
+	for m in [ground_mat, prop_mat, tree_mat, tuft_mat, sea_mat, far_mat, mid_mat]:
 		m.set_shader_parameter("fancy", 1.0 if q > 0 else 0.0)
 	# brilho estourado só no modo Anime
 	env.glow_enabled = false   # pesava demais no celular; a lente faz o papel
@@ -172,6 +190,10 @@ func load_planet(i: int) -> void:
 	sky_mat.ground_horizon_color = data["hor"]
 	sky_mat.ground_bottom_color = data["hor"].darkened(0.3)
 	sea_mat.set_shader_parameter("color", data["sea"])
+	for m in [ground_mat, far_mat, mid_mat, tuft_mat, campo.mat]:
+		m.set_shader_parameter("snow", 1.0 if planet == 2 else 0.0)
+		m.set_shader_parameter("green", [1.0, 0.0, 0.0, 0.75, 0.0][planet])
+		m.set_shader_parameter("soil", [Color(0.50, 0.38, 0.26), Color(0.66, 0.36, 0.22), Color(0.70, 0.78, 0.88), Color(0.40, 0.33, 0.30), Color(0.26, 0.20, 0.24)][planet])
 	_make_props()
 	# procura um lugar plano em terra firme para começar
 	spawn = Vector2(INF, INF)
@@ -435,6 +457,12 @@ func _terrain(x: float, z: float) -> float:
 
 # longe de casas e da sala de treino
 func open_field(x: float, z: float) -> bool:
+	# praça e ruas da vila são de pedra
+	var tx := x - spawn.x
+	var tz := z - spawn.y
+	if absf(tx) < 50.0 and absf(tz) < 50.0:
+		if tx * tx + tz * tz < 150.0 or minf(absf(tx), absf(tz)) < 2.2:
+			return false
 	if absf(x - spawn.x - 62.0) < 7.0 and absf(z - spawn.y + 20.0) < 7.0:
 		return false
 	var p := _poi_pos(Vector2i(int(floor(x / POI)), int(floor(z / POI))))
@@ -472,7 +500,8 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector3i(k.x, k.y, planet))
 	var props: Array = [[], [], [], [], [], []]
-	var density := int(9.0 + 16.0 * clampf(n_biome.get_noise_2d(x0, z0) * 2.0 + 0.4, 0.0, 1.0))
+	var grove := smoothstep(0.02, 0.30, n_hill.get_noise_2d(x0 * 0.55 + 900.0, z0 * 0.55))
+	var density := int(8.0 + 10.0 * clampf(n_biome.get_noise_2d(x0, z0) * 2.0 + 0.4, 0.0, 1.0) + 34.0 * grove)
 	for q in density:
 		var px := rng.randf() * CHUNK
 		var pz := rng.randf() * CHUNK
@@ -480,7 +509,7 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 		var j := int(pz / CELL) + 1
 		var h := minf(minf(hs[j * w + i], hs[j * w + i + 1]), minf(hs[(j + 1) * w + i], hs[(j + 1) * w + i + 1]))
 		var big := maxf(maxf(hs[j * w + i], hs[j * w + i + 1]), maxf(hs[(j + 1) * w + i], hs[(j + 1) * w + i + 1]))
-		var kind := 1 if rng.randf() < 0.3 or big - h > 5.0 else 0
+		var kind := 1 if rng.randf() < lerpf(0.26, 0.07, grove) or big - h > 5.0 else 0
 		if h < 3.0 or (kind == 0 and h > 170.0):
 			continue
 		if Vector2(x0 + px - spawn.x, z0 + pz - spawn.y).length() < 62.0:
@@ -495,8 +524,10 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 		var o := j * w + i
 		var y := hs[o] + (hs[o + 1] - hs[o]) * fx + (hs[o + w] - hs[o]) * fz if fx + fz <= 1.0 else hs[o + w + 1] + (hs[o + w] - hs[o + w + 1]) * (1.0 - fx) + (hs[o + 1] - hs[o + w + 1]) * (1.0 - fz)
 		props[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.85, 1.25), s)), Vector3(px, y - 0.08 - minf((big - h) * (0.05 if kind == 0 else 0.09), 0.5), pz)))
+	var tint: Array = []
+	r["tint"] = tint
 	if grass:
-		for q in 130:
+		for q in 150:
 			var px := rng.randf() * CHUNK
 			var pz := rng.randf() * CHUNK
 			var i := int(px / CELL)
@@ -507,6 +538,7 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 			var h := hs[o] + (hs[o + 1] - hs[o]) * fx + (hs[o + w] - hs[o]) * fz if fx + fz <= 1.0 else hs[o + w + 1] + (hs[o + w] - hs[o + w + 1]) * (1.0 - fx) + (hs[o + 1] - hs[o + w + 1]) * (1.0 - fz)
 			if h > 4.0 and h < 150.0:
 				var s := rng.randf_range(0.7, 1.5)
+				tint.append(Color(color_at(x0 + px, z0 + pz, h, 1.0), 0.0))
 				props[2].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(px, h - 0.03, pz)))
 	# marcos soltos: ossada, círculo de pedras ou torre caída
 	if rng.randf() < 0.1:
@@ -655,8 +687,9 @@ func update(pos: Vector3) -> void:
 	sea.position = Vector3(eye.global_position.x, 0, eye.global_position.z) if eye else Vector3(pos.x, 0, pos.z)
 	_deep(a)
 	sea_mat.set_shader_parameter("offset", Vector2(fposmod(ox, 100000.0), fposmod(oz, 100000.0)))
-	for m in [ground_mat, prop_mat, tree_mat, far_mat, mid_mat]:
+	for m in [ground_mat, prop_mat, tree_mat, tuft_mat, far_mat, mid_mat]:
 		m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
+	tuft_mat.set_shader_parameter("who", pos)
 	campo.update(pos)
 	# recebe o que ficou pronto (no máximo 2 por quadro, para não engasgar)
 	for q in 2:
@@ -755,25 +788,31 @@ func _commit(r: Dictionary) -> void:
 	var mms: Array = [[], [], [], [], [], []]
 	node.set_meta("props", r["props"])
 	node.set_meta("mms", mms)
+	var kind := species(k)
+	node.set_meta("kind", kind)
 	for t in 6:
 		var list: Array = r["props"][t]
 		if list.is_empty():
 			continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = prop_mesh[t]
+		var wood: bool = t == 0 and kind >= 0
+		mm.use_colors = t == 2
+		mm.mesh = trees[kind][1] if wood else prop_mesh[t]
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
+			if t == 2:
+				mm.set_instance_color(i, r["tint"][i])
 		mms[t].append(mm)
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.material_override = tree_mat if t == 0 and int(data["prop"]) < 2 else prop_mat
-		if t == 0 and quality >= 2 and tree_hi:
+		mmi.material_override = tree_mat if wood else (tuft_mat if t == 2 else prop_mat)
+		if wood and quality >= 1:
 			# de perto, a copa detalhada
 			var hm := MultiMesh.new()
 			hm.transform_format = MultiMesh.TRANSFORM_3D
-			hm.mesh = tree_hi
+			hm.mesh = trees[kind][0]
 			hm.instance_count = list.size()
 			for i in list.size():
 				hm.set_instance_transform(i, list[i])
@@ -781,10 +820,10 @@ func _commit(r: Dictionary) -> void:
 			var hi := MultiMeshInstance3D.new()
 			hi.multimesh = hm
 			hi.material_override = tree_mat
-			hi.visibility_range_end = 95.0
+			hi.visibility_range_end = 105.0 if quality >= 2 else 80.0
 			hi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.add_child(hi)
-			mmi.visibility_range_begin = 95.0
+			mmi.visibility_range_begin = 105.0 if quality >= 2 else 80.0
 		if t == 2:
 			mmi.visibility_range_end = 150.0
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -843,8 +882,10 @@ func _boulder(st: SurfaceTool, c: Vector3, r: Vector3, col: Color, seed_: int) -
 				n = -n
 				p = [p[0], p[2], p[1]]
 			for q in [0, 2, 1]:
-				st.set_color(col.lightened(0.10 * maxf(n.y, 0.0)).darkened(0.10 * maxf(-n.y, 0.0)))
-				st.set_normal(n)
+				# quina arredondada: metade da face, metade do volume
+				var rn: Vector3 = ((p[q] - c) / (r * r)).normalized()
+				st.set_color(col)
+				st.set_normal((n * 0.55 + rn * 0.45).normalized())
 				st.set_uv(Vector2(p[q].x + p[q].y * 0.6, p[q].z + p[q].y * 0.4) * 0.3)
 				st.add_vertex(p[q])
 				pts.append(p[q])
@@ -890,6 +931,12 @@ func _solidify(node: Node3D) -> void:
 				if solid_tri[t] == null:
 					solid_tri[t] = prop_mesh[t].create_trimesh_shape()
 				parts.append([solid_tri[t], tr])
+			elif t == 0 and int(node.get_meta("kind", -1)) >= 0:
+				var cy2 := CylinderShape3D.new()
+				var s2 := tr.basis.get_scale()
+				cy2.radius = 0.34 * s2.x
+				cy2.height = 4.6 * s2.y
+				parts.append([cy2, Transform3D(Basis.IDENTITY, tr.origin + Vector3(0, cy2.height * 0.5, 0))])
 			elif t == 0 and solid_pts[0] is Vector2:
 				var cy := CylinderShape3D.new()
 				var s := tr.basis.get_scale()
@@ -946,37 +993,6 @@ func stand(space: PhysicsDirectSpaceState3D, p: Vector3, up := 0.6, down := 0.6)
 	return g
 
 
-# árvore de perto: tronco torto com galhos e copa de tufos de folha recortados
-func _tree(leaf: Color, trunk: Color) -> Mesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_cone(st, -0.2, 1.1, 0.42, 0.25, trunk.darkened(0.12), 7)
-	_cone(st, 1.1, 3.9, 0.25, 0.16, trunk, 7)
-	var r := RandomNumberGenerator.new()
-	r.seed = 9
-	var mid := Vector3(0, 4.3, 0)
-	var puffs := [[Vector3(0, 5.35, 0), 1.35], [Vector3(1.25, 4.6, 0.3), 1.2], [Vector3(-1.2, 4.7, 0.4), 1.2], [Vector3(0.2, 4.55, -1.3), 1.2], [Vector3(0.1, 4.4, 1.3), 1.15], [Vector3(1.0, 3.75, -0.9), 0.95], [Vector3(-1.2, 3.7, -0.8), 0.95], [Vector3(-0.8, 3.6, 1.1), 0.85], [Vector3(1.5, 3.7, 0.9), 0.8]]
-	for p in puffs:
-		for k in 30:
-			# folhas: triângulos virados para fora, com a luz da copa inteira
-			var y := 1.0 - 2.0 * (k + 0.5) / 30.0
-			var a := k * 2.39996
-			var d := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
-			var c: Vector3 = p[0] + d * p[1] * r.randf_range(0.72, 0.95)
-			var u := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized().rotated(d, r.randf() * TAU)
-			var v := d.cross(u)
-			var s: float = p[1] * r.randf_range(0.5, 0.7)
-			var n: Vector3 = (d * 0.45 + (c - mid).normalized()).normalized()
-			var col := leaf.darkened(0.3).lerp(leaf.lightened(0.2), clampf((c.y - 3.0) / 3.2 + d.y * 0.2, 0.0, 1.0))
-			for q in 3:
-				var w := TAU * q / 3.0
-				st.set_color(col)
-				st.set_normal(n)
-				st.set_uv(Vector2(c.x + q * 0.3, c.y) * 0.4)
-				st.add_vertex(c + (u * cos(w) + v * sin(w)) * s - d * s * 0.28)
-	return st.commit()
-
-
 func _cone(st: SurfaceTool, y0: float, y1: float, r0: float, r1: float, col: Color, sides: int) -> void:
 	for i in sides:
 		var a := TAU * i / sides
@@ -994,32 +1010,28 @@ func _make_props() -> void:
 	var trunk := Color(0.42, 0.28, 0.2)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tree_hi = null
 	match int(data["prop"]):
 		0:  # árvore de copa redonda
 			_cone(st, 0.0, 3.4, 0.3, 0.2, trunk, 6)
-			_blob(st, Vector3(0, 4.6, 0), Vector3(2.1, 1.7, 2.1), leaf, 7, 4)
-			_blob(st, Vector3(1.1, 3.8, 0.4), Vector3(1.3, 1.0, 1.3), leaf.lightened(0.08), 6, 3)
-			_blob(st, Vector3(-0.9, 4.0, -0.7), Vector3(1.3, 1.0, 1.3), leaf.darkened(0.1), 6, 3)
-			tree_hi = _tree(leaf, trunk)
 		1:  # pinheiro com neve
 			_cone(st, 0.0, 1.4, 0.28, 0.24, trunk, 6)
 			_cone(st, 1.1, 3.4, 1.9, 0.5, leaf, 8)
 			_cone(st, 2.6, 4.9, 1.45, 0.35, leaf.lightened(0.1), 8)
 			_cone(st, 4.1, 6.4, 1.0, 0.0, Color(0.95, 0.98, 1.0), 8)
 		2:  # torre de pedra
-			_cone(st, 0.0, 3.0, 2.2, 1.8, data["rock"], 7)
-			_cone(st, 3.0, 6.5, 1.75, 1.5, data["alt"], 7)
-			_cone(st, 6.5, 9.0, 1.9, 1.3, data["rock"].lightened(0.1), 7)
-			_cone(st, 9.0, 9.1, 1.3, 0.0, data["low"], 7)
+			var rk := Color(data["rock"], 0.5)
+			_cone(st, -0.6, 3.0, 2.3, 1.8, rk, 11)
+			_cone(st, 3.0, 6.5, 1.75, 1.5, Color(data["alt"], 0.5), 11)
+			_cone(st, 6.5, 9.0, 1.9, 1.3, rk.lightened(0.1), 11)
+			_cone(st, 9.0, 9.1, 1.3, 0.0, Color(data["low"], 0.5), 11)
 		_:  # cristais
 			_cone(st, 0.0, 4.6, 0.8, 0.0, leaf, 5)
 			_blob(st, Vector3(1.0, 1.0, 0.3), Vector3(0.5, 1.7, 0.5), leaf.lightened(0.25), 5, 3)
 			_blob(st, Vector3(-0.8, 0.8, -0.5), Vector3(0.45, 1.3, 0.45), leaf.darkened(0.15), 5, 3)
 	var rock := SurfaceTool.new()
 	rock.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var r1 := _boulder(rock, Vector3(0, 0.42, 0), Vector3(1.55, 1.25, 1.25), data["rock"].lightened(0.08), 3)
-	var r2 := _boulder(rock, Vector3(1.35, 0.2, 0.75), Vector3(0.75, 0.75, 0.7), data["rock"].darkened(0.05), 8)
+	var r1 := _boulder(rock, Vector3(0, 0.42, 0), Vector3(1.55, 1.25, 1.25), Color(data["rock"].lightened(0.08), 0.5), 3)
+	var r2 := _boulder(rock, Vector3(1.35, 0.2, 0.75), Vector3(0.75, 0.75, 0.7), Color(data["rock"].darkened(0.05), 0.5), 8)
 	solid_tri = [null, null, null, null, null, null]
 	solid_pts = [[Vector2(0.32, 4.2), Vector2(0.55, 5.2), Vector2(2.0, 9.0), Vector2(0.75, 3.6)][clampi(int(data["prop"]), 0, 3)], [r1, r2]]
 	var tuft := SurfaceTool.new()
@@ -1036,7 +1048,7 @@ func _make_props() -> void:
 			tuft.add_vertex(v[0])
 	var bone := SurfaceTool.new()
 	bone.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ivory := Color(0.92, 0.88, 0.76)
+	var ivory := Color(0.86, 0.81, 0.68, 0.4)
 	for i in 7:
 		var r := 4.2 - absf(i - 2.5) * 0.55
 		for sgn in [-1.0, 1.0]:
@@ -1049,14 +1061,18 @@ func _make_props() -> void:
 	ring.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 9:
 		var a := TAU * i / 9.0
-		_blob(ring, Vector3(cos(a) * 7.0, 1.4 + (i % 3) * 0.5, sin(a) * 7.0), Vector3(0.75, 2.4 + (i % 3) * 0.6, 0.5), data["rock"].lightened(0.1 * (i % 2)), 5, 3)
+		_blob(ring, Vector3(cos(a) * 7.0, 1.4 + (i % 3) * 0.5, sin(a) * 7.0), Vector3(0.75, 2.4 + (i % 3) * 0.6, 0.5), Color(data["rock"].lightened(0.1 * (i % 2)), 0.5), 9, 6)
 	var tower := SurfaceTool.new()
 	tower.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_cone(tower, 0.0, 7.0, 2.6, 2.2, data["rock"].lightened(0.18), 9)
-	_cone(tower, 7.0, 9.6, 2.3, 1.5, data["rock"].lightened(0.1), 7)
-	_blob(tower, Vector3(5.5, 1.0, 1.5), Vector3(3.2, 1.3, 1.7), data["rock"].lightened(0.14), 7, 3)
-	_blob(tower, Vector3(9.4, 0.6, 2.8), Vector3(1.4, 0.9, 1.2), data["rock"], 6, 3)
-	prop_mesh = [st.commit(), rock.commit(), tuft.commit(), bone.commit(), ring.commit(), tower.commit()]
+	_cone(tower, 0.0, 7.0, 2.6, 2.2, Color(data["rock"].lightened(0.18), 0.6), 14)
+	_cone(tower, 7.0, 9.6, 2.3, 1.5, Color(data["rock"].lightened(0.1), 0.6), 12)
+	_blob(tower, Vector3(5.5, 1.0, 1.5), Vector3(3.2, 1.3, 1.7), Color(data["rock"].lightened(0.14), 0.6), 10, 6)
+	_blob(tower, Vector3(9.4, 0.6, 2.8), Vector3(1.4, 0.9, 1.2), Color(data["rock"], 0.5), 9, 5)
+	trees = []
+	for i in 5:
+		trees.append([mata.make(i, leaf, true), mata.make(i, leaf, false)] if i in mata.WHERE[planet] else [null, null])
+	var tm: ArrayMesh = mata.tuft(1.5, 0.85)
+	prop_mesh = [st.commit(), rock.commit(), tm, bone.commit(), ring.commit(), tower.commit()]
 
 
 var gray := 0.0        # céu fechado: 0 limpo, 1 tempestade
@@ -1076,7 +1092,7 @@ func advance(delta: float) -> void:
 	sun_dir = sun.global_transform.basis.z
 	sun.rotation_degrees.x = -clampf(high, 21.0, 66.0)
 	sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(1.0, 0.66, 0.30), dusk).lerp(Color(0.62, 0.72, 1.0), night)
-	sun.light_energy = lerpf(1.0, 0.95, night) + 0.42 * dusk
+	sun.light_energy = lerpf(0.96, 0.80, night) + 0.34 * dusk
 	var top: Color = data["top"]
 	var hor: Color = data["hor"]
 	top = top.lerp(Color(0.02, 0.03, 0.1), night * 0.92)
@@ -1177,6 +1193,7 @@ func _deep(a: Vector2) -> void:
 
 # altura da onda num ponto: o corpo que boia sobe e desce com ela
 func paint_sky() -> void:
+	paint_mats()
 	sky_sh.set_shader_parameter("top", sky_mat.sky_top_color)
 	sky_sh.set_shader_parameter("hor", sky_mat.sky_horizon_color)
 	sky_sh.set_shader_parameter("low", sky_mat.ground_bottom_color.lerp(sky_mat.sky_horizon_color, 0.5))
@@ -1186,6 +1203,26 @@ func paint_sky() -> void:
 	sky_sh.set_shader_parameter("disc", clampf(sky_mat.sun_angle_max / 6.0, 0.0, 1.0) * (1.0 - night))
 	sky_sh.set_shader_parameter("glow", (1.0 - night) * (1.0 - gray * 0.8) * smoothstep(-0.05, 0.05, sun_dir.y))
 	sky_sh.set_shader_parameter("stars", night * (1.0 - gray))
+
+
+# de que espécie é o bosque deste pedaço (-1: pedra ou cristal)
+func species(k: Vector2i) -> int:
+	var h := absi(hash(Vector3i(floori(k.x / 3.0), floori(k.y / 3.0), planet * 3 + 1)))
+	if int(data["prop"]) >= 2 and h % 10 < (5 if planet == 1 else 7):
+		return -1
+	var l: Array = mata.WHERE[planet]
+	return l[(h / 10) % l.size()]
+
+
+func paint_mats() -> void:
+	var sl: Color = sky_mat.sky_horizon_color.lerp(sky_mat.sky_top_color, 0.42)
+	sl = sl.lerp(Color(0.38, 0.46, 0.74), night * 0.8)
+	if planet == 4:
+		sl = sl.lerp(Color(0.78, 0.60, 0.86), 0.75)
+	var fl: Color = (data["low"] as Color).darkened(0.55).lerp(sun.light_color * 0.3, 0.3) * lerpf(1.0, 0.45, night)
+	for m in [ground_mat, prop_mat, tree_mat, tuft_mat, far_mat, mid_mat, campo.mat]:
+		m.set_shader_parameter("sky_light", sl)
+		m.set_shader_parameter("floor_light", fl)
 
 
 func wave_at(x: float, z: float, shore := -1.0) -> float:

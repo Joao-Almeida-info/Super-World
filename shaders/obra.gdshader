@@ -1,0 +1,94 @@
+shader_type spatial;
+// casa, móvel, pedra solta: o material vem no alfa da cor do vértice
+// 1 liso, .9 reboco, .8 madeira, .7 telha, .6 pedra assentada, .5 rocha, .4 terra/palha, .3 folha
+render_mode specular_disabled, ambient_light_disabled;
+#include "res://shaders/luz.gdshaderinc"
+uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+uniform sampler2D chao : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D obra : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float fancy = 0.0;
+uniform float calm = 0.0;
+uniform float sway = 0.0;
+uniform vec2 offset;
+varying vec3 p;
+varying vec3 q;
+void vertex() {
+	p = VERTEX;
+	q = NORMAL;
+}
+void fragment() {
+	vec3 c = COLOR.rgb * COLOR.rgb;
+	float m = COLOR.a;
+	float cam = length(VERTEX);
+	float near = 1.0 - smoothstep(14.0, 70.0, cam);
+	vec3 qn = normalize(q);
+	// tecido da superfície: anda pela face, seja parede, chão ou água do telhado
+	vec3 tu = abs(qn.y) > 0.97 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), qn));
+	vec3 tv = cross(qn, tu);
+	vec2 u = vec2(dot(p, tu), -dot(p, tv));
+	float g = texture(chao, u * 0.045).a;
+	float h = 0.5;
+	float k = 1.0;
+	float deep = 0.0;
+	if (m > 0.95) {
+		h = texture(chao, u * 0.35).g;
+		k = 0.90 + 0.16 * h;
+	} else if (m > 0.85) {
+		h = texture(obra, u * 0.30).r;
+		k = 0.36 + 0.66 * h;
+		// barro que respinga no pé da parede e escorrido debaixo do beiral
+		float mud = 1.0 - smoothstep(0.35, 1.5, p.y + (g - 0.5) * 1.4);
+		c = mix(c, c * vec3(0.62, 0.52, 0.42), mud * 0.7 * step(0.2, 1.0 - abs(qn.y)));
+		deep = 0.020;
+	} else if (m > 0.75) {
+		h = texture(obra, u * vec2(0.95, 0.42)).g;
+		k = 0.34 + 1.15 * h;
+		c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.05, 1.0, 0.94), 0.22 * g);
+		deep = 0.022;
+	} else if (m > 0.65) {
+		h = texture(obra, u * vec2(0.42, 0.42)).b;
+		k = 0.30 + 1.30 * h;
+		// telha velha: umas mais queimadas, limo nas de baixo
+		c *= mix(vec3(0.80, 0.78, 0.80), vec3(1.12, 1.02, 0.94), smoothstep(0.3, 0.7, g));
+		c = mix(c, vec3(0.10, 0.12, 0.05), smoothstep(0.62, 0.90, g + (0.5 - h) * 0.3) * 0.45);
+		deep = 0.055;
+	} else if (m > 0.55) {
+		h = texture(obra, u * 0.42).a;
+		k = 0.36 + 1.05 * h;
+		c = mix(c, vec3(0.10, 0.13, 0.05), smoothstep(0.66, 0.92, g + (0.45 - h) * 0.4) * 0.5);
+		deep = 0.045;
+	} else if (m > 0.45) {
+		// pedra solta tem lado para todo canto: três planos misturados
+		vec3 w = pow(abs(qn), vec3(4.0));
+		w /= w.x + w.y + w.z;
+		h = texture(chao, p.zy * 0.26).b * w.x + texture(chao, p.xz * 0.26).b * w.y + texture(chao, p.xy * 0.26).b * w.z;
+		c = mix(vec3(dot(c, vec3(0.36, 0.5, 0.14))), c, 0.68);
+		k = 0.44 + 1.05 * h;
+		float mo = smoothstep(0.45, 0.85, qn.y + (h - 0.5) * 0.7) * smoothstep(0.50, 0.75, g);
+		c = mix(c, vec3(0.09, 0.13, 0.04), mo * 0.55);
+		deep = 0.05;
+	} else if (m > 0.35) {
+		h = texture(chao, u * 0.5).g;
+		k = 0.62 + 0.72 * h;
+		deep = 0.02;
+	} else {
+		h = texture(chao, u * 0.9).r;
+		k = 0.45 + 1.25 * h;
+		c = relva(c);
+		deep = 0.05;
+	}
+	c *= k;
+	vec3 n = normalize(NORMAL);
+	if (fancy > 0.5 && deep > 0.0) { n = bump(n, VERTEX, h, deep * near); }
+	NORMAL = n;
+	vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
+	// perto do chão chega menos céu
+	float occ = 0.62 + 0.38 * smoothstep(0.0, 1.6, p.y);
+	ALBEDO = c;
+	EMISSION = c * ambient(wn.y) * 1.25 * occ * (0.70 + 0.45 * h);
+	ROUGHNESS = 1.0;
+}
+void light() {
+	float k = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * smoothstep(0.15, 0.85, ATTENUATION);
+	DIFFUSE_LIGHT += LIGHT_COLOR * k * 0.74;
+}

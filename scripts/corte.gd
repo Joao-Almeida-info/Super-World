@@ -77,6 +77,45 @@ func stop() -> void:
 	main.fx.loop_sound("ferve", false)
 
 
+# material pelo jeito da cor: marrom vira tábua, cinza vira pedra, claro vira reboco, verde vira capim
+static var skins := {}
+
+func _skin(m: StandardMaterial3D, c: Color, big: float) -> void:
+	if big < 0.45:
+		return
+	var k := "reboco"
+	if c.s > 0.28 and c.h > 0.18 and c.h < 0.45:
+		k = "capim"
+	elif c.s > 0.22 and (c.h < 0.13 or c.h > 0.95):
+		k = "tabua" if c.v < 0.80 else "reboco"
+	elif c.s < 0.25 and c.v < 0.72 and c.v > 0.22:
+		k = "pedra"
+	if not skins.has(k):
+		var src: Image = (main.world.tex["chao" if k == "capim" else "obra"] as ImageTexture).get_image()
+		src.clear_mipmaps()
+		var ch: int = {"reboco": 0, "tabua": 1, "pedra": 3, "capim": 0}[k]
+		var d := src.get_data()
+		var o := PackedByteArray()
+		o.resize(src.get_width() * src.get_height())
+		var lo: float = {"reboco": 0.62, "tabua": 0.42, "pedra": 0.44, "capim": 0.50}[k]
+		for i in o.size():
+			o[i] = int(255.0 * minf(1.0, lo + (1.0 - lo) * 1.25 * d[i * 4 + ch] / 255.0))
+		var im := Image.create_from_data(src.get_width(), src.get_height(), false, Image.FORMAT_L8, o)
+		var nm := Image.create_from_data(src.get_width(), src.get_height(), false, Image.FORMAT_L8, o)
+		nm.convert(Image.FORMAT_RGBA8)
+		nm.bump_map_to_normal_map(3.0)
+		im.generate_mipmaps()
+		nm.generate_mipmaps()
+		skins[k] = [ImageTexture.create_from_image(im), ImageTexture.create_from_image(nm)]
+	m.albedo_texture = skins[k][0]
+	m.normal_enabled = true
+	m.normal_texture = skins[k][1]
+	m.normal_scale = 0.7
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE * float({"reboco": 0.34, "tabua": 0.55, "pedra": 0.40, "capim": 0.45}[k])
+
+
 func _box(at: Vector3, s: Vector3, c: Color, glow := false, turn := Vector3.ZERO) -> MeshInstance3D:
 	var b := BoxMesh.new()
 	b.size = s
@@ -84,6 +123,8 @@ func _box(at: Vector3, s: Vector3, c: Color, glow := false, turn := Vector3.ZERO
 	m.albedo_color = c
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if glow else BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	if not glow:
+		_skin(m, c, maxf(s.x, maxf(s.y, s.z)))
 	var mi := MeshInstance3D.new()
 	mi.mesh = b
 	mi.material_override = m
@@ -332,6 +373,20 @@ func frame() -> bool:
 	return true
 
 
+# bola vira fumaça: cartão macio que olha para a câmera
+func _smoke(mi: MeshInstance3D) -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2(3.0, 3.0)
+	mi.mesh = q
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m: StandardMaterial3D = mi.material_override
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	m.albedo_texture = load("res://sky/fumaca.png")
+
+
 func _ball(p: Node3D, r: Vector3, at: Vector3, c: Color) -> MeshInstance3D:
 	var s := SphereMesh.new()
 	s.radius = 1.0
@@ -341,7 +396,8 @@ func _ball(p: Node3D, r: Vector3, at: Vector3, c: Color) -> MeshInstance3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	m.roughness = 0.7
 	var mi := MeshInstance3D.new()
 	mi.mesh = s
 	mi.material_override = m
@@ -778,6 +834,7 @@ func _vazia() -> void:
 		var m := _ball(self, Vector3.ONE * 0.05, Vector3(0.78, 1.4, 0.08), Color(1, 1, 1, 0.35))
 		(m.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		(m.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_smoke(m)
 		bits["steam"].append(m)
 
 
@@ -2268,11 +2325,22 @@ func _louca() -> void:
 	bits["bulb"] = glow
 	_rod(Vector3(-0.18, 2.15, 0.25), Vector3(-0.18, 2.44, 0.25), 0.012, Color(0.15, 0.10, 0.08))
 	# a vila dormindo lá atrás
-	for q in [[-6.5, -9.0, 3.2, 2.2], [-1.6, -12.0, 3.0, 2.0], [4.4, -10.0, 3.6, 2.4], [8.5, -13.0, 3.0, 2.2]]:
-		_box(Vector3(q[0], q[3] * 0.5, q[1]), Vector3(q[2], q[3], 2.4), Color(0.17, 0.17, 0.24))
-		for s in [-1.0, 1.0]:
-			_box(Vector3(q[0] + q[2] * 0.27 * s, q[3] + 0.42, q[1]), Vector3(q[2] * 0.72, 0.14, 2.9), Color(0.13, 0.10, 0.16), false, Vector3(0, 0, -0.55 * s))
-		_box(Vector3(q[0] + 0.7, q[3] * 0.55, q[1] + 1.22), Vector3(0.45, 0.45, 0.05), Color(0.95, 0.72, 0.35), true)
+	var w = main.world
+	var ms: Array = load("res://scripts/cidade.gd").new().some(0, w.data["rock"], [[Vector3(-13.0, 0, -19.0), 0.35, 1], [Vector3(-1.5, 0, -25.0), 0.05, 4], [Vector3(11.0, 0, -20.0), -0.30, 2], [Vector3(24.0, 0, -28.0), -0.5, 1], [Vector3(-26.0, 0, -30.0), 0.6, 5]])
+	for i in ms.size():
+		if ms[i] == null or ms[i].get_surface_count() == 0:
+			continue
+		var h := MeshInstance3D.new()
+		h.mesh = ms[i]
+		h.material_override = w.prop_mat if i < 5 else main.places.glow_mat
+		add_child(h)
+	for q in [[Vector3(-7.0, 0, -13.0), 1.0], [Vector3(5.0, 0, -16.5), 1.15], [Vector3(17.0, 0, -18.0), 1.2]]:
+		var tr := MeshInstance3D.new()
+		tr.mesh = w.trees[mini(2, 4)][0] if w.trees[2][0] != null else (w.trees[3][0] if w.trees[3][0] != null else w.trees[1][0])
+		tr.material_override = w.tree_mat
+		tr.position = q[0]
+		tr.scale = Vector3.ONE * float(q[1])
+		add_child(tr)
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.74, 0.44)
 	l.light_energy = 0.55

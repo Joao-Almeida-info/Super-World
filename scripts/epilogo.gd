@@ -194,6 +194,7 @@ func _pot(at: Vector3, r: float) -> void:
 		(b.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		(b.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		b.set_meta("at", at + Vector3(0, 0.2, 0))
+		_smoke(b)
 		bits["steam"].append(b)
 
 

@@ -8,8 +8,9 @@ var parts: Array = []        # cinco pedaços: praça e quatro cantos, para a c�
 var boxes: Array = []
 var rocks: Array = []
 var fires: Array = []
+var trees: Array = []        # onde vai árvore de verdade
 var rng := RandomNumberGenerator.new()
-var wood := Color(0.40, 0.26, 0.18)
+var wood := Color(0.44, 0.31, 0.22, 0.8)
 var style := 0
 var rock := Color(0.6, 0.6, 0.6)
 var walls: Array = []
@@ -20,8 +21,8 @@ var trim := Color.WHITE
 const LOOK := [
 	{"w": [Color(0.94, 0.88, 0.76), Color(0.86, 0.74, 0.60), Color(0.78, 0.82, 0.84), Color(0.93, 0.80, 0.70)], "r": [Color(0.78, 0.30, 0.22), Color(0.26, 0.46, 0.66), Color(0.34, 0.56, 0.36), Color(0.80, 0.52, 0.22)], "h": 2.7, "top": null},
 	{"w": [Color(0.90, 0.68, 0.48), Color(0.84, 0.56, 0.40), Color(0.94, 0.82, 0.64), Color(0.76, 0.48, 0.38)], "r": [Color(0.30, 0.52, 0.56), Color(0.66, 0.26, 0.22), Color(0.90, 0.70, 0.36), Color(0.46, 0.30, 0.42)], "h": 1.7, "top": null},
-	{"w": [Color(0.62, 0.46, 0.36), Color(0.74, 0.60, 0.48), Color(0.56, 0.60, 0.68), Color(0.80, 0.78, 0.76)], "r": [Color(0.34, 0.40, 0.58), Color(0.52, 0.26, 0.28), Color(0.28, 0.46, 0.50), Color(0.44, 0.34, 0.52)], "h": 3.9, "top": Color(0.96, 0.98, 1.0)},
-	{"w": [Color(0.80, 0.76, 0.62), Color(0.66, 0.72, 0.60), Color(0.88, 0.80, 0.72), Color(0.60, 0.56, 0.50)], "r": [Color(0.72, 0.26, 0.40), Color(0.28, 0.56, 0.50), Color(0.60, 0.40, 0.66), Color(0.86, 0.56, 0.30)], "h": 3.2, "top": Color(0.34, 0.60, 0.34)},
+	{"w": [Color(0.62, 0.46, 0.36), Color(0.74, 0.60, 0.48), Color(0.56, 0.60, 0.68), Color(0.80, 0.78, 0.76)], "r": [Color(0.34, 0.40, 0.58), Color(0.52, 0.26, 0.28), Color(0.28, 0.46, 0.50), Color(0.44, 0.34, 0.52)], "h": 3.9, "top": Color(0.78, 0.82, 0.88, 1.0)},
+	{"w": [Color(0.80, 0.76, 0.62), Color(0.66, 0.72, 0.60), Color(0.88, 0.80, 0.72), Color(0.60, 0.56, 0.50)], "r": [Color(0.72, 0.26, 0.40), Color(0.28, 0.56, 0.50), Color(0.60, 0.40, 0.66), Color(0.86, 0.56, 0.30)], "h": 3.2, "top": Color(0.34, 0.52, 0.28, 0.3)},
 	{"w": [Color(0.46, 0.42, 0.54), Color(0.38, 0.36, 0.46), Color(0.58, 0.52, 0.60), Color(0.50, 0.40, 0.46)], "r": [Color(0.32, 0.18, 0.44), Color(0.50, 0.16, 0.26), Color(0.20, 0.24, 0.42), Color(0.40, 0.30, 0.50)], "h": 4.4, "top": null},
 ]
 
@@ -154,7 +155,7 @@ func house(at: Vector3, yaw: float, k: int, shop := "") -> void:
 	var h := 5.6 if two else 3.2
 	var wall: Color = walls[k % walls.size()]
 	var roof: Color = roofs[(k * 3 + 1) % roofs.size()]
-	trim = roofs[(k * 3 + 2) % roofs.size()].lightened(0.1)
+	trim = Color(roofs[(k * 3 + 2) % roofs.size()].lightened(0.05), 0.8)
 	# alicerce de pedra
 	_box(st, at + Vector3(0, 0.1, 0), Vector3(w + 0.35, 1.0, d + 0.35), rock.darkened(0.12), yaw)
 	for i in 7:
@@ -267,7 +268,7 @@ func _crate(at: Vector3, yaw: float, k := 0.8) -> void:
 func _pot(at: Vector3, k: float, i: int) -> void:
 	_go(at)
 	_tube(at, 0.0, 0.42 * k, 0.18 * k, 0.28 * k, Color(0.78, 0.44, 0.30), 7, dt)
-	_ball(at + Vector3(0, 0.66 * k, 0), Vector3(0.32, 0.34, 0.32) * k, Color(0.34, 0.58, 0.28), 6, 4, dt)
+	_ball(at + Vector3(0, 0.66 * k, 0), Vector3(0.32, 0.34, 0.32) * k, Color(0.34, 0.58, 0.28, 0.3), 8, 6, dt)
 	for q in 4:
 		_ball(at + Vector3(cos(q * 1.6) * 0.24 * k, (0.74 + 0.06 * (q % 2)) * k, sin(q * 1.6) * 0.24 * k), Vector3.ONE * 0.09 * k, [Color(0.95, 0.40, 0.50), Color(1.0, 0.84, 0.35), Color(0.70, 0.55, 0.95)][i % 3], 5, 3, dt)
 
@@ -309,11 +310,11 @@ func _garden(at: Vector3, yaw: float) -> void:
 	_go(at)
 	var b := Basis(Vector3.UP, yaw)
 	for r in 4:
-		_box(dt, at + b * Vector3(0, 0.08, -1.8 + r * 1.2), Vector3(5.0, 0.20, 0.7), Color(0.36, 0.24, 0.17), yaw)
+		_box(dt, at + b * Vector3(0, 0.08, -1.8 + r * 1.2), Vector3(5.0, 0.20, 0.7), Color(0.36, 0.24, 0.17, 0.4), yaw)
 		for i in 7:
 			var p := at + b * Vector3(-2.1 + i * 0.7, 0.18, -1.8 + r * 1.2)
 			if r % 2 == 0:
-				_ball(p + Vector3(0, 0.10, 0), Vector3(0.24, 0.20, 0.24), Color(0.50, 0.76, 0.34).darkened(0.08 * (i % 2)), 6, 3, dt)
+				_ball(p + Vector3(0, 0.10, 0), Vector3(0.24, 0.20, 0.24), Color(0.44, 0.66, 0.30, 0.3).darkened(0.08 * (i % 2)), 6, 3, dt)
 			else:
 				_tube(p, 0.0, 0.62, 0.10, 0.02, Color(0.30, 0.60, 0.28), 4, dt)
 				_ball(p + Vector3(0.08, 0.30, 0.05), Vector3.ONE * 0.09, Color(0.92, 0.30, 0.22), 5, 3, dt)
@@ -477,8 +478,8 @@ func market(at: Vector3, yaw: float, i: int) -> void:
 
 func hay(at: Vector3) -> void:
 	_go(at)
-	_tube(at, 0.0, 0.9, 1.3, 1.25, Color(0.90, 0.76, 0.38), 9)
-	_tube(at, 0.9, 2.2, 1.25, 0.1, Color(0.94, 0.82, 0.46), 9)
+	_tube(at, 0.0, 0.9, 1.3, 1.25, Color(0.74, 0.60, 0.32, 0.3), 12)
+	_tube(at, 0.9, 2.2, 1.25, 0.1, Color(0.78, 0.65, 0.36, 0.3), 12)
 	boxes.append([at + Vector3(0, 0.8, 0), Vector3(2.0, 1.6, 2.0), 0.0])
 
 
@@ -486,11 +487,8 @@ func hay(at: Vector3) -> void:
 func plaza_tree(at: Vector3) -> void:
 	_go(at)
 	_tube(at, 0.0, 0.45, 1.5, 1.45, rock.lightened(0.12), 8)
-	_tube(at, 0.45, 0.46, 1.45, 0.0, Color(0.36, 0.26, 0.18), 8)
-	_tube(at, 0.4, 2.8, 0.28, 0.18, wood, 7)
-	var leaf: Color = [Color(0.36, 0.64, 0.30), Color(0.86, 0.58, 0.26), Color(0.86, 0.92, 0.98), Color(0.94, 0.50, 0.66), Color(0.52, 0.34, 0.72)][style]
-	for q in [[0.0, 3.7, 0.0, 1.6], [1.0, 3.2, 0.3, 1.1], [-0.9, 3.3, -0.4, 1.15], [0.2, 3.1, -1.0, 1.0], [0.1, 4.6, 0.1, 1.0]]:
-		_ball(at + Vector3(q[0], q[1], q[2]), Vector3(q[3], q[3] * 0.85, q[3]), leaf.lightened(0.05 * (q[1] - 3.0)), 8, 5)
+	_tube(at, 0.45, 0.46, 1.45, 0.0, Color(0.36, 0.26, 0.18, 0.4), 8)
+	trees.append(at + Vector3(0, 0.4, 0))
 	boxes.append([at + Vector3(0, 1.4, 0), Vector3(1.4, 2.8, 1.4), 0.0])
 
 
@@ -508,6 +506,7 @@ func _path(a: Vector3, b: Vector3, w: float) -> void:
 
 
 func _slab(at: Vector3, s: Vector2, col: Color, yaw: float) -> void:
+	col = Color(col.darkened(0.10 + rng.randf() * 0.12), 0.5)
 	_go(at)
 	var b := Basis(Vector3.UP, yaw)
 	var p := []
@@ -526,7 +525,7 @@ func _go(at: Vector3) -> void:
 	dt = parts[k][1]
 
 
-func make(planet: int, v: int, rock_: Color) -> Dictionary:
+func begin(planet: int, v: int, rock_: Color) -> void:
 	for i in 5:
 		var q := [SurfaceTool.new(), SurfaceTool.new()]
 		q[0].begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -536,11 +535,28 @@ func make(planet: int, v: int, rock_: Color) -> Dictionary:
 	gl.begin(Mesh.PRIMITIVE_TRIANGLES)
 	style = planet
 	rng.seed = 500 + v * 17 + planet * 101
-	rock = rock_.lerp(Color(0.68, 0.66, 0.66), 0.55).lightened(0.08)
-	walls = LOOK[planet]["w"]
-	roofs = LOOK[planet]["r"]
+	rock = Color(rock_.lerp(Color(0.62, 0.59, 0.56), 0.62), 0.6)
+	walls = []
+	roofs = []
+	for c in LOOK[planet]["w"]:
+		walls.append(Color((c as Color).lerp(Color(0.86, 0.81, 0.72), 0.30), 0.9))
+	for c in LOOK[planet]["r"]:
+		# tinta queimada de sol: menos brinquedo, mais barro e ardósia
+		roofs.append(Color((c as Color).lerp(Color(0.50, 0.36, 0.30), 0.42), 0.7))
 	if planet == 4:
-		wood = Color(0.22, 0.18, 0.26)
+		wood = Color(0.26, 0.21, 0.28, 0.8)
+
+
+# só algumas casas soltas, para o fundo das cenas
+func some(planet: int, rock_: Color, list: Array) -> Array:
+	begin(planet, 0, rock_)
+	for q in list:
+		house(q[0], q[1], q[2])
+	return [parts[0][0].commit(), parts[1][0].commit(), parts[2][0].commit(), parts[3][0].commit(), parts[4][0].commit(), gl.commit()]
+
+
+func make(planet: int, v: int, rock_: Color) -> Dictionary:
+	begin(planet, v, rock_)
 	# praça redonda de pedra e quatro ruas
 	for r in 7:
 		var n := 6 + r * 7
@@ -552,7 +568,7 @@ func make(planet: int, v: int, rock_: Color) -> Dictionary:
 		var a := q * PI * 0.5 + (0.0 if q % 2 == 0 else 0.0)
 		_path(Vector3(sin(a) * 10.5, 0, cos(a) * 10.5), Vector3(sin(a) * (45.0 if q != 0 else 19.5), 0, cos(a) * (45.0 if q != 0 else 19.5)), 3.4)
 	# chão batido por baixo das lajes: a praça e as ruas aparecem de longe
-	var soil := rock.lerp(Color(0.62, 0.50, 0.36), 0.5)
+	var soil := Color(rock.lerp(Color(0.50, 0.39, 0.28), 0.7), 0.4)
 	for i in 28:
 		var a := TAU * i / 28.0
 		var b := TAU * (i + 1) / 28.0
@@ -632,4 +648,4 @@ func make(planet: int, v: int, rock_: Color) -> Dictionary:
 	var out: Array = []
 	for q in parts:
 		out.append([q[0].commit(), q[1].commit()])
-	return {"mesh": out, "glow": gl.commit(), "boxes": boxes, "rocks": rocks, "fires": fires}
+	return {"mesh": out, "glow": gl.commit(), "boxes": boxes, "rocks": rocks, "fires": fires, "trees": trees}

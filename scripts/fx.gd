@@ -175,6 +175,8 @@ func _card(sh: Shader, pos: Vector3, size: float, grow: float, time: float, colo
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	m.set_shader_parameter("tint", color)
+	if sh == S_DUST:
+		m.set_shader_parameter("fumaca", preload("res://sky/fumaca.png"))
 	m.set_shader_parameter("seed", randf() * 9.0)
 	card_mesh.size = Vector2(2, 2)
 	var mi := _spawn(card_mesh, m, pos)
@@ -186,16 +188,45 @@ func _card(sh: Shader, pos: Vector3, size: float, grow: float, time: float, colo
 	return mi
 
 
+# pedra lascada: quatro formas prontas, nada de cubo
+var chips: Array = []
+func chip() -> Mesh:
+	if chips.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 77
+		for k in 4:
+			var ball := SphereMesh.new()
+			ball.radial_segments = 7
+			ball.rings = 3
+			ball.radius = 0.5
+			ball.height = 1.0
+			var arr := ball.get_mesh_arrays()
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var moved := {}
+			for i in vs.size():
+				var key := vs[i].snapped(Vector3.ONE * 0.01)
+				if not moved.has(key):
+					moved[key] = vs[i] * Vector3(1.0, 0.75, 0.85) * rng.randf_range(0.68, 1.15)
+				vs[i] = moved[key]
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.set_smooth_group(-1)
+			for i in arr[Mesh.ARRAY_INDEX]:
+				st.set_color(Color(0.62, 0.52, 0.41, 0.5))
+				st.add_vertex(vs[i])
+			st.generate_normals()
+			chips.append(st.commit())
+	return chips[randi() % chips.size()]
+
+
 func debris(pos: Vector3, count: int, power: float, spread := 0.8) -> void:
 	for i in count:
 		if debris_list.size() > 70:
 			return
-		var b := BoxMesh.new()
-		var s := randf_range(0.08, 0.28)
-		b.size = Vector3(s, s * randf_range(0.6, 1.4), s)
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.45, 0.36, 0.26).darkened(randf() * 0.35)
-		var mi := _spawn(b, m, pos + Vector3(randf_range(-spread, spread), 0.1, randf_range(-spread, spread)))
+		var s := randf_range(0.09, 0.32)
+		var mi := _spawn(chip(), world.prop_mat, pos + Vector3(randf_range(-spread, spread), 0.1, randf_range(-spread, spread)))
+		mi.scale = Vector3(s, s * randf_range(0.7, 1.3), s)
+		mi.rotation = Vector3(randf(), randf(), randf()) * TAU
 		var v := Vector3(randf_range(-0.5, 0.5), randf_range(0.6, 1.2), randf_range(-0.5, 0.5)) * power
 		debris_list.append({"n": mi, "v": v, "life": randf_range(1.0, 1.8)})
 
@@ -209,38 +240,36 @@ func crater(pos: Vector3, size: float) -> void:
 	var edge: Array = []
 	for i in n:
 		var a := TAU * i / n
-		var r := size * randf_range(0.55, 1.0)
+		var r := size * randf_range(0.95, 1.35)
 		edge.append(Vector3(cos(a) * r, 0, sin(a) * r))
 	for i in n:
 		for v in [Vector3.ZERO, edge[i], edge[(i + 1) % n]]:
-			st.set_color(Color(0.16, 0.12, 0.08) if v == Vector3.ZERO else Color(0.36, 0.28, 0.17))
+			st.set_color(Color(0.26, 0.20, 0.14, 1.0) if v == Vector3.ZERO else Color(0.52, 0.42, 0.29, 0.0))
 			st.add_vertex(v)
 	for i in 9:
 		var a := TAU * i / 9.0 + randf_range(-0.2, 0.2)
 		var from := Vector3(cos(a), 0, sin(a)) * size * 0.7
-		var width := 0.09 * size
+		var width := 0.06 * size
 		for seg in 3:
 			a += randf_range(-0.45, 0.45)
-			var to := from + Vector3(cos(a), 0, sin(a)) * size * 0.45
+			var to := from + Vector3(cos(a), 0, sin(a)) * size * 0.30
 			var side := (to - from).cross(Vector3.UP).normalized() * width
 			width *= 0.55
 			for v in [from - side, from + side, to, from + side, to + side * 0.5, to]:
-				st.set_color(Color(0.12, 0.09, 0.06))
+				st.set_color(Color(0.36, 0.28, 0.19, 0.62))
 				st.add_vertex(v + Vector3(0, 0.004, 0))
 			from = to
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/crater.gdshader")
+	m.set_shader_parameter("chao", world.tex["chao"])
 	var mi := _spawn(st.commit(), m, ground)
 	mi.quaternion = Quaternion(Vector3.UP, world.normal(pos.x, pos.z))
 	for i in 10:
 		var a := TAU * i / 10.0 + randf()
-		var rock := BoxMesh.new()
-		rock.size = Vector3(randf_range(0.2, 0.45), randf_range(0.2, 0.55), 0.18) * size * 0.55
-		var rm := StandardMaterial3D.new()
-		rm.albedo_color = Color(0.42, 0.33, 0.22)
 		var r := MeshInstance3D.new()
-		r.mesh = rock
-		r.material_override = rm
+		r.mesh = chip()
+		r.material_override = world.prop_mat
+		r.scale = Vector3(randf_range(0.35, 0.75), randf_range(0.3, 0.7), randf_range(0.3, 0.5)) * size * 0.55
 		r.position = Vector3(cos(a), 0, sin(a)) * size * 0.85
 		r.rotation = Vector3(randf_range(-0.6, 0.6), -a + PI * 0.5, randf_range(-0.4, 0.4))
 		mi.add_child(r)
@@ -451,14 +480,11 @@ func charging(pos: Vector3, power: float, color: Color, delta: float) -> void:
 		return
 	var g: float = world.ground(pos.x, pos.z)
 	if rocks.size() < int(3 + power * 4.0) and randf() < delta * 16.0 and pos.y - g < 6.0:
-		var b := BoxMesh.new()
-		var s := randf_range(0.05, 0.14) * (0.7 + power * 0.6)
-		b.size = Vector3(s, s * randf_range(0.7, 1.3), s * randf_range(0.7, 1.2))
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.47, 0.38, 0.28).darkened(randf() * 0.3)
+		var s := randf_range(0.07, 0.19) * (0.7 + power * 0.6)
 		var a := randf() * TAU
 		var r := randf_range(1.3, 3.4)
-		rocks.append({"n": _spawn(b, m, Vector3(pos.x + cos(a) * r, g, pos.z + sin(a) * r)), "a": a, "r": r, "h": randf_range(0.5, 3.4), "y": 0.0, "s": randf_range(0.4, 1.3)})
+		rocks.append({"n": _spawn(chip(), world.prop_mat, Vector3(pos.x + cos(a) * r, g, pos.z + sin(a) * r)), "a": a, "r": r, "h": randf_range(0.5, 3.4), "y": 0.0, "s": randf_range(0.4, 1.3)})
+		rocks[-1]["n"].scale = Vector3(s, s * randf_range(0.7, 1.3), s * randf_range(0.7, 1.2))
 	for r in rocks:
 		r["a"] += delta * r["s"] * (0.6 + power)
 		r["y"] = lerpf(r["y"], r["h"], 1.0 - exp(-1.6 * delta))

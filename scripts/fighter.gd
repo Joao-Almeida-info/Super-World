@@ -225,6 +225,8 @@ func apply_look(d: Dictionary) -> void:
 	var woman: bool = d["sex"] == 1
 	var mold: Array = Look.FACE_MOLD[d["face"]]
 	for x in [body_mat, line_mat, face_mat, cloth[0].material_override, cloth[0].material_override.next_pass, cloth[1].material_override, cloth[1].material_override.next_pass]:
+		if x == null:
+			continue
 		x.set_shader_parameter("fem", 1.0 if woman else 0.0)
 		x.set_shader_parameter("mold", (mold[0] as Vector4) + Vector4(0.015, 0.013, -0.002, 0.001) * minf(Look.shape(d).z, 1.4) + Vector4(-0.009, -0.003, 0.0, -0.002) * maxf(Look.shape(d).x - 0.6, 0.0))
 		x.set_shader_parameter("corpo", Look.shape(d))
@@ -259,6 +261,8 @@ func apply_look(d: Dictionary) -> void:
 			cloth[i].mesh = load("res://models/roupas/%d_%s.res" % [d["cut"], ["cima", "baixo"][i]])
 		var m: ShaderMaterial = cloth[i].material_override
 		for x in [m, m.next_pass]:
+			if x == null:
+				continue
 			x.set_shader_parameter("cut", float(d["cut"]))
 			x.set_shader_parameter("skin", skin)
 			x.set_shader_parameter("suit", suit[0])
@@ -2060,6 +2064,8 @@ func _soft(delta: float) -> void:
 	for c in cloth:
 		var m: ShaderMaterial = c.material_override
 		for x in [m, m.next_pass]:
+			if x == null:
+				continue
 			x.set_shader_parameter("pull", to_model * pull)
 			x.set_shader_parameter("wind", wind)
 			x.set_shader_parameter("gust", gust)
@@ -2072,6 +2078,8 @@ func _soft(delta: float) -> void:
 	var head := (skeleton.get_bone_global_pose(hb).basis * skeleton.get_bone_global_rest(hb).basis.inverse()).orthonormalized().inverse() * to_model
 	for m in hair_mats:
 		for x in [m, m.next_pass]:
+			if x == null:
+				continue
 			x.set_shader_parameter("flow", head * pull - Vector3.DOWN)
 			x.set_shader_parameter("flow2", head * pull_b - Vector3.DOWN)
 			x.set_shader_parameter("air", wind)

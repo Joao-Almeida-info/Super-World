@@ -1,0 +1,128 @@
+extends RefCounted
+# Árvores: tronco torto que afina, galhos, e copa feita de ramos recortados. Uma malha por espécie e por distância.
+const KINDS := ["copada", "alta", "cerejeira", "pinheiro", "bambu"]
+# por planeta: quais nascem (o bosque inteiro costuma ser da mesma espécie)
+const WHERE := [[0, 0, 1, 2, 3, 4, 1], [3, 1, 1], [3, 3, 3, 1], [2, 0, 4, 1, 2], [1, 1]]
+var st: SurfaceTool
+var rng := RandomNumberGenerator.new()
+var far := false
+
+
+func _v(p: Vector3, n: Vector3, uv: Vector2, c: Color, inner := 1.0) -> void:
+	st.set_color(c)
+	st.set_normal(n)
+	st.set_uv(uv)
+	st.set_uv2(Vector2(inner, 0))
+	st.add_vertex(p)
+
+
+func _limb(pts: Array, rad: Array, col: Color, sides: int) -> void:
+	col.a = 0.0
+	if far:
+		pts = [pts[0], pts[pts.size() / 2], pts[pts.size() - 1]]
+		rad = [rad[0] * 0.8, rad[rad.size() / 2], rad[rad.size() - 1]]
+		sides = 3
+	var rows: Array = []
+	var x := Vector3.RIGHT
+	for i in pts.size():
+		var d: Vector3 = (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		x = (x - d * x.dot(d)).normalized() if absf(x.dot(d)) < 0.97 else d.cross(Vector3.UP).normalized()
+		var y := d.cross(x)
+		var row: Array = []
+		for s in sides:
+			var a := TAU * s / sides
+			var n := x * cos(a) + y * sin(a)
+			row.append([pts[i] + n * rad[i], n])
+		rows.append(row)
+	for i in rows.size() - 1:
+		for s in sides:
+			var q := (s + 1) % sides
+			for v in [rows[i][s], rows[i + 1][s], rows[i + 1][q], rows[i][s], rows[i + 1][q], rows[i][q]]:
+				_v(v[0], v[1], Vector2.ZERO, col)
+
+
+# cartão de folhagem: quadro do atlas, virado para fora, com a luz da copa inteira
+func _card(at: Vector3, d: Vector3, s: float, quad: int, mid: Vector3, r: float, col: Color) -> void:
+	col.a = 1.0
+	var u := d.cross(Vector3.UP if absf(d.y) < 0.92 else Vector3.RIGHT).normalized().rotated(d, rng.randf() * TAU)
+	var v := d.cross(u)
+	var base := Vector2(quad % 2, quad / 2) * 0.5
+	for q in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]:
+		var p: Vector3 = at + (u * q[0] + v * q[1]) * s * 0.5
+		var n: Vector3 = ((p - mid).normalized() * 0.85 + d * 0.15 + Vector3(0, 0.18, 0)).normalized()
+		_v(p, n, base + Vector2(0.01 + (q[0] + 1) * 0.24, 0.01 + (q[1] + 1) * 0.24), col, clampf((p - mid).length() / r, 0.0, 1.0) * 0.55 + clampf((p.y - mid.y) / r * 0.5 + 0.5, 0.0, 1.0) * 0.45)
+
+
+func _crown(mid: Vector3, r: Vector3, n: int, s: float, quad: int, col: Color) -> void:
+	for i in n:
+		var y := 1.0 - 2.0 * (i + 0.5) / n
+		var a := i * 2.39996 + rng.randf() * 0.5
+		var d := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
+		var k := rng.randf_range(0.50, 0.92)
+		_card(mid + d * r * k, (d + Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.3, 0.3), rng.randf_range(-0.4, 0.4))).normalized(), s * rng.randf_range(0.80, 1.2), quad, mid, (r.x + r.y) * 0.5, col.darkened(rng.randf() * 0.12))
+
+
+func make(kind: int, leaf: Color, near: bool) -> ArrayMesh:
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	rng.seed = 31 + kind * 7
+	far = not near
+	var bark := Color(0.40, 0.30, 0.24)
+	var sd := 8 if near else 5
+	match kind:
+		0:  # copa larga, três galhos
+			_limb([Vector3(0, -0.4, 0), Vector3(0.05, 0.5, 0), Vector3(0.18, 1.9, 0.1), Vector3(0.10, 3.3, 0.05), Vector3(0.0, 4.8, 0)], [0.46, 0.30, 0.24, 0.17, 0.07], bark, sd)
+			if near:
+				for q in [[Vector3(1.7, 4.3, 0.5), 2.2], [Vector3(-1.5, 4.2, 0.7), 2.5], [Vector3(0.2, 4.4, -1.7), 2.8]]:
+					_limb([Vector3(0.14, q[1], 0.08), (Vector3(0.14, q[1], 0.08) + q[0]) * 0.5 + Vector3(0, -0.15, 0), q[0]], [0.13, 0.09, 0.03], bark, 5)
+			_crown(Vector3(0, 5.0, 0), Vector3(2.5, 1.9, 2.5), 44 if near else 9, 2.0 if near else 3.7, 0, leaf)
+			if near:
+				_crown(Vector3(1.5, 4.2, 0.5), Vector3(1.3, 1.0, 1.3), 12, 1.6, 0, leaf.lightened(0.04))
+				_crown(Vector3(-1.4, 4.1, 0.3), Vector3(1.3, 1.0, 1.3), 12, 1.6, 0, leaf.darkened(0.05))
+		1:  # alta e esguia, folhagem em andares
+			_limb([Vector3(0, -0.4, 0), Vector3(0, 0.6, 0), Vector3(-0.12, 3.0, 0.05), Vector3(0.05, 6.0, 0), Vector3(0, 8.6, 0)], [0.40, 0.25, 0.20, 0.13, 0.04], bark.lightened(0.10), sd)
+			for q in [[3.6, 1.5, 0.9], [5.2, 1.75, 1.1], [6.8, 1.45, 1.1], [8.2, 0.95, 1.0]]:
+				_crown(Vector3(sin(q[0]) * 0.3, q[0], cos(q[0]) * 0.3), Vector3(q[1], q[2], q[1]), 15 if near else 3, 1.7 if near else 3.0, 0, leaf.darkened(0.06).lightened((q[0] - 3.0) * 0.015))
+		2:  # cerejeira florida
+			_limb([Vector3(0, -0.4, 0), Vector3(0.1, 0.4, 0), Vector3(0.45, 1.4, 0.15), Vector3(0.15, 2.4, 0.0), Vector3(-0.1, 3.4, -0.1)], [0.42, 0.30, 0.25, 0.18, 0.08], bark.darkened(0.25), sd)
+			var ends := [Vector3(2.3, 3.6, 0.8), Vector3(-2.2, 3.7, 0.9), Vector3(0.4, 4.0, -2.2), Vector3(-0.3, 4.5, 1.7)]
+			if not near:
+				_crown(Vector3(0, 4.25, 0), Vector3(2.9, 1.25, 2.9), 10, 3.1, 3, Color(0.90, 0.56, 0.68))
+				ends = []
+			for e in ends:
+				if near:
+					_limb([Vector3(0.2, 2.1, 0.05), (Vector3(0.2, 2.1, 0.05) + e) * 0.5 + Vector3(0, 0.25, 0), e], [0.15, 0.09, 0.03], bark.darkened(0.25), 5)
+				_crown(e + Vector3(0, 0.35, 0), Vector3(1.7, 0.95, 1.7), 15 if near else 2, 1.7 if near else 3.3, 3, Color(0.90, 0.56, 0.68))
+			_crown(Vector3(0, 4.7, 0), Vector3(1.8, 1.0, 1.8), 16 if near else 2, 1.7 if near else 3.3, 3, Color(0.92, 0.62, 0.72))
+		3:  # pinheiro de tronco torto, em bandejas
+			_limb([Vector3(0, -0.4, 0), Vector3(0.1, 0.5, 0), Vector3(0.75, 2.2, 0.1), Vector3(0.35, 3.9, -0.1), Vector3(0.9, 5.5, 0.1), Vector3(0.8, 6.7, 0)], [0.42, 0.29, 0.24, 0.19, 0.12, 0.04], Color(0.46, 0.28, 0.20), sd)
+			for q in [[Vector3(-1.1, 3.4, 0.5), 1.5], [Vector3(2.1, 4.0, -0.4), 1.6], [Vector3(-0.5, 4.9, -0.8), 1.5], [Vector3(1.7, 5.7, 0.8), 1.4], [Vector3(0.8, 6.9, 0.0), 1.5]]:
+				if near:
+					_limb([Vector3(0.6, q[0].y - 0.5, 0), q[0] - Vector3(0, 0.2, 0)], [0.11, 0.04], Color(0.44, 0.27, 0.20), 5)
+				_crown(q[0], Vector3(q[1], 0.42, q[1]), 13 if near else 2, 1.55 if near else 3.0, 1, leaf.darkened(0.30).lerp(Color(0.16, 0.34, 0.20), 0.4))
+		_:  # touceira de bambu
+			for i in 9 if near else 3:
+				var a := i * 2.4
+				var b := Vector3(cos(a), 0, sin(a)) * (0.25 + 0.09 * i)
+				var h := rng.randf_range(5.5, 8.8)
+				var tip := b * 2.6 + Vector3(0, h, 0)
+				_limb([b - Vector3(0, 0.3, 0), b * 1.15 + Vector3(0, h * 0.4, 0), b * 1.6 + Vector3(0, h * 0.75, 0), tip], [0.075, 0.07, 0.055, 0.02], Color(0.52, 0.62, 0.30), 6 if near else 4)
+				_crown(tip - Vector3(0, h * 0.18, 0), Vector3(0.75, h * 0.24, 0.75), 9 if near else 3, 1.25 if near else 2.9, 0, leaf.lightened(0.10).lerp(Color(0.52, 0.66, 0.26), 0.5))
+	return st.commit()
+
+
+# touceira de capim: três cartões cruzados
+func tuft(w: float, h: float) -> ArrayMesh:
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 3:
+		var a := PI * i / 3.0 + 0.3
+		var u := Vector3(cos(a), 0, sin(a)) * w * 0.5
+		var o := Vector3(-sin(a), 0, cos(a)) * 0.08 * (i - 1)
+		for q in [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]:
+			st.set_color(Color.WHITE)
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(0.005 + (q[0] + 1) * 0.245, 0.995 - q[1] * 0.49))
+			st.set_uv2(Vector2(0, q[1]))
+			st.add_vertex(o + u * q[0] + Vector3(0, h * q[1], 0))
+	return st.commit()

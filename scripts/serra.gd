@@ -5,6 +5,7 @@ const KINDS := 4
 var main
 var mm: Array = []          # por tipo de pilar
 var tops: Array = []        # templo, portal
+var pines: Array = []       # árvores no topo: de perto e de longe
 var fall: MultiMeshInstance3D
 var haze: MultiMeshInstance3D
 var haze_mat: ShaderMaterial
@@ -23,6 +24,7 @@ func setup(m) -> void:
 	main = m
 	mat.shader = load("res://shaders/serra.gdshader")
 	mat.set_shader_parameter("grain", main.world.ground_mat.get_shader_parameter("grain"))
+	mat.set_shader_parameter("chao", main.world.tex["chao"])
 	for i in KINDS + 2:
 		var x := MultiMeshInstance3D.new()
 		x.multimesh = MultiMesh.new()
@@ -32,8 +34,19 @@ func setup(m) -> void:
 		x.material_override = mat
 		x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		x.extra_cull_margin = 16000.0
+		if i >= KINDS:
+			x.material_override = main.world.prop_mat
 		add_child(x)
 		(mm if i < KINDS else tops).append(x)
+	for i in 2:
+		var x := MultiMeshInstance3D.new()
+		x.multimesh = MultiMesh.new()
+		x.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		x.material_override = main.world.tree_mat
+		x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		x.extra_cull_margin = 16000.0
+		add_child(x)
+		pines.append(x)
 	fall = MultiMeshInstance3D.new()
 	fall.multimesh = MultiMesh.new()
 	fall.multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -143,7 +156,7 @@ func tick(delta: float) -> void:
 		_arrive(a)
 	var hor: Color = w.env.fog_light_color.lerp(w.sky_mat.sky_horizon_color, 0.5)
 	mat.set_shader_parameter("mist", hor)
-	for q in [mat, mat_wood()]:
+	for q in [mat]:
 		q.set_shader_parameter("sky_light", w.sky_mat.sky_horizon_color.lerp(w.sky_mat.sky_top_color, 0.45))
 	mat.set_shader_parameter("mist_top", 46.0 + maxf(w.spawn_h, 0.0))
 	mat.set_shader_parameter("mist_k", 0.62)
@@ -187,6 +200,27 @@ func _list(a: Vector2) -> void:
 			m.set_instance_transform(q, by[i][q][0])
 			m.set_instance_color(q, Color.WHITE)
 			m.set_instance_custom_data(q, Color(by[i][q][1], 0, 0, 0))
+	# pinheiros tortos na beira do topo, debruçados para fora
+	var top_trees: Array = [[], []]
+	for o in now:
+		var hs := absi(hash(o[7]))
+		var bas := _basis(o)
+		for q in 6 if o[6] != 1 else 4:
+			var an := TAU * q / 6.0 + float(hs % 100) * 0.1
+			var rr := 0.42 + 0.28 * float((hs >> (q * 3)) & 7) / 7.0
+			if o[6] in [1, 2]:
+				rr = maxf(rr, 0.62)
+			var at: Vector3 = Vector3(o[0].x - a.x, o[1], o[0].y - a.y) + bas * Vector3(cos(an) * rr, 0.978, sin(an) * rr)
+			var sc: float = float(o[2]) / 30.0 * (1.25 + 0.6 * float((hs >> (q * 2 + 5)) & 7) / 7.0)
+			top_trees[0 if a.distance_to(o[0]) < 260.0 else 1].append(Transform3D(Basis(Vector3.UP, an * 2.3).scaled(Vector3.ONE * sc), at))
+	var sp: int = [3, 3, 3, 2, 1][w.planet]
+	for i in 2:
+		var pm: MultiMesh = pines[i].multimesh
+		pm.instance_count = 0
+		pm.mesh = w.trees[sp][i]
+		pm.instance_count = top_trees[i].size()
+		for q in top_trees[i].size():
+			pm.set_instance_transform(q, top_trees[i][q])
 	fall.multimesh.instance_count = falls.size()
 	for q in falls.size():
 		fall.multimesh.set_instance_transform(q, falls[q])
@@ -294,30 +328,11 @@ func _pad(at: Vector3, r: float, h: float, col: Color, sy: float) -> void:
 		_tri(p, q, at - Vector3(0, h * 0.25 * sy, 0), col.darkened(0.42), Vector3.DOWN)
 
 
-func _pine(at: Vector3, s: float, lean: Vector2, leaf: Color, wood: Color, sy: float) -> void:
-	var top := at + Vector3(lean.x * s, 1.5 * s * sy, lean.y * s)
-	for i in 4:
-		var a := TAU * i / 4.0
-		var b := TAU * (i + 1) / 4.0
-		var o := Vector3(cos((a + b) * 0.5), 0, sin((a + b) * 0.5))
-		var p := Vector3(cos(a), 0, sin(a)) * 0.09 * s
-		var q := Vector3(cos(b), 0, sin(b)) * 0.09 * s
-		_tri(at + p, at + q, top + q * 0.4, wood, o)
-		_tri(at + p, top + q * 0.4, top + p * 0.4, wood, o)
-	_pad(at.lerp(top, 0.52) + Vector3(-lean.y, 0, lean.x) * s * 0.45, 0.52 * s, 0.26 * s, leaf, sy)
-	_pad(at.lerp(top, 0.76) + Vector3(lean.y, 0, -lean.x) * s * 0.36, 0.46 * s, 0.25 * s, leaf, sy)
-	_pad(top, 0.50 * s, 0.32 * s, leaf.lightened(0.05), sy)
-
-
 # pilar no tamanho 1: raio 1, altura 1. sy converte medida de raio para altura
 # mesma pintura, sem a névoa no pé: serve para o castelo
-var wood_mat: ShaderMaterial
 
 func mat_wood() -> ShaderMaterial:
-	if wood_mat == null:
-		wood_mat = mat.duplicate()
-		wood_mat.set_shader_parameter("mist_k", 0.0)
-	return wood_mat
+	return main.world.prop_mat
 
 
 func _pillar(i: int, rock: Color, leaf: Color) -> ArrayMesh:
@@ -354,7 +369,7 @@ func _pillar(i: int, rock: Color, leaf: Color) -> ArrayMesh:
 			_tri(a, b, c, col, o)
 			_tri(a, c, d, col, o)
 			# moita na beirada das prateleiras
-			if (s * 7 + r * 5 + i) % 11 == 0 and r > 3:
+			if (s * 7 + r * 5 + i) % 29 == 0 and r > 3:
 				_pad(d * Vector3(1.03, 1, 1.03), rng.randf_range(0.16, 0.30), 0.18, Color(leaf.darkened(0.08), 0.0), sy)
 	# topo verde, com a beira caindo
 	var grass := Color(leaf.lerp(main.world.data["low"], 0.5).lightened(0.06), 0.0)
@@ -372,11 +387,6 @@ func _pillar(i: int, rock: Color, leaf: Color) -> ArrayMesh:
 		var up := Vector3(0, 0.004, 0)
 		_tri(a + up, b + up, db, grass.darkened(0.10), o)
 		_tri(a + up, db, da, grass.darkened(0.10), o)
-	var wood := Color(Color(0.36, 0.25, 0.20), 0.0)
-	for q in 5:
-		var a := TAU * q / 5.0 + i
-		var rr := rng.randf_range(0.58, 0.78)
-		_pine(mid + Vector3(cos(a) * rr, -0.004, sin(a) * rr), rng.randf_range(0.32, 0.52), Vector2(cos(a), sin(a)) * rng.randf_range(0.2, 0.6), Color(leaf.darkened(0.05 * (q % 3)), 0.0), wood, sy)
 	st.generate_normals()     # quina macia: o relevo miúdo quem faz é o shader
 	return st.commit()
 
@@ -418,18 +428,18 @@ func _roof(y: float, r: float, h: float, inner: float, col: Color) -> void:
 		_tri(A, M, Vector3(0, y + h * 0.5, 0), col.darkened(0.45), Vector3.DOWN)
 		_tri(M, B, Vector3(0, y + h * 0.5, 0), col.darkened(0.45), Vector3.DOWN)
 		# pontas douradas
-		_block(A + Vector3(0, 0.25, 0), Vector3(0.45, 0.6, 0.45), Color(0.96, 0.76, 0.30, 0.0), a)
+		_block(A + Vector3(0, 0.25, 0), Vector3(0.45, 0.6, 0.45), Color(0.86, 0.66, 0.28, 1.0), a)
 
 
 func _temple() -> ArrayMesh:
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var red := Color(0.74, 0.22, 0.16, 0.0)
-	var wall := Color(0.95, 0.91, 0.82, 0.0)
+	var red := Color(0.64, 0.22, 0.17, 0.8)
+	var wall := Color(0.92, 0.88, 0.79, 0.9)
 	var tile: Color = [Color(0.20, 0.34, 0.42), Color(0.44, 0.18, 0.14), Color(0.24, 0.34, 0.56), Color(0.36, 0.22, 0.46), Color(0.24, 0.14, 0.26)][main.world.planet]
-	tile.a = 0.0
-	_block(Vector3(0, 0.0, 0), Vector3(17, 2.4, 17), Color(0.72, 0.70, 0.66, 0.0))
-	_block(Vector3(0, 0.0, 9.6), Vector3(5, 1.2, 3.0), Color(0.66, 0.64, 0.60, 0.0))
+	tile.a = 0.7
+	_block(Vector3(0, 0.0, 0), Vector3(17, 2.4, 17), Color(0.72, 0.70, 0.66, 0.6))
+	_block(Vector3(0, 0.0, 9.6), Vector3(5, 1.2, 3.0), Color(0.66, 0.64, 0.60, 0.6))
 	var y := 1.2
 	for f in 4:
 		var s := 9.6 - f * 1.7
@@ -439,14 +449,14 @@ func _temple() -> ArrayMesh:
 			for q in 4:
 				var b := Basis(Vector3.UP, q * PI * 0.5)
 				if sx == 0.0:
-					_block(b * Vector3(0, y + h * 0.44, s * 0.5) , Vector3(s * 0.26, h * 0.66, 0.24), Color(0.30, 0.17, 0.13, 0.0) if f == 0 else Color(1.0, 0.82, 0.48, 0.0), q * PI * 0.5)
+					_block(b * Vector3(0, y + h * 0.44, s * 0.5) , Vector3(s * 0.26, h * 0.66, 0.24), Color(0.30, 0.17, 0.13, 0.8) if f == 0 else Color(1.0, 0.82, 0.48, 1.0), q * PI * 0.5)
 				else:
 					_block(b * Vector3(sx * s * 0.5, y + h * 0.5, s * 0.5), Vector3(0.6, h, 0.6), red)
 		_roof(y + h - 0.5, s * 1.16, 3.0 - f * 0.25, s * 0.42, tile)
 		y += h + 1.6 - f * 0.12
-	_block(Vector3(0, y + 1.6, 0), Vector3(0.5, 5.0, 0.5), Color(0.96, 0.76, 0.30, 0.0))
+	_block(Vector3(0, y + 1.6, 0), Vector3(0.5, 5.0, 0.5), Color(0.96, 0.76, 0.30, 1.0))
 	for q in 3:
-		_block(Vector3(0, y + 1.0 + q * 1.1, 0), Vector3(1.5 - q * 0.3, 0.3, 1.5 - q * 0.3), Color(0.96, 0.76, 0.30, 0.0), 0.78)
+		_block(Vector3(0, y + 1.0 + q * 1.1, 0), Vector3(1.5 - q * 0.3, 0.3, 1.5 - q * 0.3), Color(0.96, 0.76, 0.30, 1.0), 0.78)
 	return st.commit()
 
 
@@ -454,14 +464,14 @@ func _temple() -> ArrayMesh:
 func castle(floors := 6) -> ArrayMesh:
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stone := Color(0.60, 0.57, 0.55, 0.0)
-	var wood := Color(0.36, 0.21, 0.14, 0.0)
-	var dark := Color(0.23, 0.14, 0.11, 0.0)
-	var wall := Color(0.95, 0.91, 0.82, 0.0)
-	var gold := Color(0.98, 0.78, 0.30, 0.0)
-	var glow := Color(1.0, 0.80, 0.45, 0.0)
+	var stone := Color(0.58, 0.55, 0.52, 0.6)
+	var wood := Color(0.44, 0.29, 0.20, 0.8)
+	var dark := Color(0.32, 0.21, 0.16, 0.8)
+	var wall := Color(0.92, 0.88, 0.79, 0.9)
+	var gold := Color(0.98, 0.78, 0.30, 1.0)
+	var glow := Color(1.0, 0.80, 0.45, 1.0)
 	var tile: Color = [Color(0.18, 0.30, 0.40), Color(0.42, 0.16, 0.13), Color(0.22, 0.32, 0.56), Color(0.34, 0.20, 0.46), Color(0.22, 0.13, 0.26)][main.world.planet]
-	tile.a = 0.0
+	tile.a = 0.7
 	# base inclinada em fiadas de pedra
 	for r in 7:
 		var y0 := -22.0 if r == 0 else (r - 1) * 1.6
@@ -485,7 +495,7 @@ func castle(floors := 6) -> ArrayMesh:
 			# último andar é aberto: só colunas, dá para entrar voando
 			for q in 4:
 				var a := PI * 0.25 + q * PI * 0.5
-				_block(Vector3(cos(a) * s * 0.66, y + h * 0.5, sin(a) * s * 0.66), Vector3(0.9, h, 0.9), Color(0.74, 0.20, 0.14, 0.0))
+				_block(Vector3(cos(a) * s * 0.66, y + h * 0.5, sin(a) * s * 0.66), Vector3(0.9, h, 0.9), Color(0.62, 0.20, 0.15, 0.8))
 		else:
 			_block(Vector3(0, y + h * 0.5, 0), Vector3(s, h, s), wall if f % 2 == 1 else wood.lightened(0.10))
 		# varanda com guarda-corpo
@@ -493,11 +503,11 @@ func castle(floors := 6) -> ArrayMesh:
 		for q in 4:
 			var b := Basis(Vector3.UP, q * PI * 0.5)
 			var e := (s + 3.4) * 0.5
-			_block(b * Vector3(0, y + 1.5, e), Vector3(s + 3.6, 0.22, 0.24), Color(0.74, 0.20, 0.14, 0.0), q * PI * 0.5)
+			_block(b * Vector3(0, y + 1.5, e), Vector3(s + 3.6, 0.22, 0.24), Color(0.62, 0.20, 0.15, 0.8), q * PI * 0.5)
 			var n := int(s / 3.4)
 			for i in n + 1:
 				var x := lerpf(-s * 0.5 - 1.6, s * 0.5 + 1.6, float(i) / n)
-				_block(b * Vector3(x, y + 0.9, e), Vector3(0.24, 1.3, 0.24), Color(0.74, 0.20, 0.14, 0.0), q * PI * 0.5)
+				_block(b * Vector3(x, y + 0.9, e), Vector3(0.24, 1.3, 0.24), Color(0.62, 0.20, 0.15, 0.8), q * PI * 0.5)
 			if open:
 				continue
 			for i in n:
@@ -557,13 +567,13 @@ func castle_top(floors := 6) -> float:
 func _gate() -> ArrayMesh:
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var red := Color(0.83, 0.25, 0.15, 0.0)
-	var dark := Color(0.17, 0.13, 0.17, 0.0)
+	var red := Color(0.83, 0.25, 0.15, 0.8)
+	var dark := Color(0.17, 0.13, 0.17, 0.8)
 	for s in [-1.0, 1.0]:
 		_block(Vector3(s * 6.2, 6.0, 0), Vector3(1.4, 15.0, 1.4), red)
 		_block(Vector3(s * 6.2, 0.2, 0), Vector3(2.2, 2.2, 2.2), dark)
 	_block(Vector3(0, 9.6, 0), Vector3(15.6, 1.1, 1.0), red)
-	_block(Vector3(0, 11.4, 0), Vector3(1.8, 2.6, 0.7), Color(0.95, 0.80, 0.38, 0.0))
+	_block(Vector3(0, 11.4, 0), Vector3(1.8, 2.6, 0.7), Color(0.95, 0.80, 0.38, 1.0))
 	for i in 9:
 		var x := (i - 4) * 2.2
 		var up := pow(absf(x) / 8.8, 2.0) * 1.7
