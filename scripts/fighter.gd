@@ -75,6 +75,8 @@ func build_body() -> void:
 	model.add_child(anim)
 	var full: AnimationLibrary = Poses.library(skeleton)
 	var want := anim_set()
+	if not want.is_empty() and acts_on:
+		want = want + ACTS + ["Walk_Loop", "calm", "fold", "hip_l"]
 	anim.add_animation_library("", _subset(ANIMS, want))
 	anim.add_animation_library("p", _subset(full, want))
 	anim.play("Idle_Loop")
@@ -104,6 +106,8 @@ func build_body() -> void:
 	add_child(cs)
 
 	var body: MeshInstance3D = model.find_child("SuperHero_Male", true, false)
+	body_mi = body
+	rough = body.mesh
 	for i in 2:
 		var c := MeshInstance3D.new()
 		c.skin = body.skin
@@ -175,13 +179,18 @@ func _part(parent: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:
 
 
 # ombro mais estreito e quadril um pouco mais aberto: muda o osso, a roupa acompanha
-func _frame_bones(woman: bool) -> void:
+const SMOOTH = preload("res://models/corpo_liso.res")
+var body_mi: MeshInstance3D
+var rough: Mesh
+var stoop := 0.0
+
+func _frame_bones(woman: bool, slim := 0.0) -> void:
 	for q in [["clavicle_l", 1.0], ["clavicle_r", 1.0], ["upperarm_l", 0.79], ["upperarm_r", 0.79], ["thigh_l", 1.05], ["thigh_r", 1.05]]:
 		var i := skeleton.find_bone(q[0])
 		if i < 0:
 			continue
 		var o: Vector3 = skeleton.get_bone_rest(i).origin
-		skeleton.set_bone_pose_position(i, o * (q[1] if woman else 1.0))
+		skeleton.set_bone_pose_position(i, o * (float(q[1] if woman else 1.0) * (1.0 - (0.10 if woman else 0.16) * slim if q[0].begins_with("upperarm") else 1.0)))
 
 
 # aplica a aparência escolhida no menu
@@ -217,9 +226,13 @@ func apply_look(d: Dictionary) -> void:
 	var mold: Array = Look.FACE_MOLD[d["face"]]
 	for x in [body_mat, line_mat, face_mat, cloth[0].material_override, cloth[0].material_override.next_pass, cloth[1].material_override, cloth[1].material_override.next_pass]:
 		x.set_shader_parameter("fem", 1.0 if woman else 0.0)
-		x.set_shader_parameter("mold", mold[0])
+		x.set_shader_parameter("mold", (mold[0] as Vector4) + Vector4(0.015, 0.013, -0.002, 0.001) * minf(Look.shape(d).z, 1.4) + Vector4(-0.009, -0.003, 0.0, -0.002) * maxf(Look.shape(d).x - 0.6, 0.0))
+		x.set_shader_parameter("corpo", Look.shape(d))
+	var skinned: MeshInstance3D = body_mi
+	skinned.mesh = SMOOTH if d["corpo"] > 0 else rough
+	stoop = (Look.BODY_SHAPE[d["corpo"]][0] as Vector4).w
 	face_mat.set_shader_parameter("age", mold[1])
-	_frame_bones(woman)
+	_frame_bones(woman, minf(Look.shape(d).x, 1.0))
 	var eb: Vector4 = es[1]
 	face_mat.set_shader_parameter("eye_a", es[0] + (Vector4(0.0003, 0.0011, 0.0004, 0.01) if woman else Vector4.ZERO))
 	face_mat.set_shader_parameter("eye_b", Vector4(eb.x * 1.04, eb.y * 1.05, eb.z, maxf(eb.w * 1.3, 1.3)) if woman else eb)
@@ -258,7 +271,7 @@ func apply_look(d: Dictionary) -> void:
 	body_mat.set_shader_parameter("bulk", bulk)
 	line_mat.set_shader_parameter("bulk", bulk)
 	line_mat.set_shader_parameter("cut", float(d["cut"]))
-	model.scale = Vector3.ONE * float(Look.BUILD_SIZE[d["build"]]) * float([0.93, 1.0, 1.07][d["height"]]) * (0.965 if woman else 1.0)
+	model.scale = Vector3.ONE * Look.cm(d) / 180.0
 	body_mat.set_shader_parameter("pattern", {"Rochoso": 1.0, "Autômato": 2.0, "Abissal": 3.0}.get(d["race"], 0.0))
 	var style: String = Look.HAIRS[d["hair"]]
 	if woman and d["beard"] > 0:
@@ -931,7 +944,16 @@ func _face(delta: float) -> void:
 	var m := mood
 	var want := [m[0], m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], 0.0, m[10]]
 	var clock := Time.get_ticks_msec() * 0.001 + get_instance_id() % 100
-	match feel:
+	var fe := act_feel if act_feel != "" else feel
+	match fe:
+		"wow":
+			want = [0.55, 0.55, 1.0, 1.0, -0.3, 0.0, 0.85, 0.0, 0.75, 0.0, 0.0, 0.0]
+		"bravo":
+			want = [0.85, 0.80, 0.6, -0.8, 1.3, 0.0, 1.2, -0.3, 0.9, 0.0, 0.2, 0.0]
+		"sad":
+			want = [0.72, 0.70, 0.8, 0.45, -1.0, 0.0, 0.9, -0.55, 0.0, 0.0, 0.0, 0.0]
+		"dor":
+			want = [0.45, 0.45, 0.75, -0.3, 0.5, 0.2, 1.05, -0.5, 0.2, 0.0, 0.4, 0.0]
 		"effort":
 			want = [0.92, 0.86, 0.55, -0.7, 1.15, 0.0, 1.25, -0.25, 0.62 + 0.05 * sin(clock * 40.0), 0.0, 1.0, 0.0]
 		"rage":
@@ -965,7 +987,7 @@ func _face(delta: float) -> void:
 		want[6] = lerpf(0.62, 1.28, lip.y)
 		want[9] = 0.0
 		want[10] = 0.0
-	if feel == "":
+	if fe == "":
 		# pequenas reações de quem está pensando em alguma coisa
 		micro_t -= delta
 		if micro_t <= 0.0:
@@ -1195,8 +1217,122 @@ func _on_top() -> bool:
 
 
 # por cima da animação: a cabeça e o pescoço acompanham o que interessa
+# ---------------------------------------------------------------- atuação
+const ACTS := ["a_aponta", "a_ombros", "a_susto", "a_pensa", "a_nega", "a_testa", "a_coca", "a_inclina", "a_grita", "a_abre", "a_explica", "a_conta", "a_peito", "a_triste", "a_recua", "a_oferece", "a_joelho", "a_dorme", "a_ri", "a_cutuca", "a_olha", "a_assina"]
+const FEEL := {"a_susto": "wow", "a_grita": "bravo", "a_triste": "sad", "a_peito": "sad", "a_dorme": "gone", "a_ri": "happy", "a_abre": "happy", "a_recua": "wow", "a_joelho": "dor", "a_testa": "dor"}
+var acts_on := false
+var acting := ""
+var act_feel := ""
+var act_yaw := 0.0           # virado de lado ou de costas para quem ouve
+var act_walk := 0.0          # quanto ainda anda: para a frente ou para trás
+var act_home := 0.0          # quanto já saiu do lugar
+var voice_env := 0.0
+var beat_t := 0.0
+var nod_t := 9.0
+var nod_no := false
+var sway_t := randf() * 20.0
+
+
+func act(n: String) -> void:
+	match n:
+		"costas":
+			act_yaw = 2.6
+		"lado":
+			act_yaw = 1.15
+		"frente":
+			act_yaw = 0.0
+		"perto":
+			act_walk = 0.55
+		"longe":
+			act_walk = -0.6
+		"sim", "nao":
+			nod_t = 0.0
+			nod_no = n == "nao"
+		"nada":
+			acting = ""
+			act_feel = ""
+		"braços":
+			acting = "p/fold"
+			act_feel = ""
+			play(acting, 1.0, false, 0.35)
+		"cintura":
+			acting = "p/hip_l"
+			act_feel = ""
+			play(acting, 1.0, false, 0.35)
+		_:
+			acting = "p/a_" + n
+			act_feel = FEEL.get("a_" + n, "")
+			if anim.has_animation(acting):
+				play(acting, 1.0, true, 0.22)
+			else:
+				acting = ""
+
+
+func end_act() -> void:
+	acting = ""
+	act_feel = ""
+	act_yaw = 0.0
+	act_walk = 0.0
+	let_go()
+
+
+# corpo durante a conversa: encara, anda, faz o gesto e volta a respirar
+func talk_body(delta: float, with: Node3D, ground: float) -> void:
+	velocity = Vector3.ZERO
+	var to: Vector3 = with.global_position - global_position
+	to.y = 0.0
+	turn(to.rotated(Vector3.UP, act_yaw), delta, 5.0 if act_yaw != 0.0 or acting != "" else 7.0)
+	gaze = with.global_position + Vector3(0, 1.55 * with.model.scale.y, 0) if act_yaw < 1.5 else Vector3.INF
+	if absf(act_walk) > 0.02 and (act_walk < 0.0 or to.length() > 1.25 * model.scale.y):
+		var s := signf(act_walk) * minf(1.15 * delta, absf(act_walk))
+		act_walk -= s
+		global_position += to.normalized() * s
+		if ground > -9000.0:
+			global_position.y = ground
+		play("Walk_Loop", 1.15 * signf(s), false, 0.22)
+		return
+	act_walk = 0.0
+	if acting != "":
+		if anim.assigned_animation != acting:
+			play(acting, 1.0, false, 0.25)
+			return
+		if anim.is_playing():
+			return
+		acting = ""
+		act_feel = ""
+	play("p/calm", 1.0, false, 0.4)
+
+
+# por cima do gesto: a cabeça marca a fala, o peso troca de perna, quem ouve concorda
+func _speak(delta: float) -> void:
+	if not acts_on:
+		return
+	var on := lip.x >= 0.0
+	voice_env = lerpf(voice_env, clampf(lip.x, 0.0, 1.0) if on else 0.0, 1.0 - exp(-9.0 * delta))
+	beat_t += delta * (1.0 + voice_env * 2.0)
+	nod_t += delta
+	sway_t += delta
+	if voice_env > 0.01:
+		_rot("spine_03", Vector3(0.05 * voice_env, 0.05 * sin(beat_t * 1.7) * voice_env, 0))
+		_rot("Head", Vector3(0.13 * (voice_env - 0.35) * minf(1.0, voice_env * 4.0), 0.09 * sin(beat_t * 2.3) * voice_env, 0.07 * sin(beat_t * 1.1 + 1.0) * voice_env))
+	if nod_t < 0.95:
+		var e := sin(nod_t / 0.95 * PI)
+		_rot("Head", (Vector3(0, 0.30, 0) if nod_no else Vector3(0.20, 0, 0)) * sin(nod_t * 13.5) * e)
+	if acts_on and acting == "" and act_walk == 0.0:
+		_rot("spine_01", Vector3(0, 0.025 * sin(sway_t * 0.43), 0.022 * sin(sway_t * 0.61)))
+
+
 func _secondary() -> void:
 	_ease(get_process_delta_time())
+	if stoop > 0.0 and not in_air():
+		# costas de quem carregou muita panela
+		_rot("spine_01", Vector3(0.05 * stoop, 0, 0))
+		_rot("spine_02", Vector3(0.13 * stoop, 0, 0))
+		_rot("spine_03", Vector3(0.15 * stoop, 0, 0))
+		_rot("neck_01", Vector3(-0.10 * stoop, 0, 0))
+		_rot("Head", Vector3(-0.20 * stoop, 0, 0))
+	if talking_now:
+		_speak(get_process_delta_time())
 	_air(get_process_delta_time())
 	_look_at_gaze()
 	_flinch(get_process_delta_time())
@@ -1639,6 +1775,120 @@ func _hands(delta: float) -> void:
 		clear[sd] = clear[sd].lerp(push.limit_length(0.16), 1.0 - exp(-14.0 * delta))
 		if clear[sd].length() > 0.003:
 			_arm(sd, skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin + clear[sd], 1.0, null)
+	_carry(delta)
+
+
+# punho de gente: dobra até um limite, nunca fica virado para trás
+func _wrist(sd: String, most: float) -> void:
+	var i := skeleton.find_bone("hand_" + sd)
+	var r := skeleton.get_bone_rest(i).basis.get_rotation_quaternion()
+	var q := skeleton.get_bone_pose_rotation(i)
+	var a := rad_to_deg(r.angle_to(q))
+	if a > most:
+		skeleton.set_bone_pose_rotation(i, r.slerp(q, most / a))
+
+
+# fecha ou abre os dedos de uma mão só
+func _fingers(sd: String, curl: float) -> void:
+	for f in ["index", "middle", "ring", "pinky", "thumb"]:
+		for j in 3:
+			var i := skeleton.find_bone("%s_0%d_%s" % [f, j + 1, sd])
+			if i < 0:
+				continue
+			var pr := skeleton.get_bone_global_rest(skeleton.get_bone_parent(i)).basis.orthonormalized()
+			var c := Basis(Vector3(1, 0, 0), (0.95 if j == 0 else 0.55) * curl) if f == "thumb" else Basis(Vector3(0, 0, 1), (-1.35 if sd == "l" else 1.35) * curl * (0.75 if j == 0 else 1.0))
+			skeleton.set_bone_pose_rotation(i, (pr.inverse() * c * pr * skeleton.get_bone_rest(i).basis.orthonormalized()).get_rotation_quaternion())
+
+
+
+
+# vira múmia: some roupa, cabelo e acessório; fica a faixa e os olhos
+func wrap_up() -> void:
+	for c in cloth:
+		c.visible = false
+	for x in panos + tails + extras:
+		if x is Node3D:
+			x.visible = false
+	for c in skeleton.get_children():
+		if c is BoneAttachment3D and not c.has_meta("fixed"):
+			c.visible = false
+	body_mat.set_shader_parameter("pattern", 5.0)
+	body_mat.set_shader_parameter("bulk", 0.022)
+	line_mat.set_shader_parameter("bulk", 0.022)
+	face_mat.set_shader_parameter("mummy", 1.0)
+
+
+# dentro de uma fantasia: o tronco some, ficam a cabeça e as pernas
+func in_costume() -> void:
+	for c in cloth:
+		c.visible = false
+	for x in panos + tails + extras:
+		if x is Node3D:
+			x.visible = false
+	for b in skeleton.get_children():
+		if b is BoneAttachment3D and not b.has_meta("fixed") and not b.bone_name in ["Head", "neck_01"]:
+			b.visible = false
+	body_mat.next_pass = null
+	body_mat.set_shader_parameter("pattern", 6.0)
+
+
+# objeto da conversa: fica preso ao peito (ou à cabeça) e as mãos vão até ele
+var carry: Node3D = null
+var talking_now := false
+var carry_w := 0.0
+var carry_read := false      # lendo: o objeto vira para quem segura
+
+func give(n: Node3D, read := false) -> void:
+	let_go()
+	carry = n
+	carry_read = read
+	carry_w = 0.0
+	if n:
+		add_child(n)
+		n.top_level = true
+		if n.get_meta("id") == "capacete" and is_instance_valid(hair_node):
+			hair_node.visible = false
+		_carry(0.0)
+
+
+func let_go() -> void:
+	if is_instance_valid(hair_node):
+		hair_node.visible = true
+	if is_instance_valid(carry):
+		carry.queue_free()
+	carry = null
+
+
+func _carry(delta: float) -> void:
+	if not is_instance_valid(carry):
+		return
+	carry_w = move_toward(carry_w, 1.0, delta * 3.5)
+	var w := smoothstep(0.0, 1.0, carry_w)
+	var bi := skeleton.find_bone(carry.get_meta("bone", "spine_03"))
+	var rest: Vector3 = skeleton.get_bone_global_rest(bi).origin
+	var m := skeleton.get_bone_global_pose(bi) * skeleton.get_bone_global_rest(bi).affine_inverse()
+	m.basis = m.basis.orthonormalized()
+	var at: Vector3 = carry.get_meta("at")
+	var turn := Basis()
+	if not carry.has_meta("bone"):
+		at.z += thick
+		# de pé, mesmo com o peito balançando
+		m.basis = m.basis.slerp(Basis(), 0.75)
+		if carry_read:
+			turn = Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.45)
+			at += Vector3(0, -0.02, 0.02)
+	# gira em volta do peito, não do chão
+	m.origin = skeleton.get_bone_global_pose(bi).origin - m.basis * rest
+	var t := Transform3D(m.basis * turn, m * (at - Vector3(0, 0.22 * (1.0 - w), 0.0)))
+	carry.global_transform = skeleton.global_transform * t
+	carry.visible = model.visible
+	for sd in ["r", "l"]:
+		# virado para quem lê, os lados trocam
+		var k: String = sd if not carry_read or not carry.has_meta("l") else ("l" if sd == "r" else "r")
+		if carry.has_meta(k):
+			_arm(sd, t * (carry.get_meta(k) as Vector3), w, null)
+			_wrist(sd, 20.0)
+			_fingers(sd, 0.75 * w)
 
 
 # orientação da mão: para onde vão os dedos e para onde olham as costas dela

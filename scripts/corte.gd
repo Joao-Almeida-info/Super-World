@@ -1046,7 +1046,7 @@ func _gravidade_move(delta: float) -> void:
 func _nox_look() -> Dictionary:
 	var d: Dictionary = main.player.look.duplicate()
 	d["hair"] = 5 if d.get("hair", 0) != 5 else 0
-	d.merge({"sex": 1, "face": 6, "build": 1, "beard": 0, "voice": 2, "marks": 0, "mood": 0, "cut": 3, "c1": 6, "c2": 4, "c3": 3, "acc": 0, "brows": 2, "height": 1}, true)
+	d.merge({"sex": 1, "face": 6, "build": 1, "corpo": 1, "beard": 0, "voice": 2, "marks": 0, "mood": 0, "cut": 3, "c1": 6, "c2": 4, "c3": 3, "acc": 0, "brows": 2, "height": 1}, true)
 	return d
 
 

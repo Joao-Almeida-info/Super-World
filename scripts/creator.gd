@@ -12,7 +12,8 @@ var spin := 0.0
 var hero_i := -1
 var name_e: LineEdit
 const TABS := [
-	["HERÓI", [["hero", "Herói pronto"], ["race", "Raça"], ["sex", "Corpo"], ["build", "Porte"], ["height", "Altura"], ["skin", "Pele"], ["voice", "Voz"], ["face", "Formato do rosto"]]],
+	["HERÓI", [["hero", "Herói pronto"], ["race", "Raça"], ["voice", "Voz"]]],
+	["CORPO", [["corpo", "Tipo de corpo"], ["build", "Músculos"], ["skin", "Pele"], ["face", "Formato do rosto"]]],
 	["ROSTO", [["mood", "Jeito"], ["eyes", "Olhos"], ["iris", "Cor dos olhos"], ["iris2", "Olho esquerdo"], ["brows", "Sobrancelha"], ["nose", "Nariz"], ["mouth", "Boca"], ["marks", "Cicatriz e marca"]]],
 	["CABELO", [["hair", "Penteado"], ["hairc", "Cor"], ["tipc", "Pontas"], ["beard", "Barba"], ["extra", "Na cabeça"]]],
 	["ROUPA", [["cut", "Modelo"], ["c1", "Cor principal"], ["c2", "Cor secundária"], ["c3", "Detalhes"], ["acc", "Acessório"], ["acess", "Enfeite"], ["tail", "Rabo"]]],
@@ -50,7 +51,8 @@ func _ready() -> void:
 	tabs.add_theme_constant_override("separation", 6)
 	box.add_child(tabs)
 	for i in TABS.size():
-		var b := btn(TABS[i][0], Vector2(94, 54), _tab.bind(i))
+		var b := btn(TABS[i][0], Vector2(77, 54), _tab.bind(i))
+		b.add_theme_font_size_override("font_size", 16)
 		tab_btns.append(b)
 		tabs.add_child(b)
 	for t in TABS:
@@ -60,7 +62,12 @@ func _ready() -> void:
 		box.add_child(page)
 		pages.append(page)
 		if t[0] == "HERÓI":
+			_sex_row(page)
 			_name_row(page)
+		if t[0] == "CORPO":
+			_sex_row(page)
+			_slider(page, "alt", "Altura", 140, 210)
+			_slider(page, "peso", "Peso", 40, 180)
 		for r in t[1]:
 			var row := HBoxContainer.new()
 			var l := Label.new()
@@ -94,6 +101,81 @@ func _ready() -> void:
 	box.add_child(end)
 	_tab(0)
 	_refresh(false)
+
+
+# masculino ou feminino: a primeira escolha
+var sex_b: Array = []
+
+func _sex_row(page: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	page.add_child(row)
+	for i in 2:
+		var b := btn(["MASCULINO", "FEMININO"][i], Vector2(243, 70), _sex.bind(i))
+		b.add_theme_font_size_override("font_size", 24)
+		row.add_child(b)
+		sex_b.append([b, i])
+
+
+func _sex(i: int) -> void:
+	_aim("sex")
+	if d["sex"] != i:
+		d["sex"] = i
+		d["voice"] = 2 if i == 1 else 1
+		if i == 1:
+			d["beard"] = 0
+		hero_i = -1
+		_refresh(true)
+		main.player.pose_preview("sex")
+
+
+# barra de arrastar com o valor em cima
+var bars := {}
+
+func _slider(page: VBoxContainer, k: String, t: String, from: int, to: int) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	page.add_child(row)
+	var l := Label.new()
+	l.text = t
+	l.custom_minimum_size.x = 76
+	l.add_theme_font_size_override("font_size", 20)
+	row.add_child(l)
+	var s := HSlider.new()
+	s.min_value = from
+	s.max_value = to
+	s.step = 1
+	s.custom_minimum_size = Vector2(300, 58)
+	s.focus_mode = FOCUS_NONE
+	var knob := GradientTexture2D.new()
+	knob.width = 44
+	knob.height = 44
+	knob.fill = GradientTexture2D.FILL_RADIAL
+	knob.fill_from = Vector2(0.5, 0.5)
+	knob.fill_to = Vector2(0.5, 0.0)
+	knob.gradient = Gradient.new()
+	knob.gradient.offsets = PackedFloat32Array([0.0, 0.86, 0.96])
+	knob.gradient.colors = PackedColorArray([Color(1.0, 0.75, 0.3), Color(0.95, 0.55, 0.15), Color(0.95, 0.55, 0.15, 0.0)])
+	for n in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		s.add_theme_icon_override(n, knob)
+	var bar := style(Color(0.16, 0.2, 0.36), 6)
+	s.add_theme_stylebox_override("slider", bar)
+	s.add_theme_stylebox_override("grabber_area", style(Color(0.93, 0.45, 0.1), 6))
+	s.add_theme_stylebox_override("grabber_area_highlight", style(Color(0.93, 0.45, 0.1), 6))
+	s.value_changed.connect(func(v):
+		_aim(k)
+		# mudar a altura leva o peso junto, até você mexer no peso
+		d[k] = int(v)
+		hero_i = -1
+		_refresh(true))
+	row.add_child(s)
+	var v := Label.new()
+	v.custom_minimum_size.x = 92
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	v.add_theme_font_size_override("font_size", 21)
+	v.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
+	row.add_child(v)
+	bars[k] = [s, v]
 
 
 # nome escolhido pelo jogador
@@ -197,6 +279,8 @@ func _step(k: String, by: int) -> void:
 		_swap(Look.preset(Look.RACES[posmod(Look.RACES.find(d["race"]) + by, Look.RACES.size())]))
 		hero_i = -1
 	else:
+		if k in ["corpo", "build"]:
+			d["peso"] = 0       # corpo novo, peso natural dele
 		d[k] = posmod(int(d[k]) + by, int(Look.SIZES[k]))
 		# o que é prêmio de procurado só aparece depois de ganho
 		while _owner(k) != "":
@@ -209,7 +293,14 @@ func _step(k: String, by: int) -> void:
 
 
 func _refresh(apply: bool) -> void:
-	var names := {"sex": Look.SEXES, "face": Look.FACES, "build": Look.BUILDS, "height": Look.HEIGHTS, "skin": SKIN, "voice": Look.VOICES, "aura": Look.AURA_NAMES, "aura2": ["Igual"] + Look.AURA_NAMES, "aurat": Look.AURA_KINDS, "acess": Look.ACESS, "luta": Look.FIGHTS, "parado": Look.STANDS, "voo": Look.FLIGHTS, "festa": Look.CHEERS, "iris2": ["Igual"] + IRISN, "eyes": Look.EYES, "brows": Look.BROWS, "nose": Look.NOSES, "mouth": Look.MOUTHS, "mood": Look.MOODS, "iris": IRISN, "marks": Look.MARKS, "beard": Look.BEARDS, "hair": Look.HAIRS, "hairc": HAIRC, "tipc": ["Iguais"] + HAIRC, "cut": Look.CUTS, "c1": Look.CLOTHN, "c2": Look.CLOTHN, "c3": Look.CLOTHN, "acc": Look.ACCS, "extra": Look.EXTRAS, "tail": Look.TAILS}
+	for q in sex_b:
+		q[0].add_theme_stylebox_override("normal", style(Color(0.85, 0.42, 0.12) if d["sex"] == q[1] else Color(0.16, 0.2, 0.36)))
+	var h := Look.cm(d)
+	(bars["alt"][0] as HSlider).set_value_no_signal(h)
+	bars["alt"][1].text = "%d,%02d m" % [h / 100, h % 100]
+	(bars["peso"][0] as HSlider).set_value_no_signal(Look.kg(d))
+	bars["peso"][1].text = "%d kg" % Look.kg(d)
+	var names := {"face": Look.FACES, "build": Look.BUILDS, "skin": SKIN, "voice": Look.VOICES, "aura": Look.AURA_NAMES, "aura2": ["Igual"] + Look.AURA_NAMES, "aurat": Look.AURA_KINDS, "acess": Look.ACESS, "corpo": Look.BODIES, "luta": Look.FIGHTS, "parado": Look.STANDS, "voo": Look.FLIGHTS, "festa": Look.CHEERS, "iris2": ["Igual"] + IRISN, "eyes": Look.EYES, "brows": Look.BROWS, "nose": Look.NOSES, "mouth": Look.MOUTHS, "mood": Look.MOODS, "iris": IRISN, "marks": Look.MARKS, "beard": Look.BEARDS, "hair": Look.HAIRS, "hairc": HAIRC, "tipc": ["Iguais"] + HAIRC, "cut": Look.CUTS, "c1": Look.CLOTHN, "c2": Look.CLOTHN, "c3": Look.CLOTHN, "acc": Look.ACCS, "extra": Look.EXTRAS, "tail": Look.TAILS}
 	for k in names:
 		values[k].text = names[k][d[k]]
 	values["race"].text = Look.RACE_NAME[d["race"]]

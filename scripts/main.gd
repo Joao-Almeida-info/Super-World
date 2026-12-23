@@ -1115,7 +1115,7 @@ func _physics_process(delta: float) -> void:
 			var fc: Array = creator.focus
 			var near: float = fc[1]
 			var side := asp * 0.116 * near
-			camera.global_position = camera.global_position.lerp(player.global_position + Vector3(side, fc[0] + near * 0.02, near) * player.model.scale.y, 0.14)
+			camera.global_position = camera.global_position.lerp(player.global_position + Vector3(side, fc[0] + near * 0.02, near) * (1.10 if near > 3.0 else player.model.scale.y), 0.14)
 			camera.look_at(camera.global_position + Vector3(0, -0.055 if near > 3.0 else -0.02, -1))
 		else:
 			player.rotation.y = lerp_angle(player.rotation.y, PI - 0.35, 0.1)
@@ -1445,7 +1445,145 @@ func _mouths() -> void:
 
 
 # plano de rosto durante a conversa: por cima do ombro de quem escuta
+# ---------- objetos da conversa ----------
+# "%eu:panela" põe na mão do herói, "%ele:panela" na de quem fala, "%eu:" tira;
+# "%eu:etiqueta:le" segura virado para si; "%cena:pedra:1.5:-1" põe no chão; "%foco" dá close na próxima fala
+const Objetos = preload("res://scripts/objetos.gd")
+var focus: Node3D = null
+var last_prop: Node3D = null
+var props: Array = []
+
+func _partner(who: String):
+	if is_instance_valid(enemy) and not enemy.boss.is_empty() and str(enemy.boss["name"]) == who:
+		return enemy
+	if use_now.has("npc") and is_instance_valid(use_now["npc"]) and use_now["npc"].who == who:
+		return use_now["npc"]
+	return null
+
+
+func prop(cmd: String, who: String) -> void:
+	var c := cmd.split(":")
+	if c[0] == "foco":
+		focus = last_prop
+		if c.size() > 1:
+			for q in props:
+				if is_instance_valid(q) and q.has_meta("id") and q.get_meta("id") == c[1]:
+					focus = q
+		return
+	var one = player if c[0] == "eu" else _partner(who)
+	if one == null:
+		return
+	if c[0] == "cena":
+		var n: Node3D = Objetos.make(c[1])
+		add_child(n)
+		var fw: Vector3 = player.global_position - one.global_position
+		fw.y = 0.0
+		fw = fw.normalized() if fw.length() > 0.2 else Vector3(0, 0, 1)
+		var p: Vector3 = one.global_position + fw.cross(Vector3.UP) * float(c[2]) + fw * float(c[3])
+		p.y = world.ground(p.x, p.z)
+		n.global_position = p
+		var to: Vector3 = player.global_position - p
+		n.rotation.y = atan2(to.x, to.z)
+		props.append(n)
+		last_prop = n
+		return
+	if c[1] == "":
+		one.let_go()
+		return
+	var o: Node3D = Objetos.make(c[1])
+	one.give(o, c.size() > 2 and c[2] == "le")
+	props.append(one)
+	last_prop = o
+
+
+# quem fala atua, quem ouve reage; sem marcação, o gesto sai da própria frase
+var act_i := 0
+
+func _shouted(t: String) -> bool:
+	return t.length() > 4 and t == t.to_upper() and t != t.to_lower() and t.contains("!")
+
+
+func _loops(a) -> bool:
+	return a.acting != "" and a.anim.has_animation(a.acting) and a.anim.get_animation(a.acting).loop_mode != Animation.LOOP_NONE
+
+
+func perform(who: String, l: String, tag: String) -> void:
+	if corte.kind != "":
+		return
+	var hero := l.begins_with("@")
+	var other = _partner(who)
+	if other == null:
+		return
+	var a = player if hero else other
+	var b = other if hero else player
+	for x in [player, other]:
+		if not props.has(x):
+			props.append(x)
+		x.talking_now = true
+	var mine := tag.get_slice("|", 0) if tag != "" else ""
+	var his := tag.get_slice("|", 1) if tag.contains("|") else ""
+	act_i += 1
+	var t := l.trim_prefix("@")
+	if mine == "" and not _loops(a):
+		if _shouted(t):
+			mine = "grita"
+		elif t.contains("?!") or t.contains("!?"):
+			mine = "susto"
+		elif t.begins_with("..."):
+			mine = "" if t.length() < 5 else ["pensa", "coca"][act_i % 2]
+		elif t.ends_with("?"):
+			mine = ["ombros", "inclina", "explica"][act_i % 3] if t.length() > 14 else ""
+		elif t.ends_with("!"):
+			mine = ["abre", "aponta"][act_i % 2]
+		elif t.length() > 24:
+			mine = ["explica", "", "aponta"][act_i % 3]
+	for m in mine.split("+", false):
+		a.act(m)
+	if his == "":
+		his = "recua" if _shouted(t) else ("sim" if act_i % 3 == 0 and not t.ends_with("?") else "")
+	if his == "" or his in ["recua", "sim"] and not tag.contains("|") and _loops(b):
+		return
+	# reação de gente tem atraso
+	await get_tree().create_timer(0.3 if his in ["susto", "recua"] else randf_range(0.5, 0.9)).timeout
+	if is_instance_valid(b) and talking and b.talking_now:
+		for m in his.split("+", false):
+			b.act(m)
+
+
+func clear_props() -> void:
+	focus = null
+	last_prop = null
+	for p in props:
+		if not is_instance_valid(p):
+			continue
+		if p.has_method("end_act"):
+			p.end_act()
+			p.talking_now = false
+		else:
+			p.queue_free()
+	props.clear()
+
+
 func _talk_camera(delta: float) -> bool:
+	if talking and is_instance_valid(focus) and talk.visible and corte.kind == "":
+		# close no objeto: enche a parte de cima da tela, acima da caixa de texto
+		var c: Vector3 = focus.global_transform * (focus.get_meta("ver", Vector3.ZERO) as Vector3)
+		var nd: Vector3 = (focus.global_transform.basis.orthonormalized() * (focus.get_meta("dir", Vector3(0, 0.12, 1)) as Vector3)).normalized()
+		var zd: float = focus.get_meta("zoom")
+		face_t += delta
+		zd *= 1.0 - minf(face_t, 4.0) * 0.02
+		var wide := 44.0
+		for q in props:
+			if is_instance_valid(q) and q.has_method("let_go") and q.carry == focus and q.carry_read:
+				# lendo: a câmera entra entre o rosto e o papel
+				zd *= 0.62
+				wide = 66.0
+		camera.global_position = c + nd * zd
+		camera.look_at(c - Vector3(0, zd * 0.13, 0), Vector3.UP if absf(nd.y) < 0.9 else -focus.global_transform.basis.z)
+		camera.fov = wide
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
+		return true
 	var s = speaker if speaker != null and is_instance_valid(speaker) else null
 	if not talking or s == null:
 		face_t = 0.0
@@ -1477,11 +1615,13 @@ func _talk_camera(delta: float) -> bool:
 			camera.look_at(enemy.global_position + Vector3(0, 1.22 * enemy.model.scale.y, 0), Vector3.UP)
 			camera.fov = 44.0
 			return true
-	var at: Vector3 = head_p + dir * (1.3 - minf(face_t, 9.0) * 0.015) + side * 0.5 + Vector3(0, 0.03, 0)
+	# com alguma coisa na mão, abre o quadro para ela aparecer
+	var has: bool = is_instance_valid(s.carry)
+	var at: Vector3 = head_p + dir * ((1.85 if has else 1.3) - minf(face_t, 9.0) * 0.015) + side * (0.95 if has else 0.5) + Vector3(0, 0.03, 0)
 	at.y = maxf(at.y, world.ground(at.x, at.z) + 0.3)
 	camera.global_position = at
 	# o rosto fica acima da caixa de texto
-	camera.look_at(head_p + Vector3(0, -0.16, 0), Vector3.UP)
+	camera.look_at(head_p + Vector3(0, -0.30 if has else -0.16, 0), Vector3.UP)
 	camera.fov = 42.0
 	camera.h_offset = 0.0
 	camera.v_offset = 0.0
@@ -2061,7 +2201,12 @@ func _job_offer(u: Dictionary) -> void:
 		return
 	var talk_line: String = Story.JOB[k]
 	talking = true
+	var thing: String = {"bando": "recibo", "reliquia": "", "entrega": "carta", "carona": ""}[k]
+	if thing != "":
+		prop("ele:" + thing, who)
+	perform(who, talk_line, {"bando": "triste", "reliquia": "abre", "entrega": "oferece", "carona": "inclina"}[k])
 	var c: int = await talk.ask(who, talk_line, ["Aceitar", "Agora não"])
+	clear_props()
 	talking = false
 	if c == 0:
 		var km: float = u["pos"].distance_to(pl["pos"]) / 1000.0

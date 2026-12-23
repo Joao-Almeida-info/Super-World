@@ -27,6 +27,11 @@ static func face_of(rng: RandomNumberGenerator, who: String) -> Dictionary:
 	# nome de mulher, corpo de mulher; cada um com o seu rosto
 	d["sex"] = 1 if who.ends_with("a") or who in ["Odete", "Pilar", "Nadir", "Flor"] else 0
 	d["face"] = rng.randi() % 7
+	# gente comum: quase ninguém na vila é fortão
+	d["corpo"] = [1, 1, 2, 3, 3, 4, 4, 5, 5, 0][rng.randi() % 10]
+	if d["corpo"] == 5:
+		d["face"] = 4
+		d["hairc"] = [3, 11, 3][rng.randi() % 3]
 	if d["sex"] == 1:
 		d["beard"] = 0
 	return d
@@ -34,6 +39,7 @@ static func face_of(rng: RandomNumberGenerator, who: String) -> Dictionary:
 
 func _ready() -> void:
 	rng.seed = sd
+	acts_on = true
 	build_body()
 	var d: Dictionary = fixed if not fixed.is_empty() else face_of(rng, who)
 	apply_look(d)
@@ -88,6 +94,12 @@ func _physics_process(delta: float) -> void:
 	feel = "happy" if anim.assigned_animation == "p/wave" else ("talk" if lip.x >= 0.0 else "")
 	if p.length() > 90.0:
 		anim.pause()
+		return
+	if main.talking and main.use_now.get("npc") == self and p.length() < 9.0:
+		greeted = true
+		if broom:
+			broom.visible = false
+		talk_body(delta, main.player, w.ground(global_position.x, global_position.z))
 		return
 	reply_t -= delta
 	if reply_t > 0.0 and p.length() < 16.0:

@@ -84,6 +84,7 @@ var ghost_t := 0.0
 
 
 func _ready() -> void:
+	acts_on = true
 	build_body()
 	set_look(Look.load_saved())
 
@@ -745,14 +746,19 @@ func _physics_process(delta: float) -> void:
 	if not main.started or main.map_open or main.talking:
 		if main.talking and not dead:
 			velocity = Vector3.ZERO
-			play("p/hover" if flying else "p/calm", 1.0, false, 0.6)
 			set_aura(false)
 			# conversa olhando para a pessoa
 			var with = main.enemy if is_instance_valid(main.enemy) else main.use_now.get("npc")
 			if with != null and is_instance_valid(with):
-				var to: Vector3 = with.global_position - global_position
-				turn(to, delta, 9.0)
-				gaze = with.global_position + Vector3(0, 1.55, 0)
+				if flying:
+					turn(with.global_position - global_position, delta, 9.0)
+					gaze = with.global_position + Vector3(0, 1.55, 0)
+			if flying:
+				play("p/hover", 1.0, false, 0.6)
+			elif with != null and is_instance_valid(with) and with is CharacterBody3D:
+				talk_body(delta, with, -9999.0 if main.in_room else main.world.ground(global_position.x, global_position.z))
+			else:
+				play("p/calm", 1.0, false, 0.6)
 			main.fx.charging(global_position, 0.0, aura_color, delta)
 			main.fx.loop_sound("charge", false)
 			main.fx.loop_sound("wind", false)

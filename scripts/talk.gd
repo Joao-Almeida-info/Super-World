@@ -159,6 +159,9 @@ func _process(delta: float) -> void:
 
 func say(who: String, lines: Array) -> void:
 	for l in lines:
+		if l.begins_with("%"):
+			main.prop(l.substr(1), who)
+			continue
 		if l.begins_with("#"):
 			# "#nome" corta para outra cena; "#" sozinho volta
 			if l in ["#graca", "#silencio", "#ninar"]:
@@ -180,6 +183,11 @@ func say(who: String, lines: Array) -> void:
 			else:
 				main.corte.start(l.substr(1))
 			continue
+		# "<gesto|reação>fala": o corpo de quem fala e o de quem ouve; mais de um gesto com "+"
+		var tag := ""
+		if l.begins_with("<"):
+			tag = l.substr(1, l.find(">") - 1)
+			l = l.substr(l.find(">") + 1)
 		# "[Nome]fala" troca quem fala só nesta linha
 		var by := who
 		if l.begins_with("["):
@@ -188,10 +196,13 @@ func say(who: String, lines: Array) -> void:
 		# "~" = sem fôlego, letra por letra
 		var slow: bool = l.contains("~")
 		_put(by, l.replace("~", ""))
+		main.perform(by, l, tag)
 		if slow:
 			speed = 9.0
 		cut_short = l.ends_with("-")
 		await advanced
+		main.focus = null
+	main.clear_props()
 	main.corte.stop()
 	main.comic = ""
 	visible = false

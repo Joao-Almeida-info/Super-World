@@ -50,7 +50,10 @@ const BROWS := ["Natural", "Grossa", "Fina", "Arqueada", "Reta", "Curta", "Pesad
 const BROW_SHAPE := [Vector4(0.0038, 0.35, 0.0255, 1.0), Vector4(0.0060, 0.25, 0.0262, 1.02), Vector4(0.0023, 0.7, 0.0268, 1.0), Vector4(0.0036, 1.7, 0.0272, 1.05), Vector4(0.0046, -0.25, 0.0240, 1.05), Vector4(0.0056, 0.2, 0.0262, 0.6), Vector4(0.0070, 0.0, 0.0232, 1.12)]
 const NOSES := ["Sutil", "Reto", "Largo", "Anguloso", "Quebrado"]
 const MOUTHS := ["Natural", "Lábio cheio", "Pequena", "Larga"]
-const SEXES := ["Homem", "Mulher"]
+const SEXES := ["Masculino", "Feminino"]
+const BODIES := ["Musculoso", "Esguio", "Miúdo", "Barrigudo", "Cheio", "Idoso"]
+# fino, barriga, cheio, idade; tamanho
+const BODY_SHAPE := [[Vector4(0, 0, 0, 0), 1.0], [Vector4(0.75, 0, 0, 0), 1.0], [Vector4(1.0, 0, 0, 0), 0.91], [Vector4(0.15, 1.0, 0.45, 0), 1.0], [Vector4(0, 0.45, 1.0, 0), 0.98], [Vector4(0.85, 0.1, 0, 1.0), 0.91]]
 const FACES := ["Padrão", "Redondo", "Queixudo", "Magro", "Velho", "Bochechudo", "Fino"]
 # bochecha, maxilar, queixo, têmpora (metros) e rugas
 const FACE_MOLD := [[Vector4(0, 0, 0, 0), 0.0], [Vector4(0.013, 0.012, -0.005, 0.004), 0.0], [Vector4(-0.004, 0.014, 0.024, 0.0), 0.0], [Vector4(-0.017, -0.006, 0.005, -0.005), 0.0], [Vector4(-0.013, 0.004, 0.004, -0.003), 1.0], [Vector4(0.023, 0.016, -0.005, 0.0), 0.0], [Vector4(-0.007, -0.014, 0.007, -0.003), 0.0]]
@@ -104,7 +107,7 @@ const HEROES := [
 	{"name": "Bento", "bio": "Ferreiro aposentado. Voltou por causa da neta.", "race": "Humano", "brows": 1, "nose": 4, "mouth": 0, "mood": 2, "build": 2, "height": 1, "hair": 3, "hairc": 3, "skin": 4, "eyes": 1, "iris": 3, "marks": 1, "beard": 3, "extra": 0, "cut": 3, "c1": 11, "c2": 7, "c3": 1, "tail": 0, "acc": 0, "aura": 0, "voice": 0},
 	{"name": "Iara-7", "bio": "Acordou numa oficina vazia, com uma flor na mão.", "sex": 1, "race": "Autômato", "brows": 5, "nose": 0, "mouth": 2, "mood": 6, "build": 1, "height": 1, "hair": 8, "hairc": 6, "skin": 11, "eyes": 2, "iris": 6, "marks": 1, "beard": 0, "extra": 0, "cut": 4, "c1": 3, "c2": 9, "c3": 6, "tail": 0, "acc": 6, "aura": 1, "voice": 2},
 ]
-const SIZES := {"luta": 4, "parado": 5, "voo": 4, "festa": 8, "acess": 16, "aura2": 13, "aurat": 3, "iris2": 13, "sex": 2, "face": 7, "build": 4, "height": 3, "hair": 23, "tipc": 19, "hairc": 18, "skin": 12, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 12, "marks": 10, "beard": 5, "extra": 6, "cut": 8, "c1": 20, "c2": 20, "c3": 20, "tail": 7, "acc": 7, "aura": 12, "voice": 3}
+const SIZES := {"corpo": 6, "alt": 211, "peso": 181, "luta": 4, "parado": 5, "voo": 4, "festa": 8, "acess": 16, "aura2": 13, "aurat": 3, "iris2": 13, "sex": 2, "face": 7, "build": 4, "height": 3, "hair": 23, "tipc": 19, "hairc": 18, "skin": 12, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 12, "marks": 10, "beard": 5, "extra": 6, "cut": 8, "c1": 20, "c2": 20, "c3": 20, "tail": 7, "acc": 7, "aura": 12, "voice": 3}
 
 
 # mecha: [raiz, direção, curvatura, largura, comprimento]; coordenadas da cabeça sem escala
@@ -248,10 +251,41 @@ static func hair(style: String) -> Array:
 
 
 # completa o rosto de quem não escolheu cada parte (personagens antigos, moradores, chefes)
+# altura em cm e peso em kg; 0 = o natural do porte escolhido
+static func cm(d: Dictionary) -> int:
+	if int(d.get("alt", 0)) >= 140:
+		return int(d["alt"])
+	return roundi(180.0 * float(BUILD_SIZE[d["build"]]) * float([0.93, 1.0, 1.07][d["height"]]) * (0.965 if d["sex"] == 1 else 1.0) * float(BODY_SHAPE[d["corpo"]][1]))
+
+
+static func natural(d: Dictionary) -> int:
+	var h := cm(d) / 100.0
+	return roundi((21.5 if d["sex"] == 1 else 24.0) * h * h * float([0.90, 1.0, 1.12, 1.25][d["build"]]) * float([1.0, 0.92, 0.84, 1.30, 1.34, 0.92][d["corpo"]]))
+
+
+static func kg(d: Dictionary) -> int:
+	return int(d["peso"]) if int(d.get("peso", 0)) >= 35 else natural(d)
+
+
+# fino, barriga, cheio, idade: a silhueta mais o que o peso muda
+static func shape(d: Dictionary) -> Vector4:
+	var s: Vector4 = BODY_SHAPE[d["corpo"]][0]
+	var w := float(kg(d)) / float(natural(d)) - 1.0
+	if w < 0.0:
+		s.x += minf(-w * 2.6, 1.0)
+		s.y *= 1.0 + maxf(w * 2.5, -1.0)
+		s.z *= 1.0 + maxf(w * 2.5, -1.0)
+	else:
+		s.x = maxf(s.x - w * 2.0, 0.0)
+		s.z += w * 1.9
+		s.y += w * (1.0 if d["sex"] == 1 else 1.5)
+	return Vector4(clampf(s.x, 0.0, 1.25), clampf(s.y, 0.0, 1.5), clampf(s.z, 0.0, 1.8), s.w)
+
+
 static func full(d: Dictionary) -> Dictionary:
 	var by_race: Dictionary = {"Humano": [0, 1, 0, 0], "Áureo": [1, 3, 0, 1], "Cristalino": [2, 1, 2, 4], "Ferino": [1, 0, 3, 5], "Rochoso": [6, 2, 3, 2], "Abissal": [3, 0, 1, 0], "Astral": [2, 1, 2, 4], "Autômato": [4, 0, 2, 4]}
 	var v: Array = by_race.get(d.get("race", "Humano"), [0, 1, 0, 0])
-	for k in ["acess", "aura2", "aurat", "iris2", "luta", "parado", "voo", "festa"]:
+	for k in ["acess", "aura2", "aurat", "iris2", "luta", "parado", "voo", "festa", "corpo", "alt", "peso"]:
 		if not d.has(k):
 			d[k] = 0
 	if not d.has("tipc"):
@@ -303,6 +337,10 @@ static func random() -> Dictionary:
 	for k in ["acess", "aura2", "iris2", "aurat"]:
 		if randf() < 0.75:
 			d[k] = 0
+	d["alt"] = 0
+	d["peso"] = 0
+	if randf() < 0.5:
+		d["corpo"] = 0
 	if d["sex"] == 1:
 		d["beard"] = 0
 		d["voice"] = 1 + randi() % 2

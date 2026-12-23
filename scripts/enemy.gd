@@ -67,6 +67,7 @@ var evade_dir := Vector3.ZERO
 
 
 func _ready() -> void:
+	acts_on = not boss.is_empty()
 	build_body()
 	if not boss.is_empty():
 		style = boss.get("style", "")
@@ -193,6 +194,9 @@ func _physics_process(delta: float) -> void:
 		update_aura(delta)
 		return
 	if not main.started or main.map_open or main.talking:
+		if main.talking and not dead and not boss.is_empty() and main.talk.visible and main.corte.kind == "" and not is_instance_valid(main.baby):
+			talk_body(delta, main.player, -9999.0 if main.in_room else main.world.ground(global_position.x, global_position.z))
+			update_aura(delta)
 		return
 	if dead:
 		velocity = Vector3(velocity.x * 0.94, 0.0 if grounded else velocity.y - 14.0 * delta, velocity.z * 0.94)
