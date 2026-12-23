@@ -16,7 +16,7 @@ float corpo_off(vec3 q, float ax) {
 	float f = corpo.x, b = corpo.y, g = corpo.z, v = corpo.w;
 	if (q.y > 1.2 && ax > 0.19) {
 		float m = smoothstep(0.22, 0.32, ax) * smoothstep(0.70, 0.60, ax);
-		o -= f * (0.024 * bell(ax, 0.24, 0.07) + 0.017 * m);
+		o -= f * (1.0 - 0.75 * v) * (0.024 * bell(ax, 0.24, 0.07) + 0.017 * m);
 		o += g * 0.012 * m;
 		o -= v * 0.004 * m;
 		return o;

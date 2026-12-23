@@ -110,7 +110,58 @@ static func _foto(n: Node3D) -> void:
 	for x in [-1.0, 1.0]:
 		_ball(n, Vector3(0.036 * x, 0.006, 0.0062), Vector3(0.022, 0.022, 0.001), Color(0.85, 0.16, 0.14), false)
 
+# como a mão pega: [jeito, ponto da direita, ponto da esquerda]
+# folha = dedos por trás do papel; base = por baixo; haste = punho fechado em volta; palma = em cima da mão aberta
+const GRIP := {
+	"formulario": ["folha", Vector3(-0.131, -0.170, 0), Vector3(0.131, -0.170, 0)],
+	"mapa": ["folha", Vector3(-0.176, -0.115, 0), Vector3(0.176, -0.115, 0)],
+	"plano": ["folha", Vector3(-0.306, -0.200, 0), Vector3(0.306, -0.200, 0)],
+	"cartaz": ["folha", Vector3(-0.156, -0.210, 0), Vector3(0.156, -0.210, 0)],
+	"etiqueta": ["folha", Vector3(-0.136, -0.090, 0), Vector3(0.136, -0.090, 0)],
+	"recibo": ["folha", Vector3(-0.081, -0.115, 0), Vector3(0.081, -0.115, 0)],
+	"recado": ["folha", Vector3(-0.086, -0.077, 0), Vector3(0.086, -0.077, 0)],
+	"bilhete": ["folha", Vector3(-0.081, -0.072, 0), Vector3(0.081, -0.072, 0)],
+	"foto": ["folha", Vector3(-0.071, -0.107, 0), Vector3(0.071, -0.107, 0)],
+	"rifa": ["folha", Vector3(-0.116, -0.087, 0), Vector3(0.116, -0.087, 0)],
+	"senha": ["folha", Vector3(-0.012, -0.083, 0), null],
+	"convite": ["folha", Vector3(-0.082, -0.098, 0), null],
+	"carta": ["folha", Vector3(-0.082, -0.093, 0), null],
+	"ingresso": ["folha", Vector3(-0.068, -0.066, 0), null],
+	"caderno": ["folha", Vector3(-0.155, -0.105, 0), Vector3(0.155, -0.105, 0)],
+	"pao": ["haste", Vector3(0, -0.12, 0), null],
+	"cacos": ["base", Vector3(-0.055, -0.012, 0), Vector3(0.055, -0.012, 0)],
+	"placa": ["haste", Vector3(0, -0.20, 0), null],
+	"cebolinha": ["haste", Vector3(0, -0.10, 0), null],
+	"colher": ["haste", Vector3(0, -0.09, 0), null],
+	"microfone": ["haste", Vector3(0, -0.06, 0), null],
+	"garrafa": ["haste", Vector3(0, -0.05, 0), null],
+	"enxada": ["haste", Vector3(0, -0.02, 0), null],
+	"rojao": ["haste", Vector3(0, -0.06, 0), null],
+	"cafe": ["haste", Vector3(-0.010, -0.005, 0), null],
+	"macaneta": ["palma", Vector3(0, -0.055, 0), null],
+	"moedas": ["palma", Vector3(0, 0.040, 0), null],
+	"feijoada": ["base", Vector3(-0.075, -0.030, 0), Vector3(0.075, -0.030, 0)],
+	"prato": ["base", Vector3(-0.075, -0.030, 0), Vector3(0.075, -0.030, 0)],
+	"panela": ["alca", Vector3(-0.205, 0.012, 0), Vector3(0.205, 0.012, 0)],
+	"travesseiro": ["abraco", Vector3(-0.10, -0.03, 0.085), Vector3(0.10, -0.06, 0.085)],
+	"taca": ["haste", Vector3(-0.012, -0.07, 0), null],
+	"marmita": ["base", Vector3(-0.09, -0.062, 0), Vector3(0.09, -0.062, 0)],
+}
+
+
 static func make(id: String) -> Node3D:
+	var n := _make(id)
+	var k := id.get_slice("=", 0)
+	if GRIP.has(k) and GRIP[k][1] != null and not n.has_meta("bone"):
+		n.set_meta("grip", GRIP[k][0])
+		n.set_meta("r", GRIP[k][1])
+		n.remove_meta("l")
+		if GRIP[k][2] != null:
+			n.set_meta("l", GRIP[k][2])
+	return n
+
+
+static func _make(id: String) -> Node3D:
 	var n := Node3D.new()
 	n.name = "objeto"
 	var k := id.get_slice("=", 0)
@@ -191,7 +242,7 @@ static func make(id: String) -> Node3D:
 				# de cabeça para baixo, com a sopa escorrendo e o nome da dona no fundo
 				_text(n, "IONE", Vector3(0, 0.0865, -0.026), 0.070, INK, Vector3(-PI * 0.5, 0, 0))
 				_text(n, "devolve, Tavo", Vector3(0, 0.0865, 0.040), 0.032, Color(0.75, 0.14, 0.12), Vector3(-PI * 0.5, 0, 0))
-				for q in [[0.35, 0.10], [-0.25, 0.15], [0.95, 0.07], [-0.9, 0.12], [-1.7, 0.10]]:
+				for q in [[1.15, 0.07], [-1.0, 0.11], [-1.7, 0.10], [2.2, 0.12]]:
 					_ball(n, Vector3(sin(q[0]) * 0.146, -0.085 - q[1] * 0.45, cos(q[0]) * 0.146), Vector3(0.013, q[1] * 0.55, 0.009), Color(0.93, 0.58, 0.18), false)
 				n.set_meta("bone", "Head")
 				n.set_meta("at", Vector3(0, 1.795, 0.0))
@@ -323,6 +374,29 @@ static func make(id: String) -> Node3D:
 			_lines(n, 0.17, -0.030, 3)
 			_text(n, "Os Cobradores", Vector3(0, -0.102, 0.005), 0.015)
 			n.set_meta("zoom", 0.5)
+		"caderno":
+			# o caderno de fiado
+			for x in [-1.0, 1.0]:
+				_box(n, Vector3(0.082 * x, 0, -0.006), Vector3(0.165, 0.225, 0.010), Color(0.60, 0.16, 0.14), Vector3(0, -0.10 * x, 0))
+				_box(n, Vector3(0.080 * x, 0, 0.002), Vector3(0.150, 0.210, 0.010), PAPER, Vector3(0, -0.10 * x, 0), false)
+			_text(n, "FIADO", Vector3(-0.080, 0.085, 0.010), 0.020, Color(0.75, 0.14, 0.12), Vector3(0, 0.10, 0))
+			_text(n, "2.314 pratos\n1 porta\n1 telhado\n1 cama", Vector3(-0.080, 0.010, 0.010), 0.0165, INK, Vector3(0, 0.10, 0))
+			_text(n, "FALTAM", Vector3(0.080, 0.050, 0.010), 0.016, INK, Vector3(0, -0.10, 0))
+			_text(n, "112\nanos", Vector3(0.080, -0.015, 0.010), 0.040, Color(0.75, 0.14, 0.12), Vector3(0, -0.10, 0))
+			n.set_meta("at", Vector3(0, 1.28, 0.36))
+			n.set_meta("zoom", 0.55)
+		"pao":
+			_ball(n, Vector3.ZERO, Vector3(0.052, 0.20, 0.048), Color(0.86, 0.58, 0.26))
+			for i in 4:
+				_ball(n, Vector3(0, 0.12 - i * 0.075, 0.038), Vector3(0.032, 0.012, 0.014), Color(0.97, 0.82, 0.54), false).rotation.z = 0.5
+			n.set_meta("at", Vector3(-0.16, 1.36, 0.34))
+			n.set_meta("zoom", 0.6)
+		"cacos":
+			for q in [[-0.055, 0.0, 0.02, 0.4], [0.050, 0.012, 0.0, -0.7], [0.0, 0.026, 0.035, 1.6], [0.01, 0.030, -0.035, 2.6]]:
+				_tube(n, Vector3(q[0], q[1], q[2]), 0.062, 0.070, 0.010, Color(0.96, 0.95, 0.92), Vector3(0.16, q[3], 0.14), true).mesh.radial_segments = 3
+			n.set_meta("at", Vector3(0, 1.20, 0.38))
+			n.set_meta("zoom", 0.6)
+			n.set_meta("dir", Vector3(0, 0.8, 1))
 		"bilhete":
 			_sheet(n, 0.17, 0.12, Color(1.0, 0.97, 0.80))
 			_box(n, Vector3(0, 0, 0.0035), Vector3(0.002, 0.118, 0.001), Color(0.86, 0.80, 0.60), Vector3.ZERO, false)
@@ -395,7 +469,7 @@ static func make(id: String) -> Node3D:
 				_box(n, Vector3(sin(a) * 0.115, 0, cos(a) * 0.128), Vector3(0.036, 0.048, 0.012), Color(1.0, 0.22, 0.18), Vector3(0, a, 0), false)
 				_box(n, Vector3(sin(a) * 0.112, 0, cos(a) * 0.124), Vector3(0.038, 0.064, 0.010), Color(0.10, 0.10, 0.14), Vector3(0, a, 0), false)
 			n.set_meta("bone", "Head")
-			n.set_meta("at", Vector3(0, 1.665, 0.02))
+			n.set_meta("at", Vector3(0, 1.712, 0.004))
 			n.remove_meta("r")
 		"recado":
 			_sheet(n, 0.18, 0.13)

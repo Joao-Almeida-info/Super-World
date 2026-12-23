@@ -99,6 +99,11 @@ func _physics_process(delta: float) -> void:
 	if p.length() > 90.0:
 		anim.pause()
 		return
+	if main.talking and p.length() > 9.0:
+		# no fundo da conversa: fica à toa, sem gastar conta
+		if anim.assigned_animation != "Idle_Loop":
+			play("Idle_Loop", 0.8, false, 0.3)
+		return
 	if main.talking and main.use_now.get("npc") == self and p.length() < 9.0:
 		greeted = true
 		if broom:

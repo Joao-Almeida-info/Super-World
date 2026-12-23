@@ -24,7 +24,7 @@ var kid = null
 var steam_on := false
 var hands := []              # [ponto esquerdo, ponto direito, força]
 const HERE := Vector3(0, 1500, 0)
-const LETTER := "Mestra,\n\nse a senhora está lendo é porque acendeu o fogo, então está tudo bem.\n\nEu sabia do terceiro prato.\n\nNão foi a Copa que gastou o meu coração. Foi ela que usou ele direito.\n\nO troco do Beto tá no fundo da marmita.\n\nDesculpa pelo jantar.\n\nCome primeiro, chora depois.\n\nE obrigado pela caixa."
+const LETTER := "Mestra,\n\nse a senhora está lendo é porque acendeu o fogo, então está tudo bem.\n\nEu sabia do terceiro prato.\n\nNão foi a Copa que gastou o meu coração. Foi ela que usou ele direito.\n\nDevolve as três moedas do Beto. Estão no fundo da marmita.\n\nDesculpa pelo jantar.\n\nCome primeiro, chora depois.\n\nE obrigado pela caixa."
 
 
 func _build_ui() -> void:

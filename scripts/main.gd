@@ -40,6 +40,8 @@ var gestos
 var aventura
 var vida
 var saga
+var voo
+var dia
 var corrida
 var rider: Node3D = null      # morador de carona nas costas
 var ko_t := 0.0
@@ -521,6 +523,11 @@ func _build_ui() -> void:
 	saga = load("res://scripts/saga.gd").new()
 	saga.main = self
 	add_child(saga)
+	voo = load("res://scripts/voo.gd").new()
+	voo.main = self
+	add_child(voo)
+	dia = load("res://scripts/dia.gd").new()
+	dia.main = self
 	vida = load("res://scripts/vida.gd").new()
 	vida.main = self
 	add_child(vida)
@@ -895,6 +902,9 @@ func watch(k: int, part: String) -> void:
 	curtain.modulate.a = 1.0
 	pounce = false
 	use_now = {}
+	for c in places.get_children():
+		if c.get("who") == who and who != "":
+			c.visible = true
 	if is_instance_valid(guest) and guest.has_meta("cena"):
 		guest.queue_free()
 	if is_instance_valid(baby):
@@ -1215,7 +1225,7 @@ func _physics_process(delta: float) -> void:
 		return
 	camera.global_position = pos
 	camera.look_at(cam_focus, Vector3.UP)
-	camera.fov = lerpf(camera.fov, (74.0 if espaco.on else 65.0) + 13.0 * maxf(player.turbo, clampf((-player.velocity.y - 14.0) / 45.0, 0.0, 1.0) if player.falling else 0.0), 1.0 - exp(-4.0 * delta))
+	camera.fov = lerpf(camera.fov, (74.0 if espaco.on else 65.0) + 9.0 * voo.rush + 13.0 * maxf(player.turbo, clampf((-player.velocity.y - 14.0) / 45.0, 0.0, 1.0) if player.falling else 0.0), 1.0 - exp(-4.0 * delta))
 	world.update(player.global_position)
 	var sh: float = fx.shake_amount
 	camera.h_offset = randf_range(-sh, sh) * 0.5
@@ -1323,6 +1333,8 @@ func _process(delta: float) -> void:
 	aventura.tick(delta)
 	vida.tick(delta)
 	saga.tick(delta)
+	voo.tick(delta)
+	dia.tick()
 	corrida.tick(delta)
 	_ride()
 	joy_knob.position = joy_base.position + Vector2(55, 55) + joy_vec * 60.0
@@ -1524,6 +1536,12 @@ func _loops(a) -> bool:
 
 
 func perform(who: String, l: String, tag: String) -> void:
+	if watching:
+		# a mesma pessoa não aparece duas vezes na cena
+		var me = _partner(who)
+		for c in places.get_children():
+			if c != me and c.get("who") == who and who != "":
+				c.visible = false
 	if corte.kind != "":
 		return
 	var hero := l.begins_with("@")
@@ -1557,6 +1575,8 @@ func perform(who: String, l: String, tag: String) -> void:
 		a.act(m)
 	if his == "":
 		his = "recua" if _shouted(t) else ("sim" if act_i % 3 == 0 and not t.ends_with("?") else "")
+		if his == "" and b.acting == "" and not is_instance_valid(b.carry) and act_i % 4 == 1:
+			his = ["cintura", "braços", "olha"][(act_i / 4) % 3]
 	if his == "" or his in ["recua", "sim"] and not tag.contains("|") and _loops(b):
 		return
 	# reação de gente tem atraso
@@ -1798,7 +1818,7 @@ func dash_gag(k: String) -> void:
 	fx.dust(p, 12, 2.2)
 	fx.sound("sonic", 1.5, -8.0)
 	if is_instance_valid(baby):
-		baby.queue_free()
+		enemy.let_go()
 		baby = null
 	if k == "#some":
 		var away: Vector3 = -enemy.global_transform.basis.x
@@ -1807,12 +1827,20 @@ func dash_gag(k: String) -> void:
 		enemy.show_body(false)
 		return
 	enemy.show_body(true)
-	enemy.play("p/fold" if k == "#bebe" else "p/idle", 1.0, true, 0.0)
+	enemy.play("p/calm", 1.0, true, 0.0)
 	if k == "#bebe":
+		# no colo, com os dois braços por baixo
+		var o := Node3D.new()
 		baby = _baby()
-		enemy.add_child(baby)
-		baby.position = Vector3(0.02, 1.24, -0.27) * enemy.model.scale.y
-		baby.rotation = Vector3(-0.12, 0.0, 0.85)
+		o.add_child(baby)
+		baby.position = Vector3(-0.05, 0.0, 0.0)
+		baby.rotation = Vector3(0.12, PI, 1.05)
+		o.set_meta("id", "bebe")
+		o.set_meta("at", Vector3(0.0, 1.20, 0.25))
+		o.set_meta("grip", "colo")
+		o.set_meta("r", Vector3(-0.10, -0.10, 0.03))
+		o.set_meta("l", Vector3(0.13, -0.06, 0.05))
+		enemy.give(o)
 
 
 # bebê enrolado na manta, de olhão aberto
@@ -2164,6 +2192,8 @@ func _use() -> void:
 			treino.stop(false)
 		"saga":
 			await saga.talk()
+		"dia":
+			await dia.use()
 		"mentor":
 			await _mentor(u["npc"].who)
 		"morador":
@@ -2185,6 +2215,16 @@ func _use() -> void:
 			livro.open_it(0)
 		"arena":
 			await aventura.arena(places.inside(player.global_position, 60.0))
+		"sino":
+			var nd: Node3D = u["node"]
+			fx.sound("sino", 1.0, 4.0)
+			fx.shake(0.7)
+			ajustes.buzz(140)
+			fx.dust(nd.global_position, 16, 6.0)
+			if not progress.n.has("t_" + str(u["id"])):
+				progress.n["t_" + str(u["id"])] = 1
+				_gain(80 + 30 * world.planet)
+			_msg(["Lá longe, alguém gritou: 'JÁ SÃO SEIS?!'", "Um passarinho caiu do galho. Levantou. Fingiu que foi de propósito.", "Dá para sentir no dente."][randi() % 3], 4.0)
 		"bau":
 			progress.cleared[u["id"]] = true
 			aventura.add("baus")

@@ -907,7 +907,7 @@ func _cone(st: SurfaceTool, y0: float, y1: float, r0: float, r1: float, col: Col
 		var a := TAU * i / sides
 		var b := TAU * (i + 1) / sides
 		var p := [Vector3(cos(a) * r0, y0, sin(a) * r0), Vector3(cos(a) * r1, y1, sin(a) * r1), Vector3(cos(b) * r1, y1, sin(b) * r1), Vector3(cos(b) * r0, y0, sin(b) * r0)]
-		for t in [0, 1, 2, 0, 2, 3]:
+		for t in [0, 2, 1, 0, 3, 2]:   # estava do avesso: dava para ver o lado de dentro
 			st.set_color(col)
 			st.set_normal(Vector3(p[t].x, (r0 - r1) * 0.5, p[t].z).normalized() if r0 + r1 > 0.0 else Vector3.UP)
 			st.set_uv(Vector2(i, y0))

@@ -600,8 +600,10 @@ def yoke():
     xs = np.linspace(0, 0.165, 12); rows = []
     for x in xs:
         z = np.interp(x, [0.0, 0.055, 0.085, 0.12, 0.165], [-0.125, -0.118, 0.0, 0.030, 0.030])
-        a = shoulder(x, y=1.560) if x < 0.06 else shoulder(x, z=z)
+        a = shoulder(x, y=1.560) if x < 0.08 else shoulder(x, z=z)
         b = shoulder(x, z=np.interp(x, [0, 0.055, 0.085, 0.165], [-0.146, -0.140, -0.100, -0.080]))
+        if x < 0.08:
+            b = shoulder(x, y=1.520)      # não sobe pelo pescoço
         c = shoulder(x, y=1.468)
         rows.append([a, b, c])
     P = np.array(rows).reshape(-1, 3)

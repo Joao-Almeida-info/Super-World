@@ -33,7 +33,8 @@ func _hands(delta: float) -> void:
 	if reach.is_empty():
 		super(delta)
 		for sd in ["l", "r"]:
-			_wrist(sd, 48.0)
+			if not is_instance_valid(carry) or not carry.has_meta("grip"):
+				_wrist(sd, 48.0)
 		return
 	var inv := skeleton.global_transform.affine_inverse()
 	for sd in ["l", "r"]:

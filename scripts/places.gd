@@ -1,16 +1,20 @@
 extends Node
 # Monta os lugares perto do jogador e desmonta os distantes.
+const Cidade = preload("res://scripts/cidade.gd")
 const Npc = preload("res://scripts/npc.gd")
 const Story = preload("res://scripts/story.gd")
 var main
 var live := {}
 var tick := 0.0
 var meshes := {}
+var making := {}      # vila sendo montada em segundo plano: chave -> [tarefa, dados]
 var glow_mat := StandardMaterial3D.new()
 var fire_mat := ShaderMaterial.new()
+var marcos = preload("res://scripts/marcos.gd").new()
 
 
 func _ready() -> void:
+	marcos.places = self
 	glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow_mat.vertex_color_use_as_albedo = true
 	fire_mat.shader = load("res://shaders/fire.gdshader")
@@ -32,6 +36,7 @@ func update(delta: float) -> void:
 	var a: Vector2 = w.to_abs(main.player.global_position)
 	var c := Vector2i(int(floor(a.x / w.POI)), int(floor(a.y / w.POI)))
 	var want := {}
+	marcos.arrive(a)
 	if a.distance_to(w.spawn) < 700.0:
 		want["inicio"] = {"kind": "vila", "pos": w.spawn, "h": w.spawn_h, "id": "inicio", "seed": 77 + w.planet, "home": true}
 	for dz in range(-1, 2):
@@ -39,14 +44,49 @@ func update(delta: float) -> void:
 			var pl: Dictionary = w.place(c + Vector2i(dx, dz))
 			if not pl.is_empty() and a.distance_to(pl["pos"]) < 620.0:
 				want[pl["id"]] = pl
+	for m in marcos.wanted(w, a, [1100.0, 1500.0, 1900.0, 1700.0][main.gfx]):
+		want[m["id"]] = m
 	for k in live.keys():
-		if not want.has(k) and live[k].get_meta("pos").distance_to(a) > 760.0:
+		if not want.has(k) and live[k].get_meta("pos").distance_to(a) > float(live[k].get_meta("far", 760.0)):
 			live[k].queue_free()
 			live.erase(k)
 	for k in want:
 		if not live.has(k):
+			if want[k]["kind"] == "vila" and not _city_ready(want[k], a):
+				continue
 			live[k] = _build(want[k])
 			return  # um por vez, para não engasgar
+
+
+# a primeira vila entra junto com o carregamento; as outras são montadas enquanto você voa até lá
+func _city_ready(pl: Dictionary, a: Vector2) -> bool:
+	var key: String = "vila" + str(int(pl["seed"]) % 3)
+	if meshes.has(key):
+		return true
+	var w = main.world
+	if making.has(key):
+		var job: Array = making[key]
+		if not WorkerThreadPool.is_task_completed(job[0]):
+			return false
+		WorkerThreadPool.wait_for_task_completion(job[0])
+		making.erase(key)
+		if job[2] == w.planet:
+			meshes[key] = job[1]["r"]
+			return true
+	var v: int = int(pl["seed"]) % 3
+	var rock: Color = w.data["rock"]
+	var planet: int = w.planet
+	if a.distance_to(pl["pos"]) < 160.0:
+		meshes[key] = Cidade.new().make(planet, v, rock)
+		return true
+	var box := {}
+	making[key] = [WorkerThreadPool.add_task(func(): box["r"] = Cidade.new().make(planet, v, rock)), box, planet]
+	return false
+
+
+func _exit_tree() -> void:
+	for k in making:
+		WorkerThreadPool.wait_for_task_completion(making[k][0])
 
 
 # coisa com que dá para interagir mais perto do jogador
@@ -71,7 +111,40 @@ func inside(p: Vector3, r: float) -> Dictionary:
 	return {}
 
 
+func _begin_mesh() -> void:
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	gl = SurfaceTool.new()
+	gl.begin(Mesh.PRIMITIVE_TRIANGLES)
+	gl_used = false
+	boxes = []
+	main.world.rec = null
+
+
+func _end_mesh(n: Node3D, body: StaticBody3D) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = main.world.prop_mat
+	n.add_child(mi)
+	if gl_used:
+		var g := MeshInstance3D.new()
+		g.mesh = gl.commit()
+		g.material_override = glow_mat
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(g)
+	for b in boxes:
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = b[1]
+		cs.shape = sh
+		cs.position = b[0]
+		cs.rotation.y = b[2]
+		body.add_child(cs)
+
+
 func _build(pl: Dictionary) -> Node3D:
+	if pl["kind"] == "marco":
+		return marcos.build(pl)
 	var w = main.world
 	var n := Node3D.new()
 	n.position = Vector3(pl["pos"].x - w.ox, pl["h"], pl["pos"].y - w.oz)
@@ -84,10 +157,23 @@ func _build(pl: Dictionary) -> Node3D:
 	if not meshes.has(key):
 		meshes[key] = _make(pl["kind"], variant)
 	var m: Dictionary = meshes[key]
-	var mi := MeshInstance3D.new()
-	mi.mesh = m["mesh"]
-	mi.material_override = w.prop_mat
-	n.add_child(mi)
+	if m["mesh"] is Array:
+		for q in m["mesh"]:
+			for i in 2:
+				if q[i] == null or q[i].get_surface_count() == 0:
+					continue
+				var mi := MeshInstance3D.new()
+				mi.mesh = q[i]
+				mi.material_override = w.prop_mat
+				if i == 1:
+					mi.visibility_range_end = [48.0, 70.0, 95.0, 80.0][main.gfx]
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				n.add_child(mi)
+	else:
+		var mi := MeshInstance3D.new()
+		mi.mesh = m["mesh"]
+		mi.material_override = w.prop_mat
+		n.add_child(mi)
 	if m["glow"]:
 		var g := MeshInstance3D.new()
 		g.mesh = m["glow"]
@@ -120,7 +206,10 @@ func _build(pl: Dictionary) -> Node3D:
 	match pl["kind"]:
 		"vila":
 			_people(n, pl)
+			_extra(n)
 			_use(n, Vector3(0, 0, 21), {"kind": "santuario", "label": "Fonte de ki"})
+			if pl.get("home", false) and w.planet == 0:
+				main.dia.place_table(n, self)
 			_use(n, Vector3(-4.5, 0, 4.9), {"kind": "mural", "label": "Procurados"})
 		"santuario":
 			_use(n, Vector3(0, 0, 2.4), {"kind": "santuario", "label": "Fonte de ki"})
@@ -129,6 +218,28 @@ func _build(pl: Dictionary) -> Node3D:
 		"ruina":
 			_use(n, Vector3(0, 0, -6), {"kind": "bau", "label": "Abrir baú", "id": pl["id"]})
 	return n
+
+
+# mural e fonte de ki da vila (servem a todas) e a estátua pequena dos Dois do Prato
+func _extra(n: Node3D) -> void:
+	if not meshes.has("vila_extra"):
+		meshes["vila_extra"] = _make("vila", 0)
+	var m: Dictionary = meshes["vila_extra"]
+	for q in [["mesh", main.world.prop_mat], ["glow", glow_mat]]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = m[q[0]]
+		mi.material_override = q[1]
+		n.add_child(mi)
+	var body := StaticBody3D.new()
+	n.add_child(body)
+	for b in m["boxes"]:
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = b[1]
+		cs.shape = sh
+		cs.position = b[0]
+		cs.rotation.y = b[2]
+		body.add_child(cs)
 
 
 func _use(n: Node3D, at: Vector3, d: Dictionary) -> Node3D:
@@ -245,26 +356,7 @@ func _make(kind: String, v: int) -> Dictionary:
 	rng.seed = 500 + v
 	match kind:
 		"vila":
-			var walls := [Color(0.9, 0.83, 0.7), Color(0.8, 0.68, 0.55), Color(0.72, 0.76, 0.78)]
 			var roofs := [Color(0.72, 0.27, 0.2), Color(0.22, 0.42, 0.6), Color(0.3, 0.5, 0.32), Color(0.62, 0.42, 0.2)]
-			for i in 8:
-				var a := TAU * (i + 0.5) / 8.0 + rng.randf_range(-0.1, 0.1)
-				var r := 20.0 + (i % 3) * 5.0
-				var at := Vector3(sin(a) * r, 0, cos(a) * r)
-				_house(at, a + PI, i + v, walls[(i + v) % 3], roofs[(i * 2 + v) % 4])
-			# poço, bancas, postes e hortas
-			w._cone(st, 0.0, 1.0, 1.5, 1.5, rock.lightened(0.2), 10)
-			_box(st, Vector3(0, 1.8, 0), Vector3(0.2, 1.8, 2.8), Color(0.4, 0.26, 0.18))
-			_roof(Vector3(0, 2.6, 0), Vector3(2.4, 1.0, 3.2), roofs[v], 0.0)
-			boxes.append([Vector3(0, 0.6, 0), Vector3(2.4, 1.2, 2.4), 0.0])
-			for i in 3:
-				var at := Vector3(-8 + i * 7.5, 0, -8)
-				_box(st, at + Vector3(0, 0.55, 0), Vector3(2.6, 1.1, 1.3), Color(0.5, 0.34, 0.22))
-				_roof(at + Vector3(0, 2.3, 0), Vector3(3.2, 0.7, 2.2), roofs[(i + 1) % 4].lightened(0.15), 0.0)
-				for sx in [-1.3, 1.3]:
-					_box(st, at + Vector3(sx, 1.2, 0.7), Vector3(0.12, 2.4, 0.12), Color(0.36, 0.23, 0.16))
-				for q in 5:
-					w._blob(st, at + Vector3(-1.0 + q * 0.5, 1.22, 0), Vector3(0.2, 0.2, 0.2), [Color(0.9, 0.3, 0.2), Color(0.95, 0.75, 0.2), Color(0.4, 0.7, 0.3)][q % 3], 5, 3)
 			# mural dos procurados, com os cartazes tortos
 			var mu := Vector3(-4.5, 0, 6.4)
 			for sx in [-1.25, 1.25]:
@@ -280,11 +372,6 @@ func _make(kind: String, v: int) -> Dictionary:
 				_box(st, q + Vector3(0, 0.05, 0.02 * zz), Vector3(0.22, 0.22, 0.02), [Color(0.45, 0.30, 0.22), Color(0.75, 0.52, 0.40), Color(0.30, 0.34, 0.45)][i % 3])
 				_box(st, q + Vector3(0, -0.17, 0.02 * zz), Vector3(0.26, 0.05, 0.02), Color(0.7, 0.16, 0.12))
 			boxes.append([mu + Vector3(0, 1.2, 0), Vector3(2.8, 2.4, 0.3), 0.0])
-			for i in 6:
-				var a := TAU * i / 6.0
-				var at := Vector3(sin(a) * 13.0, 0, cos(a) * 13.0)
-				_box(st, at + Vector3(0, 1.5, 0), Vector3(0.18, 3.0, 0.18), Color(0.3, 0.2, 0.15))
-				_box(gl, at + Vector3(0, 3.1, 0), Vector3(0.45, 0.55, 0.45), Color(1.0, 0.78, 0.35))
 			_shrine(Vector3(0, 0, 23.5), 0.55)
 		"acampamento":
 			var cloth := [Color(0.86, 0.72, 0.52), Color(0.80, 0.48, 0.38), Color(0.62, 0.66, 0.74)]
@@ -392,7 +479,7 @@ func w_cone_at(at: Vector3, y0: float, y1: float, r0: float, r1: float, col: Col
 		var b := TAU * (i + 1) / sides
 		var p := [Vector3(cos(a) * r0, y0, sin(a) * r0), Vector3(cos(a) * r1, y1, sin(a) * r1), Vector3(cos(b) * r1, y1, sin(b) * r1), Vector3(cos(b) * r0, y0, sin(b) * r0)]
 		var m := (a + b) * 0.5
-		for t in [0, 1, 2, 0, 2, 3]:
+		for t in [0, 2, 1, 0, 3, 2]:
 			st.set_color(col)
 			st.set_normal(Vector3(cos(m), 0.25, sin(m)).normalized())
 			st.set_uv(Vector2(i, p[t].y) * 0.2)

@@ -114,6 +114,17 @@ func _draw() -> void:
 					var pl: Dictionary = world.place(Vector2i(cx, cy))
 					if not pl.is_empty() and not (mini and span > 1000.0 and not pl["kind"] in ["vila", "santuario"]) and not (mini and main.progress.cleared.has(pl["id"])):
 						_place(_to_px(pl["pos"]), pl)
+		if span < 9000.0:
+			for m in main.places.marcos.wanted(world, center, minf(span * 0.75, 2600.0)):
+				var known: bool = main.progress.n.has("v_" + m["id"])
+				var q := _to_px(m["pos"])
+				if not Rect2(Vector2.ZERO, size).has_point(q):
+					continue
+				if known:
+					_dot(q, Color(0.72, 0.62, 1.0), main.places.marcos.NAMES[m["tipo"]] if not mini and span < 5000.0 else "")
+				else:
+					draw_circle(q, 9.0, Color(0, 0, 0, 0.7))
+					draw_string(font, q + Vector2(-5, 7), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1.0, 0.9, 0.5))
 		var goal: Vector2 = main.goal_abs()
 		if goal.x != INF:
 			_star(_to_px(goal).clamp(Vector2(14, 14), size - Vector2(14, 14)))

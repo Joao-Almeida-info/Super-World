@@ -1057,7 +1057,7 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 			var dir := (c.z * j.y + c.x * j.x)
 			# direcional todo para a frente por um tempo liga o turbo
 			turbo = minf(1.0, turbo + delta * 0.3) if stick > 0.9 and j.y < -0.5 else maxf(0.0, turbo - delta * 1.5)
-			want = dir * lerpf(FLY_SPEED, main.TURBO_SPEED, turbo * turbo) * swift * pace
+			want = dir * lerpf(FLY_SPEED, main.TURBO_SPEED, turbo * turbo) * swift * pace * (1.0 + 0.65 * main.voo.rush * turbo)
 			turn(dir, delta, 7.0)
 		else:
 			turbo = maxf(0.0, turbo - delta * 2.0)

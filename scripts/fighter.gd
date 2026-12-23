@@ -1336,8 +1336,8 @@ func _secondary() -> void:
 		_rot("spine_01", Vector3(0.05 * stoop, 0, 0))
 		_rot("spine_02", Vector3(0.13 * stoop, 0, 0))
 		_rot("spine_03", Vector3(0.15 * stoop, 0, 0))
-		_rot("neck_01", Vector3(-0.10 * stoop, 0, 0))
-		_rot("Head", Vector3(-0.20 * stoop, 0, 0))
+		_rot("neck_01", Vector3(0.04 * stoop, 0, 0))
+		_rot("Head", Vector3(-0.30 * stoop, 0, 0))
 	if talking_now:
 		_speak(get_process_delta_time())
 	_air(get_process_delta_time())
@@ -1702,7 +1702,13 @@ func _leg(sd: String, fi: int, goal: Vector3, n: Vector3, flat: float) -> void:
 # mão que encosta no corpo encosta de verdade: gesto -> [lado, osso, ponto do pulso, dedos, costas da mão, início, fim]
 const TOUCH := {
 	"p/scout": ["r", "Head", Vector3(-0.150, 1.700, 0.098), Vector3(0.97, 0.10, 0.10), Vector3(0.05, 0.95, 0.30), 0.30, 3.25],
+	# gesto que encosta: a mão chega na testa, no queixo, na cabeça, no peito. [.., dedos, vaivém]
+	"p/a_testa": ["r", "Head", Vector3(-0.070, 1.648, 0.150), Vector3(0.62, 0.78, -0.12), Vector3(0.05, 0.12, 0.99), 0.05, 2.35, 0.16, 0.0],
+	"p/a_pensa": ["r", "Head", Vector3(-0.050, 1.490, 0.132), Vector3(0.36, 0.92, -0.14), Vector3(-0.45, 0.10, 0.88), 0.10, 2.0, 0.72, 0.0],
+	"p/a_coca": ["r", "Head", Vector3(-0.168, 1.592, 0.050), Vector3(0.36, 0.86, -0.36), Vector3(-0.86, 0.36, 0.36), 0.05, 1.45, 0.42, 0.016],
+	"p/a_peito": ["r", "spine_03", Vector3(-0.085, 1.345, 0.150), Vector3(0.93, 0.34, 0.0), Vector3(0.0, 0.05, 1.0), 0.15, 2.5, 0.10, 0.0],
 	"p/hip": ["l", "pelvis", Vector3(0.205, 1.075, -0.070), Vector3(-0.15, -0.45, 0.88), Vector3(0.95, 0.15, 0.22), 0.30, 4.70],
+	"p/hip_l": ["l", "pelvis", Vector3(0.205, 1.075, -0.070), Vector3(-0.15, -0.45, 0.88), Vector3(0.95, 0.15, 0.22), 0.20, 99.0],
 }
 var touch_w := 0.0
 var fold_w := 0.0
@@ -1747,7 +1753,23 @@ func _hands(delta: float) -> void:
 		var p: Vector3 = c[2]
 		if c[1] == "pelvis":
 			p += Vector3(0.022 + leg_thick * 0.45, 0, 0)
-		_arm(c[0], m * p, touch_w * touch_w * (3.0 - 2.0 * touch_w), m.basis.orthonormalized() * _palm(c[0], c[3], c[4]))
+		var hs: String = c[0]
+		var fd: Vector3 = c[3]
+		var bk: Vector3 = c[4]
+		if c[1] == "spine_03":
+			p.z += thick
+		if c.size() > 7:
+			p += fd * sin(sway_t * 26.0) * float(c[8])
+			if is_instance_valid(carry) and carry.has_meta("grip") and carry.has_meta("r"):
+				# a direita está ocupada: usa a esquerda
+				hs = "l"
+				p.x = -p.x
+				fd.x = -fd.x
+				bk.x = -bk.x
+		var tw := touch_w * touch_w * (3.0 - 2.0 * touch_w)
+		_arm(hs, m * p, tw, m.basis.orthonormalized() * _palm(hs, fd, bk))
+		if c.size() > 7:
+			_fingers(hs, float(c[7]) * tw)
 	# braços cruzados: a direita entra debaixo do braço esquerdo, a esquerda pousa no bíceps direito
 	fold_w = move_toward(fold_w, 1.0 if a == "p/fold" and cast_t > 0.55 else 0.0, delta * 3.0)
 	if fold_w > 0.0:
@@ -1887,15 +1909,66 @@ func _carry(delta: float) -> void:
 	# gira em volta do peito, não do chão
 	m.origin = skeleton.get_bone_global_pose(bi).origin - m.basis * rest
 	var t := Transform3D(m.basis * turn, m * (at - Vector3(0, 0.22 * (1.0 - w), 0.0)))
+	if carry.has_meta("grip"):
+		# o objeto vem até onde os dois braços alcançam
+		var short := 0.0
+		for sd in ["r", "l"]:
+			if carry.has_meta(sd):
+				var gk := _grab(sd, t)
+				var sh := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + (sd if not carry_read or not carry.has_meta("l") else ("l" if sd == "r" else "r")))).origin
+				short = maxf(short, sh.distance_to(gk[0]) - _arm_len() * 0.93)
+		t.origin.z -= clampf(short * 1.25, 0.0, 0.16) * w
 	carry.global_transform = skeleton.global_transform * t
-	carry.visible = model.visible
+	# só aparece quando a mão já está chegando nele
+	carry.visible = model.visible and (w > 0.30 or carry.has_meta("bone"))
 	for sd in ["r", "l"]:
 		# virado para quem lê, os lados trocam
 		var k: String = sd if not carry_read or not carry.has_meta("l") else ("l" if sd == "r" else "r")
 		if carry.has_meta(k):
+			if carry.has_meta("grip"):
+				_grip(sd, k, t, w)
+				continue
 			_arm(sd, t * (carry.get_meta(k) as Vector3), w, null)
 			_wrist(sd, 20.0)
 			_fingers(sd, 0.75 * w)
+
+
+# [para onde vão os dedos, para onde olham as costas da mão, do pulso até o objeto, meia palma, dedos]
+const GRIPS := {
+	"folha": [Vector3(0.30, 0.30, 0.90), Vector3(-0.94, 0.10, 0.30), 0.085, 0.030, 0.90],
+	"base": [Vector3(0.75, 0.0, 0.65), Vector3(0, -1, 0), 0.10, 0.026, 0.16],
+	"haste": [Vector3(0.35, 0.10, 0.94), Vector3(-0.94, 0, 0.35), 0.085, 0.036, 0.98],
+	"alca": [Vector3(0.30, -0.10, 0.95), Vector3(-0.80, 0.60, 0.2), 0.080, 0.030, 0.95],
+	"abraco": [Vector3(0.93, 0.10, -0.30), Vector3(0.30, 0.0, 0.95), 0.090, 0.020, 0.22],
+	"colo": [Vector3(0.90, 0.05, 0.40), Vector3(0.0, -0.80, 0.60), 0.060, 0.030, 0.22],
+	"palma": [Vector3(0.45, 0.0, 0.89), Vector3(0, -1, 0), 0.105, 0.030, 0.22],
+}
+
+func _arm_len() -> float:
+	var a := skeleton.get_bone_global_rest(skeleton.find_bone("upperarm_r")).origin
+	var b := skeleton.get_bone_global_rest(skeleton.find_bone("lowerarm_r")).origin
+	return a.distance_to(b) + b.distance_to(skeleton.get_bone_global_rest(skeleton.find_bone("hand_r")).origin)
+
+
+# onde fica o pulso para a palma encostar no objeto: [pulso, dedos, costas]
+func _grab(k: String, t: Transform3D) -> Array:
+	var g: Array = GRIPS[carry.get_meta("grip")]
+	var x := Vector3(1.0 if k == "r" else -1.0, 1, 1)
+	var f: Vector3 = (g[0] as Vector3) * x
+	var b: Vector3 = (g[1] as Vector3) * x
+	if carry_read:
+		# quem lê segura por trás: os dedos saem do corpo dele, não do papel
+		f.z = -f.z
+		b.z = -b.z
+	f = (t.basis * f).normalized()
+	b = (t.basis * b).normalized()
+	return [t * (carry.get_meta(k) as Vector3) - f * float(g[2]) + b * float(g[3]), f, b]
+
+
+func _grip(sd: String, k: String, t: Transform3D, w: float) -> void:
+	var q := _grab(k, t)
+	_arm(sd, q[0], w, _palm(sd, q[1], q[2]))
+	_fingers(sd, float(GRIPS[carry.get_meta("grip")][4]) * w)
 
 
 # orientação da mão: para onde vão os dedos e para onde olham as costas dela

@@ -190,19 +190,19 @@ func fill() -> void:
 		2:
 			head.text = "%s, %s" % [main.creator.hero_name(), pr.title if pr.title != "" else pr.honor_name()]
 			var mi := int(av.main.progress.n.get("tempo", 0.0)) / 60
-			var g := [["Tempo de jogo", "%d h %02d min" % [mi / 60, mi % 60]], ["Nível", "%d" % pr.level], ["Brigas vencidas", "%d" % av.count("vitorias")], ["Nocautes levados", "%d" % av.count("nocautes")], ["Quilômetros voados", "%d km" % av.count("km")], ["Choques de onda vencidos", "%d" % av.count("choques")], ["Baús abertos", "%d" % av.count("baus")], ["Pedidos cumpridos", "%d" % av.count("pedidos")], ["Achados no espaço", "%d de 16" % av.count("achados")], ["Treinos na câmara", "%d" % av.count("treinos")], ["Arena sem fim", "rodada %d" % av.count("rodada")]]
+			var g := [["Tempo de jogo", "%d h %02d min" % [mi / 60, mi % 60]], ["Nível", "%d" % pr.level], ["Brigas vencidas", "%d" % av.count("vitorias")], ["Nocautes levados", "%d" % av.count("nocautes")], ["Quilômetros voados", "%d km" % av.count("km")], ["Choques de onda vencidos", "%d" % av.count("choques")], ["Pratos do Dia", "%d" % av.count("dia_tot")], ["Recorde de rasante", "%d" % av.count("vento")], ["Lugares achados", "%d" % av.count("marcos")], ["Baús abertos", "%d" % av.count("baus")], ["Pedidos cumpridos", "%d" % av.count("pedidos")], ["Achados no espaço", "%d de 16" % av.count("achados")], ["Treinos na câmara", "%d" % av.count("treinos")], ["Arena sem fim", "rodada %d" % av.count("rodada")]]
 			var gr := GridContainer.new()
 			gr.columns = 2
 			gr.size_flags_vertical = SIZE_EXPAND_FILL
 			gr.add_theme_constant_override("h_separation", 40)
-			gr.add_theme_constant_override("v_separation", 9)
+			gr.add_theme_constant_override("v_separation", 1)
 			body.add_child(gr)
 			for x in g:
-				var a := _l(25, Color(0.30, 0.18, 0.10))
+				var a := _l(21, Color(0.30, 0.18, 0.10))
 				a.text = x[0]
 				a.custom_minimum_size.x = 420
 				gr.add_child(a)
-				var b := _l(27, Color(0.55, 0.16, 0.10))
+				var b := _l(22, Color(0.55, 0.16, 0.10))
 				b.text = x[1]
 				gr.add_child(b)
 	prev.disabled = page <= 0

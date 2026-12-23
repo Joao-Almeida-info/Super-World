@@ -73,7 +73,7 @@ func _process(_delta: float) -> void:
 	tick += dt
 	if tick > 0.5:
 		tick = 0.0
-		label.text = "%d FPS  |  pior %.0f ms  |  %d MB" % [roundi(1.0 / real), recent.max() * 1000.0, OS.get_static_memory_usage() / 1048576.0]
+		label.text = "%d FPS  |  pior %.0f ms  |  %d MB" % [roundi(1.0 / real), recent.max() * 1000.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0]
 	if not running:
 		return
 	t += dt
