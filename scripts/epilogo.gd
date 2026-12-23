@@ -24,7 +24,7 @@ var kid = null
 var steam_on := false
 var hands := []              # [ponto esquerdo, ponto direito, força]
 const HERE := Vector3(0, 1500, 0)
-const LETTER := "Mestra,\n\nse a senhora está lendo é porque acendeu o fogo, então está tudo bem.\n\nEu sabia do terceiro prato.\n\nNão foi a Copa que gastou o meu coração. Foi ela que usou ele direito.\n\nDesculpa pelo jantar.\n\nCome primeiro, chora depois.\n\nE obrigado pela caixa."
+const LETTER := "Mestra,\n\nse a senhora está lendo é porque acendeu o fogo, então está tudo bem.\n\nEu sabia do terceiro prato.\n\nNão foi a Copa que gastou o meu coração. Foi ela que usou ele direito.\n\nO troco do Beto tá no fundo da marmita.\n\nDesculpa pelo jantar.\n\nCome primeiro, chora depois.\n\nE obrigado pela caixa."
 
 
 func _build_ui() -> void:
@@ -70,7 +70,7 @@ func _build_ui() -> void:
 	ps.bg_color = Color(0.95, 0.90, 0.78)
 	ps.shadow_color = Color(0, 0, 0, 0.5)
 	ps.shadow_size = 18
-	ps.set_content_margin_all(30)
+	ps.set_content_margin_all(24)
 	paper.add_theme_stylebox_override("panel", ps)
 	ui.add_child(paper)
 	paper.anchor_left = 0.26
@@ -84,7 +84,7 @@ func _build_ui() -> void:
 	letter = Label.new()
 	letter.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	letter.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	letter.add_theme_font_size_override("font_size", 23)
+	letter.add_theme_font_size_override("font_size", 20)
 	letter.add_theme_color_override("font_color", Color(0.42, 0.22, 0.08))
 	v.add_child(letter)
 	sign_l = Label.new()

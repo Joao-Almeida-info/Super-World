@@ -43,6 +43,10 @@ func _ready() -> void:
 	build_body()
 	var d: Dictionary = fixed if not fixed.is_empty() else face_of(rng, who)
 	apply_look(d)
+	if d.has("kid"):
+		# criança: menor, com a cabeça maior em proporção
+		model.scale = Vector3.ONE * 0.64
+		skeleton.set_bone_pose_scale(skeleton.find_bone("Head"), Vector3.ONE * 1.48)
 	goal = home
 	if roam > 0.0:
 		habit = ["Idle_Loop", "Idle_Loop", "p/fold", "Dance_Loop", "p/senta", "p/hip", "p/stretch", "p/varre", "p/scout"][rng.randi() % 9]

@@ -39,6 +39,7 @@ var livro
 var gestos
 var aventura
 var vida
+var saga
 var corrida
 var rider: Node3D = null      # morador de carona nas costas
 var ko_t := 0.0
@@ -517,6 +518,9 @@ func _build_ui() -> void:
 	aventura = load("res://scripts/aventura.gd").new()
 	aventura.main = self
 	add_child(aventura)
+	saga = load("res://scripts/saga.gd").new()
+	saga.main = self
+	add_child(saga)
 	vida = load("res://scripts/vida.gd").new()
 	vida.main = self
 	add_child(vida)
@@ -795,6 +799,9 @@ func watch(k: int, part: String) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var planet0: int = world.planet
+	var sx: Dictionary = saga.find(part.substr(2)) if part.begins_with("x:") else {}
+	if not sx.is_empty():
+		k = saga.planet_of(sx)
 	var ch: Dictionary = Story.CH[k]
 	_begin(false)
 	talking = true
@@ -805,7 +812,13 @@ func watch(k: int, part: String) -> void:
 		_to_spawn()
 	var who: String = ch["mentor"]
 	var lines: Array
-	match part:
+	if not sx.is_empty():
+		who = sx["who"]
+		lines = sx["lines"] + sx.get("depois", [])
+	elif part == "depois":
+		who = ch["depois_by"]
+		lines = ch["depois"]
+	else: match part:
 		"GRAV":
 			lines = Story.GRAV
 		"ODIO":
@@ -858,7 +871,7 @@ func watch(k: int, part: String) -> void:
 			guest = CharacterBody3D.new()
 			guest.set_script(load("res://scripts/npc.gd"))
 			guest.who = who
-			guest.fixed = ch["mlook"]
+			guest.fixed = saga._look(sx) if not sx.is_empty() else (ch["mlook"] if part != "depois" else (corte._nox_look() if who == "???" else ch["look"]))
 			guest.roam = 0.0
 			guest.sd = 7
 			var g: Vector3 = player.global_position + Vector3(0, 0, -2.3)
@@ -871,6 +884,8 @@ func watch(k: int, part: String) -> void:
 		player.global_position = Vector3(f.x, world.ground(f.x, f.z), f.z)
 		player.face(guest.global_position - player.global_position)
 		use_now = {"kind": "npc", "id": "", "npc": guest, "label": ""}
+		if who == "???":
+			guest.give(Objetos.make("visor"))
 	for i in 6:
 		await get_tree().process_frame
 	create_tween().tween_property(curtain, "modulate:a", 0.0, 0.5)
@@ -1307,6 +1322,7 @@ func _process(delta: float) -> void:
 	diario.tick(self, delta)
 	aventura.tick(delta)
 	vida.tick(delta)
+	saga.tick(delta)
 	corrida.tick(delta)
 	_ride()
 	joy_knob.position = joy_base.position + Vector2(55, 55) + joy_vec * 60.0
@@ -1594,6 +1610,19 @@ func _talk_camera(delta: float) -> bool:
 			other = enemy
 		elif use_now.has("npc") and is_instance_valid(use_now["npc"]):
 			other = use_now["npc"]
+	if s == player and player.acting == "p/deita":
+		# de cima, como quem derrubou vê
+		face_t += delta
+		var hd: Vector3 = player.bone_at("Head") + Vector3(0, 0.06, 0)
+		var bd: Vector3 = player.bone_at("pelvis") - hd
+		bd.y = 0.0
+		bd = bd.normalized()
+		camera.global_position = hd + bd * 1.05 + Vector3(0, 1.35 - minf(face_t, 3.0) * 0.05, 0) + bd.cross(Vector3.UP) * 0.35
+		camera.look_at(hd + bd * 0.22, Vector3.UP)
+		camera.fov = 48.0
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
+		return true
 	var h: float = 1.6 * s.model.scale.y
 	var head_p: Vector3 = s.global_position + Vector3(0, h, 0)
 	var dir: Vector3 = other.global_position - s.global_position
@@ -1647,6 +1676,11 @@ func _world_logic(delta: float) -> void:
 		use_now = {}
 	elif use_now.get("kind", "") == "arena" and (not progress.cleared.has(use_now["id"]) or not fight.is_empty()):
 		use_now = {}
+	if use_now.get("kind", "") == "mentor" and not use_now["npc"].visible:
+		use_now = {}
+	var sg: Dictionary = saga.use() if not is_instance_valid(enemy) else {}
+	if not sg.is_empty():
+		use_now = sg
 	buttons["use"].visible = not use_now.is_empty()
 	if not use_now.is_empty():
 		buttons["use"].set_caption(str(use_now["label"]))
@@ -1936,6 +1970,8 @@ func _fight_won() -> void:
 			else:
 				_msg("Arena vencida!", 2.5)
 				fx.sound("quest")
+		"saga":
+			await saga.won()
 		"procurado":
 			await aventura.caught(f["who"])
 	progress.save()
@@ -1960,8 +1996,41 @@ func _boss_choice() -> void:
 		progress.honor -= 15
 		_gain(300 + 100 * world.planet)
 		await talk.say("", ch["absorb"])
+	if ch.has("depois"):
+		await _after(ch)
 	talking = false
 	_next_step()
+
+
+# depois da luta, ainda na arena: quem perdeu, ou outra pessoa, tem algo a dizer
+func _after(ch: Dictionary) -> void:
+	var who: String = ch["depois_by"]
+	var look: Dictionary = corte._nox_look() if who == "???" else ch["look"]
+	var f: Vector3 = player.global_position - player.global_transform.basis.z * 2.6
+	var g: Node3D = saga.make({"who": who, "look": look, "ch": world.planet}, world.to_abs(f))
+	if who == "???":
+		g.give(Objetos.make("visor"))
+	use_now = {"kind": "saga", "id": "", "npc": g, "label": ""}
+	talking = true
+	for i in 12:
+		await get_tree().process_frame
+	await talk.say(who, ch["depois"])
+	use_now = {}
+	if is_instance_valid(g):
+		fx.dust(g.global_position, 8, 1.4)
+		g.queue_free()
+
+
+# um soco que ninguém vê chegar
+func punch_gag() -> void:
+	fx.sound("whoosh", 1.4, 0.0)
+	fx.sound("heavy", 0.7, 2.0)
+	fx.shake(0.8)
+	ajustes.buzz(90)
+	veil(Color.WHITE, 0.06)
+	player.act("caido")
+	await get_tree().create_timer(0.35).timeout
+	lift(0.7)
 
 
 func _say(who: String, lines: Array) -> void:
@@ -2000,7 +2069,9 @@ func _goal_update() -> void:
 	if key == goal_key:
 		return
 	goal_key = key
-	goal = {}
+	goal = saga.goal()
+	if not goal.is_empty() or not saga.pending().is_empty():
+		return
 	if progress.ended != "" or progress.chapter != world.planet:
 		return
 	match progress.step:
@@ -2027,6 +2098,8 @@ func _hud_goal() -> void:
 	var ch: Dictionary = Story.CH[progress.chapter]
 	if progress.ended != "":
 		t = "Exploração livre"
+	elif saga.goal_text() != "":
+		t = saga.goal_text()
 	elif progress.chapter != world.planet:
 		t = "Viaje para %s: suba voando até o espaço, ou abra o mapa" % World.Planets.LIST[progress.chapter]["name"]
 	else:
@@ -2089,6 +2162,8 @@ func _use() -> void:
 			await treino.offer()
 		"parar":
 			treino.stop(false)
+		"saga":
+			await saga.talk()
 		"mentor":
 			await _mentor(u["npc"].who)
 		"morador":
@@ -2124,6 +2199,8 @@ func _use() -> void:
 
 
 func _mentor(who: String) -> void:
+	if await saga.mentor(who):
+		return
 	var ch: Dictionary = Story.CH[world.planet]
 	if progress.chapter != world.planet or progress.ended != "":
 		await _say(who, [Story.MENTOR[0 if progress.ended == "" else 1]])

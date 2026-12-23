@@ -94,6 +94,22 @@ static func _lines(n: Node3D, w: float, from: float, count: int, gap := 0.022) -
 		_box(n, Vector3((k - w * 0.78) * 0.5, from - i * gap, 0.0045), Vector3(k, 0.004, 0.001), Color(0.45, 0.43, 0.52), Vector3.ZERO, false)
 
 
+# menino de luva enorme, de olho roxo, rindo
+static func _foto(n: Node3D) -> void:
+	_box(n, Vector3(0, 0.022, 0.0036), Vector3(0.126, 0.118, 0.001), Color(0.62, 0.78, 0.72), Vector3.ZERO, false)
+	_box(n, Vector3(0, -0.022, 0.0042), Vector3(0.126, 0.030, 0.001), Color(0.80, 0.66, 0.45), Vector3.ZERO, false)
+	_ball(n, Vector3(0, -0.006, 0.0048), Vector3(0.020, 0.026, 0.001), Color(0.95, 0.95, 0.98), false)
+	_ball(n, Vector3(0, 0.038, 0.0056), Vector3(0.026, 0.027, 0.001), Color(0.62, 0.50, 0.78), false)
+	for q in [[-0.018, 0.060], [-0.006, 0.066], [0.007, 0.067], [0.018, 0.060]]:
+		_ball(n, Vector3(q[0], q[1], 0.0052), Vector3(0.011, 0.012, 0.001), Color(0.92, 0.92, 0.98), false)
+	_ball(n, Vector3(0.010, 0.042, 0.0066), Vector3(0.009, 0.008, 0.001), Color(0.36, 0.22, 0.48), false)
+	for x in [-0.010, 0.010]:
+		_ball(n, Vector3(x, 0.042, 0.0074), Vector3(0.0032, 0.0042, 0.0006), INK, false)
+	_ball(n, Vector3(0, 0.025, 0.0070), Vector3(0.013, 0.007, 0.0008), Color(0.55, 0.12, 0.16), false)
+	_box(n, Vector3(-0.003, 0.029, 0.0080), Vector3(0.015, 0.004, 0.0006), Color.WHITE, Vector3.ZERO, false)
+	for x in [-1.0, 1.0]:
+		_ball(n, Vector3(0.036 * x, 0.006, 0.0062), Vector3(0.022, 0.022, 0.001), Color(0.85, 0.16, 0.14), false)
+
 static func make(id: String) -> Node3D:
 	var n := Node3D.new()
 	n.name = "objeto"
@@ -307,6 +323,80 @@ static func make(id: String) -> Node3D:
 			_lines(n, 0.17, -0.030, 3)
 			_text(n, "Os Cobradores", Vector3(0, -0.102, 0.005), 0.015)
 			n.set_meta("zoom", 0.5)
+		"bilhete":
+			_sheet(n, 0.17, 0.12, Color(1.0, 0.97, 0.80))
+			_box(n, Vector3(0, 0, 0.0035), Vector3(0.002, 0.118, 0.001), Color(0.86, 0.80, 0.60), Vector3.ZERO, false)
+			_ring(n, Vector3(0.055, -0.035, 0.0036), 0.015, 0.0012, Color(0.80, 0.52, 0.22), Vector3(PI * 0.5, 0, 0))
+			_text(n, arg, Vector3(0, 0.006, 0.0055), 0.0165, Color(0.15, 0.22, 0.60), Vector3(0, 0, 0.03))
+			n.set_meta("zoom", 0.50)
+		"foto":
+			_sheet(n, 0.15, 0.19, Color(0.98, 0.96, 0.90))
+			_foto(n)
+			if arg != "":
+				_text(n, "Vorath, primeira luta", Vector3(0, -0.056, 0.0050), 0.0125, Color(0.15, 0.22, 0.60), Vector3(0, 0, 0.02))
+				_text(n, "Perdeu e riu.", Vector3(0, -0.076, 0.0050), 0.0125, Color(0.15, 0.22, 0.60), Vector3(0, 0, 0.02))
+			n.set_meta("zoom", 0.50)
+			n.set_meta("ver", Vector3(0, -0.03, 0))
+			n.set_meta("r", Vector3(-0.075, 0.0, 0.0))
+			n.set_meta("l", Vector3(0.075, 0.0, 0.0))
+		"moedas":
+			for q in [[-0.026, 0.0, 0.0], [0.024, 0.006, 0.006], [0.0, 0.012, -0.024], [0.014, 0.018, 0.018], [-0.010, 0.024, 0.004]]:
+				_tube(n, Vector3(q[0] * 1.4, q[1] + 0.05, q[2] * 1.3), 0.027, 0.027, 0.006, GOLD, Vector3(0.10, 0, 0.08))
+			n.set_meta("at", Vector3(-0.10, 1.26, 0.40))
+			n.set_meta("zoom", 0.46)
+			n.set_meta("dir", Vector3(0, 0.9, 1))
+		"marmita":
+			_box(n, Vector3(0, 0, 0), Vector3(0.24, 0.10, 0.17), Color(0.78, 0.80, 0.84))
+			_box(n, Vector3(0, 0.055, 0), Vector3(0.25, 0.014, 0.18), Color(0.90, 0.92, 0.95))
+			for x in [0.0, PI * 0.5]:
+				_box(n, Vector3(0, 0.004, 0), Vector3(0.255 if x == 0.0 else 0.185, 0.125, 0.045), Color(0.82, 0.18, 0.15), Vector3(0, x, 0), false)
+			_ball(n, Vector3(0, 0.080, 0), Vector3(0.028, 0.022, 0.028), Color(0.82, 0.18, 0.15))
+			for x in [-1.0, 1.0]:
+				_ball(n, Vector3(0.045 * x, 0.082, 0), Vector3(0.036, 0.016, 0.022), Color(0.90, 0.24, 0.20))
+			_box(n, Vector3(0.075, 0.066, 0.055), Vector3(0.075, 0.003, 0.055), Color(1.0, 0.97, 0.80), Vector3(0, 0.3, 0), false)
+			n.set_meta("r", Vector3(-0.12, -0.03, 0))
+			n.set_meta("l", Vector3(0.12, -0.03, 0))
+			n.set_meta("at", Vector3(0, 1.22, 0.36))
+			n.set_meta("zoom", 0.62)
+			n.set_meta("dir", Vector3(0, 0.6, 1))
+		"ingresso":
+			_box(n, Vector3.ZERO, Vector3(0.20, 0.095, 0.005), Color(0.98, 0.80, 0.50))
+			for i in 7:
+				_box(n, Vector3(0.055, -0.040 + i * 0.0135, 0.003), Vector3(0.002, 0.007, 0.001), INK, Vector3.ZERO, false)
+			_text(n, "GRANDE CORRIDA", Vector3(-0.022, 0.026, 0.004), 0.0155, Color(0.75, 0.14, 0.12))
+			_text(n, "Tavo", Vector3(-0.022, 0.000, 0.004), 0.030, Color(0.15, 0.22, 0.60))
+			_text(n, "lugar guardado", Vector3(-0.022, -0.028, 0.004), 0.0125)
+			_text(n, "1", Vector3(0.078, 0.0, 0.004), 0.045, Color(0.75, 0.14, 0.12))
+			n.set_meta("r", Vector3(-0.09, -0.035, 0))
+			n.set_meta("at", Vector3(-0.10, 1.36, 0.38))
+			n.set_meta("zoom", 0.40)
+		"macaneta":
+			_tube(n, Vector3(0, 0, 0), 0.036, 0.036, 0.010, GOLD, Vector3(PI * 0.5, 0, 0))
+			_tube(n, Vector3(0, 0, 0.03), 0.010, 0.010, 0.06, GOLD, Vector3(PI * 0.5, 0, 0))
+			_ball(n, Vector3(0, 0, 0.066), Vector3(0.033, 0.030, 0.024), GOLD)
+			# o pedaço da porta que veio junto
+			_box(n, Vector3(0.012, 0.01, -0.018), Vector3(0.13, 0.10, 0.024), WOOD, Vector3(0, 0, 0.3))
+			_box(n, Vector3(-0.03, -0.03, -0.018), Vector3(0.09, 0.07, 0.022), WOOD, Vector3(0, 0, -0.5))
+			n.set_meta("r", Vector3(-0.06, -0.03, -0.01))
+			n.set_meta("at", Vector3(-0.10, 1.34, 0.38))
+			n.set_meta("zoom", 0.46)
+		"cafe":
+			_tube(n, Vector3(0, 0, 0), 0.045, 0.045, 0.09, Color(0.92, 0.94, 0.98))
+			_tube(n, Vector3(0, 0.043, 0), 0.039, 0.039, 0.006, Color(0.26, 0.14, 0.08), Vector3.ZERO, false)
+			_ring(n, Vector3(0.056, 0.0, 0), 0.024, 0.006, Color(0.92, 0.94, 0.98), Vector3(PI * 0.5, 0, 0))
+			_tube(n, Vector3(0, -0.012, 0), 0.0465, 0.0465, 0.012, Color(0.20, 0.34, 0.75), Vector3.ZERO, false)
+			n.set_meta("r", Vector3(-0.045, 0, 0))
+			n.set_meta("at", Vector3(-0.08, 1.28, 0.36))
+			n.set_meta("zoom", 0.45)
+			n.set_meta("dir", Vector3(0, 0.6, 1))
+		"visor":
+			for i in 11:
+				var a := (i - 5) * 0.26
+				_box(n, Vector3(sin(a) * 0.115, 0, cos(a) * 0.128), Vector3(0.036, 0.048, 0.012), Color(1.0, 0.22, 0.18), Vector3(0, a, 0), false)
+				_box(n, Vector3(sin(a) * 0.112, 0, cos(a) * 0.124), Vector3(0.038, 0.064, 0.010), Color(0.10, 0.10, 0.14), Vector3(0, a, 0), false)
+			n.set_meta("bone", "Head")
+			n.set_meta("at", Vector3(0, 1.665, 0.02))
+			n.remove_meta("r")
 		"recado":
 			_sheet(n, 0.18, 0.13)
 			_text(n, "LEVARAM\nA IONE", Vector3(0, 0.0, 0.005), 0.034, Color(0.60, 0.10, 0.10))

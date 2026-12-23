@@ -220,11 +220,11 @@ func _controls() -> void:
 
 # rever a história: cada cena toca do começo e volta para cá
 const SCENES := [
-	["O formulário", 0, "intro"], ["Senha 42", 0, "pre"], ["Cebolinha", 0, "end"],
-	["Que panela?", 1, "intro"], ["A câmara de gravidade", 1, "GRAV"], ["A mais rápida", 1, "pre"], ["Trinta anos empurrando", 1, "end"],
-	["O plano de 37 passos", 2, "intro"], ["Zzz... vó", 2, "pre"], ["A etiqueta", 2, "end"],
-	["Ventou forte", 3, "intro"], ["Segura isso aqui", 3, "pre"], ["O prato coberto (forma 1)", 3, "end"],
-	["Repetiram", 4, "intro"], ["A Nox", 4, "camp"], ["Comprei fiado", 4, "pre"], ["Ódio (forma 2)", 4, "ODIO"], ["O FINAL", 4, "end"], ["Um ano depois", 4, "EPILOGO"],
+	["O formulário", 0, "intro"], ["Senha 42", 0, "pre"], ["As moedas do Beto", 0, "x:beto"], ["O telão", 0, "depois"], ["Cebolinha", 0, "end"],
+	["O terceiro prato", 1, "x:jantar1"], ["Que panela?", 1, "intro"], ["Gosto de corrida", 1, "x:sopa"], ["A câmara de gravidade", 1, "GRAV"], ["Lugar guardado", 1, "x:ingresso"], ["A mais rápida", 1, "pre"], ["A de visor", 1, "depois"], ["Trinta anos empurrando", 1, "end"],
+	["O menino da foto", 2, "x:jantar2"], ["O plano de 37 passos", 2, "intro"], ["A nave", 2, "x:nave"], ["Zzz... vó", 2, "pre"], ["A história da vó", 2, "depois"], ["A etiqueta", 2, "end"],
+	["Passo trinta e seis", 3, "x:traicao"], ["Amanhã eu te conto", 3, "x:jantar3"], ["Ventou forte", 3, "intro"], ["A maçaneta", 3, "x:mao"], ["Segura isso aqui", 3, "pre"], ["O prato coberto (forma 1)", 3, "end"],
+	["Repetiram", 4, "intro"], ["O café do Barão", 4, "x:cafe"], ["A Nox", 4, "camp"], ["O troco", 4, "x:troco"], ["Comprei fiado", 4, "pre"], ["Ódio (forma 2)", 4, "ODIO"], ["O FINAL", 4, "end"], ["Um ano depois", 4, "EPILOGO"],
 ]
 
 var at_scene := -1       # última cena vista

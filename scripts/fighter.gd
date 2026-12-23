@@ -1255,6 +1255,13 @@ func act(n: String) -> void:
 			acting = "p/fold"
 			act_feel = ""
 			play(acting, 1.0, false, 0.35)
+		"caido":
+			acting = "p/deita"
+			act_feel = "hurt"
+			play(acting, 1.0, true, 0.12)
+		"levanta":
+			acting = ""
+			act_feel = ""
 		"cintura":
 			acting = "p/hip_l"
 			act_feel = ""

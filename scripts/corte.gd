@@ -49,6 +49,10 @@ func start(k: String) -> void:
 			_odio()
 		"gravidade":
 			_gravidade()
+		"louca":
+			_louca()
+		"telao":
+			_telao()
 
 
 func stop() -> void:
@@ -164,6 +168,12 @@ func _process(delta: float) -> void:
 	if kind == "odio":
 		_odio_move(delta)
 		return
+	if kind == "louca":
+		_louca_move(delta)
+		return
+	if kind == "telao":
+		_telao_move(delta)
+		return
 	if kind == "gravidade":
 		_gravidade_move(delta)
 		return
@@ -227,6 +237,15 @@ func frame() -> bool:
 			_despertar_cam(c)
 		"odio":
 			_odio_cam(c)
+		"louca":
+			_louca_cam(c)
+		"telao":
+			c.fov = 40.0
+			var j: float = 0.0
+			for b in [0.55, 1.55]:
+				j = maxf(j, 0.07 - absf(ph_t - b - 0.1) * 0.35 if ph == 2 else 0.0)
+			c.global_position = global_position + Vector3(0.7 + randf_range(-j, j), 0.95 + randf_range(-j, j), 6.0 - minf(t, 10.0) * 0.05)
+			c.look_at(global_position + Vector3(0, 1.45, 0), Vector3.UP)
 		"gravidade":
 			# câmera no chão, na altura do nariz
 			c.fov = 42.0
@@ -535,7 +554,7 @@ func _pedra() -> void:
 
 
 func phase(n: int) -> void:
-	if kind in ["vazia", "nox", "gravidade", "despertar", "odio", "porta", "prato"]:
+	if kind in ["vazia", "nox", "gravidade", "despertar", "odio", "porta", "prato", "louca", "telao"]:
 		ph = n
 		ph_t = 0.0
 		return
@@ -844,6 +863,10 @@ func wait(n: int) -> float:
 		return [0.0, 3.2, 3.6, 7.4, 3.0][n]
 	if kind == "odio":
 		return [0.0, 3.4, 9.2, 1.7, 1.75][n]
+	if kind == "louca":
+		return [0.0, 1.0, 1.4, 1.2, 2.8, 2.6, 4.2, 2.2][n]
+	if kind == "telao":
+		return [0.0, 1.0, 2.6][n]
 	if kind == "gravidade":
 		return 2.3
 	if kind == "nox":
@@ -2167,3 +2190,203 @@ func _prato_move(delta: float) -> void:
 		var w := global_position + b.position
 		var a := 1.0 - smoothstep(5.4, 6.6, ph_t)
 		who.reach = {"l": [w + Vector3(0.15, 0.05, -0.04), a], "r": [w + Vector3(-0.15, 0.05, -0.04), a]}
+
+
+# lavando a louça do jantar: ela lava, ele seca. O terceiro prato fica coberto
+func _louca() -> void:
+	_vazia()
+	main.world.clock = 0.87
+	for q in get_children():
+		if q is MeshInstance3D and q.position.z > 0.17 and q.position.z < 0.19 and q.position.x < 0.0 and q.position.y < 1.1:
+			if q.position.x > -0.2:
+				q.position.x = -1.18
+				q.position.z = 0.14
+			else:
+				q.queue_free()
+		# de noite ninguém deixou banco caído
+		elif q is MeshInstance3D and q.position.z > 1.0:
+			q.queue_free()
+	who = _man(main.player.look, Vector3(0.20, 0, -0.56), PI)
+	var io = _man(main.Story.CH[0]["mlook"], Vector3(-0.60, 0.24, -0.56), PI)
+	bits["io"] = io
+	ph = 0
+	# a bacia com espuma
+	var bs := CylinderMesh.new()
+	bs.top_radius = 0.27
+	bs.bottom_radius = 0.20
+	bs.height = 0.15
+	var b := _ball(self, Vector3.ONE, Vector3(-0.58, 1.02, 0.02), Color(0.35, 0.55, 0.78))
+	b.mesh = bs
+	for i in 11:
+		_ball(self, Vector3(0.055, 0.03, 0.055) * (1.0 + (i % 3) * 0.25), Vector3(-0.58 + sin(i * 2.4) * 0.17, 1.095, 0.02 + cos(i * 2.4) * 0.15), Color(0.95, 0.98, 1.0))
+	bits["wash"] = _ball(self, Vector3(0.13, 0.13, 0.018), Vector3(-0.58, 1.16, 0.0), Color(0.97, 0.94, 0.88))
+	bits["dry"] = _ball(self, Vector3(0.13, 0.13, 0.018), Vector3(0.20, 1.17, -0.12), Color(0.97, 0.94, 0.88))
+	bits["rag"] = _ball(self, Vector3(0.055, 0.075, 0.022), Vector3(0.20, 1.17, -0.08), Color(0.95, 0.80, 0.40))
+	# a foto, presa no poste
+	var f: Node3D = main.Objetos.make("foto")
+	add_child(f)
+	f.position = Vector3(-1.35, 1.52, 0.475)
+	f.scale = Vector3.ONE * 1.15
+	f.rotation.z = -0.06
+	bits["foto"] = f
+	var glow := _ball(self, Vector3(0.09, 0.12, 0.09), Vector3(-0.18, 2.08, 0.25), Color(1.0, 0.72, 0.30))
+	glow.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bits["bulb"] = glow
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.74, 0.44)
+	l.light_energy = 1.7
+	l.omni_range = 4.5
+	add_child(l)
+	l.position = Vector3(-0.18, 1.95, 0.85)
+	bits["lamp"] = l
+
+
+func _louca_move(delta: float) -> void:
+	_vazia_move(delta)
+	main.fx.loop_sound("ferve", false)
+	var io = bits["io"]
+	var said: Vector2 = main.talk.lip()
+	var me: bool = main.talk.who_now == "@" and main.talk.visible
+	var her: bool = main.talk.who_now != "@" and main.talk.visible
+	who.lip = said if me else Vector2(-1, 0)
+	io.lip = said if her else Vector2(-1, 0)
+	var asleep := ph >= 4 and ph <= 6
+	var hh: Vector3 = who.bone_at("Head") + Vector3(0, 0.08, 0)
+	var ih: Vector3 = io.bone_at("Head") + Vector3(0, 0.08, 0)
+	# olha para o outro quando fala; senão, para o prato
+	who.gaze = ih if me and fposmod(t, 3.4) < 2.2 else bits["dry"].global_position
+	io.gaze = hh if asleep or (her and fposmod(t, 4.0) < 1.5) else bits["wash"].global_position
+	io.feel = "hurt" if ph == 5 or (ph == 7) else ("smile" if ph == 4 else "")
+	var w: float = 0.0 if asleep else (0.35 if her or me else 1.0)
+	bits["turn"] = bits.get("turn", 0.0) + delta * (1.0 + w * 4.0) * (0.0 if asleep else 1.0)
+	var a: float = bits["turn"]
+	if not asleep:
+		var wp: Node3D = bits["wash"]
+		wp.position = Vector3(-0.58, 1.15 + sin(a * 0.5) * 0.015, 0.0)
+		wp.rotation = Vector3(-0.35, 0, sin(a * 0.4) * 0.2)
+		io.reach = {"l": [to_global(wp.position + Vector3(0.12, -0.02, -0.01)), 1.0], "r": [to_global(wp.position + Vector3(-0.05 + cos(a) * 0.045, 0.02 + sin(a) * 0.045, 0.035)), 1.0]}
+		var dp: Node3D = bits["dry"]
+		dp.rotation = Vector3(-0.25, 0, a * 0.15)
+		var rg := dp.position + Vector3(cos(a * 1.1) * 0.05, sin(a * 1.1) * 0.05, 0.035)
+		bits["rag"].position = rg
+		who.reach = {"r": [to_global(dp.position + Vector3(-0.125, -0.02, -0.01)), 1.0], "l": [to_global(rg + Vector3(0.02, 0.01, 0.01)), 1.0]}
+		return
+	# caiu no sono em cima do balcão
+	var k := smoothstep(0.0, 0.9, ph_t) if ph == 4 else 1.0
+	who.feel = "gone"
+	who.gaze = Vector3.INF
+	who.position = Vector3(0.20, -0.02 * k, lerpf(-0.56, -1.02, k))
+	who.rotation.x = -0.80 * k
+	who.reach = {"l": [to_global(Vector3(0.42, 0.99, 0.10)), k], "r": [to_global(Vector3(-0.02, 0.99, 0.12)), k]}
+	if ph == 4 and ph_t > 0.7 and not bits.has("bonk"):
+		bits["bonk"] = true
+		main.fx.sound("heavy", 1.3, -10.0)
+	bits["dry"].position = Vector3(0.52, 0.965, 0.22)
+	bits["dry"].rotation = Vector3(PI * 0.5, 0, 0)
+	bits["rag"].position = Vector3(0.52, 0.985, 0.22)
+	io.reach = {}
+	# ela põe o pano de prato grande nas costas dele
+	if ph == 5 or ph == 6:
+		var g: float = smoothstep(0.2, 1.5, ph_t) if ph == 5 else 1.0
+		if not bits.has("cob"):
+			bits["cob"] = _ball(self, Vector3(0.27, 0.10, 0.30), Vector3.ZERO, Color(0.80, 0.18, 0.15))
+			main.fx.sound("pano", 1.0, 0.0)
+		var sh: Vector3 = to_local((who.bone_at("upperarm_l") + who.bone_at("upperarm_r")) * 0.5)
+		var cb: Node3D = bits["cob"]
+		cb.position = sh + Vector3(-0.35 * (1.0 - g), 0.05 + 0.30 * (1.0 - g), -0.14)
+		cb.rotation = Vector3(0.75, 0, 0.3 * (1.0 - g))
+		if ph == 5 and ph_t < 2.3:
+			io.reach = {"l": [to_global(cb.position + Vector3(-0.05, 0.07, 0.1)), minf(1.0, ph_t * 3.0)]}
+	if ph == 6:
+		var o := 1.0 - smoothstep(1.2, 1.5, ph_t)
+		bits["lamp"].light_energy = 1.7 * lerpf(0.12, 1.0, o)
+		_tint(bits["bulb"], Color(0.25, 0.2, 0.2).lerp(Color(1.0, 0.72, 0.30), o))
+		if o < 0.5 and not bits.has("click"):
+			bits["click"] = true
+			main.fx.sound("desliga", 1.4, -8.0)
+
+
+func _louca_cam(c: Camera3D) -> void:
+	var g := global_position
+	var s := minf(ph_t, 8.0)
+	match ph:
+		2:
+			# as mãos dele no prato
+			c.fov = 34.0
+			c.global_position = g + Vector3(0.45, 1.50, 1.35 - s * 0.015)
+			c.look_at(g + Vector3(0.18, 1.27, -0.2), Vector3.UP)
+		4:
+			c.fov = 34.0
+			c.global_position = g + Vector3(0.05, 1.42, 2.2 - s * 0.03)
+			c.look_at(g + Vector3(-0.10, 1.22, -0.1), Vector3.UP)
+		5:
+			var h: Vector3 = bits["io"].bone_at("Head")
+			c.fov = 34.0
+			c.global_position = h + Vector3(0.70, 0.10, 2.25 - s * 0.04)
+			c.look_at(h + Vector3(0.36, -0.30, 0), Vector3.UP)
+		7:
+			var f: Vector3 = bits["foto"].global_position
+			c.fov = 30.0
+			c.global_position = f + Vector3(0.10 - s * 0.01, 0.02, 0.62)
+			c.look_at(f + Vector3(0, -0.05, 0), Vector3.UP)
+		1:
+			c.fov = 34.0
+			c.global_position = g + Vector3(-0.20, 1.60, 2.35 - s * 0.03)
+			c.look_at(g + Vector3(-0.20, 1.36, -0.3), Vector3.UP)
+		_:
+			c.fov = 40.0
+			c.global_position = g + Vector3(-0.1, 1.65, (4.1 if ph != 3 and ph != 6 else 5.0) - s * 0.05)
+			c.look_at(g + Vector3(-0.15, 1.25, 0), Vector3.UP)
+
+
+# o Barão no telão da praça, maior que a padaria
+func _telao() -> void:
+	ph = 0
+	ph_t = 0.0
+	bits = {"pix": []}
+	clock0 = main.world.clock
+	main.world.clock = 0.42
+	_box(Vector3(0, 2.0, -0.9), Vector3(4.6, 3.6, 0.1), Color(0.22, 0.10, 0.34), true)
+	for i in 6:
+		_box(Vector3(-1.5 + i * 0.6, 2.0, -0.84), Vector3(0.22, 3.3, 0.02), Color(0.30, 0.14, 0.44), true, Vector3(0, 0, 0.3))
+	var fr := Color(0.12, 0.12, 0.17)
+	for y in [0.62, 3.38]:
+		_box(Vector3(0, y, 0.35), Vector3(4.1, 0.26, 0.35), fr)
+	for x in [-1.92, 1.92]:
+		_box(Vector3(x, 2.0, 0.35), Vector3(0.28, 3.0, 0.35), fr)
+		_box(Vector3(x, -0.6, 0.2), Vector3(0.22, 2.4, 0.22), fr)
+	for y in 15:
+		var m := _box(Vector3(0, 0.80 + y * 0.175, 0.36), Vector3(3.6, 0.018, 0.01), Color(0.6, 0.8, 1.0, 0.16), true)
+		(m.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bits["pix"].append(m)
+	who = _man(main.Story.CH[4]["look"], Vector3(0, -1.75, -0.35), PI)
+	who.scale = Vector3.ONE * 2.35
+	# a cabeça de quem assiste
+	for i in 9:
+		var x := -2.6 + i * 0.66
+		var sk := Color(0.93, 0.70, 0.55).darkened((i * 7 % 5) * 0.12)
+		_ball(self, Vector3(0.15, 0.17, 0.15), Vector3(x, 0.05 + (i % 3) * 0.07, 2.3), sk)
+		_ball(self, Vector3(0.165, 0.16, 0.165), Vector3(x, 0.10 + (i % 3) * 0.07, 2.34), [Color(0.12, 0.10, 0.12), Color(0.35, 0.20, 0.12), Color(0.75, 0.55, 0.25)][i % 3])
+		_ball(self, Vector3(0.27, 0.22, 0.17), Vector3(x, -0.30 + (i % 3) * 0.07, 2.3), [Color(0.7, 0.3, 0.25), Color(0.25, 0.45, 0.6), Color(0.35, 0.55, 0.3)][i % 3])
+
+
+func _telao_move(delta: float) -> void:
+	ph_t += delta
+	who.lip = main.talk.lip()
+	for i in bits["pix"].size():
+		bits["pix"][i].position.y = 0.75 + fposmod(i * 0.175 + t * 0.12, 2.6)
+	who.gaze = main.camera.global_position
+	who.feel = ""
+	if ph != 2:
+		return
+	who.feel = "focus"
+	# o coração dele bate, e a imagem treme lá do outro lado
+	for i in 2:
+		var at: float = [0.55, 1.55][i]
+		if ph_t > at and not bits.has("b%d" % i):
+			bits["b%d" % i] = true
+			main.fx.sound("heavy", 0.42, -2.0)
+			main.ajustes.buzz(60)
+		var d := ph_t - at
+		if d > 0.0 and d < 0.3:
+			who.position.x = sin(d * 90.0) * 0.05 * (1.0 - d / 0.3)

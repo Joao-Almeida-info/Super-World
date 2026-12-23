@@ -70,6 +70,7 @@ func _ready() -> void:
 func _put(who: String, t: String) -> void:
 	var tone := int(main.player.look.get("voice", 1))
 	# "{moleque|moleca}": segue a voz do personagem criado
+	t = t.replace("{nome}", main.creator.hero_name())
 	while t.contains("{"):
 		var i := t.find("{")
 		var j := t.find("}", i)
@@ -176,6 +177,9 @@ func say(who: String, lines: Array) -> void:
 				visible = false
 				main.corte.phase(int(l.substr(5)))
 				await get_tree().create_timer(main.corte.wait(int(l.substr(5))) + 0.6).timeout
+			elif l == "#soco":
+				visible = false
+				await main.punch_gag()
 			elif l == "#ataca":
 				main.pounce = true
 			elif l == "#":
