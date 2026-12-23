@@ -6,11 +6,11 @@ const FAR := 1900.0
 const S_PEDRA = preload("res://shaders/pedra.gdshader")
 const S_QUEDA = preload("res://shaders/queda.gdshader")
 # tipo -> [nomes por planeta]
-const KIND := ["prato", "guardiao", "monge", "lutadora", "vigia", "arcos", "ossada", "navio", "sino", "torre", "caida", "circulo"]
+const KIND := ["prato", "guardiao", "monge", "lutadora", "vigia", "arcos", "ossada", "navio", "sino", "torre", "caida", "circulo", "castelo", "castelo", "castelo"]
 const NAMES := {
 	"prato": "Os Dois do Prato", "guardiao": "O Guardião Emburrado", "monge": "O Monge que Dormiu", "lutadora": "A Campeã sem Nome",
 	"vigia": "O Vigia", "arcos": "As Argolas do Gigante", "ossada": "A Ossada", "navio": "O Navio que Errou o Mar",
-	"sino": "O Sino das Seis", "torre": "A Torre que Desistiu", "caida": "A Gigante Caída", "circulo": "A Roda de Pedra",
+	"sino": "O Sino das Seis", "torre": "A Torre que Desistiu", "caida": "A Gigante Caída", "circulo": "A Roda de Pedra", "castelo": "O Castelo das Seis Varandas",
 }
 const LINE := {
 	"prato": "Dizem que os dois brigaram trinta anos. Aí deu fome.",
@@ -25,6 +25,7 @@ const LINE := {
 	"torre": "Começou reta.",
 	"caida": "Ela caiu olhando para o céu.",
 	"circulo": "As pedras flutuam. O pessoal daqui já se acostumou.",
+	"castelo": "O dono mandou fazer mais um andar cada vez que perdeu uma discussão.",
 }
 const FIRST := ["prato", "arcos", "monge", "lutadora", "guardiao"]
 var places
@@ -98,8 +99,33 @@ func first(w) -> Dictionary:
 	return out
 
 
+# e um castelo do outro lado, que dá para ver assim que se levanta voo
+func second(w) -> Dictionary:
+	var key := Vector3i(99998, 0, w.planet)
+	if memo.has(key):
+		return memo[key]
+	var f0: Vector2 = first(w)["pos"]
+	var best := 1e9
+	var bp: Vector2 = w.spawn + Vector2(0, 640)
+	for k in 30:
+		var q: Vector2 = w.spawn + Vector2(cos(k * 0.21), sin(k * 0.21)) * (600.0 + (k % 3) * 70.0)
+		if q.distance_to(f0) < 420.0:
+			continue
+		var h0: float = w.height(q.x, q.y)
+		var f := flat(w, q, 30.0) + (60.0 if h0 < 5.0 else 0.0)
+		if f < best:
+			best = f
+			bp = q
+	var out := {"kind": "marco", "tipo": "castelo", "pos": bp, "h": w.height(bp.x, bp.y), "id": "m%d:castelo" % w.planet, "seed": 9, "drop": flat(w, bp, 24.0)}
+	memo[key] = out
+	return out
+
+
 func wanted(w, a: Vector2, far: float) -> Array:
 	var out: Array = []
+	var s := second(w)
+	if a.distance_to(s["pos"]) < far:
+		out.append(s)
 	var f := first(w)
 	if a.distance_to(f["pos"]) < far:
 		out.append(f)
@@ -348,6 +374,23 @@ func build(pl: Dictionary) -> Node3D:
 			places.boxes.append([Vector3(0, 15.5, 0), Vector3(7.0, 9.0, 7.0), 0.0])
 			places._use(n, Vector3(0, 0, 0), {"kind": "sino", "label": "Tocar o sino", "id": pl["id"], "r": 4.0})
 			chest = b * Vector3(0, 0, -11.0)
+		"castelo":
+			var sr = main.serra
+			var key := "castelo%d" % w.planet
+			if not trimesh.has(key):
+				var am: ArrayMesh = sr.castle()
+				trimesh[key] = [am, am.create_trimesh_shape()]
+				trimesh[key][1].backface_collision = true
+			var mi := MeshInstance3D.new()
+			mi.mesh = trimesh[key][0]
+			mi.material_override = sr.mat_wood()
+			mi.rotation.y = yaw
+			n.add_child(mi)
+			var cs := CollisionShape3D.new()
+			cs.shape = trimesh[key][1]
+			cs.rotation.y = yaw
+			body.add_child(cs)
+			chest = Vector3(0, sr.castle_top(), 0)
 		"torre":
 			var c := Vector3.ZERO
 			var brick := Color(0.80, 0.72, 0.60)

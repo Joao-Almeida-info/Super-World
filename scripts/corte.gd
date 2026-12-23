@@ -1957,6 +1957,7 @@ func _porta_long(delta: float, cast: Dictionary, ac: Color) -> void:
 			d["tail"] = 0
 			var f = _man(d, Vector3(randf_range(-3.6, 3.6), 0, -0.6 + i * 1.0), PI, "Jog_Fwd_Loop")
 			f.feel = "hurt"
+			f.visible = false     # só aparece já correndo, nunca na pose de montagem
 			if i == 0:
 				# o último a passar é uma criança
 				f.scale = Vector3.ONE * 0.62
@@ -1969,6 +1970,8 @@ func _porta_long(delta: float, cast: Dictionary, ac: Color) -> void:
 			if ph_t > 9.4 and not f.visible:
 				f.visible = true
 				f.position = Vector3(1.5, 0, -0.9)
+		elif not f.visible and ph_t > 0.12:
+			f.visible = true
 		elif f.position.z > 9.0 and ph_t < 7.2:
 			f.position = Vector3(randf_range(-3.6, 3.6), 0, -1.0)
 		f.position.z += delta * (3.4 if i > 0 else 2.6)
@@ -2339,11 +2342,11 @@ func _louca_move(delta: float) -> void:
 	if ph == 5 or ph == 6:
 		var g: float = smoothstep(0.2, 1.5, ph_t) if ph == 5 else 1.0
 		if not bits.has("cob"):
-			bits["cob"] = _ball(self, Vector3(0.27, 0.10, 0.30), Vector3.ZERO, Color(0.80, 0.18, 0.15))
+			bits["cob"] = _ball(self, Vector3(0.25, 0.045, 0.24), Vector3.ZERO, Color(0.80, 0.18, 0.15))
 			main.fx.sound("pano", 1.0, 0.0)
 		var sh: Vector3 = to_local((who.bone_at("upperarm_l") + who.bone_at("upperarm_r")) * 0.5)
 		var cb: Node3D = bits["cob"]
-		cb.position = sh + Vector3(-0.35 * (1.0 - g), 0.05 + 0.30 * (1.0 - g), -0.14)
+		cb.position = sh + Vector3(-0.35 * (1.0 - g), 0.045 + 0.30 * (1.0 - g), -0.17)
 		cb.rotation = Vector3(0.75, 0, 0.3 * (1.0 - g))
 		if ph == 5 and ph_t < 2.3:
 			io.reach = {"l": [to_global(cb.position + Vector3(-0.05, 0.07, 0.1)), minf(1.0, ph_t * 3.0)]}

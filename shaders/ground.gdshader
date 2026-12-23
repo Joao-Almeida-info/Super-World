@@ -18,9 +18,9 @@ void vertex() {
 void fragment() {
 	float g = mix(texture(grain, UV).r, 0.53, calm);
 	float g2 = mix(texture(grain, UV * 0.13).r, 0.53, calm);
-	float a = mix(step(0.52, g2), smoothstep(0.44, 0.6, g2), fancy);
-	float b = mix(step(0.55, g), smoothstep(0.5, 0.6, g), fancy);
-	vec3 c = pow(COLOR.rgb, vec3(2.0)) * (0.86 + 0.2 * a) * (0.93 + 0.12 * b);
+	float a = mix(step(0.52, g2), smoothstep(0.30, 0.74, g2 * 0.65 + g * 0.35), fancy);
+	float b = mix(step(0.55, g), smoothstep(0.30, 0.72, g * 0.55 + texture(grain, UV * 3.7).r * 0.45), fancy);
+	vec3 c = pow(COLOR.rgb, vec3(2.0)) * (0.86 + 0.2 * a) * mix(0.93 + 0.12 * b, 0.84 + 0.30 * b, fancy);
 	if (fancy > 0.5) {
 	float gr = dot(c, vec3(0.3, 0.6, 0.1));
 	c = mix(vec3(gr), c, 0.72) * vec3(1.12, 1.0, 1.0) + vec3(0.02, 0.022, 0.012);

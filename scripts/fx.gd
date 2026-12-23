@@ -12,14 +12,14 @@ var world
 
 
 func _ready() -> void:
-	for n in ["hit", "heavy", "whoosh", "teleport", "blast", "boom", "crack", "charge", "wind", "beam", "beamcharge", "block", "warn", "kistart", "dodge", "hit2", "zap", "sonic", "rest", "quest", "bipe", "ronco", "coracao", "tosse", "tosse2", "risada_dela", "rasga", "pisada", "torcida", "porta_abre", "porta_fecha", "suga", "ferve", "pano", "splat", "desliga", "raio", "vira", "moeda", "sino", "vento", "folhas", "pedrao", "vapor", "tapa", "latido", "latido2", "ganido", "galo", "galinha", "passaro", "passaro2", "trovao", "chuva", "grilos", "fire", "voz_golpe1", "voz_golpe2", "voz_golpe3", "voz_dor1", "voz_dor2", "voz_ki", "voz_impeto", "voz_onda"]:
+	for n in ["hit", "heavy", "whoosh", "teleport", "blast", "boom", "crack", "charge", "wind", "beam", "beamcharge", "block", "warn", "kistart", "dodge", "hit2", "zap", "sonic", "rest", "quest", "bipe", "ronco", "coracao", "tosse", "tosse2", "risada_dela", "rasga", "pisada", "torcida", "porta_abre", "porta_fecha", "suga", "ferve", "pano", "splat", "desliga", "raio", "vira", "moeda", "sino", "vento", "folhas", "mar", "agua", "mergulho", "dragao", "pedrao", "vapor", "tapa", "latido", "latido2", "ganido", "galo", "galinha", "passaro", "passaro2", "trovao", "chuva", "grilos", "fire", "voz_golpe1", "voz_golpe2", "voz_golpe3", "voz_dor1", "voz_dor2", "voz_ki", "voz_impeto", "voz_onda"]:
 		streams[n] = load("res://sounds/%s.wav" % n)
 	for i in 14:
 		var a := AudioStreamPlayer.new()
 		a.bus = "Efeitos"
 		add_child(a)
 		pool.append(a)
-	for n in ["charge", "wind", "beam", "fire", "suga", "ferve", "chuva", "grilos", "vento", "folhas"]:
+	for n in ["charge", "wind", "beam", "fire", "suga", "ferve", "chuva", "grilos", "vento", "folhas", "mar"]:
 		var s: AudioStreamWAV = streams[n]
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_end = int(s.get_length() * s.mix_rate)
@@ -450,9 +450,9 @@ func charging(pos: Vector3, power: float, color: Color, delta: float) -> void:
 			rocks.clear()
 		return
 	var g: float = world.ground(pos.x, pos.z)
-	if rocks.size() < int(5 + power * 13.0) and randf() < delta * 16.0 and pos.y - g < 6.0:
+	if rocks.size() < int(3 + power * 4.0) and randf() < delta * 16.0 and pos.y - g < 6.0:
 		var b := BoxMesh.new()
-		var s := randf_range(0.1, 0.36) * (0.7 + power * 0.6)
+		var s := randf_range(0.05, 0.14) * (0.7 + power * 0.6)
 		b.size = Vector3(s, s * randf_range(0.7, 1.3), s * randf_range(0.7, 1.2))
 		var m := StandardMaterial3D.new()
 		m.albedo_color = Color(0.47, 0.38, 0.28).darkened(randf() * 0.3)

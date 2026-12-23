@@ -260,6 +260,98 @@ func pose_preview(k: String) -> void:
 		play(n, 1.0, true, 0.3)
 
 
+# ---------------------------------------------------------------- voo de caça
+# O corpo aponta para onde a câmera aponta, sem trava: dá para fazer looping, parafuso e voar de cabeça para baixo.
+var jet := false
+var fly_b := Basis.IDENTITY      # nariz em -Z, costas em +Y
+var body_b := Basis.IDENTITY     # o corpo chega um tiquinho depois do nariz
+var jet_yaw := 0.0
+var jet_pitch := 0.0
+var jet_idle := 0.0
+var jet_w := 0.0
+var coil_cd := 0.0
+var settle := 0.0
+
+func _jet(main, delta: float) -> void:
+	var was := jet
+	jet = flying and not dead and not main.ceu.ride and not main.in_room and not (main.locked and is_instance_valid(main.enemy) and not main.enemy.dead)
+	coil_cd = maxf(0.0, coil_cd - delta)
+	var drag: Vector2 = main.jet_drag
+	main.jet_drag = Vector2.ZERO
+	if not jet:
+		jet_w = 0.0
+		# pousou olhando para baixo: a câmera volta para trás dele
+		if was and not flying:
+			settle = 0.7
+		settle = maxf(0.0, settle - delta)
+		if settle > 0.0:
+			main.cam_pitch = lerpf(main.cam_pitch, clampf(main.cam_pitch, -0.2, 0.35), 1.0 - exp(-7.0 * delta))
+		return
+	settle = 0.0
+	# entrou no voo agora, ou alguém virou a câmera por fora
+	if not was or absf(wrapf(main.cam_yaw - jet_yaw, -PI, PI)) > 0.0005 or absf(main.cam_pitch - jet_pitch) > 0.0005:
+		fly_b = Basis(Vector3.UP, main.cam_yaw) * Basis(Vector3.RIGHT, -main.cam_pitch)
+		if not was:
+			body_b = Basis(Vector3.UP, rotation.y)
+	var j: Vector2 = main.joy_vec
+	var sp := velocity.length()
+	var x := signf(j.x) * clampf((absf(j.x) - 0.26) / 0.74, 0.0, 1.0)
+	# nariz: dedo na tela ou analógico direito
+	if drag != Vector2.ZERO:
+		fly_b = fly_b * Basis(Vector3.UP, -drag.x) * Basis(Vector3.RIGHT, -drag.y)
+	# asa: direcional para o lado rola o corpo, e corpo inclinado faz a curva sozinho
+	if x != 0.0:
+		fly_b = fly_b * Basis(Vector3.BACK, -x * absf(x) * 2.9 * delta)
+	var tilt: float = fly_b.x.y
+	var up_k := clampf(fly_b.y.y * 3.0, -1.0, 1.0)
+	fly_b = Basis(Vector3.UP, tilt * up_k * 1.15 * clampf(sp / 26.0, 0.0, 1.0) * delta) * fly_b
+	jet_idle = jet_idle + delta if drag.length() < 0.0005 and absf(x) < 0.01 else 0.0
+	var slow := sp < 8.0 and j.length() < 0.15
+	if jet_idle > (0.35 if slow else 0.12) and absf(fly_b.z.y) < 0.93:
+		# de pé ele se endireita aos poucos; de cabeça para baixo fica, até você parar no ar
+		var flat_x := Vector3.UP.cross(fly_b.z).normalized()
+		var level := Basis(flat_x, fly_b.z.cross(flat_x), fly_b.z).orthonormalized()
+		if slow or fly_b.y.y > 0.25:
+			fly_b = fly_b.slerp(level, 1.0 - exp(-(3.2 if slow else 1.7) * delta))
+	fly_b = fly_b.orthonormalized()
+	main.cam_yaw = atan2(fly_b.z.x, fly_b.z.z)
+	main.cam_pitch = asin(clampf(fly_b.z.y, -1.0, 1.0))
+	jet_yaw = main.cam_yaw
+	jet_pitch = main.cam_pitch
+	jet_w = move_toward(jet_w, smoothstep(4.0, 15.0, -velocity.dot(fly_b.z)), delta * 3.0)
+
+
+# deita o corpo inteiro no rumo do nariz
+func _jet_body(delta: float) -> void:
+	if not jet:
+		return
+	var up := Basis(Vector3.UP, rotation.y)
+	var goal := up.slerp(fly_b, jet_w).orthonormalized()
+	body_b = body_b.orthonormalized().slerp(goal, 1.0 - exp(-10.0 * delta)).orthonormalized()
+	var s := model.scale
+	model.basis = global_transform.basis.orthonormalized().inverse() * body_b * Basis(Vector3.UP, PI) * Basis.from_euler(Vector3(lean.x, 0, lean.y + spin))
+	model.scale = s
+
+
+# Ki em movimento: agacha no ar (ou no chão, correndo), junta e dispara
+func coil() -> bool:
+	var main = get_parent()
+	if busy() or dead or ki < 4.0 or coil_cd > 0.0 or is_instance_valid(main.enemy) and main.locked:
+		return false
+	if flying and (main.joy_vec.length() > 0.3 or velocity.length() > 9.0):
+		start_action("coil", 0.46)
+		ki -= 4.0
+		coil_cd = 0.7
+		play("p/leap", 1.0, true, 0.10)
+		anim.seek(0.46, true)
+		main.fx.sound("kistart", 1.25, -4.0)
+		return true
+	if grounded and not flying and Vector2(velocity.x, velocity.z).length() > 4.8 and gravity_mult < 1.05 and not main.agua.swim:
+		toggle_fly()
+		return true
+	return false
+
+
 func in_air() -> bool:
 	return flying and not dead
 
@@ -298,6 +390,8 @@ func toggle_fly() -> void:
 
 func on_button(key: String) -> void:
 	var main = get_parent()
+	if key == "ki" and coil():
+		return
 	if dead or not main.started or main.clash:
 		return
 	if gym != "":
@@ -703,6 +797,28 @@ func _update_action(delta: float) -> void:
 					main.fx.ring_facing(global_position + Vector3(0, 1, 0) - leap_go * 1.4, leap_go, aura_color, 4.0)
 					main.fx.shake(0.45)
 				velocity = leap_go * lerpf(FLY_SPEED, main.TURBO_SPEED, 0.5) * swift
+		"coil":
+			var nose: Vector3 = -fly_b.z if jet else -global_transform.basis.z
+			if t < 0.27:
+				# encolhe e segura o embalo
+				velocity = velocity.lerp(nose * minf(velocity.length(), 26.0), 1.0 - exp(-8.0 * delta))
+				main.fx.shake(0.05 + 0.25 * t)
+			else:
+				if not did_hit:
+					did_hit = true
+					anim.seek(1.08, true)
+					turbo = 1.0
+					boost_k = 1.0
+					boost_t = 0.01
+					velocity = nose * maxf(velocity.length(), main.TURBO_SPEED * swift)
+					main.fx.sound("sonic", 1.05, 0.0)
+					main.fx.voice("voz_golpe3", tone)
+					var c := global_position + Vector3(0, 1, 0)
+					main.fx.ring_facing(c, nose, Color(1, 1, 1, 0.9), 7.0)
+					main.fx.ring_facing(c - nose * 1.6, nose, aura_color, 4.5)
+					main.fx.shake(0.55)
+					main.ajustes.buzz(55)
+				velocity = nose * lerpf(velocity.length(), main.TURBO_SPEED * swift * 1.5, 1.0 - exp(-5.0 * delta))
 		"takeoff":
 			if not did_hit and t >= 0.24:
 				did_hit = true
@@ -733,6 +849,18 @@ func altitude() -> float:
 func _physics_process(delta: float) -> void:
 	var main = get_parent()
 	if frozen(delta):
+		update_aura(delta)
+		return
+	if main.ceu.ride:
+		spin = 0.0
+		pitch_extra = 0.0
+		bank = 0.0
+		lean = lean.lerp(Vector2.ZERO, 0.2)
+		model.rotation = Vector3(0, PI, 0)
+		feel = "happy"
+		gaze = Vector3.INF
+		set_aura(false)
+		main.fx.loop_sound("wind", true)
 		update_aura(delta)
 		return
 	if gym != "" and not main.talking:
@@ -785,6 +913,7 @@ func _physics_process(delta: float) -> void:
 		main.on_player_defeated()
 		return
 
+	_jet(main, delta)
 	invul = maxf(0.0, invul - delta)
 	tp_cd = maxf(0.0, tp_cd - delta)
 	var h: Vector3 = main.move_dir()
@@ -824,7 +953,7 @@ func _physics_process(delta: float) -> void:
 		_fly(main, delta, h, stick, foe, charging, blocking)
 		if boost:
 			charging = false
-		if anim.assigned_animation in ["p/fly", "p/fly_fast", "p/fly_1", "p/fly_2", "p/fly_3", "p/fly_fast_1", "p/fly_fast_2", "p/fly_fast_3"] and velocity.length() > 1.0:
+		if anim.assigned_animation in ["p/fly", "p/fly_fast", "p/fly_1", "p/fly_2", "p/fly_3", "p/fly_fast_1", "p/fly_fast_2", "p/fly_fast_3"] and velocity.length() > 1.0 and not jet:
 			pitch_goal = -asin(clampf(velocity.y / velocity.length(), -0.95, 0.95)) * 0.9
 	else:
 		var speed := SPEED * run / gravity_mult * (0.35 if blocking else 1.0)
@@ -838,6 +967,8 @@ func _physics_process(delta: float) -> void:
 				main.fx.dust(global_position - velocity * 0.03, 1, 0.5, Color(0.72, 0.64, 0.5, 0.28))
 		if charging:
 			speed = 0.0
+		if main.agua.swim:
+			speed *= 0.72
 		# acelera e freia aos poucos, dá peso ao corpo
 		var k := 1.0 - exp(-12.0 * delta)
 		var flat := Vector2(velocity.x, velocity.z)
@@ -861,7 +992,10 @@ func _physics_process(delta: float) -> void:
 			turn(foe.global_position - global_position, delta)
 		else:
 			turn(h, delta)
-		if charging:
+		if main.agua.swim and not charging and not blocking and foe == null:
+			play("p/nada" if Vector2(velocity.x, velocity.z).length() > 1.4 else "p/boia", 1.0, false, 0.35)
+			rest_pick = ""
+		elif charging:
 			_charge_pose(delta)
 		elif blocking:
 			play("p/block")
@@ -924,7 +1058,7 @@ func _physics_process(delta: float) -> void:
 		anim.speed_scale = 1.0
 	var worn := maxf(1.0 - stamina / max_stamina, (1.0 - hp / max_hp) * 1.05 if hp < max_hp * 0.35 else 0.0)
 	tired = lerpf(tired, clampf(worn, 0.0, 1.0), 1.0 - exp(-0.9 * delta))
-	if action in ["beam", "dash", "takeoff", "leap", "pursue"] or (action == "flurry" and flying) or (flying and free):
+	if action in ["beam", "dash", "takeoff", "leap", "coil", "pursue"] or (action == "flurry" and flying) or (flying and free):
 		pass
 	elif flying:
 		velocity.y = lerpf(velocity.y, 0.0, 1.0 - exp(-7.0 * delta))
@@ -941,12 +1075,15 @@ func _physics_process(delta: float) -> void:
 	push = push.lerp(Vector3.ZERO, 1.0 - exp(-7.0 * delta))
 	velocity.x += push.x
 	velocity.z += push.z
+	main.agua.body(self, delta)
 	move_on_world(main.world)
 	velocity.x -= push.x
 	velocity.z -= push.z
 
 	# aterrissagem forte quebra o chão
-	if was_air and grounded:
+	if was_air and grounded and main.agua.swim:
+		main.agua.land(self, fall)
+	elif was_air and grounded:
 		if fall < -13.0:
 			main.fx.smash_ground(global_position, 1.3 if fall > -35.0 else 2.4)
 			play("p/land", 1.0, true, 0.04)
@@ -990,7 +1127,8 @@ func _physics_process(delta: float) -> void:
 			main.fx.ring(global_position + Vector3(0, 0.2, 0), aura_color, 5.5, 0.45)
 			main.fx.shake(0.4)
 			if grounded:
-				main.fx.smash_ground(global_position, 1.2)
+				main.fx.dust(global_position, 9, 2.6)
+				main.fx.ring(global_position + Vector3(0, 0.15, 0), aura_color, 4.0, 0.5)
 		if ki >= max_ki and impeto <= 0.0 and charge_time > 1.6:
 			_impeto(main)
 		charge_t += delta
@@ -1019,19 +1157,20 @@ func _physics_process(delta: float) -> void:
 		size = (0.4 if not fast else 0.55) + 0.22 * form
 	if yell_t > 0.3:
 		size = 1.35
-	set_aura(size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or boost or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry"] or action == "leap" and t > 0.4), aura_color, size)
-	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/vitoria": "happy", "p/wave": "happy", "p/provoca": "focus", "p/medita": "gone", "p/deita": "gone"}.get(gesto, "") if gesto != "" else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "flurry", "pursue"] else ("focus" if foe else "")))
+	set_aura(size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or boost or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry", "coil"] or action == "leap" and t > 0.4), aura_color, size)
+	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/vitoria": "happy", "p/wave": "happy", "p/provoca": "focus", "p/medita": "gone", "p/deita": "gone"}.get(gesto, "") if gesto != "" else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
 	main.fx.loop_sound("charge", charging and charge_time > 0.2)
 	main.fx.loop_sound("wind", fast or action == "dash" or (falling and velocity.y < -14.0))
 	# no voo o corpo deita para dentro da curva
 	var yaw_rate := wrapf(rotation.y - last_yaw, -PI, PI) / maxf(delta, 0.001)
 	last_yaw = rotation.y
-	var bank_goal := clampf(-yaw_rate * lerpf(0.22, 0.55, turbo), -1.0, 1.0) if flying and fast else 0.0
+	var bank_goal := clampf(-yaw_rate * lerpf(0.22, 0.55, turbo), -1.0, 1.0) if flying and fast and not jet else 0.0
 	bank = lerpf(bank, bank_goal, 1.0 - exp(-5.0 * delta))
 	# rolo: uma volta inteira, rápida no meio
 	spin_t = minf(1.0, spin_t + delta / 1.2)
 	spin = TAU * smoothstep(0.04, 0.96, spin_t) if spin_t < 1.0 and flying else 0.0
 	apply_lean(delta, 0.25 if flying else 1.0)
+	_jet_body(delta)
 	update_aura(delta)
 	if form == 0 and look.get("aurat", 0) == 1 and (aura_size > 0.1 or bolts != null):
 		crackle(delta, clampf(aura_size, 0.0, 1.0) * 0.5, second_color())
@@ -1078,12 +1217,15 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 		turn(foe.global_position - global_position, delta)
 	else:
 		if stick > 0.15:
-			var c: Basis = main.camera.global_transform.basis
+			var c: Basis = fly_b if jet else main.camera.global_transform.basis
 			var dir := (c.z * j.y + c.x * j.x)
+			if jet:
+				# para o lado é asa, não é passo: com embalo ele segue em frente
+				dir = c.z * minf(j.y, -absf(j.x) * 0.9 if velocity.length() > 6.0 else j.y) if j.y < 0.45 else c.z * j.y * 0.5
 			# direcional todo para a frente por um tempo liga o turbo
-			turbo = minf(1.0, turbo + delta * 0.3) if stick > 0.9 and j.y < -0.5 else maxf(0.0, turbo - delta * 1.5)
+			turbo = minf(1.0, turbo + delta * 0.3) if stick > 0.9 and (j.y < -0.5 or jet and j.y < 0.2 and turbo > 0.1) else maxf(0.0, turbo - delta * (0.5 if jet else 1.5))
 			want = dir * lerpf(FLY_SPEED, main.TURBO_SPEED, turbo * turbo) * swift * pace * (1.0 + (0.65 * main.voo.rush + 0.85 * boost_k) * turbo)
-			turn(dir, delta, 7.0)
+			turn((-fly_b.z if absf(fly_b.z.y) < 0.95 else Vector3.ZERO) if jet else dir, delta, 9.0 if jet else 7.0)
 		else:
 			turbo = maxf(0.0, turbo - delta * 2.0)
 	if main.btn["pulo"]:
@@ -1093,7 +1235,7 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 	# arco: a velocidade gira para o novo rumo em vez de cortar caminho, e solta devagar
 	var sp0 := velocity.length()
 	if sp0 > 4.0 and want.length() > 4.0 and velocity.normalized().dot(want.normalized()) > -0.6 and foe == null:
-		var w := 1.0 - exp(-lerpf(4.2, 2.6, turbo) * delta)
+		var w := 1.0 - exp(-lerpf(5.6, 3.8, turbo) * delta)
 		velocity = velocity.normalized().slerp(want.normalized(), w) * lerpf(sp0, want.length(), 1.0 - exp(-3.6 * delta))
 	else:
 		velocity = velocity.lerp(want, 1.0 - exp(-(4.5 if want.length() > 1.0 else 2.6) * delta))
@@ -1114,7 +1256,7 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 			start_action("brake", 0.42)
 			main.fx.sound("dodge", 0.7)
 			return
-	if turbo > 0.5 and altitude() < 7.0 and Engine.get_physics_frames() % 5 == 0:
+	if turbo > 0.5 and altitude() < 7.0 and not main.world.is_water(global_position.x, global_position.z) and Engine.get_physics_frames() % 5 == 0:
 		main.fx.dust(Vector3(global_position.x, main.world.ground(global_position.x, global_position.z), global_position.z), 4, 4.0, Color(0.9, 0.97, 1.0, 0.6) if main.world.is_water(global_position.x, global_position.z) else Color(0.72, 0.64, 0.5, 0.55))
 	if turbo > 0.45 and Engine.get_physics_frames() % 2 == 0:
 		main.fx.streak(global_position, velocity)
@@ -1123,7 +1265,7 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 		pass
 	elif blocking:
 		play("p/block")
-	elif sp > 5.0 and velocity.y > sp * 0.75:
+	elif sp > 5.0 and velocity.y > sp * 0.75 and jet_w < 0.3:
 		play("p/fly_up", 1.0, false, 0.25)
 	elif sp > 5.0 and (foe == null or j.y < 0.3) and stick > 0.3:
 		if anim.assigned_animation in ["p/hover", "p/takeoff", "p/fly_brake"]:

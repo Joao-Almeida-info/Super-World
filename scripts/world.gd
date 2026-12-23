@@ -47,6 +47,7 @@ var sea := MeshInstance3D.new()
 var sea_mat := ShaderMaterial.new()
 var ground_mat := ShaderMaterial.new()
 var sky_mat := ProceduralSkyMaterial.new()
+var sky_sh := ShaderMaterial.new()      # quem pinta o céu; sky_mat só guarda as cores do momento
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var prop_mesh: Array = []
@@ -73,6 +74,7 @@ func _ready() -> void:
 	ground_mat.set_shader_parameter("grain", grain)
 	sea_mat.shader = load("res://shaders/sea.gdshader")
 	sea_mat.set_shader_parameter("grain", grain)
+	sea_mat.render_priority = -20     # o mar primeiro: respingo, fumaça e nuvem vêm por cima dele
 	sea_mat.set_shader_parameter("clouds", load("res://sky/nuvens.png"))
 	prop_mat.shader = load("res://shaders/ground.gdshader")
 	prop_mat.set_shader_parameter("grain", grain)
@@ -82,9 +84,13 @@ func _ready() -> void:
 	campo.setup(self, grain)
 	add_child(campo)
 
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(12000, 12000)
-	sea.mesh = pm
+	for q in ["ondas", "espuma"]:
+		var tx: Texture2D = load("res://sky/%s.png" % q)
+		var ti := tx.get_image()
+		ti.generate_mipmaps()
+		sea_mat.set_shader_parameter(q, ImageTexture.create_from_image(ti))
+	sea.mesh = _sea_mesh()
+	sea.custom_aabb = AABB(Vector3(-14000, -4, -14000), Vector3(28000, 8, 28000))
 	sea.material_override = sea_mat
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)
@@ -99,10 +105,12 @@ func _ready() -> void:
 	add_child(far_mesh)
 
 	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	sky_sh.shader = load("res://shaders/ceu.gdshader")
+	sky_sh.set_shader_parameter("clouds", load("res://sky/nuvens.png"))
+	sky.sky_material = sky_sh
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	sky_mat.sky_curve = 0.1
-	sky_mat.sky_cover = load("res://sky/nuvens.png")
 	sky_mat.sun_angle_max = 6.0
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -144,6 +152,7 @@ func set_quality(q: int) -> void:
 func load_planet(i: int) -> void:
 	_drain()
 	epoch += 1
+	deep_at = Vector2(INF, INF)
 	planet = i
 	data = Planets.LIST[i]
 	cache.clear()
@@ -166,6 +175,7 @@ func load_planet(i: int) -> void:
 	_make_props()
 	# procura um lugar plano em terra firme para começar
 	spawn = Vector2(INF, INF)
+	fuji0 = Vector2(INF, INF)
 	for k in 9000:
 		var a := k * 2.4
 		var r := 2400.0 * sqrt(float(k))
@@ -179,6 +189,8 @@ func load_planet(i: int) -> void:
 	if spawn.x == INF:
 		spawn = Vector2.ZERO
 		spawn_h = maxf(height(0, 0), 8.0)
+	# a montanha que se vê da vila, um pouco ao lado de onde o sol se põe
+	fuji0 = spawn + Vector2(sin(FUJI_YAW + planet * 0.5), cos(FUJI_YAW + planet * 0.5)) * 3000.0
 	cache.clear()
 	go_to(spawn)
 
@@ -281,7 +293,7 @@ func _raw(x: float, z: float) -> float:
 	var c: float = n_cont.get_noise_2d(x, z) + float(data["land"])
 	var land := smoothstep(-0.015, 0.03, c)
 	if land <= 0.0:
-		return -40.0
+		return -40.0 if spawn.x == INF else _fuji(-40.0, x, z)
 	var reg := smoothstep(-0.02, 0.38, n_reg.get_noise_2d(x, z))
 	var hill := n_hill.get_noise_2d(x, z) * 0.5 + 0.5
 	var h := lerpf(-40.0, 5.0, land) + land * hill * hill * 34.0 * (0.5 + reg)
@@ -289,10 +301,55 @@ func _raw(x: float, z: float) -> float:
 		var r := n_ridge.get_noise_2d(x, z) * 0.5 + 0.5
 		h += land * reg * r * r * r * 520.0 * float(data["mount"])
 	if spawn.x != INF:
+		# terraços: a encosta vira degraus, como plantação de arroz
+		var tk := terrace(x, z)
+		if tk > 0.0 and h > 7.0 and h < 150.0:
+			var s := h / 7.0
+			var f := s - floorf(s)
+			h = lerpf(h, (floorf(s) + smoothstep(0.62, 1.0, f)) * 7.0, tk * (1.0 - smoothstep(120.0, 150.0, h)))
+		h = _fuji(h, x, z)
 		var d := Vector2(x - spawn.x, z - spawn.y).length()
 		if d < 320.0:
 			h = lerpf(spawn_h, h, smoothstep(110.0, 320.0, d))
 	return h
+
+
+const FUJI := 9000.0
+const FUJI_YAW := 1.9
+var fuji0 := Vector2(INF, INF)
+
+# grandes montanhas solitárias, de cume branco, uma a cada tantos quilômetros
+func _cone_h(x: float, z: float, p: Vector2, r: float, top: float) -> float:
+	var d := Vector2(x - p.x, z - p.y).length()
+	if d >= r:
+		return -1000.0
+	var k := 1.0 - d / r
+	# cratera na ponta e sulcos descendo pela encosta
+	var a := atan2(x - p.x, z - p.y)
+	var h := top * (0.22 * k + 0.78 * pow(k, 2.3))
+	h -= (sin(a * 9.0 + k * 3.0) + sin(a * 17.0 - k * 5.0) * 0.5) * 16.0 * k * (1.0 - k) * 2.0
+	return h - 60.0 * (1.0 - smoothstep(30.0, 110.0, d)) - 34.0
+
+
+func fuji_at(c: Vector2i) -> Array:
+	var r := absi(hash(Vector3i(c.x * 5 + 2, planet * 17 + 9, c.y * 3 + 7)))
+	return [Vector2((c.x + 0.5) * FUJI + float(r % 3001) - 1500.0, (c.y + 0.5) * FUJI + float((r / 3001) % 3001) - 1500.0), 1500.0 + float(r % 7) * 110.0, 520.0 + float(r % 9) * 32.0]
+
+
+func _fuji(h: float, x: float, z: float) -> float:
+	var best := _cone_h(x, z, fuji0, 1700.0, 660.0)
+	var f := fuji_at(Vector2i(int(floor(x / FUJI)), int(floor(z / FUJI))))
+	if (f[0] as Vector2).distance_to(spawn) > 5200.0:
+		best = maxf(best, _cone_h(x, z, f[0], f[1], f[2]))
+	if best <= h - 40.0:
+		return h
+	# junta macio com o morro que já estava ali
+	var t := clampf(0.5 + 0.5 * (best - h) / 40.0, 0.0, 1.0)
+	return lerpf(h, best, t) + 40.0 * 0.5 * t * (1.0 - t)
+
+
+func terrace(x: float, z: float) -> float:
+	return smoothstep(0.02, 0.10, n_biome.get_noise_2d(x * 4.0 + 7000.0, z * 4.0 - 3000.0))
 
 
 # clima da região: seco de um lado, gelado perto dos polos
@@ -306,6 +363,12 @@ func _climate(c: Color, x: float, z: float) -> Color:
 func color_at(x: float, z: float, h: float, flat: float) -> Color:
 	var b := n_biome.get_noise_2d(x, z)
 	var c := _climate(data["low"].lerp(data["alt"], smoothstep(-0.12, 0.12, b)), x, z)
+	if h > 7.0 and h < 120.0 and flat > 0.93:
+		# espelho d'água dos terraços
+		var tk := terrace(x, z)
+		var f := fposmod(h / 7.0, 1.0)
+		if tk > 0.4 and f < 0.10:
+			c = c.lerp(data["sea"].lerp(data["hor"], 0.55), 0.62 * tk)
 	c = c.lerp(data["beach"], 1.0 - smoothstep(1.5, 5.0, h))
 	c = c.lerp(data["rock"], maxf(smoothstep(110.0, 190.0, h), 1.0 - smoothstep(0.72, 0.86, flat)))
 	c = c.lerp(data["peak"], smoothstep(250.0, 310.0, h) * smoothstep(0.5, 0.7, flat))
@@ -350,7 +413,8 @@ var dive := false        # mergulhando: o chão é o fundo do mar
 func ground(x: float, z: float) -> float:
 	if empty:
 		return -100000.0
-	return _terrain(x, z) if dive else maxf(_terrain(x, z), -0.7)
+	var t := _terrain(x, z)
+	return t if dive else maxf(t, lerpf(-0.7, -1.22, smoothstep(-0.9, -3.0, t)))
 
 
 func _terrain(x: float, z: float) -> float:
@@ -381,6 +445,10 @@ func is_water(x: float, z: float) -> bool:
 	if empty:
 		return false
 	return _terrain(x, z) < -0.1
+
+
+func deep_water(x: float, z: float) -> bool:
+	return not empty and _terrain(x, z) < -2.2
 
 
 func normal(x: float, z: float) -> Vector3:
@@ -565,6 +633,9 @@ func _drain() -> void:
 	if mid_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(mid_task)
 		mid_task = -1
+	if deep_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(deep_task)
+		deep_task = -1
 	mid_result = {}
 	ready_list.clear()
 	far_result = {}
@@ -580,7 +651,9 @@ func update(pos: Vector3) -> void:
 		return
 	var a := to_abs(pos)
 	var c := Vector2i(int(floor(a.x / CHUNK)), int(floor(a.y / CHUNK)))
-	sea.position = Vector3(pos.x, 0, pos.z)
+	var eye := get_viewport().get_camera_3d()
+	sea.position = Vector3(eye.global_position.x, 0, eye.global_position.z) if eye else Vector3(pos.x, 0, pos.z)
+	_deep(a)
 	sea_mat.set_shader_parameter("offset", Vector2(fposmod(ox, 100000.0), fposmod(oz, 100000.0)))
 	for m in [ground_mat, prop_mat, tree_mat, far_mat, mid_mat]:
 		m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
@@ -1022,10 +1095,12 @@ func advance(delta: float) -> void:
 	env.fog_light_color = hor
 	sky_t += delta
 	env.sky_rotation.y = sky_t * 0.0016   # as nuvens andam
-	sky_mat.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.8 if planet != 4 else 0.25).lerp(Color(1.0, 0.74, 0.50, 0.95), dusk).lerp(Color(0.16, 0.19, 0.32, 0.5), night)
+	sky_mat.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.96 if planet != 4 else 0.25).lerp(Color(1.0, 0.74, 0.50, 0.95), dusk).lerp(Color(0.16, 0.19, 0.32, 0.5), night)
 	_big_sun(dusk * (1.0 - gray))
 	sea_mat.set_shader_parameter("dusk", dusk * (1.0 - gray))
 	sea_mat.set_shader_parameter("sky", hor)
+	sea_mat.set_shader_parameter("night", night)
+	sea_mat.set_shader_parameter("swell", 1.0 + 0.7 * gray)
 	sea_mat.set_shader_parameter("zenith", top)
 	sea_mat.set_shader_parameter("cover", sky_mat.sky_cover_modulate)
 	sea_mat.set_shader_parameter("turn", -env.sky_rotation.y / TAU)
@@ -1035,6 +1110,94 @@ func advance(delta: float) -> void:
 
 
 # disco grande do sol, longe, atrás das montanhas; só aparece quando o dia vira
+# malha do mar em anéis: fina embaixo de você, larga no horizonte
+func _sea_mesh() -> ArrayMesh:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seg := 84
+	var rings: Array = [0.0]
+	var r := 1.6
+	while r < 13500.0:
+		rings.append(r)
+		r += clampf(r * 0.105, 1.6, 3000.0)
+	for i in rings.size():
+		for k in seg:
+			var a := TAU * (k + 0.5 * (i % 2)) / seg
+			s.set_normal(Vector3.UP)
+			s.add_vertex(Vector3(cos(a) * rings[i], 0, sin(a) * rings[i]))
+	for i in rings.size() - 1:
+		for k in seg:
+			var a := i * seg + k
+			var b := i * seg + (k + 1) % seg
+			var c := a + seg
+			var d := b + seg
+			for v in ([a, c, b, b, c, d] if i % 2 == 0 else [a, d, b, a, c, d]):
+				s.add_index(v)
+	return s.commit()
+
+
+# mapa da fundura em volta: é ele que faz o raso ficar turquesa e a espuma quebrar na praia
+const DEEP_N := 112
+const DEEP_SIZE := 2240.0
+var deep_task := -1
+var deep_at := Vector2(INF, INF)
+var deep_new := Vector2.ZERO
+var deep_img: Image
+var deep_tex: ImageTexture
+
+func _deep_job(c: Vector2) -> void:
+	var d := PackedByteArray()
+	d.resize(DEEP_N * DEEP_N)
+	var st := DEEP_SIZE / DEEP_N
+	for j in DEEP_N:
+		for i in DEEP_N:
+			var h := _raw(c.x + (i + 0.5) * st, c.y + (j + 0.5) * st)
+			d[j * DEEP_N + i] = int(clampf((h + 15.0) / 20.0, 0.0, 1.0) * 255.0)
+	deep_img = Image.create_from_data(DEEP_N, DEEP_N, false, Image.FORMAT_L8, d)
+
+
+func _deep(a: Vector2) -> void:
+	if deep_task >= 0:
+		if not WorkerThreadPool.is_task_completed(deep_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(deep_task)
+		deep_task = -1
+		deep_at = deep_new
+		if deep_tex == null:
+			deep_tex = ImageTexture.create_from_image(deep_img)
+			sea_mat.set_shader_parameter("fundo", deep_tex)
+		else:
+			deep_tex.update(deep_img)
+	elif deep_at.x == INF or maxf(absf(a.x - deep_at.x - DEEP_SIZE * 0.5), absf(a.y - deep_at.y - DEEP_SIZE * 0.5)) > 420.0:
+		deep_new = Vector2(snappedf(a.x - DEEP_SIZE * 0.5, 20.0), snappedf(a.y - DEEP_SIZE * 0.5, 20.0))
+		deep_task = WorkerThreadPool.add_task(_deep_job.bind(deep_new))
+	if deep_at.x != INF:
+		sea_mat.set_shader_parameter("fundo_at", Vector3(deep_at.x - ox, deep_at.y - oz, DEEP_SIZE))
+
+
+# altura da onda num ponto: o corpo que boia sobe e desce com ela
+func paint_sky() -> void:
+	sky_sh.set_shader_parameter("top", sky_mat.sky_top_color)
+	sky_sh.set_shader_parameter("hor", sky_mat.sky_horizon_color)
+	sky_sh.set_shader_parameter("low", sky_mat.ground_bottom_color.lerp(sky_mat.sky_horizon_color, 0.5))
+	sky_sh.set_shader_parameter("cover", sky_mat.sky_cover_modulate)
+	sky_sh.set_shader_parameter("sun_dir", sun_dir)
+	sky_sh.set_shader_parameter("sun_color", sun.light_color)
+	sky_sh.set_shader_parameter("disc", clampf(sky_mat.sun_angle_max / 6.0, 0.0, 1.0) * (1.0 - night))
+	sky_sh.set_shader_parameter("glow", (1.0 - night) * (1.0 - gray * 0.8) * smoothstep(-0.05, 0.05, sun_dir.y))
+	sky_sh.set_shader_parameter("stars", night * (1.0 - gray))
+
+
+func wave_at(x: float, z: float, shore := -1.0) -> float:
+	var t := Time.get_ticks_msec() * 0.001
+	var p := Vector2(x + fposmod(ox, 100000.0), z + fposmod(oz, 100000.0))
+	var y := 0.0
+	for w in [[0.87, 0.49, 63.0, 0.44], [0.42, 0.91, 38.0, 0.27], [0.99, -0.12, 22.0, 0.16]]:
+		var k: float = TAU / w[2]
+		y += w[3] * sin(k * (w[0] * p.x + w[1] * p.y) - sqrt(9.8 * k) * t)
+	return y * (shore if shore >= 0.0 else smoothstep(0.0, -7.0, _terrain(x, z)))
+
+
 var disc: MeshInstance3D
 var sun_dir := Vector3(0.3, 0.6, 0.4)
 

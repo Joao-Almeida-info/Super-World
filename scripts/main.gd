@@ -28,6 +28,8 @@ var joy_origin := Vector2.ZERO
 var look_touch := -1
 var cam_yaw := 0.0
 var cam_pitch := 0.3
+var jet_drag := Vector2.ZERO     # quanto o nariz virou neste quadro
+var cam_up := Vector3.UP
 var btn := {"atk": false, "blk": false, "pulo": false, "ki": false}
 var buttons := {}
 var held := {}
@@ -43,6 +45,9 @@ var saga
 var voo
 var dia
 var nuvens
+var controle
+var serra
+var ceu
 var agua
 var corrida
 var rider: Node3D = null      # morador de carona nas costas
@@ -528,12 +533,21 @@ func _build_ui() -> void:
 	voo = load("res://scripts/voo.gd").new()
 	voo.main = self
 	add_child(voo)
-	nuvens = load("res://scripts/nuvens.gd").new()
-	add_child(nuvens)
-	nuvens.setup(self)
 	agua = load("res://scripts/agua.gd").new()
 	agua.main = self
 	add_child(agua)
+	nuvens = load("res://scripts/nuvens.gd").new()
+	add_child(nuvens)
+	nuvens.setup(self)
+	controle = load("res://scripts/controle.gd").new()
+	controle.main = self
+	add_child(controle)
+	serra = load("res://scripts/serra.gd").new()
+	add_child(serra)
+	serra.setup(self)
+	ceu = load("res://scripts/ceu.gd").new()
+	ceu.main = self
+	add_child(ceu)
 	dia = load("res://scripts/dia.gd").new()
 	dia.main = self
 	vida = load("res://scripts/vida.gd").new()
@@ -1021,6 +1035,9 @@ func _input(event: InputEvent) -> void:
 		if event.index == joy_touch:
 			joy_vec = ((event.position - joy_origin) / 80.0).limit_length(1.0)
 		elif event.index == look_touch:
+			if player.jet:
+				jet_drag += Vector2(event.relative.x * 0.0065, event.relative.y * 0.0065) * ajustes.v["camera"]
+				return
 			cam_yaw -= event.relative.x * 0.008 * ajustes.v["camera"]
 			cam_pitch = clampf(cam_pitch + event.relative.y * 0.005 * ajustes.v["camera"], -1.25 if player.flying else -0.3, 1.3)
 
@@ -1035,33 +1052,9 @@ func _press(index: int, pos: Vector2) -> void:
 			continue
 		if pos.distance_to(b.position + b.size * 0.5) <= b.size.x * 0.56:
 			held[index] = key
-			b.set_down(true)
-			if clash:
-				if key in ["atk", "beam"]:
-					clash_k += 0.05
-					fx.shake(0.12)
-			elif key == "fly":
-				_on_fly_pressed()
-			elif key == "menu":
+			if key in ["menu", "ficha", "gesto", "use"]:
 				_release(index)
-				_to_menu()
-			elif key == "ficha":
-				_release(index)
-				ficha.open_it()
-			elif key == "gesto":
-				_release(index)
-				gestos.open_it()
-			elif key == "lock":
-				_toggle_lock()
-			elif key == "heal":
-				_heal()
-			elif key == "use":
-				_release(index)
-				_use()
-			else:
-				if btn.has(key):
-					btn[key] = true
-				player.on_button(key)
+			key_down(key)
 			return
 	if pos.x < get_viewport().get_visible_rect().size.x * 0.45:
 		if joy_touch == -1:
@@ -1080,9 +1073,43 @@ func _release(index: int) -> void:
 	if held.has(index):
 		var key: String = held[index]
 		held.erase(index)
-		buttons[key].set_down(false)
-		if btn.has(key):
-			btn[key] = false
+		key_up(key)
+
+
+# o mesmo comando, venha do dedo ou do controle
+func key_down(key: String) -> void:
+	if not key in ["menu", "ficha", "gesto", "use"]:
+		buttons[key].set_down(true)
+	if clash:
+		if key in ["atk", "beam"]:
+			clash_k += 0.05
+			fx.shake(0.12)
+		return
+	match key:
+		"fly":
+			_on_fly_pressed()
+		"menu":
+			_to_menu()
+		"ficha":
+			ficha.open_it()
+		"gesto":
+			gestos.open_it()
+		"lock":
+			_toggle_lock()
+		"heal":
+			_heal()
+		"use":
+			_use()
+		_:
+			if btn.has(key):
+				btn[key] = true
+			player.on_button(key)
+
+
+func key_up(key: String) -> void:
+	buttons[key].set_down(false)
+	if btn.has(key):
+		btn[key] = false
 
 
 func _notification(what: int) -> void:
@@ -1207,6 +1234,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		melee = 0.0
 		melee_t = 0.0
+	if ceu.ride:
+		want_dist = 12.5
+		focus = head + Vector3(0, 1.0, 0)
 	if clash:
 		want_dist = 11.0
 		cam_yaw += 0.9 * (1.0 - exp(-6.0 * delta))
@@ -1215,6 +1245,8 @@ func _physics_process(delta: float) -> void:
 	if cam_focus.distance_to(focus) > 9.0:
 		cam_focus = focus
 	var offset := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * cam_dist
+	if player.jet:
+		offset = player.fly_b.z * cam_dist + player.fly_b.y * 0.55
 	var pos := cam_focus + offset
 	pos.y = maxf(pos.y, world.ground(pos.x, pos.z) + 0.35)
 	# não entra em casas nem muros
@@ -1232,7 +1264,12 @@ func _physics_process(delta: float) -> void:
 		world.update(player.global_position)
 		return
 	camera.global_position = pos
-	camera.look_at(cam_focus, Vector3.UP)
+	var up_to: Vector3 = player.fly_b.y if player.jet else Vector3.UP
+	if cam_up.dot(up_to) < -0.9:
+		cam_up += camera.global_transform.basis.x * 0.3
+	cam_up = cam_up.lerp(up_to, 1.0 - exp(-(16.0 if player.jet else 7.0) * delta)).normalized()
+	var look_dir := (cam_focus - pos).normalized()
+	camera.look_at(cam_focus, cam_up if absf(cam_up.dot(look_dir)) < 0.98 else camera.global_transform.basis.y)
 	camera.fov = lerpf(camera.fov, (74.0 if espaco.on else 65.0) + 9.0 * voo.rush + 11.0 * player.boost_k * player.turbo + 13.0 * maxf(player.turbo, clampf((-player.velocity.y - 14.0) / 45.0, 0.0, 1.0) if player.falling else 0.0), 1.0 - exp(-4.0 * delta))
 	world.update(player.global_position)
 	var sh: float = fx.shake_amount
@@ -1344,8 +1381,11 @@ func _process(delta: float) -> void:
 	voo.tick(delta)
 	dia.tick()
 	nuvens.tick(delta)
+	world.paint_sky()
+	serra.tick(delta)
 	agua.tick(delta)
 	corrida.tick(delta)
+	controle.tick(delta)
 	_ride()
 	joy_knob.position = joy_base.position + Vector2(55, 55) + joy_vec * 60.0
 
@@ -1711,6 +1751,8 @@ func _world_logic(delta: float) -> void:
 	var sg: Dictionary = saga.use() if not is_instance_valid(enemy) else {}
 	if not sg.is_empty():
 		use_now = sg
+	if use_now.is_empty() and ceu.near() and not is_instance_valid(enemy):
+		use_now = {"kind": "dragao", "id": "", "label": "Subir"}
 	buttons["use"].visible = not use_now.is_empty()
 	if not use_now.is_empty():
 		buttons["use"].set_caption(str(use_now["label"]))
@@ -2221,6 +2263,8 @@ func _use() -> void:
 			await _shrine()
 		"cao":
 			vida.pet()
+		"dragao":
+			ceu.mount()
 		"mural":
 			livro.open_it(0)
 		"arena":

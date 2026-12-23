@@ -1,0 +1,71 @@
+shader_type spatial;
+// rocha: camadas de sedimento, rachadura em pé, escorrido de chuva, limo nas prateleiras, relevo por pixel e o pé na névoa
+render_mode ambient_light_disabled, specular_disabled, cull_back;
+uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+uniform vec3 mist : source_color = vec3(0.8, 0.9, 1.0);
+uniform vec3 sky_light : source_color = vec3(0.45, 0.55, 0.75);
+uniform vec3 moss : source_color = vec3(0.26, 0.40, 0.16);
+uniform float mist_top = 60.0;
+uniform float mist_k = 0.8;
+varying vec3 wp;
+varying vec3 wn;
+varying float seed;
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	seed = INSTANCE_CUSTOM.x * 40.0;
+	wp = vec3(VERTEX.x * length(MODEL_MATRIX[0]), w.y, VERTEX.z * length(MODEL_MATRIX[2]));
+	NORMAL = normalize(NORMAL / vec3(dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz), dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz), dot(MODEL_MATRIX[2].xyz, MODEL_MATRIX[2].xyz)));
+	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+}
+float tex(vec2 u) { return texture(grain, u).r; }
+void fragment() {
+	vec3 c = COLOR.rgb * COLOR.rgb;
+	float rock = COLOR.a;
+	float cam = length(VERTEX);
+	float near = 1.0 - smoothstep(180.0, 700.0, cam);
+	vec3 n = normalize(NORMAL);
+	if (rock > 0.5) {
+		// giro em volta do pilar, sem emenda
+		vec3 b = pow(abs(normalize(wn)), vec3(4.0));
+		b /= b.x + b.y + b.z;
+		vec2 x = wp.zy + seed;
+		vec2 z = wp.xy + seed * 1.7;
+		vec2 y = wp.xz;
+		float crack = b.x * tex(x * vec2(0.030, 0.0065)) + b.z * tex(z * vec2(0.030, 0.0065)) + b.y * tex(y * 0.03);
+		float lump = b.x * tex(x * vec2(0.012, 0.010)) + b.z * tex(z * vec2(0.012, 0.010)) + b.y * tex(y * 0.012);
+		float fine = b.x * tex(x * 0.105) + b.z * tex(z * 0.105) + b.y * tex(y * 0.105);
+		float warp = wp.y * 0.16 + (lump - 0.5) * 9.0;
+		float lay = fract(warp);
+		float ledge = smoothstep(0.0, 0.12, lay) * (1.0 - smoothstep(0.55, 1.0, lay) * 0.7);
+		float bed = tex(vec2(floor(warp) * 0.137 + seed, 0.3));
+		float split = smoothstep(0.0, 0.05, abs(crack - 0.485));
+		float h = ledge * 0.55 + split * 0.45 + (fine - 0.5) * 1.1 + (lump - 0.5) * 0.9;
+		c = mix(c * vec3(1.05, 0.96, 0.86), c * vec3(0.86, 0.92, 1.0), smoothstep(0.40, 0.60, bed)) * (0.80 + 0.45 * bed);
+		c *= 1.75 * (0.55 + 0.50 * clamp(h, 0.0, 1.0));
+		c *= mix(0.74, 1.0, smoothstep(0.38, 0.50, tex(vec2((wp.x + wp.z) * 0.05 + seed, wp.y * 0.0022))));   // escorrido
+		vec3 px = dFdx(VERTEX);
+		vec3 py = dFdy(VERTEX);
+		vec3 r1 = cross(py, n);
+		vec3 r2 = cross(n, px);
+		float det = dot(px, r1);
+		n = normalize(abs(det) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * 1.5 * near);
+		vec3 w2 = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
+		float m = smoothstep(0.30, 0.62, w2.y + (fine - 0.5) * 0.7 + (lump - 0.5) * 0.6);
+		c = mix(c, moss * moss * (0.7 + 0.9 * fine), m);
+	} else {
+		float l1 = tex(wp.xz * 0.16 + wp.y * 0.11);
+		float l2 = tex(wp.xz * 0.05 - wp.y * 0.04);
+		c *= 0.80 + 1.10 * smoothstep(0.35, 0.65, l1 * 0.6 + l2 * 0.4);
+	}
+	NORMAL = n;
+	vec3 wnn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
+	vec3 amb = mix(vec3(0.17, 0.19, 0.15), sky_light, wnn.y * 0.5 + 0.5) * 0.95;
+	float m = exp(-max(wp.y - mist_top * 0.12, 0.0) / (mist_top * 0.42)) * mist_k;
+	ALBEDO = c * (1.0 - m);
+	EMISSION = mist * m * 0.92 + c * amb * (1.0 - m);
+	ROUGHNESS = 1.0;
+}
+void light() {
+	float k = clamp(dot(NORMAL, LIGHT) * 0.92 + 0.08, 0.0, 1.0) * smoothstep(0.2, 0.5, ATTENUATION);
+	DIFFUSE_LIGHT += LIGHT_COLOR * k * 1.05;
+}

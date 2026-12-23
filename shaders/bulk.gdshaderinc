@@ -16,7 +16,7 @@ float corpo_off(vec3 q, float ax) {
 	float f = corpo.x, b = corpo.y, g = corpo.z, v = corpo.w;
 	if (q.y > 1.2 && ax > 0.19) {
 		float m = smoothstep(0.22, 0.32, ax) * smoothstep(0.70, 0.60, ax);
-		o -= f * (1.0 - 0.75 * v) * (0.024 * bell(ax, 0.24, 0.07) + 0.017 * m);
+		o -= f * (1.0 - 0.75 * v) * (0.015 * bell(ax, 0.24, 0.07) + 0.008 * m);
 		o += g * 0.012 * m;
 		o -= v * 0.004 * m;
 		return o;
@@ -54,10 +54,10 @@ float shape_off(vec3 q, float hd) {
 	float o = 0.0;
 	if (q.y > 1.2 && ax > 0.19) {
 		// ombro e braço finos
-		o -= 0.030 * bell(ax, 0.24, 0.07);
-		o -= 0.0215 * smoothstep(0.24, 0.32, ax) * smoothstep(0.70, 0.60, ax);
-		o -= 0.004 * smoothstep(0.60, 0.68, ax);
-		return max(o * fem + co, -0.036);
+		o -= 0.019 * bell(ax, 0.24, 0.07);
+		o -= 0.0095 * smoothstep(0.24, 0.32, ax) * smoothstep(0.70, 0.60, ax);
+		o -= 0.002 * smoothstep(0.60, 0.68, ax);
+		return max(o * fem + co, -0.023);
 	}
 	float side = 0.45 + 0.55 * smoothstep(0.03, 0.12, ax);
 	o -= 0.043 * (1.0 - 0.75 * max(corpo.w, max(corpo.y, corpo.z * 0.6))) * bell(q.y, 1.115, 0.090) * side;                                       // cintura
