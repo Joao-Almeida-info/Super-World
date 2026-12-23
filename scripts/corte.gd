@@ -1955,7 +1955,7 @@ func _porta_long(delta: float, cast: Dictionary, ac: Color) -> void:
 		for i in 7:
 			var d := Look.random()
 			d["tail"] = 0
-			var f = _man(d, Vector3(randf_range(-3.6, 3.6), 0, -0.6 + i * 1.0), PI, "Jog_Fwd_Loop")
+			var f = _man(d, Vector3(_lane(i), 0, -0.6 + i * 1.0), PI, "Jog_Fwd_Loop")
 			f.feel = "hurt"
 			f.visible = false     # só aparece já correndo, nunca na pose de montagem
 			if i == 0:
@@ -1970,17 +1970,24 @@ func _porta_long(delta: float, cast: Dictionary, ac: Color) -> void:
 			if ph_t > 9.4 and not f.visible:
 				f.visible = true
 				f.position = Vector3(1.5, 0, -0.9)
-		elif not f.visible and ph_t > 0.12:
+		elif not f.visible and ph_t > 0.12 and ph_t < 1.0:
 			f.visible = true
-		elif f.position.z > 9.0 and ph_t < 7.2:
-			f.position = Vector3(randf_range(-3.6, 3.6), 0, -1.0)
+		elif f.position.z > 6.6 and ph_t < 4.6:
+			f.position = Vector3(_lane(i), 0, -1.0)
 		f.position.z += delta * (3.4 if i > 0 else 2.6)
+		if i > 0 and ph_t > 6.0 and f.position.x > 0.6:
+			f.visible = false     # a câmera está deste lado
 	if ph_t > 13.7 and not bits.has("shut"):
 		bits["shut"] = true
 		bits["gap"] = 0.0
 		main.fx.sound("porta_fecha", 1.0, 5.0)
 		main.ajustes.buzz(200)
 		bits["jolt"] = 0.7
+
+
+# cada um corre na sua faixa, longe da câmera e longe dos outros
+func _lane(i: int) -> float:
+	return [0.0, -1.9, 1.75, -2.9, -1.15, -2.4, 1.35][i % 7] + randf_range(-0.12, 0.12)
 
 
 func _porta_end(_delta: float) -> void:
@@ -2085,13 +2092,13 @@ func _porta_cam(c: Camera3D) -> void:
 				from = h + Vector3(0.18, -0.02, -1.15)
 				to = h + Vector3(0.0, -0.03, 0)
 			else:
-				from = g + Vector3(-0.35, 1.5, 0.45)
-				to = g + Vector3(0, 1.5, -2.6)
-				c.fov = 50.0
+				from = g + Vector3(-0.35, 2.05, 2.7)
+				to = g + Vector3(0, 1.45, -2.6)
+				c.fov = 42.0
 		5:
 			if ph_t < 2.6:
 				c.fov = 44.0
-				from = g + Vector3(0.0, 1.35, 0.35)
+				from = g + Vector3(0.0, 2.0, 2.6)
 				to = g + Vector3(0, 1.5, -2.6)
 			else:
 				c.fov = 34.0
@@ -2109,8 +2116,8 @@ func _porta_cam(c: Camera3D) -> void:
 			elif ph_t <= 3.4:
 				var io: Vector3 = cast["Ione"].bone_at("Head")
 				c.fov = 34.0
-				from = io + Vector3(-0.35, 0.05, -1.9)
-				to = io + Vector3(-0.1, -0.05, 0)
+				from = io + Vector3(-0.45, 0.25, 3.1)
+				to = io + Vector3(-0.10, 0.12, 0)
 			else:
 				c.fov = 46.0
 				from = g + Vector3(0.0, 1.2, 1.4 + (ph_t - 6.4) * 0.3)
