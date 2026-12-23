@@ -379,6 +379,8 @@ func take_hit(amount: float, from: Vector3, unblockable: bool, blow := {}) -> vo
 	invul = 0.35
 	main.ajustes.buzz(60 if amount >= 15.0 else 25)
 	var heavy := amount >= 15.0 or unblockable
+	if heavy:
+		main.boss_landed()
 	if blow.is_empty():
 		blow = plain_blow(from, 1.4 if heavy else 0.8)
 	main.fx.impact(blow["at"], heavy, blow["dir"])

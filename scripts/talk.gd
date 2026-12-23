@@ -4,7 +4,8 @@ signal advanced
 signal chosen(i: int)
 var box: PanelContainer
 var name_l: Label
-var text_l: Label
+var text_l
+const Fala = preload("res://scripts/fala.gd")
 var opts: VBoxContainer
 var full := ""
 var shown := 0.0
@@ -53,7 +54,8 @@ func _ready() -> void:
 	name_l.add_theme_font_size_override("font_size", 24)
 	name_l.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
 	v.add_child(name_l)
-	text_l = Label.new()
+	text_l = Fala.new()
+	text_l.bleep.connect(func(): main.fx.sound("bipe", 1.0, -9.0))
 	text_l.add_theme_font_size_override("font_size", 24)
 	text_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text_l.custom_minimum_size.y = 72
@@ -83,8 +85,8 @@ func _put(who: String, t: String) -> void:
 		c.queue_free()
 	name_l.text = who
 	name_l.visible = who != ""
-	full = t
-	text_l.text = t
+	full = t.replace("*", "")
+	text_l.set_line(t)
 	shown = 0.0
 	text_l.visible_ratio = 0.0
 	visible = true

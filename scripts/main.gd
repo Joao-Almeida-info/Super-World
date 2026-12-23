@@ -35,6 +35,13 @@ var gravity_level := 1.0
 var in_room := false
 var wins := 0
 var msg_timer := 0.0
+var bark_l
+var barks: Array = []        # falas na fila
+var bark_t := 0.0
+var bark_len := 0.0
+var bark_at := 0             # próxima conversa marcada desta luta
+var bark_rest := 0.0
+var bark_who = null
 var player_dead := false
 var fx
 var world
@@ -371,6 +378,24 @@ func _build_ui() -> void:
 	msg_label.add_theme_constant_override("outline_size", 8)
 	msg_label.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.1))
 	hud.add_child(msg_label)
+
+	# conversa durante a luta: legenda no pé da tela, sem parar nada
+	bark_l = load("res://scripts/fala.gd").new()
+	bark_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bark_l.add_theme_font_size_override("font_size", 25)
+	bark_l.add_theme_constant_override("outline_size", 10)
+	bark_l.add_theme_color_override("font_outline_color", Color(0.03, 0.03, 0.08))
+	bark_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bark_l.anchor_left = 0.24
+	bark_l.anchor_right = 0.72
+	bark_l.anchor_top = 1.0
+	bark_l.anchor_bottom = 1.0
+	bark_l.offset_top = -64
+	bark_l.offset_bottom = -20
+	bark_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bark_l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bark_l.bleep.connect(func(): fx.sound("bipe", 1.0, -9.0))
+	hud.add_child(bark_l)
 
 	joy_base = Panel.new()
 	joy_base.custom_minimum_size = Vector2(180, 180)
@@ -996,6 +1021,7 @@ func _end_clash() -> void:
 func _process(delta: float) -> void:
 	_cinema(delta)
 	_mouths()
+	_barks(delta)
 	diario.tick(self, delta)
 	joy_knob.position = joy_base.position + Vector2(55, 55) + joy_vec * 60.0
 
@@ -1216,6 +1242,9 @@ func _spawn_enemy(boss := {}) -> void:
 	enemy.face(player.global_position - enemy.global_position)
 	fx.ink(enemy.global_position, Color(0.7, 0.3, 1.0))
 	fx.sound("teleport", 0.7)
+	bark_at = 0
+	if boss.is_empty() and not testing and randf() < 0.4:
+		bark([Story.MOB_HELLO[randi() % Story.MOB_HELLO.size()]])
 
 
 func _start_arena(pl: Dictionary) -> void:
@@ -1243,6 +1272,60 @@ func _start_arena(pl: Dictionary) -> void:
 		d["eyes"] = 2
 		_spawn_enemy({"name": names[pl["seed"] % names.size()], "look": d, "hp": 2.4})
 		_msg("DESAFIO DA ARENA", 2.0)
+
+
+# conversa no meio da luta. Ninguém para de brigar para falar
+func bark(lines: Array) -> void:
+	if barks.is_empty() and bark_t <= 0.0:
+		barks = lines.duplicate()
+
+
+func _barks(delta: float) -> void:
+	bark_rest = maxf(0.0, bark_rest - delta)
+	var foe = enemy if is_instance_valid(enemy) and not enemy.dead else null
+	if talking or not started or player.dead:
+		barks.clear()
+		bark_t = 0.0
+	elif foe != null and not foe.boss.is_empty() and fight.get("story", false):
+		var list: Array = Story.FIGHT[world.planet]
+		if bark_at < list.size() and foe.song_t >= float(list[bark_at][0]) and barks.is_empty() and bark_t <= 0.0 and not clash:
+			barks = (list[bark_at][1] as Array).duplicate()
+			bark_at += 1
+			bark_rest = 5.0
+	if bark_t > 0.0:
+		bark_t -= delta
+		bark_l.visible_ratio = clampf((bark_len - bark_t) * 34.0 / maxf(bark_l.text.length(), 1.0), 0.0, 1.0)
+		# a boca acompanha as letras
+		if bark_who != null and is_instance_valid(bark_who):
+			var c: String = bark_l.text[clampi(int((bark_len - bark_t) * 14.0), 0, maxi(bark_l.text.length() - 1, 0))].to_lower() if bark_l.text != "" else " "
+			bark_who.lip = Vector2(0.85, 0.5) if c in "aáàãâ" else (Vector2(0.55, 0.05) if c in "oóôõuú" else (Vector2(0.4, 0.95) if c in "eéêií" else Vector2(0.05, 0.5)))
+		if bark_t > 0.0:
+			return
+		if bark_who != null and is_instance_valid(bark_who):
+			bark_who.lip = Vector2(-1, 0)
+		bark_who = null
+	if barks.is_empty():
+		bark_l.text = ""
+		bark_l.visible = false
+		return
+	var l: String = barks.pop_front()
+	var hero := l.begins_with("@")
+	bark_who = player if hero else foe
+	l = l.trim_prefix("@")
+	bark_l.set_line(l)
+	bark_l.visible_ratio = 0.0
+	bark_l.visible = true
+	bark_l.add_theme_color_override("font_color", Color(0.65, 0.92, 1.0) if hero else Color(1.0, 0.86, 0.45))
+	bark_len = 0.75 + l.length() / 19.0
+	bark_t = bark_len
+
+
+# o chefe acertou em cheio: às vezes ele comenta
+func boss_landed() -> void:
+	if fight.get("story", false) and bark_rest <= 0.0 and barks.is_empty() and randf() < 0.55:
+		var l: Array = Story.FIGHT_HIT[world.planet]
+		bark_rest = 9.0
+		bark([l[randi() % l.size()]])
 
 
 func boss_phase(e) -> void:
@@ -1539,6 +1622,8 @@ func spawn_blast(origin: Vector3, dir: Vector3, damage: float, from_player: bool
 func on_enemy_defeated(dead_enemy: Node3D) -> void:
 	wins += 1
 	enemy = null
+	if dead_enemy.boss.is_empty() and randf() < 0.35:
+		bark([Story.MOB_BYE[randi() % Story.MOB_BYE.size()]])
 	_gain(18 + 8 * world.planet)
 	fight_wait = 1.8
 	if fight.is_empty() or fight["kind"] == "emboscada":
