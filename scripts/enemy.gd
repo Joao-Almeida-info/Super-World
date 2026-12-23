@@ -35,6 +35,9 @@ var strafe := 1.0
 var beam_cd := 5.0
 var boss := {}       # nome, look, tamanho; vazio para inimigos comuns
 var phase := 1
+# a luta de chefe dura a música: a vida acompanha o relógio e ele só cai perto do fim
+const SONG := 60.0
+var song_t := 0.0
 var fell := 0.0
 
 
@@ -93,7 +96,7 @@ func _start(m: String, speed := 1.0) -> void:
 	second = false
 	_set_state("windup")
 	var d: Dictionary = MOVES[m]
-	windup = d["windup"] / speed / (1.0 if phase == 1 else 1.22)
+	windup = d["windup"] / speed / [1.0, 1.0, 1.18, 1.32][phase]
 	_timing(d["anims"][0])
 	flash(d["color"])
 	var fx = get_parent().fx
@@ -124,7 +127,7 @@ func _choose(dist: float) -> void:
 	elif dist > 3.0:
 		_start("investida")
 	else:
-		if not boss.is_empty() and r < (0.16 if phase == 1 else 0.34):
+		if not boss.is_empty() and r < ([0.0, 0.16, 0.30, 0.42][phase]):
 			_start("estouro")
 		else:
 			_start(["sequencia", "gancho", "chute", "giro", "martelo"][randi() % 5])
@@ -155,6 +158,7 @@ func _physics_process(delta: float) -> void:
 	var flat := Vector3(to.x, 0, to.z)
 	var dist := flat.length()
 	t += delta
+	song_t += delta
 	cooldown -= delta
 	beam_cd -= delta
 	poise = maxf(0.0, poise - delta * 8.0)
@@ -274,7 +278,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y = clampf(to.y * 3.0, -8.0, 8.0)
 		else:
 			velocity.y = 0.0 if grounded else velocity.y - 14.0 * delta
-	set_aura(phase == 2 or (move == "onda" and state in ["windup", "swing"]) or (move == "investida" and state == "swing"), AURA_COLOR, 0.95)
+	set_aura(phase >= 2 or (move == "onda" and state in ["windup", "swing"]) or (move == "investida" and state == "swing"), AURA_COLOR, 0.95)
 	feel = "hurt" if state in ["stagger", "launched"] else ("shout" if state == "swing" else ("effort" if state == "windup" else "focus"))
 	move_on_world(main.world)
 	update_aura(delta)
@@ -325,6 +329,12 @@ func take_damage(amount: float, smash: bool, kind := "") -> void:
 	var main = get_parent()
 	if state == "recover":
 		amount *= 1.5  # punir na recuperação dá mais dano
+	if not boss.is_empty():
+		# adiantado em relação à música, ele aguenta mais; no ritmo, o golpe entra inteiro
+		var least := clampf(1.0 - song_t / SONG, 0.0, 1.0)
+		amount *= clampf((hp / max_hp - least) / 0.10, 0.10, 1.0)
+		if least > 0.0:
+			amount = minf(amount, maxf(hp - 1.0, 0.0))
 	hp -= amount
 	poise += amount
 	var chest := global_position + Vector3(0, 1.2, 0)
@@ -332,9 +342,9 @@ func take_damage(amount: float, smash: bool, kind := "") -> void:
 	main.fx.sound("heavy" if smash else ("hit" if randf() < 0.5 else "hit2"))
 	if randf() < 0.3:
 		main.fx.voice("voz_dor1", tone * 0.85, -5.0)
-	# metade da vida: o chefe muda de ritmo
-	if not boss.is_empty() and phase == 1 and hp < max_hp * 0.5 and hp > 0.0:
-		phase = 2
+	# o chefe muda de ritmo com a música: segunda parte e refrão final
+	if not boss.is_empty() and hp > 0.0 and (phase == 1 and hp < max_hp * 0.6 or phase == 2 and hp < max_hp * 0.25):
+		phase += 1
 		main.boss_phase(self)
 		_start("estouro")
 		return

@@ -79,8 +79,11 @@ var goal_label: Label
 var boss_label: Label
 var save_t := 0.0
 var ajustes
+var diario = preload("res://scripts/diario.gd").new()
 var menu
 var intro
+var seen_intro := false
+var new_game := false
 var mode := "menu"    # menu, criar, abertura, jogo
 
 var hp_bar: ProgressBar
@@ -115,10 +118,14 @@ func _ready() -> void:
 	add_child(places)
 	_build_ui()
 	_to_spawn()
-	if FileAccess.file_exists("user://viu_abertura.txt"):
+	if FileAccess.file_exists("user://viu_abertura_2.txt"):
 		_show_menu()
-	else:
+	elif FileAccess.file_exists("user://personagem.json"):
 		play_intro()
+	else:
+		ajustes.music("estrada")
+		hud.visible = false
+		show_creator()
 
 
 func _build_world() -> void:
@@ -395,7 +402,14 @@ func _build_ui() -> void:
 	talk.main = self
 	ui.add_child(talk)
 	creator.visible = false
-	creator.done.connect(_show_menu)
+	creator.done.connect(func():
+		creator.Look.save(creator.d)
+		# a abertura é estrelada pelo herói do jogador: na primeira vez ela vem logo depois da criação
+		if FileAccess.file_exists("user://viu_abertura_2.txt"):
+			_show_menu()
+		else:
+			new_game = true
+			play_intro())
 	menu = Menu.new()
 	menu.main = self
 	menu.visible = false
@@ -405,10 +419,15 @@ func _build_ui() -> void:
 	intro.main = self
 	ui.add_child(intro)
 	intro.ended.connect(func():
-		var f := FileAccess.open("user://viu_abertura.txt", FileAccess.WRITE)
+		seen_intro = true
+		var f := FileAccess.open("user://viu_abertura_2.txt", FileAccess.WRITE)
 		if f:
 			f.store_string("1")
-		_show_menu())
+		if new_game:
+			new_game = false
+			_begin(false)
+		else:
+			_show_menu())
 
 	_layout()
 	get_viewport().size_changed.connect(_layout)
@@ -566,7 +585,9 @@ func _show_menu() -> void:
 	menu.visible = true
 	menu.refresh()
 	hud.visible = false
-	ajustes.music("tema")
+	# quem acabou de ver a abertura não ouve a mesma música de novo no menu
+	ajustes.music("voo" if seen_intro else "abertura")
+	seen_intro = false
 
 
 func show_creator() -> void:
@@ -730,6 +751,9 @@ func _release(index: int) -> void:
 
 
 func _notification(what: int) -> void:
+	# saída normal: não é travamento
+	if player and what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_EXIT_TREE]:
+		diario.note(self, false)
 	# Ao sair do jogo, solta tudo para não ficar toque preso
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		for index in held.keys():
@@ -954,6 +978,7 @@ func _end_clash() -> void:
 func _process(delta: float) -> void:
 	_cinema(delta)
 	_mouths()
+	diario.tick(self, delta)
 	joy_knob.position = joy_base.position + Vector2(55, 55) + joy_vec * 60.0
 
 	if started and not testing and player and not player_dead:
@@ -1203,7 +1228,7 @@ func _start_arena(pl: Dictionary) -> void:
 
 
 func boss_phase(e) -> void:
-	_msg("%s libera tudo o que tem!" % e.boss["name"], 2.0)
+	_msg(("%s ficou sério!" if e.phase == 2 else "%s dá tudo no refrão final!") % str(e.boss["name"]).get_slice(",", 0), 2.0)
 	fx.voice("voz_impeto", 0.7, 2.0)
 	fx.explosion(e.global_position + Vector3(0, 1.2, 0), Color(0.75, 0.25, 1.0), 1.6)
 

@@ -101,12 +101,19 @@ func _text(t_: String, px: int, c := Color.WHITE) -> Label:
 	return l
 
 
+var note_l: Label
+
 func refresh() -> void:
 	var p = main.progress
 	var fresh: bool = p.chapter == 0 and p.step == 0 and p.essence == 0
 	side.get_child(0).text = "COMEÇAR" if fresh else "CONTINUAR"
 	page.visible = false
 	side.visible = true
+	if main.diario.last != "" and note_l == null:
+		note_l = _text(main.diario.last + "\nSe puder, mande um print disto.", 15)
+		note_l.modulate = Color(1.0, 0.85, 0.5)
+		note_l.position = Vector2(300, 12)
+		add_child(note_l)
 
 
 func _play() -> void:
@@ -213,7 +220,7 @@ func _controls() -> void:
 
 func _credits() -> void:
 	_open("CRÉDITOS")
-	var l := _text("Criação e direção: João Almeida\n\nHistória, personagens, música, efeitos, vozes, ícones e mundos: originais do Super World\n\nCorpo base e parte das animações: Quaternius (CC0)\nMotor: Godot Engine (licença MIT)\n\nFeito inteiro pelo celular.", 22)
+	var l := _text("Criação e direção: João Almeida\n\nHistória, letra da abertura, personagens, efeitos, ícones e mundos: originais do Super World\nMúsicas e canto: feitos com ElevenLabs\n\nCorpo base e parte das animações: Quaternius (CC0)\nMotor: Godot Engine (licença MIT)\n\nFeito inteiro pelo celular.", 22)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(l)
 
