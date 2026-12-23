@@ -5,6 +5,7 @@ signal ended
 const Ator = preload("res://scripts/ator.gd")
 const Look = preload("res://scripts/look.gd")
 const Story = preload("res://scripts/story.gd")
+const S_WAVE = preload("res://shaders/onda.gdshader")
 const BEAT := 60.0 / 165.0      # tempo interno das cenas
 const BAR := 240.0 / 105.02     # compasso da música
 const FIRST := 0.385
@@ -21,13 +22,13 @@ const NEW := {
 const SHOTS := [
 	[0, "cozinha"], [1.1, "bronca"], [1.7, "marmita"], [2.2, "salto"], [3.2, "titulo"], [4.0, "rasante"], [5.75, "nave"], [6.55, "sahra"],
 	[7.3, "brann"], [8.0, "ilha"], [9.0, "ravel"], [9.9, "gigante"], [11.05, "grito"], [11.55, "subida"], [12.95, "nuvens"], [13.95, "trovao"],
-	[15.0, "golpe1"], [15.22, "golpe2"], [15.44, "golpe3"], [15.7, "peito"], [16.25, "luta"], [17.15, "arrasto"], [18.05, "sumico"], [18.95, "onda"],
-	[19.9, "ione"], [20.75, "juntos"], [22.0, "infinito"], [23.0, "bonito"], [23.95, "queda"], [24.6, "mao1"], [24.85, "mao2"], [25.1, "mao3"],
-	[25.4, "entrega"],
+	[15.0, "golpe1"], [15.22, "golpe2"], [15.44, "golpe3"], [15.7, "peito"], [16.25, "luta"], [17.0, "arrasto"], [17.6, "sumico"], [18.3, "onda"],
+	[20.0, "ione"], [20.9, "juntos"], [22.0, "infinito"], [23.0, "bonito"], [23.7, "queda"], [24.25, "mao1"], [24.55, "mao2"], [24.97, "mao3"],
+	[25.8, "entrega"],
 ]
 # quanto cada cena durava quando foi coreografada: se o corte novo é mais curto, ela roda mais rápido e termina inteira
-const TAKE := {"cozinha": 3.242, "bronca": 1.455, "marmita": 1.455, "salto": 2.909, "titulo": 2.909, "rasante": 5.818, "nave": 2.909, "sahra": 2.909, "brann": 2.909, "ilha": 2.909, "ravel": 2.909, "gigante": 3.491, "grito": 1.745, "subida": 3.491, "nuvens": 2.909, "trovao": 2.545, "golpe1": 0.73, "golpe2": 0.73, "golpe3": 0.51, "peito": 1.31, "luta": 2.909, "arrasto": 2.909, "sumico": 2.909, "onda": 2.909, "ione": 2.909, "juntos": 2.545, "infinito": 3.27, "bonito": 2.55, "queda": 2.91, "mao1": 0.73, "mao2": 0.73, "mao3": 0.73, "entrega": 7.5}
-const END := 65.0
+const TAKE := {"cozinha": 3.242, "bronca": 1.455, "marmita": 1.455, "salto": 2.909, "titulo": 2.909, "rasante": 5.818, "nave": 2.909, "sahra": 2.909, "brann": 2.909, "ilha": 2.909, "ravel": 2.909, "gigante": 3.491, "grito": 1.745, "subida": 3.491, "nuvens": 2.909, "trovao": 2.545, "golpe1": 0.73, "golpe2": 0.73, "golpe3": 0.51, "peito": 1.31, "luta": 2.909, "arrasto": 2.909, "sumico": 2.909, "onda": 3.88, "ione": 2.909, "juntos": 2.545, "infinito": 3.27, "bonito": 2.55, "queda": 1.9, "mao1": 0.73, "mao2": 0.96, "mao3": 1.9, "entrega": 7.5}
+const END := 65.6
 const DAY := 0.40
 const GOLD := 0.729
 var main
@@ -628,19 +629,39 @@ func _enter(i: int) -> void:
 		"onda":
 			main.world.clock = 0.775
 			hold = false
-			_put("heroi", _g(0, 0, 6), F, "p/beam_fire", 0.5, "yell").set_aura(true, ac, 1.4)
-			_colossus("p/block", 0.15)
-			for z in 2:
+			_put("heroi", _p(0, 40.0, 0), F, "p/beam_charge", 0.8, "effort").set_aura(true, ac, 1.4)
+			_colossus("p/calm", 0.15)
+			for z in 7:
 				var b := MeshInstance3D.new()
-				var cy := CylinderMesh.new()
-				cy.top_radius = [0.5, 1.1][z] * 14.0
-				cy.bottom_radius = [0.35, 0.8][z]
-				cy.height = 900.0
-				b.mesh = cy
-				b.material_override = main.fx._mat(Color(1, 1, 1, 0.95) if z == 0 else Color(ac.r, ac.g, ac.b, 0.4))
+				var m := ShaderMaterial.new()
+				m.shader = S_WAVE
+				m.set_shader_parameter("tint", ac)
+				if z < 2 or z > 4:
+					# feixe: nasce do tamanho dele e chega maior que a montanha
+					var cy := CylinderMesh.new()
+					cy.top_radius = 1.0 if z in [0, 5] else 1.6
+					cy.bottom_radius = {0: 0.075, 1: 0.13, 5: 0.42, 6: 0.72}[z]
+					cy.height = 1.0
+					cy.radial_segments = 28
+					cy.rings = 14
+					cy.cap_bottom = false
+					b.mesh = cy
+					m.set_shader_parameter("bands", 16.0)
+					m.set_shader_parameter("soft", 1.0 if z in [1, 6] else 0.0)
+				else:
+					var sp := SphereMesh.new()
+					sp.radius = 1.0
+					sp.height = 2.0
+					sp.radial_segments = 56
+					sp.rings = 28
+					b.mesh = sp
+					m.set_shader_parameter("bands", 3.0)
+					m.set_shader_parameter("soft", 1.0 if z == 3 else 0.0)
+				b.material_override = m
+				b.visible = false
+				b.extra_cull_margin = 16000.0
 				main.add_child(b)
 				props.append(b)
-			_pop(1.0)
 		"ione":
 			main.world.clock = GOLD
 			hold = false
@@ -669,10 +690,15 @@ func _enter(i: int) -> void:
 			sets["nave"].visible = true
 			for q in [["heroi", "Sitting_Idle_Loop"], ["ravel", "p/fold"], ["zuca", "Sitting_Idle_Loop"], ["mirel", "Sitting_Idle_Loop"], ["tavo", "p/calm"]]:
 				_put(q[0], B, F, q[1], 0.8, "happy")
-		"queda", "mao2":
+		"queda":
 			main.world.clock = 0.735
 			hold = false
 			_put("ravel", B, F, "p/drop", 0.3, "yell")
+		"mao2":
+			main.world.clock = 0.735
+			hold = false
+			_put("ravel", B, F, "p/drop", 0.2, "shout")
+			_put("heroi", B, F, "p/drop", 0.2, "focus")
 		"mao1":
 			main.world.clock = 0.735
 			_put("heroi", B, F, H, 1.0, "yell").air = true
@@ -682,7 +708,7 @@ func _enter(i: int) -> void:
 			main.world.clock = 0.735
 			hold = false
 			_put("ravel", B, F, "p/drop", 0.2, "shout")
-			_put("heroi", B, F, "p/drop", 0.2, "happy").set_aura(true, ac, 0.8)
+			_put("heroi", B, F, "p/drop", 0.2, "happy")
 			_pop(0.8)
 		"entrega":
 			main.world.clock = 0.30
@@ -849,7 +875,7 @@ func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 				var e := 1.0 - pow(1.0 - clampf(u / 0.4, 0.0, 1.0), 3.0)
 				var m := c - F * 0.42 + R * -0.06 + Vector3(0, lerpf(1.0, 1.5, e), 0)
 				sets["marmita"].global_transform = Transform3D(Basis.looking_at(F, Vector3.UP).rotated(R, 0.2), m)
-				h.reach = {"r": [m + R * 0.13, 1.0], "l": [m - R * 0.13, 1.0]}
+				h.reach = {"r": [m - R * 0.17 + F * 0.05, 1.0, -F, -R, 0.4], "l": [m + R * 0.17 + F * 0.05, 1.0, -F, R, 0.4]}
 			else:
 				h.reach.clear()
 		"salto":
@@ -894,7 +920,7 @@ func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 			var c := p + R * sin(a) * lerpf(3.0, 1.9, turn) - F * cos(a) * 3.2 + Vector3(0, lerpf(-0.75, 1.1, turn), 0)
 			_look(c, p + F * lerpf(2.5, 0.2, turn) + Vector3(0, 0.1, 0), 62.0 - 12.0 * turn, 0.12 * sin(u), 0.06)
 			if turn < 0.5:
-				h.reach = {"r": [p + R * 0.75 - Vector3(0, 0.75, 0) + F * 0.35, 1.0 - turn * 2.0]}
+				h.reach = {"r": [p + R * 0.75 - Vector3(0, 0.75, 0) + F * 0.35, 1.0 - turn * 2.0, null, null, 0.15]}
 				if int(u * 18.0) % 2 == 0:
 					fx.dust(p - Vector3(0, 1.2, 0), 1, 0.6, Color(0.5, 0.85, 0.4, 0.5))
 			else:
@@ -937,7 +963,7 @@ func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 			var f := 40.0 + u * 52.0
 			var p := _p(0, 7.0, f)
 			_fly("heroi", p, F * 52, u * 5.0 if u > hit - 0.4 else 0.0)
-			h.reach = {"r": [p + F * 2.2 + R * 0.1, 1.0]}
+			h.reach = {"r": [p + F * 2.2 + R * 0.1, 1.0, null, null, 1.0]}
 			var fh := 40.0 + hit * 52.0 + 2.0
 			cast["brann"].global_position = _g(2.0, fh + 34.0)
 			if not props.is_empty() and is_instance_valid(props[0]):
@@ -1072,7 +1098,7 @@ func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 			_clouds(306.0, 3.0, u, 1.5)
 			var p := _p(0, 330.0, 0)
 			h.global_transform = Transform3D(Basis.looking_at(-F, Vector3.UP), p)
-			h.reach = {"r": [h.bone_at("upperarm_r") + Vector3(0, 0.52, 0) - F * 0.10 + (h.bone_at("upperarm_r") - h.bone_at("upperarm_l")).normalized() * 0.24, smoothstep(0.0, 0.18, u)]}
+			h.reach = {"r": [h.bone_at("upperarm_r") + Vector3(0, 0.52, 0) - F * 0.10 + (h.bone_at("upperarm_r") - h.bone_at("upperarm_l")).normalized() * 0.24, smoothstep(0.0, 0.18, u), null, null, 1.0]}
 			_look(p - F * lerpf(1.7, 2.5, s) + R * 0.5 + Vector3(0, 1.15, 0), p + Vector3(0, 1.42, 0), 44.0, 0.05)
 		"luta":
 			var c := _g(0, 30)
@@ -1126,17 +1152,88 @@ func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 			var sd := d.cross(Vector3.UP) * (1.0 if n8 % 2 == 0 else -1.0)
 			_look(c + sd * 3.1 + d * 0.8 + Vector3(0, 0.6 + 0.4 * sin(n8 * 2.0), 0), c + Vector3(0, 1.15, 0), 56.0, 0.2 * sin(n8 * 2.4), 0.06)
 		"onda":
+			# junta entre as mãos, segura, e solta: o feixe atravessa o vale e engole o gigante
+			var fire := 1.6
+			var land := 2.55
 			var p := _p(0, 40.0, 0)
-			h.global_transform = Transform3D(Basis.looking_at(F, Vector3.UP).rotated(R, 0.0), p)
-			h.anim.seek(0.35, true)
-			var grow := 1.0 - exp(-u * 5.0)
-			var d := (F + Vector3(0, 0.17, 0)).normalized()
-			for b in props:
-				var bx := Basis(R, d, R.cross(d))
-				var th := 1.0 + 0.18 * sin(t * 40.0)
-				b.global_transform = Transform3D(Basis(bx.x * th, bx.y * maxf(grow, 0.01), bx.z * th), p + Vector3(0, 1.3, 0) + F * 0.8 + d * 450.0 * grow)
-			fx.shake(0.3)
-			_look(p - F * lerpf(2.6, 9.5, s) + R * lerpf(-1.8, 2.6, s) + Vector3(0, lerpf(1.7, 0.9, s), 0), p + F * lerpf(4.0, 40.0, s) + Vector3(0, lerpf(1.3, 8.5, s), 0), lerpf(62.0, 44.0, s), 0.1, 0.05)
+			var gi = cast["gigante"]
+			var base := Vector2(peak.x - B.x, peak.z - B.z).length() + 120.0
+			var back := maxf(0.0, u - land)
+			gi.global_transform = Transform3D(Basis.looking_at(-F, Vector3.UP).rotated(R, -0.28 * smoothstep(0.0, 1.0, back)).scaled(Vector3.ONE * 430.0), B + F * (base + 90.0 * back) + Vector3(0, peak.y - B.y - 1.13 * 430.0, 0))
+			var chest: Vector3 = gi.bone_at("spine_03") - F * 50.0
+			var shiver := R * sin(t * 70.0) * 0.012 * smoothstep(0.3, 1.6, u)
+			h.global_transform = Transform3D(Basis.looking_at(F, Vector3.UP), p + shiver)
+			var palms: Vector3 = (h.bone_at("hand_l") + h.bone_at("hand_r")) * 0.5
+			var ball = props[2]
+			var halo = props[3]
+			var pulse := 1.0 + 0.10 * sin(t * 47.0)
+			if u < fire:
+				var g := smoothstep(0.05, fire, u)
+				var rad := lerpf(0.06, 0.34, g) if u < 0.85 else lerpf(0.34, 1.15, smoothstep(0.85, fire, u))
+				ball.visible = true
+				halo.visible = true
+				ball.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * rad * pulse), palms)
+				halo.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * rad * 2.0 * pulse), palms)
+				fx.shake(0.06 + 0.22 * g)
+				if int(u * 14.0) != int((u - delta) * 14.0):
+					fx.ring_facing(palms, (main.camera.global_position - palms).normalized(), Color(ac.r, ac.g, ac.b, 0.6), rad * 5.0)
+				if u < 0.85:
+					# de baixo: o rosto dele aceso pela bola que cresce em cima da cabeça
+					var q := u / 0.85
+					_look(p + F * lerpf(1.75, 1.45, q) + R * 0.55 + Vector3(0, 0.95, 0), p + Vector3(0, 1.78, 0), 52.0, -0.10, 0.02)
+				else:
+					var q := (u - 0.85) / (fire - 0.85)
+					_look(p - F * lerpf(4.6, 3.6, q) - R * 1.9 + Vector3(0, 0.25, 0), p + F * 6.0 + Vector3(0, 2.2, 0), 58.0, 0.10, 0.04)
+			else:
+				if _at(u, fire, "solta"):
+					h.play("p/beam_fire", 0.6, true, 0.0)
+					h.feel = "yell"
+					h.set_aura(true, ac, 2.0)
+					fx.sound("boom", 0.55, 2.0)
+					fx.sound("sonic", 0.7, 0.0)
+					fx.ring_facing(p + F * 2.0 + Vector3(0, 1.3, 0), F, Color(1, 1, 1, 0.9), 22.0)
+					_pop(1.0)
+				var from: Vector3 = palms + F * 0.5
+				var d := (chest - from).normalized()
+				var whole := from.distance_to(chest)
+				var run := clampf((u - fire) / (land - fire), 0.0, 1.0)
+				var long := maxf(whole * run * run, 14.0)
+				var afar := u >= 2.12
+				var wide := (118.0 if afar else 70.0) * pulse
+				# enquanto anda, a ponta é proporcional ao caminho feito: nunca vira um funil torto
+				var tipr := lerpf(9.0, wide, clampf(long / whole, 0.0, 1.0))
+				if afar:
+					tipr = maxf(tipr, 58.0 * pulse)
+				for z in [0, 1, 5, 6]:
+					props[z].visible = (z > 4) == afar
+					props[z].global_transform = Transform3D(Basis(R * tipr, d * long, R.cross(d) * tipr), from + d * long * 0.5)
+				ball.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 1.5 * pulse), from + d * 0.8)
+				halo.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 2.6 * pulse), from + d * 0.8)
+				var hit = props[4]
+				hit.visible = true
+				var blast := smoothstep(0.0, 1.3, back)
+				hit.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * (tipr * 1.25 if back <= 0.0 else lerpf(80.0, 620.0, blast * blast))), from + d * long)
+				gi.visible = blast < 0.42
+				fx.shake(0.45)
+				if int(u * 12.0) != int((u - delta) * 12.0) and run < 1.0:
+					fx.ring_facing(from + d * long * 0.7, d, Color(1, 1, 1, 0.8), tipr * 1.9)
+				if u < 2.12:
+					# de trás do ombro: o feixe toma a tela
+					var q := (u - fire) / 0.52
+					_look(p - F * lerpf(3.0, 7.5, q) + R * lerpf(2.2, 4.2, q) + Vector3(0, lerpf(1.2, 0.4, q), 0), from + d * 40.0, 66.0, -0.12, 0.09)
+				elif u < 2.78:
+					# de lado e de longe: ele é um ponto, o feixe é maior que a serra
+					var q := (u - 2.12) / 0.66
+					var mid := from + d * whole * 0.52
+					_look(mid + R * whole * lerpf(0.80, 0.74, q) + Vector3(0, whole * 0.10, 0), mid, 66.0, 0.05, 2.0)
+				else:
+					if _at(u, 2.78, "engole"):
+						gi.feel = "shout"
+						fx.sound("boom", 0.4, 4.0)
+						_pop(0.6)
+					var q := (u - 2.78) / 1.1
+					_look(chest - F * lerpf(560.0, 780.0, q) - R * 260.0 - Vector3(0, 60.0, 0), chest + Vector3(0, 30.0, 0), 62.0, 0.10, 3.0)
+					white.color.a = maxf(white.color.a, smoothstep(0.62, 1.0, q))
 		"ione":
 			# silêncio: ela põe o terceiro prato, cobre, e olha um risco no céu
 			var cut := 1.55
@@ -1148,7 +1245,7 @@ func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 					var cl := _mesh(func(st): w._blob(st, Vector3.ZERO, Vector3(0.185, 0.07, 0.185), Color(0.82, 0.2, 0.16), 14, 6))
 					props.append(cl)
 				props[3].global_position = bt * Vector3(0.29, lerpf(1.26, 1.01, e), 0.12)
-				cast["ione"].reach = {"l": [hand, 1.0]}
+				cast["ione"].reach = {"l": [hand + F * 0.06 + Vector3(0, 0.03, 0), 1.0, -F * 0.75 - Vector3(0, 0.5, 0), Vector3(0, 1, 0) - F * 0.4, 0.55]}
 				cast["ione"].gaze = hand
 				_look(bt * Vector3(lerpf(-0.5, -0.1, k), 1.62, 1.75), bt * Vector3(0.02, 1.2, 0), 46.0, 0.0, 0.01)
 			else:
@@ -1204,7 +1301,7 @@ func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 			_on_ship("tavo", Vector3(-0.2, 0.62, -0.6), 0.0)
 			_look(_p(lerpf(-4.6, -3.2, s), 325.9, lerpf(-0.6, -1.6, s)), _p(0.7, 325.0, 5.0), 50.0, 0.0, 0.03)
 			w.clock = lerpf(GOLD - 0.004, GOLD + 0.004, k)
-		"queda", "mao2":
+		"queda":
 			# Ravel cai de costas, com a mão estendida
 			var v = cast["ravel"]
 			var y := 300.0 - u * 16.0
@@ -1214,28 +1311,71 @@ func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 			var hd: Vector3 = v.bone_at("Head") + b * Vector3(0, 0, 0)
 			var tp: Vector3 = b.y
 			var e: Vector3 = hd + tp * 0.1
-			var c := e + Vector3(0, lerpf(4.2, 1.7, smoothstep(0.0, 0.85, k)) if n == "queda" else 1.45, 0) + R * 0.1
+			var c := e + Vector3(0, lerpf(4.2, 1.7, smoothstep(0.0, 0.85, k)), 0) + R * 0.1
 			main.camera.fov = 48.0
 			main.camera.global_position = c
 			main.camera.look_at(e, tp)
 			v.gaze = c
-			v.reach = {"r": [v.bone_at("upperarm_r") + Vector3(0, 0.62, 0) + tp * 0.1, smoothstep(0.35, 0.9, k) if n == "queda" else 1.0]}
+			v.reach = {"r": [v.bone_at("upperarm_r") + Vector3(0, 0.62, 0) + tp * 0.1, smoothstep(0.35, 0.9, k), null, null, 0.12]}
 			if int(t * 40.0) % 2 == 0 and n == "queda":
 				fx.streak(p + Vector3(0, -6, 0), Vector3(0, 24, 0))
 		"mao1":
 			# o herói mergulha atrás dele
 			var p := B + Vector3(0, 300.0 - u * 40.0, 0)
 			_fly("heroi", p, Vector3(0, -1, 0) + F * 0.1, 0.0, F)
-			h.reach = {"r": [p + Vector3(0, -2.4, 0) + F * 0.15, 1.0]}
+			h.reach = {"r": [p + Vector3(0, -2.4, 0) + F * 0.15, 1.0, null, null, 0.12]}
 			_look(p + Vector3(0, -2.35, 0) + F * 0.45 + R * 0.35, p + Vector3(0, -0.7, 0), 56.0, 0.15, 0.03)
 		"mao3":
-			# as mãos se encontram
+			# um agarra o antebraço do outro: as mãos chegam abertas, batem, fecham, e o tranco puxa os dois
 			var c := B + Vector3(0, 280.0, 0)
-			cast["ravel"].global_transform = Transform3D(Basis.looking_at(Vector3.UP, F), c + Vector3(0, -0.46, 0) - F * 1.34)
-			h.global_transform = Transform3D(Basis.looking_at(Vector3.DOWN, F), c + Vector3(0, 0.46, 0) - F * 1.34)
-			cast["ravel"].reach = {"r": [c, 1.0]}
-			h.reach = {"r": [c + Vector3(0, 0.03, 0), 1.0]}
-			_look(c + R * lerpf(1.9, 1.5, k) + F * 0.4, c, 44.0, 0.08, 0.02)
+			var near := smoothstep(0.0, 0.14, u)                  # chegada
+			var grip := smoothstep(0.12, 0.22, u)                 # dedos fechando
+			var pull := smoothstep(0.22, 0.6, u) * 0.10 + sin(clampf((u - 0.22) * 13.0, 0.0, PI)) * 0.05
+			var gap := lerpf(0.30, 0.0, near)
+			var up := Vector3.UP
+			var v = cast["ravel"]
+			v.global_transform = Transform3D(Basis.looking_at(up, F), c + Vector3(0, -0.46 + pull * 0.4, 0) - F * 1.34)
+			h.global_transform = Transform3D(Basis.looking_at(-up, F), c + Vector3(0, 0.46 + pull, 0) - F * 1.34)
+			# punhos lado a lado, palma contra palma, cada mão passando do punho do outro
+			var mid := c + up * (pull * 0.6)
+			v.reach = {"r": [mid - up * (0.035 + gap) - F * 0.036, 1.0, up, -F, lerpf(0.08, 0.78, grip)]}
+			var out: Vector3 = (v.bone_at("upperarm_l") - v.bone_at("upperarm_r")).normalized()
+			v.reach["l"] = [v.bone_at("upperarm_l") + out * 0.26 - F * 0.36 - up * 0.12, 1.0, null, null, 0.2]
+			var oth: Vector3 = (h.bone_at("upperarm_l") - h.bone_at("upperarm_r")).normalized()
+			h.reach = {"l": [h.bone_at("upperarm_l") + oth * 0.24 - F * 0.38 + up * 0.10, 1.0, null, null, 0.3], "r": [mid + up * (0.035 + gap) + F * 0.036, 1.0, -up, F, lerpf(0.08, 0.78, grip)]}
+			if _at(u, 0.13, "agarra"):
+				fx.sound("hit", 0.8, -4.0)
+				fx.ring_facing(mid, R, Color(1, 1, 1, 0.7), 1.1)
+				fx.shake(0.35)
+			if u < 0.62:
+				_look(mid + R * lerpf(1.25, 0.85, u / 0.62) + F * 0.3, mid, 38.0, 0.08, 0.012)
+			else:
+				# os dois se encaram por cima do aperto: ele sorri, e o Ravel entende
+				if _at(u, 0.62, "olhar"):
+					v.feel = "happy"
+					h.feel = "happy"
+				var q := (u - 0.62) / 1.28
+				var eyes: Vector3 = (h.bone_at("Head") + v.bone_at("Head")) * 0.5
+				_look(eyes + R * lerpf(1.75, 1.35, q) - F * 0.28, eyes - F * lerpf(0.22, 0.10, q), 44.0, 0.10, 0.012)
+		"mao2":
+			# contato visual: os olhos do Ravel, os olhos dele
+			var c := B + Vector3(0, 284.0 - u * 6.0, 0)
+			var up := Vector3.UP
+			var v = cast["ravel"]
+			v.global_transform = Transform3D(Basis.looking_at(up, F), c - F * 1.34)
+			h.global_transform = Transform3D(Basis.looking_at(-up, F), c + up * 2.2 - F * 1.34)
+			v.reach = {"r": [v.bone_at("upperarm_r") + up * 0.7, 1.0, null, null, 0.1]}
+			h.reach = {"r": [h.bone_at("upperarm_r") - up * 0.7, 1.0, null, null, 0.1]}
+			var one: bool = k < 0.5
+			var who = v if one else h
+			var sg := 1.0 if one else -1.0
+			var q := fmod(k * 2.0, 1.0)
+			var e: Vector3 = who.bone_at("Head") + F * 0.075 + up * sg * 0.10
+			main.camera.fov = 34.0
+			main.camera.global_position = e + up * sg * lerpf(0.62, 0.48, q) + R * 0.10
+			main.camera.look_at(e, F)
+			if int(t * 40.0) % 2 == 0:
+				fx.streak(e - F * 0.8 + R * randf_range(-1.5, 1.5) - up * 4.0, Vector3(0, 24, 0))
 		"entrega":
 			# pousa derrapando, sem ar, e estende a marmita para quem está assistindo
 			var stopk := 1.0 - exp(-u * 3.2)
@@ -1251,7 +1391,7 @@ func _frame(n: String, u: float, k: float, s: float, delta: float) -> void:
 			var m := p - F * lerpf(0.30, 0.52, give) + Vector3(0, lerpf(0.98, 1.17, give), 0)
 			sets["marmita"].visible = u > 0.6
 			sets["marmita"].global_transform = Transform3D(Basis.looking_at(F, Vector3.UP), m)
-			h.reach = {"r": [m + R * 0.14, smoothstep(0.5, 0.9, u)], "l": [m - R * 0.14, smoothstep(0.5, 0.9, u)]}
+			h.reach = {"r": [m - R * 0.17 + F * 0.05, smoothstep(0.5, 0.9, u), -F, -R, 0.4], "l": [m + R * 0.17 + F * 0.05, smoothstep(0.5, 0.9, u), -F, R, 0.4]}
 			h.gaze = main.camera.global_position
 			var away := smoothstep(1.4, 3.3, u)
 			_look(_g(lerpf(0.25, 0.0, away), lerpf(-10.75, -15.2, away), lerpf(1.42, 1.55, away)), _g(0, -9, lerpf(1.42, 1.75, away)), 48.0, 0.0, 0.015)

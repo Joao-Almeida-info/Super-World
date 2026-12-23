@@ -18,17 +18,18 @@ var base_ball: MeshInstance3D
 
 
 func _ready() -> void:
-	core = _part(_cyl(0.2), Color(0.95, 1.0, 1.0))
-	outer = _part(_cyl(0.45), Color(color.r, color.g, color.b, 0.5))
-	head = _part(_ball(0.7), Color(color.r, color.g, color.b, 0.7))
-	base_ball = _part(_ball(0.45), Color(0.9, 1.0, 1.0, 0.85))
+	core = _part(_cyl(0.52), color, 0.0, 9.0)
+	outer = _part(_cyl(0.95), color, 1.0, 9.0)
+	head = _part(_ball(1.0), color, 0.0, 2.0)
+	base_ball = _part(_ball(0.7), color, 0.0, 2.0)
 
 
-func _part(mesh: Mesh, c: Color) -> MeshInstance3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = c
+func _part(mesh: Mesh, c: Color, soft: float, bands: float) -> MeshInstance3D:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/onda.gdshader")
+	m.set_shader_parameter("tint", c)
+	m.set_shader_parameter("soft", soft)
+	m.set_shader_parameter("bands", bands)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = m
@@ -42,8 +43,8 @@ func _cyl(r: float) -> CylinderMesh:
 	c.top_radius = r
 	c.bottom_radius = r
 	c.height = 1.0
-	c.radial_segments = 12
-	c.rings = 0
+	c.radial_segments = 18
+	c.rings = 6
 	c.cap_top = false
 	c.cap_bottom = false
 	return c
