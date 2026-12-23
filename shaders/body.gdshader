@@ -11,7 +11,7 @@ varying float head;
 varying float hid;
 #include "res://shaders/bulk.gdshaderinc"
 #include "res://shaders/coberto.gdshaderinc"
-void vertex() { p = vec3(UV, UV2.x); head = UV2.y; hid = covered(p, head, int(cut + 0.5)); VERTEX += NORMAL * bulk * bulk_mask(p, head) - NORMAL * SHRINK * hid; }
+void vertex() { p = vec3(UV, UV2.x); head = UV2.y; hid = pattern > 4.5 ? 0.0 : covered(p, head, int(cut + 0.5)); VERTEX += NORMAL * bulk * bulk_mask(p, head) - NORMAL * SHRINK * hid; }
 void fragment() {
 	if (hid > 0.75) discard; // escondido pela roupa: some de vez
 	float ax = abs(p.x);
@@ -38,6 +38,16 @@ void fragment() {
 			vec2 k = q * 26.0; k.x += 0.5 * mod(floor(k.y), 2.0);
 			if (length(fract(k) - vec2(0.5, 1.0)) > 0.86) c *= 0.72;
 		}
+	}
+	if (pattern > 4.5) {
+		// enfaixado dos pés à cabeça, só com uma fresta nos olhos
+		bool arm = ax > 0.215 && p.y > 1.15;
+		float k = arm ? ax * 26.0 + p.y * 9.0 : p.y * (p.y > 1.5 ? 40.0 : 21.0) + p.x * (sin(floor(p.y * 7.0) * 2.4) * 9.0) + p.z * 3.0;
+		float f = fract(k);
+		float tone = 0.90 + 0.10 * fract(sin(floor(k) * 12.9) * 43.7);
+		c = vec3(0.97, 0.95, 0.88) * tone * mix(0.80, 1.0, smoothstep(0.0, 0.35, f));
+		if (f < 0.07) c = vec3(0.52, 0.48, 0.42);
+		if (p.y > 1.5 && abs(p.y - 1.694) < 0.017 && p.z > 0.05) c = skin;
 	}
 	ALBEDO = mix(c, glow.rgb, glow.a);
 	float rim = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 2.0);

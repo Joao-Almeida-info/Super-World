@@ -2,6 +2,7 @@ extends "res://scripts/fighter.gd"
 # Boneco de cena: só anima, sem mente própria.
 var reach := {}      # lado -> [ponto no mundo, força]: mão que vai até um lugar
 var air := false
+var eyes_to := Vector2.INF
 
 
 func in_air() -> bool:
@@ -10,6 +11,14 @@ func in_air() -> bool:
 
 func _process(delta: float) -> void:
 	update_aura(delta)
+
+
+# olhar mandado pela cena
+func _face(delta: float) -> void:
+	super(delta)
+	if eyes_to != Vector2.INF:
+		look_now = look_now.lerp(eyes_to, 1.0 - exp(-14.0 * delta))
+		face_mat.set_shader_parameter("look", look_now)
 
 
 func on(yes: bool) -> void:
@@ -66,3 +75,19 @@ func _fingers(sd: String, curl: float) -> void:
 
 func bone_at(n: String) -> Vector3:
 	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(n)).origin
+
+
+# vira múmia: some roupa, cabelo e acessório; fica a faixa e os olhos
+func wrap_up() -> void:
+	for c in cloth:
+		c.visible = false
+	for x in panos + tails + extras:
+		if x is Node3D:
+			x.visible = false
+	for c in skeleton.get_children():
+		if c is BoneAttachment3D and not c.has_meta("fixed"):
+			c.visible = false
+	body_mat.set_shader_parameter("pattern", 5.0)
+	body_mat.set_shader_parameter("bulk", 0.022)
+	line_mat.set_shader_parameter("bulk", 0.022)
+	face_mat.set_shader_parameter("mummy", 1.0)

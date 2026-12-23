@@ -24,6 +24,7 @@ uniform vec4 mouth = vec4(1.0, 0.15, 0.0, 0.0); // largura, sorriso, abertura, t
 uniform float teeth = 0.0;      // 1 dentes cerrados
 uniform float fang = 0.0;
 uniform float blush = 0.0;
+uniform float mummy = 0.0;      // só a fresta dos olhos aparece
 uniform vec4 ki : source_color = vec4(0.0);
 
 void put(inout vec3 c, inout float a, vec3 col, float k) { c = mix(c, col, k); a = max(a, k); }
@@ -31,6 +32,7 @@ float inside(float d, float w) { return smoothstep(-w, w, d); }
 
 void fragment() {
 	vec2 q = UV;
+	if (mummy > 0.5 && abs(q.y - 1.694) > 0.0175) discard;
 	float px = max(fwidth(q.y), fwidth(q.x)) * 0.7 + 0.00012;
 	float side = q.x >= 0.0 ? 1.0 : -1.0;
 	vec3 c = skin;

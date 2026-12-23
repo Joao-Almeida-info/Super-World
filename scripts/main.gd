@@ -36,6 +36,7 @@ var in_room := false
 var wins := 0
 var msg_timer := 0.0
 var bark_l
+var corte
 var barks: Array = []        # falas na fila
 var bark_t := 0.0
 var bark_len := 0.0
@@ -125,6 +126,9 @@ func _ready() -> void:
 	places = Places.new()
 	places.main = self
 	add_child(places)
+	corte = load("res://scripts/corte.gd").new()
+	corte.main = self
+	add_child(corte)
 	_build_ui()
 	_to_spawn()
 	if FileAccess.file_exists("user://viu_abertura_4.txt"):
@@ -915,7 +919,7 @@ func _physics_process(delta: float) -> void:
 		if room_left < 1.7:
 			# parede colada nas costas: sobe por cima do ombro
 			pos = head + back * 1.2 + Vector3(0, 1.5 - maxf(room_left, 0.0) * 0.6, 0)
-	if _talk_camera(delta):
+	if corte.frame() or _talk_camera(delta):
 		world.update(player.global_position)
 		return
 	camera.global_position = pos
@@ -1665,4 +1669,4 @@ func _hud_state() -> void:
 	buttons["ki"].set_ready(player.ki / player.max_ki)
 	buttons["lock"].set_ready(1.0 if locked else 0.0)
 	if not testing:
-		ajustes.music(_song(), 1.6)
+		ajustes.music("graca" if corte.kind != "" and ResourceLoader.exists("res://music/graca.ogg") else _song(), 0.15 if corte.kind != "" else 1.6)

@@ -374,6 +374,10 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	# rola os ombros e estala o pescoço de um lado para o outro
 	var calm_b := p(stand, {"spine": Vector3(-1.5, 1, -3), "head": Vector3(1, 2, 0), "al": [Vector3(0.27, -0.96, 0.0), Vector3(0.10, -0.96, 0.24)], "ar": [Vector3(-0.27, -0.96, -0.02), Vector3(-0.10, -0.96, 0.26)]})
 	_add(sk, "calm", [[0.0, stand], [2.1, calm_b, "io"], [4.4, stand, "io"], [6.4, p(calm_b, {"head": Vector3(0, -4, 1)}), "io"], [8.8, stand, "io"]], true)
+	# enfaixado na cama: um braço esticado para cima e uma perna pendurada
+	var mum := p(stand, {"fist": 0.1, "hip": Vector3.ZERO, "spine": Vector3.ZERO, "head": Vector3(14, 0, 0), "al": [Vector3(0.35, -0.35, 0.87), Vector3(0.10, -0.2, 0.97)], "ar": [Vector3(-0.30, -0.95, 0.05), Vector3(-0.1, -0.99, 0.08)],
+		"ll": [Vector3(0.06, -1.0, 0.0), Vector3(0.0, -1.0, -0.02)], "lr": [Vector3(-0.08, -0.74, 0.67), Vector3(-0.02, -0.76, 0.65)]})
+	_add(sk, "mumia", [[0.0, mum], [1.4, p(mum, {"spine": Vector3(-1.2, 0, 0)}), "io"], [2.8, mum, "io"]], true)
 	_add(sk, "stretch", [[0.0, stand],
 		[0.7, p(stand, {"spine": Vector3(-12, 0, -2), "head": Vector3(-14, 0, 0), "al": [Vector3(0.5, -0.8, -0.35), Vector3(0.3, -0.7, 0.5)], "ar": [Vector3(-0.5, -0.8, -0.35), Vector3(-0.3, -0.7, 0.5)]})],
 		[1.3, p(stand, {"spine": Vector3(4, 0, -4), "head": Vector3(6, 0, 26)}), "io"], [1.8, p(stand, {"spine": Vector3(4, 0, -4), "head": Vector3(6, 0, 29)})],

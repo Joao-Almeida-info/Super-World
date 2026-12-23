@@ -144,8 +144,16 @@ func _process(delta: float) -> void:
 
 func say(who: String, lines: Array) -> void:
 	for l in lines:
+		if l.begins_with("#"):
+			# "#nome" corta para outra cena; "#" sozinho volta
+			if l == "#":
+				main.corte.stop()
+			else:
+				main.corte.start(l.substr(1))
+			continue
 		_put(who, l)
 		await advanced
+	main.corte.stop()
 	visible = false
 
 
