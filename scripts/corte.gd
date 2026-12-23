@@ -34,6 +34,8 @@ func start(k: String) -> void:
 			_pedra()
 		"vazia":
 			_vazia()
+		"guardas":
+			_guardas()
 
 
 func stop() -> void:
@@ -135,6 +137,9 @@ func _process(delta: float) -> void:
 	if kind == "":
 		return
 	t += delta
+	if kind == "guardas":
+		_guardas_move(delta)
+		return
 	if kind == "vazia":
 		_vazia_move(delta)
 		return
@@ -179,6 +184,12 @@ func frame() -> bool:
 	c.h_offset = 0.0
 	c.v_offset = 0.0
 	match kind:
+		"guardas":
+			# passeia por cima das barrigas
+			c.fov = 46.0
+			var g := smoothstep(0.0, 1.0, minf(t / 5.0, 1.0))
+			c.global_position = global_position + Vector3(lerpf(-0.6, 0.0, g), lerpf(2.7, 3.6, g), lerpf(1.7, 2.6, g))
+			c.look_at(global_position + Vector3(0, 0, lerpf(-1.0, -1.45, g)), Vector3.UP)
 		"vazia":
 			# sem ninguém: a barraca inteira, depois os três pratos
 			c.fov = 40.0
@@ -671,3 +682,85 @@ func _vazia_move(delta: float) -> void:
 		m.position = Vector3(0.78 + sin(t * 1.3 + i) * 0.07 * k, 1.36 + k * 0.85, 0.08)
 		m.scale = Vector3.ONE * lerpf(0.05, 0.17, k)
 		(m.material_override as StandardMaterial3D).albedo_color.a = 0.34 * (1.0 - k) * smoothstep(0.0, 0.15, k)
+
+
+# quarenta guardas de barriga cheia. Só os da frente são bonecos inteiros: o resto é barriga e bota
+func _guardas() -> void:
+	bits = {"men": [], "belly": []}
+	ph_t = 0.0
+	clock0 = main.world.clock
+	main.world.clock = 0.42
+	_box(Vector3(0, -0.5, -8), Vector3(40, 1.0, 40), Color(0.40, 0.40, 0.48))
+	_box(Vector3(0, 3.0, -11.5), Vector3(40, 8.0, 0.4), Color(0.30, 0.30, 0.38))
+	for i in 17:
+		_box(Vector3(-8.0 + i, 2.2, -11.2), Vector3(0.12, 4.4, 0.12), Color(0.16, 0.16, 0.21))
+	# a panela, no meio, com a concha para fora
+	var pot := CylinderMesh.new()
+	pot.top_radius = 0.62
+	pot.bottom_radius = 0.54
+	pot.height = 0.85
+	var pm := StandardMaterial3D.new()
+	pm.albedo_color = Color(0.17, 0.17, 0.21)
+	var p := MeshInstance3D.new()
+	p.mesh = pot
+	p.material_override = pm
+	add_child(p)
+	p.position = Vector3(0, 0.43, -3.9)
+	_ball(self, Vector3(0.55, 0.03, 0.55), Vector3(0, 0.85, -3.9), Color(0.20, 0.10, 0.08))
+	_rod(Vector3(0.1, 0.8, -3.9), Vector3(0.62, 1.45, -3.85), 0.05, Color(0.62, 0.62, 0.68))
+	var cloth := Color(0.23, 0.23, 0.31)
+	for i in 5:
+		var n := Node3D.new()
+		add_child(n)
+		n.position = Vector3(-2.7 + i * 1.35, 0.14, [-1.9, -1.7, -2.1, -1.7, -1.9][i])
+		n.rotation = Vector3(PI * 0.5, [0.5, 0.35, 0.08, -0.35, -0.5][i], 0)
+		var f = Ator.new()
+		n.add_child(f)
+		f.build_body()
+		var d := Look.random()
+		d["tail"] = 0
+		d["c1"] = 6
+		d["c2"] = 4
+		f.apply_look(d)
+		f.grounded = false
+		f.play("p/calm", 0.3, true, 0.0)
+		f.feel = "happy"
+		bits["men"].append(f)
+		bits["belly"].append([_ball(n, Vector3(0.29, 0.27, 0.27), Vector3(0, 1.10, -0.13), cloth), Vector3(0.29, 0.27, 0.27), i * 1.1])
+		# o prato que ficou em cima dela
+		if i % 2 == 0:
+			var pr := _ball(n, Vector3(0.15, 0.15, 0.03), Vector3(0, 1.10, -0.41), Color(0.97, 0.94, 0.88))
+			bits["belly"].append([pr, Vector3(0.15, 0.15, 0.03), -1.0 - i * 1.1])
+	for i in 35:
+		var row := i / 7
+		var x := -4.6 + (i % 7) * 1.5 + (row % 2) * 0.6
+		var z := -3.9 - row * 1.55
+		if absf(x) < 0.95 and row == 0:
+			x = 1.0 * signf(x + 0.01)
+		var skin := Color(0.93, 0.70, 0.55).darkened((i * 7 % 5) * 0.11)
+		bits["belly"].append([_ball(self, Vector3(0.36, 0.36, 0.40), Vector3(x, 0.28, z), cloth.lightened((i % 3) * 0.05)), Vector3(0.36, 0.36, 0.40), i * 0.7])
+		_ball(self, Vector3(0.28, 0.17, 0.32), Vector3(x, 0.17, z + 0.45), cloth)
+		_ball(self, Vector3(0.12, 0.13, 0.14), Vector3(x, 0.17, z + 0.86), skin)
+		_ball(self, Vector3(0.13, 0.13, 0.11), Vector3(x, 0.17, z + 0.92), [Color(0.12, 0.10, 0.12), Color(0.35, 0.20, 0.12), Color(0.75, 0.55, 0.25)][i % 3])
+		_ball(self, Vector3(0.035, 0.03, 0.025), Vector3(x, 0.295, z + 0.80), Color(0.35, 0.10, 0.10))
+		for s in [-1.0, 1.0]:
+			_ball(self, Vector3(0.10, 0.10, 0.42), Vector3(x + 0.14 * s, 0.12, z - 0.55), cloth.darkened(0.2))
+			_ball(self, Vector3(0.075, 0.15, 0.09), Vector3(x + 0.17 * s, 0.17, z - 0.95), Color(0.13, 0.12, 0.14))
+			_ball(self, Vector3(0.07, 0.07, 0.30), Vector3(x + 0.38 * s, 0.09, z + 0.30), cloth)
+
+
+func _guardas_move(delta: float) -> void:
+	for f in bits["men"]:
+		f.blink_t = -0.07 + delta
+		f.lip = Vector2(0.25 + 0.35 * maxf(0.0, sin(t * 3.1)), 0.5)
+	for q in bits["belly"]:
+		# todos roncam, cada um no seu tempo
+		var k: float = maxf(0.0, sin(t * 3.1 + (q[2] if q[2] >= 0.0 else -1.0 - q[2])))
+		if q[2] < 0.0:
+			q[0].position.z = -0.41 - k * 0.05
+		else:
+			q[0].scale = q[1] * (1.0 + k * 0.13)
+	ph_t -= delta
+	if ph_t <= 0.0:
+		ph_t = 2.03
+		main.fx.sound("ronco", randf_range(0.85, 1.1), -5.0)
