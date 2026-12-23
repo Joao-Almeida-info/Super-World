@@ -17,6 +17,7 @@ var queue: Array = []    # frases gravadas a tocar
 var lips := ""
 var tone_now := 1.0
 var clock := 0.0
+var cut_short := false    # fala interrompida: a próxima entra por cima, sem toque
 const Story = preload("res://scripts/story.gd")
 const Bocas = preload("res://scripts/bocas.gd")
 
@@ -140,6 +141,9 @@ func _process(delta: float) -> void:
 	if visible and text_l.visible_ratio < 1.0:
 		shown += delta * speed
 		text_l.visible_ratio = clampf(shown / maxf(1.0, full.length()), 0.0, 1.0)
+	elif visible and cut_short:
+		cut_short = false
+		advanced.emit()
 
 
 func say(who: String, lines: Array) -> void:
@@ -152,6 +156,7 @@ func say(who: String, lines: Array) -> void:
 				main.corte.start(l.substr(1))
 			continue
 		_put(who, l)
+		cut_short = l.ends_with("-")
 		await advanced
 	main.corte.stop()
 	visible = false
