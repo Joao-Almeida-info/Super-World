@@ -27,6 +27,12 @@ func _ready() -> void:
 		if d["cut"] == 5:
 			d["cut"] = 7
 		d["acc"] = [0, 0, 2, 4, 6][rng.randi() % 5]
+	if fixed.is_empty():
+		# nome de mulher, corpo de mulher; cada um com o seu rosto
+		d["sex"] = 1 if who.ends_with("a") or who in ["Odete", "Pilar", "Nadir", "Flor"] else 0
+		d["face"] = rng.randi() % 7
+		if d["sex"] == 1:
+			d["beard"] = 0
 	apply_look(d)
 	goal = home
 	if roam > 0.0:

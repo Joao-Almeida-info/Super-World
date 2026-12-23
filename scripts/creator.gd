@@ -12,8 +12,8 @@ var spin := 0.0
 var hero_i := -1
 var name_e: LineEdit
 const TABS := [
-	["HERÓI", [["hero", "Herói pronto"], ["race", "Raça"], ["build", "Porte"], ["height", "Altura"], ["skin", "Pele"], ["voice", "Voz"], ["aura", "Aura"]]],
-	["ROSTO", [["mood", "Jeito"], ["eyes", "Olhos"], ["iris", "Cor dos olhos"], ["brows", "Sobrancelha"], ["nose", "Nariz"], ["mouth", "Boca"], ["marks", "Cicatriz e marca"]]],
+	["HERÓI", [["hero", "Herói pronto"], ["race", "Raça"], ["sex", "Corpo"], ["build", "Porte"], ["height", "Altura"], ["skin", "Pele"], ["voice", "Voz"], ["aura", "Aura"]]],
+	["ROSTO", [["face", "Formato"], ["mood", "Jeito"], ["eyes", "Olhos"], ["iris", "Cor dos olhos"], ["brows", "Sobrancelha"], ["nose", "Nariz"], ["mouth", "Boca"], ["marks", "Cicatriz e marca"]]],
 	["CABELO", [["hair", "Penteado"], ["hairc", "Cor"], ["tipc", "Pontas"], ["beard", "Barba"], ["extra", "Na cabeça"]]],
 	["ROUPA", [["cut", "Modelo"], ["c1", "Cor principal"], ["c2", "Cor secundária"], ["c3", "Detalhes"], ["acc", "Acessório"], ["tail", "Rabo"]]],
 ]
@@ -145,7 +145,7 @@ static func btn(t: String, size_min: Vector2, f: Callable) -> Button:
 
 # onde a câmera olha em cada parte: altura, distância, giro
 const FACE_CAM := [1.655, 1.05, 0.0]
-const FOCUS := {"mood": FACE_CAM, "eyes": FACE_CAM, "iris": FACE_CAM, "brows": FACE_CAM, "nose": [1.655, 1.05, 0.35], "mouth": FACE_CAM, "marks": FACE_CAM, "beard": [1.64, 1.1, 0.25], "hair": [1.62, 1.35, 0.45], "hairc": [1.62, 1.35, 0.45], "tipc": [1.62, 1.35, 0.45], "extra": [1.66, 1.35, 0.3], "acc": [1.3, 2.1, 0.35], "tail": [0.95, 3.0, 2.4]}
+const FOCUS := {"face": [1.645, 1.08, 0.45], "mood": FACE_CAM, "eyes": FACE_CAM, "iris": FACE_CAM, "brows": FACE_CAM, "nose": [1.655, 1.05, 0.35], "mouth": FACE_CAM, "marks": FACE_CAM, "beard": [1.64, 1.1, 0.25], "hair": [1.62, 1.35, 0.45], "hairc": [1.62, 1.35, 0.45], "tipc": [1.62, 1.35, 0.45], "extra": [1.66, 1.35, 0.3], "acc": [1.3, 2.1, 0.35], "tail": [0.95, 3.0, 2.4]}
 var focus := [1.12, 3.1, 0.0]
 
 
@@ -191,7 +191,7 @@ func _step(k: String, by: int) -> void:
 
 
 func _refresh(apply: bool) -> void:
-	var names := {"build": Look.BUILDS, "height": Look.HEIGHTS, "skin": SKIN, "voice": Look.VOICES, "aura": AURA, "eyes": Look.EYES, "brows": Look.BROWS, "nose": Look.NOSES, "mouth": Look.MOUTHS, "mood": Look.MOODS, "iris": IRISN, "marks": Look.MARKS, "beard": Look.BEARDS, "hair": Look.HAIRS, "hairc": HAIRC, "tipc": ["Iguais"] + HAIRC, "cut": Look.CUTS, "c1": Look.CLOTHN, "c2": Look.CLOTHN, "c3": Look.CLOTHN, "acc": Look.ACCS, "extra": Look.EXTRAS, "tail": Look.TAILS}
+	var names := {"sex": Look.SEXES, "face": Look.FACES, "build": Look.BUILDS, "height": Look.HEIGHTS, "skin": SKIN, "voice": Look.VOICES, "aura": AURA, "eyes": Look.EYES, "brows": Look.BROWS, "nose": Look.NOSES, "mouth": Look.MOUTHS, "mood": Look.MOODS, "iris": IRISN, "marks": Look.MARKS, "beard": Look.BEARDS, "hair": Look.HAIRS, "hairc": HAIRC, "tipc": ["Iguais"] + HAIRC, "cut": Look.CUTS, "c1": Look.CLOTHN, "c2": Look.CLOTHN, "c3": Look.CLOTHN, "acc": Look.ACCS, "extra": Look.EXTRAS, "tail": Look.TAILS}
 	for k in names:
 		values[k].text = names[k][d[k]]
 	values["race"].text = Look.RACE_NAME[d["race"]]

@@ -174,6 +174,16 @@ func _part(parent: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:
 	return mi
 
 
+# ombro mais estreito e quadril um pouco mais aberto: muda o osso, a roupa acompanha
+func _frame_bones(woman: bool) -> void:
+	for q in [["clavicle_l", 1.0], ["clavicle_r", 1.0], ["upperarm_l", 0.79], ["upperarm_r", 0.79], ["thigh_l", 1.05], ["thigh_r", 1.05]]:
+		var i := skeleton.find_bone(q[0])
+		if i < 0:
+			continue
+		var o: Vector3 = skeleton.get_bone_rest(i).origin
+		skeleton.set_bone_pose_position(i, o * (q[1] if woman else 1.0))
+
+
 # aplica a aparência escolhida no menu
 func apply_look(d: Dictionary) -> void:
 	d = Look.full(d.duplicate())
@@ -203,8 +213,16 @@ func apply_look(d: Dictionary) -> void:
 	body_mat.set_shader_parameter("detail", suit[1])
 	body_mat.set_shader_parameter("accent", suit[2])
 	var es: Array = Look.EYE_SHAPE[d["eyes"]]
-	face_mat.set_shader_parameter("eye_a", es[0])
-	face_mat.set_shader_parameter("eye_b", es[1])
+	var woman: bool = d["sex"] == 1
+	var mold: Array = Look.FACE_MOLD[d["face"]]
+	for x in [body_mat, line_mat, face_mat, cloth[0].material_override, cloth[0].material_override.next_pass, cloth[1].material_override, cloth[1].material_override.next_pass]:
+		x.set_shader_parameter("fem", 1.0 if woman else 0.0)
+		x.set_shader_parameter("mold", mold[0])
+	face_mat.set_shader_parameter("age", mold[1])
+	_frame_bones(woman)
+	var eb: Vector4 = es[1]
+	face_mat.set_shader_parameter("eye_a", es[0] + (Vector4(0.0003, 0.0011, 0.0004, 0.01) if woman else Vector4.ZERO))
+	face_mat.set_shader_parameter("eye_b", Vector4(eb.x * 1.04, eb.y * 1.05, eb.z, maxf(eb.w * 1.3, 1.3)) if woman else eb)
 	face_mat.set_shader_parameter("shine", 1.0 if d["eyes"] == 2 else 0.0)
 	eyes_lit = d["eyes"] == 2
 	form = 0
@@ -213,9 +231,9 @@ func apply_look(d: Dictionary) -> void:
 	base_hair = hairc
 	base_iris = Look.IRIS[d["iris"]]
 	base_tip = Color(0, 0, 0, 0) if d.get("tipc", 0) == 0 else Look.HAIRC[d["tipc"] - 1]
-	face_mat.set_shader_parameter("brow_a", Look.BROW_SHAPE[d["brows"]])
+	face_mat.set_shader_parameter("brow_a", Look.BROW_SHAPE[d["brows"]] * (Vector4(0.74, 1.0, 1.03, 0.96) if woman else Vector4.ONE))
 	face_mat.set_shader_parameter("nose", float(d["nose"]))
-	face_mat.set_shader_parameter("lips", float(d["mouth"]))
+	face_mat.set_shader_parameter("lips", 1.0 if woman and d["mouth"] == 0 else float(d["mouth"]))
 	face_now.clear()
 	face_mat.set_shader_parameter("brow", hairc.darkened(0.45))
 	face_mat.set_shader_parameter("iris", Look.IRIS[d["iris"]])
@@ -238,9 +256,11 @@ func apply_look(d: Dictionary) -> void:
 	body_mat.set_shader_parameter("bulk", bulk)
 	line_mat.set_shader_parameter("bulk", bulk)
 	line_mat.set_shader_parameter("cut", float(d["cut"]))
-	model.scale = Vector3.ONE * float(Look.BUILD_SIZE[d["build"]]) * float([0.93, 1.0, 1.07][d["height"]])
+	model.scale = Vector3.ONE * float(Look.BUILD_SIZE[d["build"]]) * float([0.93, 1.0, 1.07][d["height"]]) * (0.965 if woman else 1.0)
 	body_mat.set_shader_parameter("pattern", {"Rochoso": 1.0, "Autômato": 2.0, "Abissal": 3.0}.get(d["race"], 0.0))
 	var style: String = Look.HAIRS[d["hair"]]
+	if woman and d["beard"] > 0:
+		face_mat.set_shader_parameter("beard", 0.0)
 	thick = [0.024, 0.032, 0.024, 0.017, 0.014, 0.0, 0.032, 0.028][d["cut"]] * 0.9 + 0.012 + maxf(bulk, 0.0)
 	leg_thick = [0.050, 0.062, 0.052, 0.036, 0.024, 0.078, 0.062, 0.050][d["cut"]] * 0.85 + 0.008 + maxf(bulk, 0.0)
 	_hanging(d["cut"], suit)

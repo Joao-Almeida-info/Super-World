@@ -14,8 +14,8 @@ const COLORS := [Color(0.35, 0.75, 0.4), Color(0.9, 0.42, 0.25), Color(0.78, 0.9
 # quem ainda não tem lugar no jogo já aparece aqui
 const NEW := {
 	"ravel": {"race": "Humano", "build": 1, "height": 2, "hair": 21, "hairc": 3, "skin": 0, "eyes": 1, "iris": 4, "brows": 3, "nose": 1, "mouth": 0, "mood": 4, "marks": 0, "beard": 0, "extra": 0, "cut": 4, "c1": 4, "c2": 6, "c3": 8, "tail": 0, "acc": 1, "aura": 4, "voice": 1},
-	"zuca": {"race": "Ferino", "build": 0, "height": 0, "hair": 14, "hairc": 7, "skin": 2, "eyes": 3, "iris": 3, "brows": 5, "nose": 0, "mouth": 1, "mood": 3, "marks": 3, "beard": 0, "extra": 1, "cut": 2, "c1": 8, "c2": 7, "c3": 1, "tail": 2, "acc": 0, "aura": 0, "voice": 2},
-	"nox": {"race": "Humano", "build": 0, "height": 1, "hair": 8, "hairc": 0, "skin": 0, "eyes": 5, "iris": 5, "brows": 2, "nose": 0, "mouth": 1, "mood": 4, "marks": 0, "beard": 0, "extra": 0, "cut": 4, "c1": 6, "c2": 6, "c3": 1, "tail": 0, "acc": 1, "aura": 4, "voice": 2},
+	"zuca": {"sex": 1, "face": 1, "race": "Ferino", "build": 0, "height": 0, "hair": 14, "hairc": 7, "skin": 2, "eyes": 3, "iris": 3, "brows": 5, "nose": 0, "mouth": 1, "mood": 3, "marks": 3, "beard": 0, "extra": 1, "cut": 2, "c1": 8, "c2": 7, "c3": 1, "tail": 2, "acc": 0, "aura": 0, "voice": 2},
+	"nox": {"sex": 1, "face": 6, "race": "Humano", "build": 0, "height": 1, "hair": 8, "hairc": 0, "skin": 0, "eyes": 5, "iris": 5, "brows": 2, "nose": 0, "mouth": 1, "mood": 4, "marks": 0, "beard": 0, "extra": 0, "cut": 4, "c1": 6, "c2": 6, "c3": 1, "tail": 0, "acc": 1, "aura": 4, "voice": 2},
 	"trombeta": {"race": "Autômato", "build": 2, "height": 0, "hair": 15, "hairc": 2, "skin": 11, "eyes": 2, "iris": 3, "brows": 5, "nose": 0, "mouth": 3, "mood": 3, "marks": 1, "beard": 0, "extra": 0, "cut": 3, "c1": 8, "c2": 1, "c3": 3, "tail": 0, "acc": 0, "aura": 0, "voice": 0},
 }
 # em que compasso cada cena começa

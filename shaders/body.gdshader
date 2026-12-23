@@ -11,7 +11,7 @@ varying float head;
 varying float hid;
 #include "res://shaders/bulk.gdshaderinc"
 #include "res://shaders/coberto.gdshaderinc"
-void vertex() { p = vec3(UV, UV2.x); head = UV2.y; hid = pattern > 4.5 && pattern < 5.5 ? 0.0 : covered(p, head, int(cut + 0.5)); VERTEX += NORMAL * bulk * bulk_mask(p, head) - NORMAL * SHRINK * hid; }
+void vertex() { p = vec3(UV, UV2.x); head = UV2.y; hid = pattern > 4.5 && pattern < 5.5 ? 0.0 : covered(p, head, int(cut + 0.5)); VERTEX += NORMAL * (bulk * bulk_mask(p, head) + shape_off(p, head)) - NORMAL * SHRINK * hid; }
 void fragment() {
 	if (pattern > 5.5 && p.y > 0.60 && p.y < 1.53) discard;   // dentro da fantasia só sobram a cabeça e as pernas
 	if (hid > 0.75) discard; // escondido pela roupa: some de vez
@@ -25,6 +25,8 @@ void fragment() {
 	}
 	if (kk == 1 && p.y > 1.2 && ax > 0.2 && ax < 0.3) c = skin;
 	if (kk == 2 && p.y > 1.36 && ax < 0.13) c = skin;
+	// faixa no peito quando a roupa deixa a pele à mostra
+	if (fem > 0.5 && head < 0.5 && (kk == 1 || kk == 5) && p.y > 1.195 && p.y < 1.375 && ax < 0.2) c = (p.y < 1.207 || p.y > 1.363) ? accent : detail;
 	if (c == skin && pattern > 0.5) {
 		vec2 q = ax > 0.2 && p.y > 1.2 ? p.xz * vec2(1.0, 1.6) : p.xy;
 		if (pattern < 1.5) {

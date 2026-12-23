@@ -6,8 +6,8 @@ const STEPS := ["Fale com %s", "Bote os Cobradores para correr", "Recarregue em 
 const CH := [
 	{
 		"title": "Capítulo 1: Entrega Especial", "mentor": "Mestra Ione", "boss": "Brann, o Padeiro de Pedra",
-		"look": {"race": "Rochoso", "build": 3, "hair": 7, "hairc": 11, "skin": 10, "eyes": 2, "iris": 3, "marks": 0, "extra": 5, "cut": 5, "c1": 5, "c2": 7, "c3": 12, "height": 1, "beard": 0, "voice": 0, "tail": 0, "acc": 0, "aura": 0},
-		"mlook": {"race": "Humano", "build": 0, "hair": 10, "hairc": 3, "skin": 2, "eyes": 3, "iris": 0, "marks": 5, "extra": 0, "cut": 3, "c1": 3, "c2": 2, "c3": 1, "height": 1, "beard": 0, "voice": 0, "tail": 0, "acc": 1, "aura": 0},
+		"look": {"sex": 0, "face": 2, "race": "Rochoso", "build": 3, "hair": 7, "hairc": 11, "skin": 10, "eyes": 2, "iris": 3, "marks": 0, "extra": 5, "cut": 5, "c1": 5, "c2": 7, "c3": 12, "height": 1, "beard": 0, "voice": 0, "tail": 0, "acc": 0, "aura": 0},
+		"mlook": {"sex": 1, "face": 4, "race": "Humano", "build": 0, "hair": 10, "hairc": 3, "skin": 2, "eyes": 3, "iris": 0, "marks": 5, "extra": 0, "cut": 3, "c1": 3, "c2": 2, "c3": 1, "height": 1, "beard": 0, "voice": 0, "tail": 0, "acc": 1, "aura": 0},
 		"intro": ["Assina aqui.", "@O que é isso?", "Reclamação de cliente. Assina.", "@...Tá. Pronto.", "Parabéns. Você acabou de entrar na Copa Estrondo.", "@QUÊ?", "O resto eu já preenchi. 'Experiência em luta: foi separar uma briga de casal.'", "@E eu separei, não separei?!", "#hospital", "Apanhou dos dois e ainda ficou todo enfaixado.", "@Mmf mm mmmf, mmf mmmf?!", "#", "@'Contato de emergência: Ione. Não ligar depois das nove'?!", "Eu durmo cedo.", "@E se eu morrer às dez?", "Aí a gente resolve de manhã.", "A primeira luta é o Brann, da padaria. Os Cobradores fecharam a estrada, então passa por cima deles. Marquei no mapa."],
 		"camp": ["O chefe deles foge gritando que isso vai constar em ata. Volta. Esqueceu a ata. Foge de novo."],
 		"shrine": ["A placa diz 'água quentinha'. A placa mente. Você solta um grito que a vila inteira vai comentar no jantar."],
@@ -18,8 +18,8 @@ const CH := [
 	},
 	{
 		"title": "Capítulo 2: Quem Chegar Primeiro", "mentor": "Tavo", "boss": "Sahra, a Mais Rápida de Todas",
-		"look": {"race": "Ferino", "build": 1, "hair": 14, "hairc": 10, "skin": 4, "eyes": 4, "iris": 4, "marks": 3, "extra": 1, "cut": 6, "c1": 1, "c2": 6, "c3": 8, "height": 1, "beard": 0, "voice": 0, "tail": 1, "acc": 1, "aura": 2},
-		"mlook": {"race": "Humano", "build": 2, "hair": 13, "hairc": 11, "skin": 3, "eyes": 5, "iris": 0, "marks": 1, "extra": 0, "cut": 6, "c1": 1, "c2": 6, "c3": 8, "height": 1, "beard": 0, "voice": 0, "tail": 0, "acc": 1, "aura": 2},
+		"look": {"sex": 1, "face": 6, "race": "Ferino", "build": 1, "hair": 14, "hairc": 10, "skin": 4, "eyes": 4, "iris": 4, "marks": 3, "extra": 1, "cut": 6, "c1": 1, "c2": 6, "c3": 8, "height": 1, "beard": 0, "voice": 0, "tail": 1, "acc": 1, "aura": 2},
+		"mlook": {"sex": 0, "face": 3, "race": "Humano", "build": 2, "hair": 13, "hairc": 11, "skin": 3, "eyes": 5, "iris": 0, "marks": 1, "extra": 0, "cut": 6, "c1": 1, "c2": 6, "c3": 8, "height": 1, "beard": 0, "voice": 0, "tail": 0, "acc": 1, "aura": 2},
 		"intro": ["#graca", "Panela? Que panela?", "@Essa na sua mão.", "Isso é um capacete.", "@Tem sopa dentro.", "Eu suo muito.", "@Tá escrito 'Ione' embaixo.", "Minha mãe também se chama Ione.", "#silencio", "@E 'devolve, Tavo'?", "...Ela era brava.", "Bom! A Sahra só luta com quem consegue acompanhar ela correndo. Eu conseguia.", "@E parou por quê?", "Joelho.", "Os Cobradores encheram a pista de armadilha. Limpa lá para mim? Eu ia junto, mas...", "@Joelho.", "Joelho."],
 		"camp": ["No meio da sucata tem um cartaz com o seu rosto. 'Procura-se: coração barulhento. Paga-se bem. Barão Vorath.' Alguém desenhou um bigode. Ficou melhor."],
 		"shrine": ["A água está pelando. Você entra fazendo 'ai, ai, ai' a cada dez centímetros. Um sapo assiste sem piscar."],
@@ -30,8 +30,8 @@ const CH := [
 	},
 	{
 		"title": "Capítulo 3: O Grande Roubo do Gelo", "mentor": "Mirel", "boss": "Oskar, o Dorminhoco",
-		"look": {"race": "Cristalino", "build": 2, "hair": 6, "hairc": 5, "skin": 11, "eyes": 2, "iris": 6, "marks": 2, "extra": 3, "cut": 3, "c1": 3, "c2": 2, "c3": 1, "height": 1, "beard": 0, "voice": 0, "tail": 0, "acc": 0, "aura": 1},
-		"mlook": {"race": "Astral", "build": 0, "hair": 4, "hairc": 9, "skin": 8, "eyes": 3, "iris": 5, "marks": 4, "extra": 0, "cut": 3, "c1": 3, "c2": 2, "c3": 1, "height": 1, "beard": 0, "voice": 0, "tail": 0, "acc": 1, "aura": 4},
+		"look": {"sex": 0, "face": 6, "race": "Cristalino", "build": 2, "hair": 6, "hairc": 5, "skin": 11, "eyes": 2, "iris": 6, "marks": 2, "extra": 3, "cut": 3, "c1": 3, "c2": 2, "c3": 1, "height": 1, "beard": 0, "voice": 0, "tail": 0, "acc": 0, "aura": 1},
+		"mlook": {"sex": 1, "face": 1, "race": "Astral", "build": 0, "hair": 4, "hairc": 9, "skin": 8, "eyes": 3, "iris": 5, "marks": 4, "extra": 0, "cut": 3, "c1": 3, "c2": 2, "c3": 1, "height": 1, "beard": 0, "voice": 0, "tail": 0, "acc": 1, "aura": 4},
 		"intro": ["O convite da final tá no cofre do Barão. Quem vigia é o Oskar, que luta dormindo.", "Fala baixo, que eu tenho um plano. São trinta e sete passos.", "#graca", "@TRINTA E SETE?!", "Fala BAIXO!", "Passo um: você bate nos Cobradores.", "@Tá, esse eu sei.", "Passo dois: a gente vai entrar de disfarce.", "@De quê?", "...ijo.", "#queijo", "@...E o passo três?", "Fugir dos ratos.", "@Mas por que a gente veio de quei-", "PASSO QUATRO! PASSO QUATRO!", "#"],
 		"camp": ["Debaixo da neve tem uma nave quebrada. Mirel abraça a nave. Cai uma asa. 'Ela é tímida', diz Mirel."],
 		"shrine": ["O gelo devolve o som do seu coração, com uma batida a menos. Você dá dois tapas no peito, como quem bate em controle remoto. Volta ao normal."],
@@ -42,8 +42,8 @@ const CH := [
 	},
 	{
 		"title": "Capítulo 4: A Floresta que Anda", "mentor": "Luma", "boss": "Nhara, a Rainha do Mato",
-		"look": {"race": "Abissal", "build": 2, "hair": 11, "hairc": 8, "skin": 7, "eyes": 2, "iris": 2, "marks": 3, "extra": 4, "cut": 5, "c1": 5, "c2": 7, "c3": 12, "height": 1, "beard": 0, "voice": 0, "tail": 4, "acc": 0, "aura": 3},
-		"mlook": {"race": "Abissal", "build": 1, "hair": 9, "hairc": 7, "skin": 7, "eyes": 3, "iris": 6, "marks": 4, "extra": 4, "cut": 3, "c1": 2, "c2": 10, "c3": 3, "height": 1, "beard": 0, "voice": 0, "tail": 3, "acc": 0, "aura": 3},
+		"look": {"sex": 1, "face": 2, "race": "Abissal", "build": 2, "hair": 11, "hairc": 8, "skin": 7, "eyes": 2, "iris": 2, "marks": 3, "extra": 4, "cut": 5, "c1": 5, "c2": 7, "c3": 12, "height": 1, "beard": 0, "voice": 0, "tail": 4, "acc": 0, "aura": 3},
+		"mlook": {"sex": 1, "face": 0, "race": "Abissal", "build": 1, "hair": 9, "hairc": 7, "skin": 7, "eyes": 3, "iris": 6, "marks": 4, "extra": 4, "cut": 3, "c1": 2, "c2": 10, "c3": 3, "height": 1, "beard": 0, "voice": 0, "tail": 3, "acc": 0, "aura": 3},
 		"intro": ["#graca", "Oi! Cuidado onde pisa, que a ilha anda.", "@Quem quebrou essa árvore?", "O vento.", "@E aquela pedra?", "O vento também.", "@Tem a marca de uma mão nela.", "...", "Ventou forte.", "@Tem cinco ded-", "VENTOU FORTE.", "Mudando de assunto! Os Cobradores amarraram a ilha. Eu fui lá pedir com educação.", "@E aí?", "#plantados", "Ventou.", "#", "Ainda sobrou a metade deles. Solta a ilha para mim? Depois procura a Nhara, que ela treina quem vai para a final."],
 		"camp": ["A corda arrebenta e a ilha sai correndo de alegria. A vila inteira vai junto, segurando a louça, com a calma de quem passa por isso toda terça."],
 		"shrine": ["A água treme junto com o seu peito. Uma batida falha e falta ar por um segundo. Do outro lado da fonte, Luma para de falar no meio da frase."],
@@ -54,8 +54,8 @@ const CH := [
 	},
 	{
 		"title": "Capítulo 5: O Grande Estrondo", "mentor": "Mestra Ione", "boss": "Barão Vorath",
-		"look": {"race": "Astral", "build": 3, "hair": 12, "hairc": 4, "skin": 5, "eyes": 2, "iris": 4, "marks": 3, "extra": 2, "cut": 4, "c1": 4, "c2": 6, "c3": 13, "height": 1, "beard": 0, "voice": 0, "tail": 4, "acc": 1, "aura": 4},
-		"mlook": {"race": "Humano", "build": 0, "hair": 10, "hairc": 3, "skin": 2, "eyes": 3, "iris": 0, "marks": 5, "extra": 0, "cut": 3, "c1": 3, "c2": 2, "c3": 1, "height": 1, "beard": 0, "voice": 0, "tail": 0, "acc": 1, "aura": 0},
+		"look": {"sex": 0, "face": 2, "race": "Astral", "build": 3, "hair": 12, "hairc": 4, "skin": 5, "eyes": 2, "iris": 4, "marks": 3, "extra": 2, "cut": 4, "c1": 4, "c2": 6, "c3": 13, "height": 1, "beard": 0, "voice": 0, "tail": 4, "acc": 1, "aura": 4},
+		"mlook": {"sex": 1, "face": 4, "race": "Humano", "build": 0, "hair": 10, "hairc": 3, "skin": 2, "eyes": 3, "iris": 0, "marks": 5, "extra": 0, "cut": 3, "c1": 3, "c2": 2, "c3": 1, "height": 1, "beard": 0, "voice": 0, "tail": 0, "acc": 1, "aura": 0},
 		"intro": ["#graca", "@MESTRA! EU VIM TE SALV-", "Shhhh! Eles dormiram agora.", "@Eles quem?", "#guardas", "@...A senhora fez isso?!", "Fiz feijoada.", "@Mas são quarenta guard-", "Repetiram.", "#silencio", "#", "Senta. Eu preciso te contar uma coisa.", "A Nox é sua irmã.", "@...", "Foi ela que te pôs naquela caixa. Para o Barão não usar o seu coração na porta.", "@'Frágil, não chacoalhar.'", "Não era frescura. Cada estrondo gasta um pouco dele. Eu conto as batidas que faltam desde que você era bebê.", "@...Eu também conto.", "Eu sei.", "Come primeiro."],
 		"camp_by": "Capitã Nox", "camp": ["#silencio", "#nox", "#fase2", "@Oi.", "Você cresceu.", "...É claro que cresceu. Desculpa. Eu tinha ensaiado outra coisa.", "@Ensaia desde quando?", "Desde a caixa.", "@'Não deixar no frio. Gosta de música.'", "...Você não parava de chorar. Eu cantava, e você dormia.", "@Que música era?", "#ninar", "#fase3", "#silencio", "#fase4", "Quantas faltam?", "@Dá para hoje.", "#"],
 		"shrine": ["Seu coração falha uma batida. A arquibancada, lá em cima, bate o pé e completa a que faltou."],

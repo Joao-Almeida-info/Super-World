@@ -6,3 +6,42 @@ float bulk_mask(vec3 bp, float bhead) {
 	float m_body = smoothstep(0.1, 0.3, bp.y) * smoothstep(1.52, 1.44, bp.y);
 	return mix(m_body, m_arm, arm) * (1.0 - step(0.5, bhead));
 }
+uniform float fem = 0.0;             // corpo de mulher
+uniform vec4 mold = vec4(0.0);       // rosto: bochecha, maxilar, queixo, têmpora (metros)
+float bell(float v, float c, float w) { v = (v - c) / w; return exp(-v * v); }
+// quanto a pele anda ao longo da normal, na pose de repouso
+float shape_off(vec3 q, float hd) {
+	float ax = abs(q.x);
+	if (hd > 0.5) {
+		float side = smoothstep(0.02, 0.055, ax);
+		float front = smoothstep(-0.02, 0.05, q.z);
+		float o = mold.x * bell(ax, 0.055, 0.026) * bell(q.y, 1.646, 0.027) * front;
+		o += mold.y * side * bell(q.y, 1.607, 0.024) * front;
+		o += mold.z * bell(ax, 0.0, 0.030) * bell(q.y, 1.592, 0.018) * smoothstep(0.03, 0.07, q.z);
+		o += mold.w * smoothstep(0.05, 0.08, ax) * bell(q.y, 1.70, 0.04);
+		o -= fem * 0.0065 * side * smoothstep(1.665, 1.605, q.y) * front;
+		o -= fem * 0.004 * bell(ax, 0.0, 0.03) * bell(q.y, 1.590, 0.014) * front;
+		return o;
+	}
+	if (fem < 0.01) return 0.0;
+	float o = 0.0;
+	if (q.y > 1.2 && ax > 0.19) {
+		// ombro e braço finos
+		o -= 0.030 * bell(ax, 0.24, 0.07);
+		o -= 0.0215 * smoothstep(0.24, 0.32, ax) * smoothstep(0.70, 0.60, ax);
+		o -= 0.004 * smoothstep(0.60, 0.68, ax);
+		return o * fem;
+	}
+	float side = 0.45 + 0.55 * smoothstep(0.03, 0.12, ax);
+	o -= 0.043 * bell(q.y, 1.115, 0.090) * side;                                       // cintura
+	o -= 0.033 * smoothstep(1.16, 1.26, q.y) * smoothstep(1.50, 1.38, q.y) * smoothstep(0.09, 0.17, ax);  // costas largas somem
+	o -= 0.024 * smoothstep(1.40, 1.48, q.y) + 0.008 * bell(q.y, 1.545, 0.03);                                          // trapézio e pescoço
+	float fr = smoothstep(0.01, 0.075, q.z);
+	o -= 0.010 * fr * smoothstep(1.18, 1.26, q.y) * smoothstep(1.46, 1.38, q.y);
+	o += 0.054 * fr * bell(ax, 0.080, 0.056) * bell(q.y, 1.285, 0.060);
+	o += 0.026 * bell(q.y, 0.935, 0.085) * smoothstep(0.05, 0.15, ax);                  // quadril
+	o += 0.022 * bell(q.y, 0.925, 0.075) * smoothstep(-0.04, -0.11, q.z);
+	o += 0.007 * bell(q.y, 0.74, 0.10);
+	o -= 0.008 * bell(q.y, 0.46, 0.06) + 0.006 * smoothstep(0.24, 0.12, q.y);
+	return o * fem;
+}

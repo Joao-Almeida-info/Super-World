@@ -32,6 +32,10 @@ uniform vec4 ki : source_color = vec4(0.0);
 void put(inout vec3 c, inout float a, vec3 col, float k) { c = mix(c, col, k); a = max(a, k); }
 float inside(float d, float w) { return smoothstep(-w, w, d); }
 
+uniform float age = 0.0;        // rugas
+#include "res://shaders/bulk.gdshaderinc"
+void vertex() { VERTEX += NORMAL * shape_off(vec3(UV, VERTEX.z), 1.0); }
+
 void fragment() {
 	vec2 q = UV;
 	if (mummy > 0.5 && abs(q.y - 1.694) > 0.0175) discard;
@@ -195,6 +199,18 @@ void fragment() {
 		put(c, a, mix(lc, vec3(1.0, 0.8, 0.78), 0.18), inside(0.0033 * cap * step(abs(mu), 0.84) - abs(line + o2 + 0.0027 * cap), px) * lim * step(line, -o2 - 0.0009));
 	} else {
 		put(c, a, skin * vec3(0.76, 0.6, 0.58), inside(0.0006 - abs(m.y + 0.0072 + 0.0155 * op_m), px) * step(abs(m.x), 0.0046) * 0.8);
+	}
+	if (age > 0.0) {
+		vec3 wr = skin * vec3(0.66, 0.50, 0.48);
+		float w1 = 0.0;
+		// testa, bigode chinês, pé de galinha e bolsa embaixo do olho
+		for (int k = 0; k < 2; k++) w1 = max(w1, inside(0.00055 - abs(q.y - 1.742 - 0.0085 * float(k) + q.x * q.x * 1.6), px) * step(abs(q.x), 0.034 - 0.006 * float(k)));
+		float nx = abs(q.x) - 0.0185 - (1.650 - q.y) * 0.42;
+		w1 = max(w1, inside(0.0008 - abs(nx), px) * step(1.620, q.y) * step(q.y, 1.652));
+		for (int k = 0; k < 3; k++) w1 = max(w1, inside(0.00055 - abs(q.y - 1.692 - (abs(q.x) - 0.058) * (0.5 * float(k) - 0.5)), px) * step(0.0585, abs(q.x)) * step(abs(q.x), 0.0675));
+		vec2 bg = vec2(abs(q.x) - 0.0335, q.y - 1.6735);
+		w1 = max(w1, inside(0.0006 - abs(bg.y - bg.x * bg.x * 9.0), px) * step(abs(bg.x), 0.0125) * 0.8);
+		put(c, a, wr, w1 * age);
 	}
 	if (tears > 0.0) {
 		// brilho juntando na pálpebra e dois fios que descem pela bochecha

@@ -50,6 +50,10 @@ const BROWS := ["Natural", "Grossa", "Fina", "Arqueada", "Reta", "Curta", "Pesad
 const BROW_SHAPE := [Vector4(0.0038, 0.35, 0.0255, 1.0), Vector4(0.0060, 0.25, 0.0262, 1.02), Vector4(0.0023, 0.7, 0.0268, 1.0), Vector4(0.0036, 1.7, 0.0272, 1.05), Vector4(0.0046, -0.25, 0.0240, 1.05), Vector4(0.0056, 0.2, 0.0262, 0.6), Vector4(0.0070, 0.0, 0.0232, 1.12)]
 const NOSES := ["Sutil", "Reto", "Largo", "Anguloso", "Quebrado"]
 const MOUTHS := ["Natural", "Lábio cheio", "Pequena", "Larga"]
+const SEXES := ["Homem", "Mulher"]
+const FACES := ["Padrão", "Redondo", "Queixudo", "Magro", "Velho", "Bochechudo", "Fino"]
+# bochecha, maxilar, queixo, têmpora (metros) e rugas
+const FACE_MOLD := [[Vector4(0, 0, 0, 0), 0.0], [Vector4(0.013, 0.012, -0.005, 0.004), 0.0], [Vector4(-0.004, 0.014, 0.024, 0.0), 0.0], [Vector4(-0.017, -0.006, 0.005, -0.005), 0.0], [Vector4(-0.013, 0.004, 0.004, -0.003), 1.0], [Vector4(0.023, 0.016, -0.005, 0.0), 0.0], [Vector4(-0.007, -0.014, 0.007, -0.003), 0.0]]
 const MOODS := ["Sereno", "Confiante", "Bravo", "Alegre", "Frio", "Travesso", "Tímido", "Feroz"]
 # pálpebra, aperto, sobrancelha (altura, raiva, uma só), boca (largura, sorriso, abertura, torta), presa, corado
 const MOOD := [
@@ -87,13 +91,13 @@ const DEFAULTS := {
 # heróis originais, prontos para jogar
 const HEROES := [
 	{"name": "Kairo", "bio": "Mensageiro das estradas altas. Rápido, teimoso, ri na hora errada.", "race": "Humano", "brows": 0, "nose": 1, "mouth": 3, "mood": 5, "build": 1, "height": 1, "hair": 13, "hairc": 5, "skin": 2, "eyes": 1, "iris": 1, "marks": 0, "beard": 0, "extra": 0, "cut": 1, "c1": 2, "c2": 6, "c3": 10, "tail": 0, "acc": 4, "aura": 1, "voice": 1},
-	{"name": "Nara", "bio": "Rastreadora do deserto de Rubra. Nunca perdeu uma trilha.", "race": "Ferino", "brows": 3, "nose": 0, "mouth": 1, "mood": 1, "build": 1, "height": 0, "hair": 14, "hairc": 7, "skin": 3, "eyes": 4, "iris": 3, "marks": 3, "beard": 0, "extra": 1, "cut": 2, "c1": 12, "c2": 7, "c3": 8, "tail": 1, "acc": 0, "aura": 2, "voice": 2},
+	{"name": "Nara", "bio": "Rastreadora do deserto de Rubra. Nunca perdeu uma trilha.", "sex": 1, "race": "Ferino", "brows": 3, "nose": 0, "mouth": 1, "mood": 1, "build": 1, "height": 0, "hair": 14, "hairc": 7, "skin": 3, "eyes": 4, "iris": 3, "marks": 3, "beard": 0, "extra": 1, "cut": 2, "c1": 12, "c2": 7, "c3": 8, "tail": 1, "acc": 0, "aura": 2, "voice": 2},
 	{"name": "Dorn", "bio": "Pedreiro que derrubou uma avalanche com os ombros.", "race": "Rochoso", "brows": 6, "nose": 2, "mouth": 3, "mood": 3, "build": 3, "height": 2, "hair": 7, "hairc": 11, "skin": 10, "eyes": 3, "iris": 0, "marks": 0, "beard": 0, "extra": 5, "cut": 5, "c1": 7, "c2": 11, "c3": 3, "tail": 0, "acc": 3, "aura": 3, "voice": 0},
-	{"name": "Lyss", "bio": "Cartógrafa. Desenha estrelas que ainda não nasceram.", "race": "Astral", "brows": 2, "nose": 0, "mouth": 1, "mood": 0, "build": 0, "height": 2, "hair": 9, "hairc": 9, "skin": 8, "eyes": 6, "iris": 5, "marks": 9, "beard": 0, "extra": 2, "cut": 6, "c1": 4, "c2": 3, "c3": 8, "tail": 0, "acc": 5, "aura": 4, "voice": 2},
+	{"name": "Lyss", "bio": "Cartógrafa. Desenha estrelas que ainda não nasceram.", "sex": 1, "race": "Astral", "brows": 2, "nose": 0, "mouth": 1, "mood": 0, "build": 0, "height": 2, "hair": 9, "hairc": 9, "skin": 8, "eyes": 6, "iris": 5, "marks": 9, "beard": 0, "extra": 2, "cut": 6, "c1": 4, "c2": 3, "c3": 8, "tail": 0, "acc": 5, "aura": 4, "voice": 2},
 	{"name": "Bento", "bio": "Ferreiro aposentado. Voltou por causa da neta.", "race": "Humano", "brows": 1, "nose": 4, "mouth": 0, "mood": 2, "build": 2, "height": 1, "hair": 3, "hairc": 3, "skin": 4, "eyes": 1, "iris": 3, "marks": 1, "beard": 3, "extra": 0, "cut": 3, "c1": 11, "c2": 7, "c3": 1, "tail": 0, "acc": 0, "aura": 0, "voice": 0},
-	{"name": "Iara-7", "bio": "Acordou numa oficina vazia, com uma flor na mão.", "race": "Autômato", "brows": 5, "nose": 0, "mouth": 2, "mood": 6, "build": 1, "height": 1, "hair": 8, "hairc": 6, "skin": 11, "eyes": 2, "iris": 6, "marks": 1, "beard": 0, "extra": 0, "cut": 4, "c1": 3, "c2": 9, "c3": 6, "tail": 0, "acc": 6, "aura": 1, "voice": 2},
+	{"name": "Iara-7", "bio": "Acordou numa oficina vazia, com uma flor na mão.", "sex": 1, "race": "Autômato", "brows": 5, "nose": 0, "mouth": 2, "mood": 6, "build": 1, "height": 1, "hair": 8, "hairc": 6, "skin": 11, "eyes": 2, "iris": 6, "marks": 1, "beard": 0, "extra": 0, "cut": 4, "c1": 3, "c2": 9, "c3": 6, "tail": 0, "acc": 6, "aura": 1, "voice": 2},
 ]
-const SIZES := {"build": 4, "height": 3, "hair": 23, "tipc": 13, "hairc": 12, "skin": 12, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 8, "marks": 10, "beard": 5, "extra": 6, "cut": 8, "c1": 14, "c2": 14, "c3": 14, "tail": 7, "acc": 7, "aura": 5, "voice": 3}
+const SIZES := {"sex": 2, "face": 7, "build": 4, "height": 3, "hair": 23, "tipc": 13, "hairc": 12, "skin": 12, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 8, "marks": 10, "beard": 5, "extra": 6, "cut": 8, "c1": 14, "c2": 14, "c3": 14, "tail": 7, "acc": 7, "aura": 5, "voice": 3}
 
 
 # mecha: [raiz, direção, curvatura, largura, comprimento]; coordenadas da cabeça sem escala
@@ -242,6 +246,10 @@ static func full(d: Dictionary) -> Dictionary:
 	var v: Array = by_race.get(d.get("race", "Humano"), [0, 1, 0, 0])
 	if not d.has("tipc"):
 		d["tipc"] = 0
+	if not d.has("sex"):
+		d["sex"] = 1 if int(d.get("voice", 1)) == 2 and int(d.get("beard", 0)) == 0 else 0
+	if not d.has("face"):
+		d["face"] = {"Rochoso": 2, "Cristalino": 6, "Abissal": 1, "Astral": 6}.get(d.get("race", "Humano"), 0)
 	for i in 4:
 		var k: String = ["brows", "nose", "mouth", "mood"][i]
 		if not d.has(k):
@@ -256,6 +264,8 @@ static func load_saved() -> Dictionary:
 			var out: Dictionary = full(DEFAULTS[d["race"]].duplicate())
 			for k in out:
 				out[k] = posmod(int(d.get(k, out[k])), int(SIZES[k]))
+			if not d.has("sex"):
+				out["sex"] = 1 if out["voice"] == 2 and out["beard"] == 0 else 0
 			out["race"] = d["race"]
 			out["name"] = str(d.get("name", "")).left(14)
 			out["typed"] = bool(d.get("typed", false))
@@ -280,6 +290,9 @@ static func random() -> Dictionary:
 	var d := preset(RACES[randi() % RACES.size()])
 	for k in SIZES:
 		d[k] = randi() % int(SIZES[k])
+	if d["sex"] == 1:
+		d["beard"] = 0
+		d["voice"] = 1 + randi() % 2
 	return d
 
 
