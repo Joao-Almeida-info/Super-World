@@ -31,7 +31,9 @@ var cam_pitch := 0.3
 var btn := {"atk": false, "blk": false, "pulo": false, "ki": false}
 var buttons := {}
 var held := {}
-var gravity_level := 1.0
+var treino
+var ficha
+var level_t := 0.0
 var in_room := false
 var wins := 0
 var msg_timer := 0.0
@@ -143,6 +145,64 @@ func _ready() -> void:
 		show_creator()
 
 
+# a máquina do Tavo: piso de sucata, colunas tortas, anel e o painel remendado
+func _build_chamber() -> void:
+	var put := func(m: Mesh, at: Vector3, c: Color, turn := Vector3.ZERO, glow := false) -> MeshInstance3D:
+		var mt := StandardMaterial3D.new()
+		mt.albedo_color = c
+		mt.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		if glow:
+			mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var n := MeshInstance3D.new()
+		n.mesh = m
+		n.material_override = mt
+		n.position = at
+		n.rotation = turn
+		n.visibility_range_end = 260.0
+		if at.y > 1.0 and not m is TorusMesh:
+			n.visibility_range_begin = 2.6   # coluna na frente da câmera some
+		room.add_child(n)
+		return n
+	var box := func(s: Vector3) -> BoxMesh:
+		var b := BoxMesh.new()
+		b.size = s
+		return b
+	var disc := CylinderMesh.new()
+	disc.top_radius = 4.9
+	disc.bottom_radius = 5.2
+	disc.height = 0.24
+	disc.radial_segments = 24
+	disc.rings = 1
+	put.call(disc, Vector3(0, -0.10, 0), Color(0.30, 0.29, 0.34))
+	var mark := TorusMesh.new()
+	mark.inner_radius = 3.55
+	mark.outer_radius = 3.75
+	mark.rings = 28
+	mark.ring_segments = 4
+	put.call(mark, Vector3(0, 0.02, 0), Color(1.0, 0.62, 0.2), Vector3.ZERO, true)
+	var top := TorusMesh.new()
+	top.inner_radius = 3.9
+	top.outer_radius = 4.3
+	top.rings = 24
+	top.ring_segments = 6
+	put.call(top, Vector3(0, 3.0, 0), Color(0.55, 0.30, 0.18))
+	for i in 7:
+		var a := i * TAU / 8.0 + 0.2
+		put.call(box.call(Vector3(0.34, 3.2, 0.34)), Vector3(cos(a) * 4.35, 1.5, sin(a) * 4.35), [Color(0.60, 0.42, 0.28), Color(0.44, 0.43, 0.48), Color(0.66, 0.36, 0.22)][i % 3], Vector3(0, -a, 0.03 * (i % 3 - 1)))
+		put.call(box.call(Vector3(0.16, 0.5, 0.16)), Vector3(cos(a) * 4.12, 2.1, sin(a) * 4.12), Color(1.0, 0.45, 0.25), Vector3(0, -a, 0), true)
+	var a2 := 7 * TAU / 8.0 + 0.2
+	put.call(box.call(Vector3(0.3, 1.2, 1.0)), Vector3(cos(a2) * 4.6, 0.7, sin(a2) * 4.6), Color(0.16, 0.17, 0.23), Vector3(0, -a2, 0))
+	var l := Label3D.new()
+	l.text = "GRAVIDADE\nNÃO SENTAR"
+	l.font_size = 64
+	l.pixel_size = 0.003
+	l.modulate = Color(1.0, 0.72, 0.3)
+	l.visibility_range_end = 60.0
+	l.position = Vector3(cos(a2) * 4.42, 0.95, sin(a2) * 4.42)
+	l.rotation.y = -a2 - PI * 0.5
+	room.add_child(l)
+
+
 func _build_world() -> void:
 	room = MeshInstance3D.new()
 	var dome := SphereMesh.new()
@@ -150,11 +210,12 @@ func _build_world() -> void:
 	dome.height = 7.0
 	room.mesh = dome
 	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(1, 0.55, 0.15, 0.28)
+	rmat.albedo_color = Color(1, 0.55, 0.15, 0.13)
 	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	room.material_override = rmat
 	add_child(room)
+	_build_chamber()
 
 	marker = MeshInstance3D.new()
 	var dm := SphereMesh.new()
@@ -414,7 +475,7 @@ func _build_ui() -> void:
 	joy_knob.add_theme_stylebox_override("panel", _circle(Color(1, 1, 1, 0.5), 35))
 	hud.add_child(joy_knob)
 
-	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["lock", Color(1.0, 0.35, 0.35)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Color(1.0, 0.8, 0.3)], ["menu", Color(0.8, 0.85, 1.0)]]:
+	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Color(1.0, 0.8, 0.3)], ["menu", Color(0.8, 0.85, 1.0)]]:
 		var h = HudButton.new()
 		h.key = b[0]
 		h.color = b[1]
@@ -431,6 +492,12 @@ func _build_ui() -> void:
 	creator.main = self
 	ui.add_child(creator)
 	ui.add_child(perf)
+	treino = load("res://scripts/treino.gd").new()
+	treino.main = self
+	hud.add_child(treino)
+	ficha = load("res://scripts/ficha.gd").new()
+	ficha.main = self
+	ui.add_child(ficha)
 	talk = Talk.new()
 	talk.main = self
 	ui.add_child(talk)
@@ -499,6 +566,7 @@ func _layout() -> void:
 		put.call(e[0], hub + Vector2(cos(deg_to_rad(e[1])), -sin(deg_to_rad(e[1]))) * 247.0 * k, 84)
 	put.call("lock", Vector2(s.x - 138, 48), 66)
 	put.call("menu", Vector2(s.x - 54, 48), 62)
+	put.call("ficha", Vector2(s.x - 222, 48), 62)
 	put.call("heal", Vector2(272 * k, s.y - 74 * k), 78)
 	put.call("use", Vector2(s.x * 0.5, s.y - 112), 116)
 	var names := {"atk": "Atacar", "dodge": "Esquiva", "blk": "Defesa", "pulo": "Pular", "ki": "Ki", "tp": "Teleporte", "blast": "Rajada", "beam": "Onda", "fly": "Voar", "lock": "Mira"}
@@ -863,6 +931,9 @@ func _press(index: int, pos: Vector2) -> void:
 			elif key == "menu":
 				_release(index)
 				_to_menu()
+			elif key == "ficha":
+				_release(index)
+				ficha.open_it()
 			elif key == "lock":
 				_toggle_lock()
 			elif key == "heal":
@@ -1035,7 +1106,7 @@ func _physics_process(delta: float) -> void:
 		if room_left < 1.7:
 			# parede colada nas costas: sobe por cima do ombro
 			pos = head + back * 1.2 + Vector3(0, 1.5 - maxf(room_left, 0.0) * 0.6, 0)
-	if corte.frame() or _talk_camera(delta):
+	if corte.frame() or ficha.frame(delta) or _talk_camera(delta):
 		world.update(player.global_position)
 		return
 	camera.global_position = pos
@@ -1149,19 +1220,8 @@ func _process(delta: float) -> void:
 		in_room = player.global_position.distance_to(room.global_position) < 4.8
 		if in_room and not talking and progress.ended == "" and progress.chapter == 1 and world.planet == 1 and progress.step == 2:
 			_grav_scene()
-		if in_room and talking:
-			pass
-		elif in_room:
-			gravity_level = min(5.0, gravity_level + 0.3 * delta)
-			player.ki -= 4.0 * gravity_level * delta
-			if player.ki <= 0.0:
-				player.hp -= 5.0 * delta
-		elif gravity_level > 1.0:
-			var bonus := (gravity_level - 1.0) * 0.1
-			player.dmg_bonus += bonus
-			_msg("Treino concluído! Dano +%d%%" % int(bonus * 100.0), 3.0)
-			gravity_level = 1.0
-		player.gravity_mult = gravity_level
+		if not talking:
+			treino.tick(delta)
 
 	if msg_timer > 0.0:
 		msg_timer -= delta
@@ -1175,11 +1235,9 @@ func _process(delta: float) -> void:
 		ki_bar.value = player.ki
 		sta_bar.max_value = player.max_stamina
 		sta_bar.value = player.stamina
-		status_label.text = "%s, %s  |  Treino %d" % [creator.hero_name(), progress.honor_name(), progress.essence]
+		status_label.text = "%s, %s  |  Nível %d%s" % [creator.hero_name(), progress.honor_name(), progress.level, "   (%d pontos!)" % progress.points if progress.points > 0 else ""]
 		if player.impeto > 0.0:
 			status_label.text += "  |  ÍMPETO %d s" % ceili(player.impeto)
-		if in_room:
-			status_label.text += "  |  Gravidade x%.1f" % gravity_level
 		if player.flying:
 			status_label.text += "\n%d km/h  |  %d m de altura" % [int(player.velocity.length() * 3.6), int(player.altitude())]
 	if map_open:
@@ -1315,6 +1373,10 @@ func _world_logic(delta: float) -> void:
 		save_t = 0.0
 		progress.save()
 	use_now = places.near(player.global_position) if player.altitude() < 4.0 and not is_instance_valid(enemy) else {}
+	if in_room and not treino.on and not is_instance_valid(enemy):
+		use_now = {"kind": "camara", "id": "", "label": "Treinar"}
+	elif treino.on:
+		use_now = {"kind": "parar", "id": "", "label": "Parar"}
 	if use_now.get("kind", "") == "bau" and progress.cleared.has(use_now["id"]):
 		use_now = {}
 	buttons["use"].visible = not use_now.is_empty()
@@ -1366,6 +1428,8 @@ func _spawn_enemy(boss := {}) -> void:
 	enemy.boss = boss
 	enemy.max_hp = 125.0 * (1.0 + 0.38 * lvl)
 	enemy.dmg = 8.0 * (1.0 + 0.24 * lvl)
+	enemy.max_hp *= 1.0 + 0.045 * (progress.level - 1)
+	enemy.dmg *= 1.0 + 0.022 * (progress.level - 1)
 	if not boss.is_empty():
 		enemy.max_hp *= float(boss.get("hp", 3.4))
 		enemy.dmg *= 1.25
@@ -1608,7 +1672,7 @@ func _grav_scene() -> void:
 func _boss_choice() -> void:
 	var ch: Dictionary = Story.CH[world.planet]
 	talking = true
-	var c: int = await talk.ask(ch["boss"], "%s não levanta. Ainda está respirando fundo." % str(ch["boss"]).get_slice(",", 0), ["Ajudar a levantar (+ fama, e a pessoa fica do seu lado)", "Pedir revanche (+%d de treino)" % (300 + 100 * world.planet)])
+	var c: int = await talk.ask(ch["boss"], "%s não levanta. Ainda está respirando fundo." % str(ch["boss"]).get_slice(",", 0), ["Ajudar a levantar (+ fama, e a pessoa fica do seu lado)", "Pedir revanche (+%d de experiência)" % (300 + 100 * world.planet)])
 	if c == 0:
 		progress.honor += 15
 		progress.spared.append(str(ch["boss"]).get_slice(",", 0))
@@ -1703,8 +1767,24 @@ func _hud_goal() -> void:
 
 
 func _gain(n: int) -> void:
-	progress.essence += n
 	fx.flash(player.global_position + Vector3(0, 1.2, 0), Color(0.5, 0.95, 1.0), 1.4)
+	var up: int = progress.add_xp(n)
+	if up <= 0 or player.dead:
+		return
+	# subiu de nível: cura, estouro de ki e os pontos esperando
+	player.stats()
+	player.hp = player.max_hp
+	player.ki = player.max_ki
+	player.stamina = player.max_stamina
+	fx.sound("vira", 1.25, -2.0)
+	fx.ring(player.global_position + Vector3(0, 0.2, 0), player.aura_color, 9.0, 0.8)
+	fx.ring(player.global_position + Vector3(0, 1.0, 0), Color.WHITE, 5.0, 0.6)
+	player.yell_t = 1.2 if player.grounded and not player.busy() else 0.0
+	if player.yell_t > 0.0:
+		player.play("p/charge_out", 1.0, true, 0.1)
+	ajustes.buzz(120)
+	_msg("NÍVEL %d!   +%d pontos (botão da ficha, no alto)" % [progress.level, up * progress.PER_LEVEL], 4.0)
+	progress.save()
 
 
 func _heal() -> void:
@@ -1723,6 +1803,10 @@ func _use() -> void:
 		return
 	buttons["use"].visible = false
 	match u["kind"]:
+		"camara":
+			await treino.offer()
+		"parar":
+			treino.stop(false)
 		"mentor":
 			await _mentor(u["npc"].who)
 		"morador":
@@ -1741,7 +1825,7 @@ func _use() -> void:
 		"bau":
 			progress.cleared[u["id"]] = true
 			_gain(90 + 40 * world.planet)
-			_msg("Baú: +%d de treino" % (90 + 40 * world.planet), 2.5)
+			_msg("Baú: +%d de experiência" % (90 + 40 * world.planet), 2.5)
 			fx.sound("quest")
 			if progress.job.get("tipo", "") == "reliquia" and progress.job.get("id", "") == u["id"]:
 				_job_done()
@@ -1795,22 +1879,12 @@ func _shrine() -> void:
 	if progress.step == 2 and progress.chapter == world.planet and progress.chapter != 1:
 		await talk.say("", Story.CH[world.planet]["shrine"])
 		_next_step()
-	var names := {"vida": "Vida", "stamina": "Stamina", "forca": "Força", "ki": "Ki"}
-	while true:
-		var c: int = progress.cost()
-		var opt: Array = []
-		for k in names:
-			opt.append("Subir %s (nível %d)" % [names[k], progress.lv[k]])
-		opt.append("Levantar")
-		var r: int = await talk.ask("Fonte de ki", "Você está novinho em folha. Treino: %d. Próximo nível custa %d." % [progress.essence, c], opt)
-		if r == 4:
-			break
-		if progress.essence >= c:
-			progress.essence -= c
-			progress.lv[names.keys()[r]] += 1
-			player.set_look(player.look)
-			player.ki = player.max_ki
-			fx.sound("kistart", 1.3, -4.0)
+	var opt := ["Abrir a ficha (%d ponto%s)" % [progress.points, "" if progress.points == 1 else "s"], "Levantar"] if progress.points > 0 else ["Levantar"]
+	var r: int = await talk.ask("Fonte de ki", "Você está novinho em folha. Nível %d, faltam %d de experiência para o próximo." % [progress.level, progress.need() - progress.xp], opt)
+	if opt.size() == 2 and r == 0:
+		talking = false
+		ficha.open_it()
+		return
 	progress.save()
 	talking = false
 
@@ -1825,7 +1899,7 @@ func _job_offer(u: Dictionary) -> void:
 		await _say(who, [Story.JOB_TALK[1]])
 		return
 	var kinds := ["bando", "reliquia", "entrega"]
-	var k: String = kinds[(int(u["seed"]) + progress.essence) % 3]
+	var k: String = kinds[(int(u["seed"]) + progress.xp) % 3]
 	var skip: Dictionary = progress.cleared.duplicate()
 	skip[u["id"]] = true
 	var pl: Dictionary = world.nearest({"bando": "acampamento", "reliquia": "ruina", "entrega": "vila"}[k], u["pos"], skip)
@@ -1849,7 +1923,7 @@ func _job_done() -> void:
 	progress.honor += 5
 	_gain(130 + 50 * world.planet)
 	bigmap.target = Vector2(INF, INF)
-	_msg("Pedido cumprido: +%d de treino" % (130 + 50 * world.planet), 3.0)
+	_msg("Pedido cumprido: +%d de experiência" % (130 + 50 * world.planet), 3.0)
 	fx.sound("quest")
 	progress.save()
 

@@ -1,8 +1,12 @@
 extends RefCounted
 # Tudo o que fica salvo entre partidas.
 const FILE := "user://progresso.json"
-var lv := {"vida": 0, "stamina": 0, "forca": 0, "ki": 0}
-var essence := 0
+var lv := {"vida": 0, "stamina": 0, "forca": 0, "ki": 0, "veloz": 0, "defesa": 0}
+var level := 1
+var xp := 0
+var points := 0
+var gym := {}           # treinos já feitos em cada peso
+var found := {}         # segredos do espaço e do mapa
 var honor := 0
 var flasks := 3
 var chapter := 0
@@ -19,17 +23,43 @@ func max_flasks() -> int:
 	return 3 + chapter
 
 
-func cost() -> int:
-	var n := 0
-	for k in lv:
-		n += int(lv[k])
-	return 60 + n * 35
+const PER_LEVEL := 3
+const TOP := 99
+
+# experiência para o próximo nível: cresce, mas nunca trava
+func need() -> int:
+	return int(90 + 38 * level + 5.2 * pow(level, 1.75))
+
+
+# soma experiência; devolve quantos níveis subiu
+func add_xp(n: int) -> int:
+	xp += n
+	var up := 0
+	while xp >= need() and level < TOP:
+		xp -= need()
+		level += 1
+		points += PER_LEVEL
+		up += 1
+	return up
+
+
+# efeito de cada atributo, com retorno que diminui para ninguém ficar imortal
+func mult(k: String) -> float:
+	var n: float = lv[k]
+	match k:
+		"forca":
+			return 1.0 + 0.055 * n
+		"veloz":
+			return 1.0 + 0.75 * n / (n + 45.0)
+		"defesa":
+			return 1.0 - 0.62 * n / (n + 38.0)
+	return 1.0
 
 
 func save() -> void:
 	var f := FileAccess.open(FILE, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"lv": lv, "essence": essence, "honor": honor, "flasks": flasks, "chapter": chapter, "step": step, "ended": ended, "spared": spared, "cleared": cleared, "rest": rest, "lost": lost, "job": job}))
+		f.store_string(JSON.stringify({"lv": lv, "level": level, "xp": xp, "points": points, "gym": gym, "found": found, "honor": honor, "flasks": flasks, "chapter": chapter, "step": step, "ended": ended, "spared": spared, "cleared": cleared, "rest": rest, "lost": lost, "job": job}))
 
 
 func load_file() -> void:
@@ -40,7 +70,19 @@ func load_file() -> void:
 		return
 	for k in lv:
 		lv[k] = int(d.get("lv", {}).get(k, 0))
-	essence = int(d.get("essence", 0))
+	level = clampi(int(d.get("level", 0)), 0, TOP)
+	xp = int(d.get("xp", 0))
+	points = int(d.get("points", 0))
+	gym = d.get("gym", {})
+	found = d.get("found", {})
+	if level == 0:
+		# partida antiga: cada melhoria comprada na fonte vira um terço de nível, e o treino guardado vira experiência
+		var had := 0
+		for k in lv:
+			had += int(lv[k])
+		level = 1 + ceili(had / float(PER_LEVEL))
+		points = (level - 1) * PER_LEVEL - had
+		add_xp(int(d.get("essence", 0)))
 	honor = int(d.get("honor", 0))
 	flasks = int(d.get("flasks", 3))
 	chapter = clampi(int(d.get("chapter", 0)), 0, 4)
@@ -54,8 +96,12 @@ func load_file() -> void:
 
 
 func reset() -> void:
-	lv = {"vida": 0, "stamina": 0, "forca": 0, "ki": 0}
-	essence = 0
+	lv = {"vida": 0, "stamina": 0, "forca": 0, "ki": 0, "veloz": 0, "defesa": 0}
+	level = 1
+	xp = 0
+	points = 0
+	gym = {}
+	found = {}
 	honor = 0
 	flasks = 3
 	chapter = 0

@@ -105,7 +105,7 @@ var note_l: Label
 
 func refresh() -> void:
 	var p = main.progress
-	var fresh: bool = p.chapter == 0 and p.step == 0 and p.essence == 0
+	var fresh: bool = p.chapter == 0 and p.step == 0 and p.xp == 0 and p.level == 1
 	side.get_child(0).text = "COMEÇAR" if fresh else "CONTINUAR"
 	page.visible = false
 	side.visible = true

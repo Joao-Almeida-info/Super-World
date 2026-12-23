@@ -6,7 +6,7 @@ const FINGERS := ["index", "middle", "ring", "pinky"]
 
 static var cache: AnimationLibrary
 # poses que não tocam o chão
-const AIR := ["hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin", "sky", "drop"]
+const AIR := ["hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin", "sky", "drop", "flexao", "leap"]
 # golpes: o pé de apoio fica cravado e o quadril passa por cima dele
 const PIN := ["jab", "cross", "hook", "kick", "knee", "upper", "palm", "spin", "hammer", "body", "slam", "settle_l", "settle_r", "rest_l", "rest_r"]
 # atraso de cada junta em segundos: o quadril puxa, a mão chega por último
@@ -347,6 +347,29 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	var ztuck := p(fly, {"hip": Vector3(74, 0, 0), "spine": Vector3(-4, 0, 0), "head": Vector3(-46, 0, 0), "fist": 1.0,
 		"al": [Vector3(0.12, -0.8, 0.55), Vector3(-0.75, 0.3, 0.55)], "ar": [Vector3(-0.12, -0.8, 0.55), Vector3(0.75, 0.3, 0.55)], "ll": [Vector3(0.02, -1, 0), Vector3(0, -1, -0.05)], "lr": [Vector3(-0.02, -1, 0.04), Vector3(0, -1, -0.08)]})
 	_add(sk, "fly_spin", [[0.0, fly], [0.22, ztuck, "io"], [0.92, ztuck], [1.15, zshoot, "out"], [1.5, fast, "io"]])
+	# ---- treino: flexão e agachamento, no ritmo do anel
+	var fx_up := {"air": true, "fist": 0.0, "y": -0.50, "hip": Vector3(72, 0, 0), "spine": Vector3(-4, 0, 0), "head": Vector3(-34, 0, 0),
+		"al": [Vector3(0.16, -0.32, 0.94), Vector3(0.04, -0.24, 0.97)], "ar": [Vector3(-0.16, -0.32, 0.94), Vector3(-0.04, -0.24, 0.97)],
+		"ll": [Vector3(0.08, -1.0, 0.0), Vector3(0.02, -1.0, -0.02)], "lr": [Vector3(-0.08, -1.0, 0.0), Vector3(-0.02, -1.0, -0.02)]}
+	var fx_dn := p(fx_up, {"y": -0.70, "hip": Vector3(82, 0, 0), "spine": Vector3(-6, 0, 0), "head": Vector3(-30, 0, 0),
+		"al": [Vector3(0.82, -0.52, 0.10), Vector3(-0.22, -0.06, 0.97)], "ar": [Vector3(-0.82, -0.52, 0.10), Vector3(0.22, -0.06, 0.97)]})
+	_add(sk, "flexao", [[0.0, fx_dn], [0.10, fx_dn], [0.42, fx_up, "out"], [0.62, fx_up], [1.0, fx_dn, "io"]], true)
+	var ag_up := {"fist": 0.3, "y": 0.0, "hip": Vector3(2, 0, 0), "spine": Vector3(-2, 0, 0), "head": Vector3(0, 0, 0),
+		"al": [Vector3(0.22, -0.30, 0.92), Vector3(-0.30, 0.10, 0.94)], "ar": [Vector3(-0.22, -0.30, 0.92), Vector3(0.30, 0.10, 0.94)],
+		"ll": [Vector3(0.24, -0.97, 0.06), Vector3(0.12, -0.99, -0.04)], "lr": [Vector3(-0.24, -0.97, 0.06), Vector3(-0.12, -0.99, -0.04)]}
+	var ag_dn := p(ag_up, {"hip": Vector3(34, 0, 0), "spine": Vector3(-6, 0, 0), "head": Vector3(-24, 0, 0),
+		"al": [Vector3(0.18, 0.30, 0.93), Vector3(-0.12, 0.18, 0.97)], "ar": [Vector3(-0.18, 0.30, 0.93), Vector3(0.12, 0.18, 0.97)],
+		"ll": [Vector3(0.44, -0.20, 0.88), Vector3(0.10, -0.92, -0.38)], "lr": [Vector3(-0.44, -0.20, 0.88), Vector3(-0.10, -0.92, -0.38)]})
+	_add(sk, "agacha", [[0.0, ag_dn], [0.10, ag_dn], [0.42, ag_up, "out"], [0.62, ag_up], [1.0, ag_dn, "io"]], true)
+	# correndo e decolando: salto comprido, encolhe no ar e solta
+	var lp := {"air": true, "fist": 0.7, "y": 0.10, "hip": Vector3(20, 0, 0), "spine": Vector3(-10, 0, 0), "head": Vector3(-10, 0, 0),
+		"al": [Vector3(0.45, -0.25, 0.86), Vector3(0.10, 0.35, 0.93)], "ar": [Vector3(-0.45, -0.60, -0.66), Vector3(-0.20, -0.75, -0.62)],
+		"ll": [Vector3(0.10, -0.85, -0.52), Vector3(0.04, -0.62, -0.78)], "lr": [Vector3(-0.12, -0.20, 0.97), Vector3(-0.04, -0.88, 0.40)]}
+	var tk := {"air": true, "fist": 1.0, "y": 0.02, "hip": Vector3(40, 0, 0), "spine": Vector3(38, 0, 0), "head": Vector3(-44, 0, 0),
+		"al": [Vector3(0.40, -0.72, 0.10), Vector3(-0.45, 0.30, 0.84)], "ar": [Vector3(-0.40, -0.72, 0.10), Vector3(0.45, 0.30, 0.84)],
+		"ll": [Vector3(0.20, 0.10, 0.97), Vector3(0.02, -0.75, -0.66)], "lr": [Vector3(-0.20, 0.02, 0.99), Vector3(-0.02, -0.68, -0.73)]}
+	var tk2 := p(tk, {"y": -0.03, "hip": Vector3(46, 0, 0), "spine": Vector3(46, 0, 0), "head": Vector3(-52, 0, 0)})
+	_add(sk, "leap", [[0.0, lp], [0.26, p(lp, {"y": 0.16}), "out"], [0.44, tk, "io"], [0.70, tk2, "io"], [1.06, p(tk2, {"y": -0.06})], [1.18, zshoot, "out"], [1.36, fast, "io"]])
 	# ---- gestos de gente
 	var stand := {"y": 0.0, "fist": 0.35, "hip": Vector3(0, 0, 3), "spine": Vector3(1, 0, -4), "head": Vector3(0, 0, 1),
 		"al": [Vector3(0.24, -0.97, 0.0), Vector3(0.08, -0.97, 0.2)], "ar": [Vector3(-0.22, -0.97, -0.02), Vector3(-0.06, -0.97, 0.22)],

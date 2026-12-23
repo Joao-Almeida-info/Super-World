@@ -82,6 +82,19 @@ func _ready() -> void:
 func set_look(d: Dictionary) -> void:
 	look = d
 	race = d["race"]
+	stats()
+	aura_color = Look.AURAS[d["aura"]]
+	apply_look(d)
+	hp = max_hp
+	stamina = max_stamina
+
+
+# raça + atributos
+var gym := ""            # exercício no ritmo, dentro da câmara
+var armor := 1.0
+var swift := 1.0
+
+func stats() -> void:
 	var st: Array = Look.STATS[race]
 	max_hp = st[0]
 	max_stamina = st[1]
@@ -93,12 +106,12 @@ func set_look(d: Dictionary) -> void:
 	if pr:
 		max_hp += pr.lv["vida"] * 12.0
 		max_stamina += pr.lv["stamina"] * 8.0
-		dmg *= 1.0 + pr.lv["forca"] * 0.08
-		max_ki = 100.0 + pr.lv["ki"] * 10.0
-	aura_color = Look.AURAS[d["aura"]]
-	apply_look(d)
-	hp = max_hp
-	stamina = max_stamina
+		dmg *= pr.mult("forca")
+		max_ki = 100.0 + pr.lv["ki"] * 8.0
+		ki_charge_rate *= 1.0 + pr.lv["ki"] * 0.03
+		run *= 1.0 + (pr.mult("veloz") - 1.0) * 0.6
+		swift = pr.mult("veloz")
+		armor = pr.mult("defesa")
 
 
 func busy() -> bool:
@@ -143,6 +156,7 @@ func _start_hit(i: int) -> void:
 	var tm: Array = Poses.times[c[0].trim_prefix("p/")]   # armado, contato, fim do contato, fim
 	hit_at = tm[1] - 0.015
 	chain_at = tm[2] + 0.03
+	get_parent().treino.did("hit")
 	arm_at = tm[0]
 	start_action("atk", tm[3] - 0.12)
 	var e := _target(6.0)
@@ -165,6 +179,8 @@ var hit_at := 0.2
 var chain_at := 0.3
 var arm_at := 0.1
 var wooshed := false
+var leap_dir := Vector3.FORWARD
+var leap_go := Vector3.FORWARD
 var hold_t := 0.0            # atacar segurado
 var flurry_n := 0
 var pursuits := 0
@@ -188,7 +204,7 @@ func in_air() -> bool:
 
 
 func toggle_fly() -> void:
-	if dead or action in ["hurt", "beam"]:
+	if dead or action in ["hurt", "beam", "leap"]:
 		return
 	if flying:
 		# desliga o voo e cai de verdade, levando o embalo que tinha
@@ -206,6 +222,14 @@ func toggle_fly() -> void:
 		start_action("brake", 0.3)
 		get_parent().fx.ring(global_position + Vector3(0, 0.6, 0), aura_color, 5.0, 0.4)
 		get_parent().fx.sound("sonic", 1.3, -6.0)
+	elif Vector2(velocity.x, velocity.z).length() > 4.8 and gravity_mult < 1.05:
+		# correndo: salta para a frente, encolhe no ar e dispara, sem quebrar o chão
+		start_action("leap", 1.3)
+		wooshed = false
+		leap_dir = Vector3(velocity.x, 0, velocity.z).normalized()
+		play("p/leap", 1.0, true, 0.10)
+		get_parent().fx.sound("dodge", 0.8, -2.0)
+		get_parent().fx.dust(global_position, 4, 1.2)
 	else:
 		start_action("takeoff", 0.5)
 		play("p/takeoff", 1.0, true, 0.08)
@@ -214,6 +238,9 @@ func toggle_fly() -> void:
 func on_button(key: String) -> void:
 	var main = get_parent()
 	if dead or not main.started or main.clash:
+		return
+	if gym != "":
+		main.treino.did(key)
 		return
 	match key:
 		"atk":
@@ -252,6 +279,7 @@ func on_button(key: String) -> void:
 			# sai só do braço: andar, correr, pular e voar continuam
 			if action in ["", "brake", "land"] and cast_t > 0.17 and ki >= 8.0:
 				ki -= 8.0
+				main.treino.did("blast")
 				cast_side = "l" if cast_side == "r" else "r"
 				cast_t = 0.0
 				cast_shot = false
@@ -277,7 +305,7 @@ func on_button(key: String) -> void:
 
 # esquiva: lado do direcional; no meio dela nenhum golpe acerta
 func _dodge() -> void:
-	if stamina < dodge_cost or action in ["hurt", "beam", "dodge", "takeoff"]:
+	if stamina < dodge_cost or action in ["hurt", "beam", "dodge", "takeoff", "leap"]:
 		return
 	# quem ataca se compromete: a esquiva espera o golpe terminar o contato
 	if action == "atk" and t > arm_at * 0.45 and not did_hit:
@@ -286,6 +314,7 @@ func _dodge() -> void:
 	stored = ""
 	var main = get_parent()
 	stamina -= dodge_cost
+	main.treino.did("dodge")
 	var h: Vector3 = main.move_dir()
 	h.y = 0.0
 	if h.length() < 0.2:
@@ -357,6 +386,7 @@ func take_hit(amount: float, from: Vector3, unblockable: bool, blow := {}) -> vo
 		return
 	if dead or invul > 0.0 or main.clash:
 		return
+	amount *= armor
 	var to := from - global_position
 	to.y = 0.0
 	to = to.normalized()
@@ -586,6 +616,32 @@ func _update_action(delta: float) -> void:
 					flying = true
 				_start_hit(0)
 				return
+		"leap":
+			face(leap_dir)
+			flying = true
+			if t < 0.42:
+				velocity = leap_dir * 11.5 + Vector3(0, lerpf(17.0, 3.0, t / 0.42), 0)
+			elif t < 1.10:
+				# parado no ar, juntando força
+				var k := (t - 0.42) / 0.68
+				velocity = leap_dir * lerpf(6.0, 1.2, k) + Vector3(0, lerpf(1.2, -0.5, k), 0)
+				if not wooshed:
+					wooshed = true
+					main.fx.sound("kistart", 1.2, -4.0)
+				if Engine.get_physics_frames() % 6 == 0:
+					main.fx.shake(0.04 + 0.08 * k)
+			else:
+				if not did_hit:
+					did_hit = true
+					turbo = 0.72
+					var up: Vector3 = -main.camera.global_transform.basis.z
+					leap_go = (leap_dir + Vector3(0, clampf(up.y, 0.0, 0.8) + 0.30, 0)).normalized()
+					main.fx.sound("sonic", 1.0, 0.0)
+					main.fx.voice("voz_golpe3", tone)
+					main.fx.ring_facing(global_position + Vector3(0, 1, 0), leap_go, Color(1, 1, 1, 0.85), 6.0)
+					main.fx.ring_facing(global_position + Vector3(0, 1, 0) - leap_go * 1.4, leap_go, aura_color, 4.0)
+					main.fx.shake(0.45)
+				velocity = leap_go * lerpf(FLY_SPEED, main.TURBO_SPEED, 0.5) * swift
 		"takeoff":
 			if not did_hit and t >= 0.24:
 				did_hit = true
@@ -616,6 +672,17 @@ func altitude() -> float:
 func _physics_process(delta: float) -> void:
 	var main = get_parent()
 	if frozen(delta):
+		update_aura(delta)
+		return
+	if gym != "" and not main.talking:
+		# flexão ou agachamento: o corpo segue o anel
+		velocity = Vector3.ZERO
+		var an: String = "p/" + gym
+		if anim.assigned_animation != an:
+			play(an, 0.0, true, 0.3)
+		anim.seek(fposmod(main.treino.beat + 0.22, 1.0) * anim.current_animation_length, true)
+		feel = "effort" if main.treino.beat > 0.5 else "focus"
+		set_aura(false)
 		update_aura(delta)
 		return
 	if not main.started or main.map_open or main.talking:
@@ -771,7 +838,7 @@ func _physics_process(delta: float) -> void:
 		anim.speed_scale = 1.0
 	var worn := maxf(1.0 - stamina / max_stamina, (1.0 - hp / max_hp) * 1.05 if hp < max_hp * 0.35 else 0.0)
 	tired = lerpf(tired, clampf(worn, 0.0, 1.0), 1.0 - exp(-0.9 * delta))
-	if action in ["beam", "dash", "takeoff", "pursue"] or (action == "flurry" and flying) or (flying and free):
+	if action in ["beam", "dash", "takeoff", "leap", "pursue"] or (action == "flurry" and flying) or (flying and free):
 		pass
 	elif flying:
 		velocity.y = lerpf(velocity.y, 0.0, 1.0 - exp(-7.0 * delta))
@@ -779,6 +846,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 		if main.btn["pulo"] and free and not charging:
 			velocity.y = 8.0 / sqrt(gravity_mult)
+			main.treino.did("jump")
 			grounded = false
 	else:
 		velocity.y = maxf(velocity.y - GRAV * delta, -70.0)
@@ -799,7 +867,7 @@ func _physics_process(delta: float) -> void:
 			start_action("land", 0.3 if fall > -35.0 else 0.62)
 			main.fx.shake(clampf(-fall * 0.012, 0.15, 0.8))
 		# tocou o chão, acabou o voo: em velocidade ele sai correndo; devagar, assenta o corpo
-		if flying and action != "takeoff":
+		if flying and not action in ["takeoff", "leap"]:
 			flying = false
 			turbo = 0.0
 			var out := Vector2(velocity.x, velocity.z)
@@ -865,8 +933,8 @@ func _physics_process(delta: float) -> void:
 		size = (0.4 if not fast else 0.55) + 0.22 * form
 	if yell_t > 0.3:
 		size = 1.35
-	set_aura(size > 0.0 and (yell_t > 0.3 or charging or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry"]), aura_color, size)
-	feel = "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "flurry", "pursue"] else ("focus" if foe else "")))
+	set_aura(size > 0.0 and (yell_t > 0.3 or charging or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry"] or action == "leap" and t > 0.4), aura_color, size)
+	feel = "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "flurry", "pursue"] else ("focus" if foe else "")))
 	main.fx.loop_sound("charge", charging and charge_time > 0.2)
 	main.fx.loop_sound("wind", fast or action == "dash" or (falling and velocity.y < -14.0))
 	# no voo o corpo deita para dentro da curva
@@ -897,7 +965,7 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 		turbo = 0.0
 	elif foe:
 		turbo = 0.0
-		want = h * FLY_SPEED * (0.4 if blocking else 1.0)
+		want = h * FLY_SPEED * swift * (0.4 if blocking else 1.0)
 		var dy: float = foe.global_position.y - global_position.y
 		if j.y < -0.4 and absf(dy) > 0.5:
 			want.y = clampf(dy * 1.5, -9.0, 9.0)
@@ -908,7 +976,7 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 			var dir := (c.z * j.y + c.x * j.x)
 			# direcional todo para a frente por um tempo liga o turbo
 			turbo = minf(1.0, turbo + delta * 0.3) if stick > 0.9 and j.y < -0.5 else maxf(0.0, turbo - delta * 1.5)
-			want = dir * lerpf(FLY_SPEED, main.TURBO_SPEED, turbo * turbo)
+			want = dir * lerpf(FLY_SPEED, main.TURBO_SPEED, turbo * turbo) * swift
 			turn(dir, delta, 7.0)
 		else:
 			turbo = maxf(0.0, turbo - delta * 2.0)
