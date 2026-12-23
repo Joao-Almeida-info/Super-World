@@ -38,6 +38,8 @@ func start(k: String) -> void:
 			_guardas()
 		"nox":
 			_nox()
+		"gravidade":
+			_gravidade()
 
 
 func stop() -> void:
@@ -139,6 +141,9 @@ func _process(delta: float) -> void:
 	if kind == "":
 		return
 	t += delta
+	if kind == "gravidade":
+		_gravidade_move(delta)
+		return
 	if kind == "nox":
 		_nox_move(delta)
 		return
@@ -189,6 +194,12 @@ func frame() -> bool:
 	c.h_offset = 0.0
 	c.v_offset = 0.0
 	match kind:
+		"gravidade":
+			# câmera no chão, na altura do nariz
+			c.fov = 42.0
+			var j: float = maxf(0.0, 0.05 - absf(ph_t - 0.95) * 0.2) if ph == 2 else 0.0
+			c.global_position = global_position + Vector3(0.15 + randf_range(-j, j), 0.62 + randf_range(-j, j), 3.5 - minf(t, 8.0) * 0.03)
+			c.look_at(global_position + Vector3(0.15, 0.42, 0), Vector3.UP)
 		"nox":
 			var hd: Vector3 = to_local(bits["nx"].bone_at("Head"))
 			var hh: Vector3 = to_local(who.bone_at("Head"))
@@ -491,7 +502,7 @@ func _pedra() -> void:
 
 
 func phase(n: int) -> void:
-	if kind in ["vazia", "nox"]:
+	if kind in ["vazia", "nox", "gravidade"]:
 		ph = n
 		ph_t = 0.0
 		return
@@ -790,6 +801,8 @@ func _guardas_move(delta: float) -> void:
 
 # quanto cada pausa sem fala dura
 func wait(n: int) -> float:
+	if kind == "gravidade":
+		return 2.3
 	if kind == "nox":
 		return [0.0, 1.9, 3.0, 7.5, 2.4][n]
 	return 1.25 if n == 5 else 1.9
@@ -897,3 +910,94 @@ func _nox_move(delta: float) -> void:
 			bits["late"] = true
 			main.fx.sound("heavy", 0.38, -6.0)
 			main.ajustes.buzz(90)
+
+
+# câmara de gravidade do Tavo: de cara no chão. Depois, os dois
+func _gravidade() -> void:
+	ph = 1
+	ph_t = 0.0
+	clock0 = main.world.clock
+	main.world.clock = 0.42
+	bits = {"lamp": []}
+	_box(Vector3(0, -0.5, -4), Vector3(30, 1.0, 26), Color(0.44, 0.40, 0.38))
+	_box(Vector3(0, 3.0, -4.6), Vector3(30, 8.0, 0.4), Color(0.52, 0.42, 0.34))
+	for i in 9:
+		_box(Vector3(-6.0 + i * 1.5, 1.6, -4.35), Vector3(1.38, 3.1, 0.08), [Color(0.60, 0.44, 0.30), Color(0.46, 0.44, 0.46), Color(0.68, 0.40, 0.24)][i % 3])
+		bits["lamp"].append(_box(Vector3(-6.0 + i * 1.5, 3.35, -4.3), Vector3(0.5, 0.12, 0.08), Color(1.0, 0.3, 0.2), true))
+	# o painel e o número
+	_box(Vector3(-1.2, 1.9, -4.2), Vector3(1.7, 0.9, 0.16), Color(0.14, 0.14, 0.18))
+	var n := Label3D.new()
+	n.text = "10x"
+	n.font_size = 150
+	n.pixel_size = 0.004
+	n.modulate = Color(1.0, 0.55, 0.2)
+	add_child(n)
+	n.position = Vector3(-1.2, 1.9, -4.08)
+	who = _deitado(Vector3(-1.95, 0.13, 0), -PI * 0.5, main.player.look)
+	var ta = Ator.new()
+	add_child(ta)
+	ta.build_body()
+	ta.apply_look(main.Story.CH[1]["mlook"])
+	ta.grounded = false
+	ta.position = Vector3(2.1, 0, -0.9)
+	ta.rotation.y = PI * 0.5 + 0.6
+	ta.play("p/calm", 0.8, true, 0.0)
+	bits["ta"] = ta
+	# as duas moedas
+	for q in [Vector3(0.02, 0.012, 0.18), Vector3(0.24, 0.012, 0.06)]:
+		_ball(self, Vector3(0.055, 0.012, 0.055), q, Color(1.0, 0.80, 0.25))
+	main.fx.sound("boom", 0.8, 0.0)
+	main.fx.sound("beamcharge", 0.4, -14.0)
+
+
+# corpo de bruços, cabeça para o meio da tela
+func _deitado(at: Vector3, yaw: float, d: Dictionary):
+	var n := Node3D.new()
+	add_child(n)
+	n.position = at
+	n.rotation = Vector3(-PI * 0.5, yaw, 0)
+	var f = Ator.new()
+	n.add_child(f)
+	f.build_body()
+	f.apply_look(d)
+	f.grounded = false
+	f.play("p/calm", 0.4, true, 0.0)
+	return f
+
+
+func _gravidade_move(delta: float) -> void:
+	ph_t += delta
+	var k := 0.6 + 0.4 * sin(t * 7.0)
+	for l in bits["lamp"]:
+		_tint(l, Color(0.35, 0.10, 0.08).lerp(Color(1.0, 0.3, 0.2), k))
+	var ta = bits["ta"]
+	var said: Vector2 = main.talk.lip()
+	who.lip = said if main.talk.who_now == "@" else Vector2(-1, 0)
+	ta.lip = said if main.talk.who_now != "@" else Vector2(-1, 0)
+	who.feel = "hurt"
+	who.get_parent().position.x = -1.95 + sin(t * 41.0) * 0.004
+	who.gaze = global_position + Vector3(0.6, 0.3, 1.2)
+	if ph == 2:
+		if ph_t < 0.85:
+			# entra todo contente, de olho nas moedas
+			if not bits.has("walk"):
+				bits["walk"] = true
+				ta.play("Walk_Loop", 1.1, true, 0.1)
+				ta.rotation.y = PI * 0.5 + 0.2
+			ta.feel = "happy"
+			ta.position = Vector3(2.1, 0, -0.9).lerp(Vector3(1.5, 0, 0.0), ph_t / 0.85)
+		elif not bits.has("flop"):
+			bits["flop"] = true
+			ta.queue_free()
+			ta = _deitado(Vector3(2.15, 0.13, 0), PI * 0.5, main.Story.CH[1]["mlook"])
+			bits["ta"] = ta
+			main.fx.sound("heavy", 0.7, 3.0)
+			main.fx.sound("boom", 1.0, 0.0)
+			main.fx.dust(global_position + Vector3(1.2, 0.1, 0), 12, 1.6)
+			main.ajustes.buzz(80)
+		else:
+			ta.feel = "hurt"
+			ta.gaze = global_position + Vector3(-0.3, 0.3, 1.2)
+			ta.get_parent().position.x = 2.15 + sin(t * 37.0) * 0.004
+	else:
+		ta.gaze = who.bone_at("Head")

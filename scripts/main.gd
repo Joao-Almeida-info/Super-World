@@ -1033,7 +1033,11 @@ func _process(delta: float) -> void:
 
 	if started and not testing and player and not player_dead:
 		in_room = player.global_position.distance_to(room.global_position) < 4.8
-		if in_room:
+		if in_room and not talking and progress.ended == "" and progress.chapter == 1 and world.planet == 1 and progress.step == 2:
+			_grav_scene()
+		if in_room and talking:
+			pass
+		elif in_room:
 			gravity_level = min(5.0, gravity_level + 0.3 * delta)
 			player.ki -= 4.0 * gravity_level * delta
 			if player.ki <= 0.0:
@@ -1442,6 +1446,11 @@ func _fight_won() -> void:
 	progress.save()
 
 
+func _grav_scene() -> void:
+	await _say("Tavo", Story.GRAV)
+	_next_step()
+
+
 func _boss_choice() -> void:
 	var ch: Dictionary = Story.CH[world.planet]
 	talking = true
@@ -1503,7 +1512,7 @@ func _goal_update() -> void:
 		1:
 			goal = world.nearest("acampamento", world.spawn, progress.cleared)
 		2:
-			goal = world.nearest("santuario", world.to_abs(player.global_position))
+			goal = {"pos": room_abs(), "id": "camara"} if progress.chapter == 1 else world.nearest("santuario", world.to_abs(player.global_position))
 		3:
 			goal = world.nearest("arena", world.spawn, progress.cleared)
 
@@ -1524,7 +1533,7 @@ func _hud_goal() -> void:
 	elif progress.chapter != world.planet:
 		t = "Viaje para %s (abra o mapa)" % World.Planets.LIST[progress.chapter]["name"]
 	else:
-		t = Story.STEPS[progress.step]
+		t = Story.STEPS[progress.step] if progress.chapter != 1 or progress.step != 2 else "Entre na câmara de gravidade do Tavo"
 		if progress.step in [0, 4]:
 			t = t % ch["mentor"]
 		elif progress.step == 3:
@@ -1630,7 +1639,7 @@ func _shrine() -> void:
 	fx.sound("rest")
 	fx.ring(player.global_position + Vector3(0, 0.3, 0), Color(0.4, 0.95, 1.0, 0.9), 6.0, 0.9)
 	progress.save()
-	if progress.step == 2 and progress.chapter == world.planet:
+	if progress.step == 2 and progress.chapter == world.planet and progress.chapter != 1:
 		await talk.say("", Story.CH[world.planet]["shrine"])
 		_next_step()
 	var names := {"vida": "Vida", "stamina": "Stamina", "forca": "Força", "ki": "Ki"}

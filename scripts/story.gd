@@ -119,3 +119,7 @@ static func babble(who: String, line: String, voice := 1) -> Array:
 	if last != "":
 		out.append("%s_%s%d" % [c, last, h % 3])
 	return out
+
+
+# primeira vez na câmara de gravidade, com o Tavo
+const GRAV := ["#graca", "Gravidade dez vezes. Pronto?", "@Nasci pron-", "#gravidade", "Tudo bem aí?", "@Tô... procurando... uma moeda.", "Achou?", "@...Tem duas.", "#fase2", "...Quem ficou lá fora para desligar?", "#"]
