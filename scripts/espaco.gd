@@ -407,7 +407,8 @@ func air(delta: float) -> void:
 		var cv: Color = w.sky_mat.sky_cover_modulate
 		w.sky_mat.sky_cover_modulate = Color(cv.r, cv.g, cv.b, cv.a * (1.0 - k_air))
 	# de cima, a bruma cobre a beirada do mapa e o grão do chão sossega
-	w.env.fog_density = lerpf(0.00026, 0.00068, k_air)
+	w.env.fog_density = lerpf(w.env.fog_density, 0.00068, k_air)
+	w.env.fog_height_density *= 1.0 - k_air
 	if k_air > 0.02:
 		w.env.fog_light_color = w.sky_mat.sky_horizon_color
 	hi = lerpf(hi, h, 1.0 - exp(-3.0 * delta))
@@ -430,7 +431,7 @@ func air(delta: float) -> void:
 	apron.visible = k_air > 0.01
 	if apron.visible:
 		apron.global_position = Vector3(pl.global_position.x, -18.0, pl.global_position.z)
-	main.camera.far = lerpf(7000.0, 50000.0, minf(1.0, k_air * 4.0))
+	main.camera.far = lerpf(15000.0, 50000.0, minf(1.0, k_air * 4.0))
 	if h > 700.0 and not hint:
 		hint = true
 		main._msg("Continue subindo para sair do planeta", 3.0)
@@ -497,7 +498,7 @@ func leave(i := -1) -> void:
 	main.world.empty = false
 	main.world.env.background_mode = Environment.BG_SKY
 	main.world.env.fog_enabled = true
-	main.camera.far = 7000.0
+	main.camera.far = 15000.0
 	main.camera.near = 0.1
 	main.minimap.visible = true
 	main.player.velocity = Vector3.ZERO

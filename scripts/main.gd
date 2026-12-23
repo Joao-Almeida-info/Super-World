@@ -42,6 +42,8 @@ var vida
 var saga
 var voo
 var dia
+var nuvens
+var agua
 var corrida
 var rider: Node3D = null      # morador de carona nas costas
 var ko_t := 0.0
@@ -254,7 +256,7 @@ func _build_world() -> void:
 	camera = Camera3D.new()
 	camera.fov = 65.0
 	camera.near = 0.1
-	camera.far = 7000.0
+	camera.far = 15000.0
 	add_child(camera)
 	camera.current = true
 	_warm()
@@ -320,7 +322,7 @@ func _cinema(delta: float) -> void:
 			_msg("Estava pesado: gráficos no %s" % ["Baixo", "Médio"][gfx], 4.0)
 	if not lens.visible:
 		return
-	var d: Vector3 = world.sun.global_transform.basis.z
+	var d: Vector3 = world.sun_dir
 	var o := camera.global_position
 	var want := 0.0
 	var fwd := -camera.global_transform.basis.z
@@ -526,6 +528,12 @@ func _build_ui() -> void:
 	voo = load("res://scripts/voo.gd").new()
 	voo.main = self
 	add_child(voo)
+	nuvens = load("res://scripts/nuvens.gd").new()
+	add_child(nuvens)
+	nuvens.setup(self)
+	agua = load("res://scripts/agua.gd").new()
+	agua.main = self
+	add_child(agua)
 	dia = load("res://scripts/dia.gd").new()
 	dia.main = self
 	vida = load("res://scripts/vida.gd").new()
@@ -1225,7 +1233,7 @@ func _physics_process(delta: float) -> void:
 		return
 	camera.global_position = pos
 	camera.look_at(cam_focus, Vector3.UP)
-	camera.fov = lerpf(camera.fov, (74.0 if espaco.on else 65.0) + 9.0 * voo.rush + 13.0 * maxf(player.turbo, clampf((-player.velocity.y - 14.0) / 45.0, 0.0, 1.0) if player.falling else 0.0), 1.0 - exp(-4.0 * delta))
+	camera.fov = lerpf(camera.fov, (74.0 if espaco.on else 65.0) + 9.0 * voo.rush + 11.0 * player.boost_k * player.turbo + 13.0 * maxf(player.turbo, clampf((-player.velocity.y - 14.0) / 45.0, 0.0, 1.0) if player.falling else 0.0), 1.0 - exp(-4.0 * delta))
 	world.update(player.global_position)
 	var sh: float = fx.shake_amount
 	camera.h_offset = randf_range(-sh, sh) * 0.5
@@ -1335,6 +1343,8 @@ func _process(delta: float) -> void:
 	saga.tick(delta)
 	voo.tick(delta)
 	dia.tick()
+	nuvens.tick(delta)
+	agua.tick(delta)
 	corrida.tick(delta)
 	_ride()
 	joy_knob.position = joy_base.position + Vector2(55, 55) + joy_vec * 60.0

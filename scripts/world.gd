@@ -73,6 +73,7 @@ func _ready() -> void:
 	ground_mat.set_shader_parameter("grain", grain)
 	sea_mat.shader = load("res://shaders/sea.gdshader")
 	sea_mat.set_shader_parameter("grain", grain)
+	sea_mat.set_shader_parameter("clouds", load("res://sky/nuvens.png"))
 	prop_mat.shader = load("res://shaders/ground.gdshader")
 	prop_mat.set_shader_parameter("grain", grain)
 	tree_mat.shader = prop_mat.shader
@@ -344,11 +345,12 @@ func _corner(ix: int, iz: int) -> float:
 
 # chão exatamente igual aos triângulos desenhados (posição da cena)
 var empty := false       # no espaço não existe chão
+var dive := false        # mergulhando: o chão é o fundo do mar
 
 func ground(x: float, z: float) -> float:
 	if empty:
 		return -100000.0
-	return maxf(_terrain(x, z), -0.7)
+	return _terrain(x, z) if dive else maxf(_terrain(x, z), -0.7)
 
 
 func _terrain(x: float, z: float) -> float:
@@ -988,18 +990,25 @@ var gray := 0.0        # céu fechado: 0 limpo, 1 tempestade
 
 # dia e noite: um dia dura 16 minutos
 func advance(delta: float) -> void:
-	clock = fposmod(clock + delta / 960.0, 1.0)
+	# o nascer e o pôr do sol passam devagar: é para dar tempo de olhar
+	var gold: bool = (clock > 0.695 and clock < 0.775) or (clock > 0.225 and clock < 0.285)
+	clock = fposmod(clock + delta / (3000.0 if gold else 900.0), 1.0)
 	var up := sin((clock - 0.25) * TAU)
 	night = 1.0 - smoothstep(-0.12, 0.25, up)
-	var dusk := clampf(1.0 - absf(up - 0.08) * 4.0, 0.0, 1.0)
+	var dusk := smoothstep(0.0, 0.75, clampf(1.0 - absf(up - 0.12) * 3.2, 0.0, 1.0))
 	var a := (clock - 0.25) * 180.0 / 0.5
-	sun.rotation_degrees = Vector3(-clampf(12.0 + 60.0 * absf(up), 14.0, 68.0), 35.0 + a * 0.35, 0)
-	sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(1.0, 0.68, 0.42), dusk).lerp(Color(0.62, 0.72, 1.0), night)
-	sun.light_energy = lerpf(1.0, 0.95, night)
+	# o sol que se vê desce até o horizonte; a luz que pinta o chão nunca fica rasa demais, senão tudo vira sombra
+	var high := 66.0 * pow(absf(up), 0.85)
+	sun.rotation_degrees = Vector3(-clampf(high, 3.0, 66.0), 35.0 + a * 0.35, 0)
+	sun_dir = sun.global_transform.basis.z
+	sun.rotation_degrees.x = -clampf(high, 21.0, 66.0)
+	sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(1.0, 0.66, 0.30), dusk).lerp(Color(0.62, 0.72, 1.0), night)
+	sun.light_energy = lerpf(1.0, 0.95, night) + 0.42 * dusk
 	var top: Color = data["top"]
 	var hor: Color = data["hor"]
 	top = top.lerp(Color(0.02, 0.03, 0.1), night * 0.92)
-	hor = hor.lerp(Color(1.0, 0.55, 0.3), dusk * 0.6).lerp(Color(0.09, 0.12, 0.26), night * 0.9)
+	top = top.lerp(Color(0.34, 0.36, 0.60), dusk * 0.55)
+	hor = hor.lerp(Color(1.0, 0.60, 0.26), dusk * 0.92).lerp(Color(0.09, 0.12, 0.26), night * 0.9)
 	if gray > 0.0:
 		var g := hor.lerp(top, 0.5).get_luminance()
 		var dull := Color(g, g, g * 1.06).lerp(hor, 0.25)
@@ -1013,8 +1022,55 @@ func advance(delta: float) -> void:
 	env.fog_light_color = hor
 	sky_t += delta
 	env.sky_rotation.y = sky_t * 0.0016   # as nuvens andam
-	sky_mat.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.8 if planet != 4 else 0.25).lerp(Color(1.0, 0.72, 0.55, 0.8), dusk).lerp(Color(0.16, 0.19, 0.32, 0.5), night)
+	sky_mat.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.8 if planet != 4 else 0.25).lerp(Color(1.0, 0.74, 0.50, 0.95), dusk).lerp(Color(0.16, 0.19, 0.32, 0.5), night)
+	_big_sun(dusk * (1.0 - gray))
+	sea_mat.set_shader_parameter("dusk", dusk * (1.0 - gray))
 	sea_mat.set_shader_parameter("sky", hor)
-	sea_mat.set_shader_parameter("sun_dir", sun.global_transform.basis.z)
+	sea_mat.set_shader_parameter("zenith", top)
+	sea_mat.set_shader_parameter("cover", sky_mat.sky_cover_modulate)
+	sea_mat.set_shader_parameter("turn", -env.sky_rotation.y / TAU)
+	sea_mat.set_shader_parameter("sun_dir", sun_dir)
 	sea_mat.set_shader_parameter("sun_color", sun.light_color)
 	sea_mat.set_shader_parameter("color", data["sea"].darkened(night * 0.6) if planet != 4 else data["sea"])
+
+
+# disco grande do sol, longe, atrás das montanhas; só aparece quando o dia vira
+var disc: MeshInstance3D
+var sun_dir := Vector3(0.3, 0.6, 0.4)
+
+func _big_sun(k: float) -> void:
+	# névoa: fina de dia, dourada no fim da tarde, grossa e baixa de manhã cedo
+	var early := smoothstep(0.215, 0.25, clock) * (1.0 - smoothstep(0.29, 0.36, clock))
+	env.fog_density = lerpf(lerpf(0.00026, 0.00060, k), 0.0021, early * 0.75)
+	env.fog_height = spawn_h + 6.0
+	env.fog_height_density = 0.012 * early + 0.004 * k
+	if disc == null:
+		disc = MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(24000, 24000)
+		disc.mesh = q
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/sol.gdshader")
+		m.set_shader_parameter("grain", ground_mat.get_shader_parameter("grain"))
+		m.render_priority = -100
+		disc.material_override = m
+		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		disc.extra_cull_margin = 16000.0
+		add_child(disc)
+	var cam := get_viewport().get_camera_3d()
+	disc.visible = k > 0.02 and cam != null
+	if not disc.visible:
+		env.fog_sun_scatter = 0.0
+		sky_mat.sun_angle_max = 6.0
+		return
+	var d := sun_dir
+	env.fog_sun_scatter = 0.55 * k
+	sky_mat.sun_angle_max = lerpf(6.0, 0.0, minf(1.0, k * 4.0))
+	disc.global_position = cam.global_position + d * 6200.0
+	disc.look_at(cam.global_position, Vector3.UP)
+	disc.rotate_object_local(Vector3.UP, PI)
+	var m: ShaderMaterial = disc.material_override
+	m.set_shader_parameter("power", k * 0.58)
+	m.set_shader_parameter("ground_y", -tan(asin(clampf(d.y, 0.0, 0.9))) * 6200.0 / 12000.0)
+	m.set_shader_parameter("gold", [Color(1.0, 0.62, 0.20), Color(1.0, 0.52, 0.14), Color(1.0, 0.70, 0.36), Color(1.0, 0.58, 0.34), Color(1.0, 0.34, 0.16)][planet])
+	m.set_shader_parameter("halo", [Color(1.0, 0.34, 0.10), Color(1.0, 0.24, 0.06), Color(1.0, 0.42, 0.24), Color(1.0, 0.30, 0.34), Color(0.80, 0.08, 0.14)][planet])

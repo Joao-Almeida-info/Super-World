@@ -184,7 +184,7 @@ func update(delta: float, s: float, grounded: bool, slope: Vector3) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam and sp > 4.0:
 		var al := absf(dir.dot((cam.global_position - f.global_position).normalized()))
-		power *= lerpf(1.0, 0.28, smoothstep(0.55, 0.92, al))
+		power *= lerpf(1.0, 0.05, smoothstep(0.50, 0.93, al))
 	# a bolha se deita na direção do voo: cabeça redonda na frente, pontas para trás
 	var y := local
 	var x := (Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).cross(y).normalized()

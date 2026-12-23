@@ -80,6 +80,9 @@ var impeto := 0.0      # segundos restantes do estado de ímpeto
 var tp_to := Vector3.ZERO
 var last_yaw := 0.0
 var was_turbo := false
+var boost := false          # ki queimando no voo
+var boost_t := 0.0
+var boost_k := 0.0
 var ghost_t := 0.0
 
 
@@ -803,6 +806,9 @@ func _physics_process(delta: float) -> void:
 	if action != "pursue" and not model.visible and not dead:
 		show_body(true)
 	var charging: bool = main.btn["ki"] and free and not main.clash
+	if not (charging and flying):
+		boost = false
+		boost_k = move_toward(boost_k, 0.0, delta * 0.7)
 	var foe: Node3D = _target(60.0) if main.locked else null
 	guard_up = main.btn["blk"] and free and stamina > 0.0
 	# no ar, sem inimigo na mira, Bloquear serve para descer
@@ -816,6 +822,8 @@ func _physics_process(delta: float) -> void:
 		_update_action(delta)
 	elif flying:
 		_fly(main, delta, h, stick, foe, charging, blocking)
+		if boost:
+			charging = false
 		if anim.assigned_animation in ["p/fly", "p/fly_fast", "p/fly_1", "p/fly_2", "p/fly_3", "p/fly_fast_1", "p/fly_fast_2", "p/fly_fast_3"] and velocity.length() > 1.0:
 			pitch_goal = -asin(clampf(velocity.y / velocity.length(), -0.95, 0.95)) * 0.9
 	else:
@@ -1011,7 +1019,7 @@ func _physics_process(delta: float) -> void:
 		size = (0.4 if not fast else 0.55) + 0.22 * form
 	if yell_t > 0.3:
 		size = 1.35
-	set_aura(size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry"] or action == "leap" and t > 0.4), aura_color, size)
+	set_aura(size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or boost or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry"] or action == "leap" and t > 0.4), aura_color, size)
 	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/vitoria": "happy", "p/wave": "happy", "p/provoca": "focus", "p/medita": "gone", "p/deita": "gone"}.get(gesto, "") if gesto != "" else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "flurry", "pursue"] else ("focus" if foe else "")))
 	main.fx.loop_sound("charge", charging and charge_time > 0.2)
 	main.fx.loop_sound("wind", fast or action == "dash" or (falling and velocity.y < -14.0))
@@ -1041,6 +1049,23 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 	var want := Vector3.ZERO
 	var pace: float = main.espaco.pace(turbo) if main.espaco.on else 1.0
 	var j: Vector2 = main.joy_vec
+	# Ki no voo, com o direcional para a frente: queima ki e acelera muito além do turbo
+	boost = charging and foe == null and stick > 0.5 and j.y < -0.2 and (ki > 1.0 or boost and ki > 0.0)
+	if boost:
+		charging = false
+		ki = maxf(0.0, ki - 9.0 * delta)
+		if boost_t <= 0.0:
+			main.fx.sound("sonic", 1.15)
+			main.fx.sound("voz_impeto" if false else "kistart", 1.1, -3.0)
+			main.fx.ring_facing(global_position + Vector3(0, 1, 0), velocity.normalized() if velocity.length() > 2.0 else -global_transform.basis.z, aura_color, 8.0)
+			main.fx.shake(0.6)
+			main.ajustes.buzz(45)
+			turbo = maxf(turbo, 0.75)
+		boost_t += delta
+		turbo = minf(1.0, turbo + delta * 1.4)
+	else:
+		boost_t = 0.0
+	boost_k = move_toward(boost_k, 1.0 if boost else 0.0, delta * (1.6 if boost else 0.7))
 	if charging:
 		_charge_pose(delta)
 		turbo = 0.0
@@ -1057,7 +1082,7 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 			var dir := (c.z * j.y + c.x * j.x)
 			# direcional todo para a frente por um tempo liga o turbo
 			turbo = minf(1.0, turbo + delta * 0.3) if stick > 0.9 and j.y < -0.5 else maxf(0.0, turbo - delta * 1.5)
-			want = dir * lerpf(FLY_SPEED, main.TURBO_SPEED, turbo * turbo) * swift * pace * (1.0 + 0.65 * main.voo.rush * turbo)
+			want = dir * lerpf(FLY_SPEED, main.TURBO_SPEED, turbo * turbo) * swift * pace * (1.0 + (0.65 * main.voo.rush + 0.85 * boost_k) * turbo)
 			turn(dir, delta, 7.0)
 		else:
 			turbo = maxf(0.0, turbo - delta * 2.0)
