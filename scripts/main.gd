@@ -33,6 +33,7 @@ var buttons := {}
 var held := {}
 var treino
 var espaco
+var epilogo
 var ficha
 var level_t := 0.0
 var in_room := false
@@ -134,6 +135,9 @@ func _ready() -> void:
 	corte = load("res://scripts/corte.gd").new()
 	corte.main = self
 	add_child(corte)
+	epilogo = load("res://scripts/epilogo.gd").new()
+	epilogo.main = self
+	add_child(epilogo)
 	espaco = load("res://scripts/espaco.gd").new()
 	espaco.main = self
 	add_child(espaco)
@@ -747,7 +751,7 @@ func _begin(test: bool) -> void:
 		perf.label.visible = true
 		perf.start()
 	else:
-		_msg(Story.CH[progress.chapter]["title"] if progress.ended == "" else "Um ano depois... o epílogo chega em breve.", 4.0)
+		_msg(Story.CH[progress.chapter]["title"] if progress.ended == "" else "O mundo inteiro é seu. E tem um prato guardado.", 4.0)
 
 
 # CENAS, no menu: leva ao planeta e ao lugar da cena, com quem participa dela; o progresso não muda
@@ -782,6 +786,15 @@ func watch(k: int, part: String) -> void:
 		"ODIO":
 			who = ch["boss"]
 			lines = Story.ODIO
+		"EPILOGO":
+			await epilogo.run()
+			if world.planet != planet0:
+				change_planet(planet0)
+			_to_menu()
+			lift(1.0)
+			watching = false
+			menu.scene_done()
+			return
 		"camp":
 			who = ch.get("camp_by", "")
 			lines = ch[part]
@@ -1154,7 +1167,7 @@ func _physics_process(delta: float) -> void:
 		if room_left < 1.7:
 			# parede colada nas costas: sobe por cima do ombro
 			pos = head + back * 1.2 + Vector3(0, 1.5 - maxf(room_left, 0.0) * 0.6, 0)
-	if corte.frame() or ficha.frame(delta) or _talk_camera(delta):
+	if corte.frame() or epilogo.frame() or ficha.frame(delta) or _talk_camera(delta):
 		world.update(player.global_position)
 		return
 	camera.global_position = pos
@@ -1910,9 +1923,13 @@ func _ending(who: String) -> void:
 	progress.ended = "porta"
 	progress.honor += 25
 	fx.sound("sonic", 0.6)
+	progress.save()
+	await epilogo.run()
 	talking = false
 	goal_key = ""
 	progress.save()
+	_to_menu()
+	lift(1.5)
 
 
 func _shrine() -> void:
@@ -2036,4 +2053,4 @@ func _hud_state() -> void:
 	buttons["ki"].set_ready(player.ki / player.max_ki)
 	buttons["lock"].set_ready(1.0 if locked else 0.0)
 	if not testing:
-		ajustes.music("" if comic == "silencio" else "triste" if comic == "ninar" else ("graca" if (comic == "graca" or corte.kind != "") and ResourceLoader.exists("res://music/graca.ogg") else _song()), 2.0 if comic == "ninar" else 0.35 if corte.kind == "nox" else 0.08 if comic != "" or corte.kind != "" else 1.2, -13.0 if comic == "ninar" else -5.0)
+		ajustes.music("" if comic == "silencio" else "triste" if comic == "ninar" else "abertura" if comic == "abertura" else ("graca" if (comic == "graca" or corte.kind != "") and ResourceLoader.exists("res://music/graca.ogg") else _song()), 2.0 if comic == "ninar" else 0.35 if corte.kind == "nox" else 0.08 if comic != "" or corte.kind != "" else 1.2, -13.0 if comic == "ninar" else -5.0)

@@ -224,7 +224,7 @@ const SCENES := [
 	["Que panela?", 1, "intro"], ["A câmara de gravidade", 1, "GRAV"], ["A mais rápida", 1, "pre"], ["Trinta anos empurrando", 1, "end"],
 	["O plano de 37 passos", 2, "intro"], ["Zzz... vó", 2, "pre"], ["A etiqueta", 2, "end"],
 	["Ventou forte", 3, "intro"], ["Segura isso aqui", 3, "pre"], ["O prato coberto (forma 1)", 3, "end"],
-	["Repetiram", 4, "intro"], ["A Nox", 4, "camp"], ["Comprei fiado", 4, "pre"], ["Ódio (forma 2)", 4, "ODIO"], ["O FINAL", 4, "end"],
+	["Repetiram", 4, "intro"], ["A Nox", 4, "camp"], ["Comprei fiado", 4, "pre"], ["Ódio (forma 2)", 4, "ODIO"], ["O FINAL", 4, "end"], ["Um ano depois", 4, "EPILOGO"],
 ]
 
 var at_scene := -1       # última cena vista

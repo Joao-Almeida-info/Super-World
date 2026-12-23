@@ -7,7 +7,9 @@ uniform float bulk = 0.0;
 #include "res://shaders/bulk.gdshaderinc"
 void drape(inout vec3 vert, inout vec3 nor, vec3 q, float ease, float edge, float outer) {
 	nor *= outer > 0.5 ? 1.0 : -1.0; // o avesso da barra anda junto com o lado de fora
-	vert += nor * (bulk * bulk_mask(q, 0.0) + shape_off(q, 0.0));
+	float so = shape_off(q, 0.0);
+	if (so < 0.0) so *= q.y > 1.2 && abs(q.x) > 0.17 ? 0.15 : 0.86;   // a manga não pode virar do avesso
+	vert += nor * (bulk * bulk_mask(q, 0.0) + so);
 	float len = max(length(pull), 0.001);
 	vec3 dir = pull / len;
 	float along = dot(nor, dir);
