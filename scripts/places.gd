@@ -121,8 +121,11 @@ func _build(pl: Dictionary) -> Node3D:
 		"vila":
 			_people(n, pl)
 			_use(n, Vector3(0, 0, 21), {"kind": "santuario", "label": "Fonte de ki"})
+			_use(n, Vector3(-4.5, 0, 4.9), {"kind": "mural", "label": "Procurados"})
 		"santuario":
 			_use(n, Vector3(0, 0, 2.4), {"kind": "santuario", "label": "Fonte de ki"})
+		"arena":
+			_use(n, Vector3.ZERO, {"kind": "arena", "label": "Arena sem fim", "id": pl["id"], "r": 4.0})
 		"ruina":
 			_use(n, Vector3(0, 0, -6), {"kind": "bau", "label": "Abrir baú", "id": pl["id"]})
 	return n
@@ -262,6 +265,21 @@ func _make(kind: String, v: int) -> Dictionary:
 					_box(st, at + Vector3(sx, 1.2, 0.7), Vector3(0.12, 2.4, 0.12), Color(0.36, 0.23, 0.16))
 				for q in 5:
 					w._blob(st, at + Vector3(-1.0 + q * 0.5, 1.22, 0), Vector3(0.2, 0.2, 0.2), [Color(0.9, 0.3, 0.2), Color(0.95, 0.75, 0.2), Color(0.4, 0.7, 0.3)][q % 3], 5, 3)
+			# mural dos procurados, com os cartazes tortos
+			var mu := Vector3(-4.5, 0, 6.4)
+			for sx in [-1.25, 1.25]:
+				_box(st, mu + Vector3(sx, 1.25, 0), Vector3(0.16, 2.5, 0.16), Color(0.36, 0.23, 0.16))
+			_box(st, mu + Vector3(0, 1.55, 0), Vector3(2.6, 1.5, 0.1), Color(0.55, 0.38, 0.24))
+			_roof(mu + Vector3(0, 2.45, 0), Vector3(3.2, 0.45, 0.9), roofs[(v + 2) % 4], 0.0)
+			for i in 10:
+				# dos dois lados da tábua
+				var zz := -1.0 if i < 5 else 1.0
+				var j := i % 5
+				var q := mu + Vector3(-0.95 + 0.47 * j, 1.62 + 0.16 * (j % 2 * 2 - 1), 0.07 * zz)
+				_box(st, q, Vector3(0.38, 0.54, 0.03), Color(0.95, 0.88, 0.70), 0.0, [-0.08, 0.05, 0.0, 0.11, -0.04][j])
+				_box(st, q + Vector3(0, 0.05, 0.02 * zz), Vector3(0.22, 0.22, 0.02), [Color(0.45, 0.30, 0.22), Color(0.75, 0.52, 0.40), Color(0.30, 0.34, 0.45)][i % 3])
+				_box(st, q + Vector3(0, -0.17, 0.02 * zz), Vector3(0.26, 0.05, 0.02), Color(0.7, 0.16, 0.12))
+			boxes.append([mu + Vector3(0, 1.2, 0), Vector3(2.8, 2.4, 0.3), 0.0])
 			for i in 6:
 				var a := TAU * i / 6.0
 				var at := Vector3(sin(a) * 13.0, 0, cos(a) * 13.0)

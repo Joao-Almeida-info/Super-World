@@ -6,7 +6,7 @@ const FINGERS := ["index", "middle", "ring", "pinky"]
 
 static var cache: AnimationLibrary
 # poses que não tocam o chão
-const AIR := ["hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin", "sky", "drop", "flexao", "leap"]
+const AIR := ["hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin", "sky", "drop", "flexao", "leap", "senta", "medita", "deita", "carona", "flutua", "fly_1", "fly_fast_1", "fly_2", "fly_fast_2", "fly_3", "fly_fast_3"]
 # golpes: o pé de apoio fica cravado e o quadril passa por cima dele
 const PIN := ["jab", "cross", "hook", "kick", "knee", "upper", "palm", "spin", "hammer", "body", "slam", "settle_l", "settle_r", "rest_l", "rest_r"]
 # atraso de cada junta em segundos: o quadril puxa, a mão chega por último
@@ -143,6 +143,21 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 		"ll": [Vector3(0.04, -1.0, 0.0), Vector3(0.0, -1.0, -0.05)], "lr": [Vector3(-0.05, -1.0, 0.05), Vector3(-0.01, -0.99, -0.12)]}
 	var fast2 := p(fast, {"y": 0.012, "hip": Vector3(83, 0, 1.2), "spine": Vector3(-8, 1, 0), "al": [Vector3(0.23, -0.96, -0.1), Vector3(0.08, -0.99, 0.03)], "lr": [Vector3(-0.05, -1.0, 0.02), Vector3(-0.01, -0.99, -0.08)]})
 	_add(sk, "fly_fast", [[0.0, fast], [0.07, fast2], [0.15, fast], [0.21, p(fast2, {"hip": Vector3(82, 0, -1.2)})], [0.3, fast]], true)
+	# outros jeitos de voar: punho na frente, braços cruzados e deitado de costas
+	var one := {"fist": 1.0, "ar": [Vector3(-0.10, 0.99, 0.10), Vector3(0.02, 1.0, 0.02)], "al": [Vector3(0.30, -0.93, -0.20), Vector3(0.10, -0.95, 0.30)], "lr": [Vector3(-0.08, -0.80, 0.55), Vector3(-0.03, -0.78, -0.62)]}
+	var two := {"fist": 0.55, "al": reach(1.0, Vector3(-0.085, 1.265, 0.185), Vector3(0.9, -0.7, -0.1)), "ar": reach(-1.0, Vector3(0.095, 1.305, 0.225), Vector3(-0.9, -0.7, -0.1))}
+	var three := {"fist": 0.3, "al": [Vector3(0.80, 0.55, 0.10), Vector3(-0.60, 0.72, -0.25)], "ar": [Vector3(-0.80, 0.55, 0.10), Vector3(0.60, 0.72, -0.25)], "spine": Vector3(8, 0, 0), "head": Vector3(26, 0, 0),
+		"ll": [Vector3(0.05, -1.0, 0.06), Vector3(-0.10, -0.99, 0.0)], "lr": [Vector3(-0.02, -0.92, 0.32), Vector3(0.16, -0.94, 0.10)]}
+	for i in 3:
+		var v: Dictionary = [one, two, three][i]
+		var slow_a := p(fly, v)
+		var fast_a := p(fast, v)
+		if i == 2:
+			slow_a["hip"] = Vector3(-64, 180, 0)
+			fast_a["hip"] = Vector3(-80, 180, 0)
+		var h: Vector3 = fast_a["hip"]
+		_add(sk, "fly_%d" % (i + 1), [[0.0, slow_a], [0.8, p(slow_a, {"y": 0.05, "hip": (slow_a["hip"] as Vector3) + Vector3(-2, 0, 1.5)}), "io"], [1.6, slow_a, "io"]], true)
+		_add(sk, "fly_fast_%d" % (i + 1), [[0.0, fast_a], [0.08, p(fast_a, {"y": 0.012, "hip": h + Vector3(1, 0, 1.2)})], [0.16, fast_a], [0.22, p(fast_a, {"hip": h + Vector3(0, 0, -1.2)})], [0.3, fast_a]], true)
 	# freada no ar: joga as pernas para a frente e abre os braços
 	# queda livre: barriga para baixo, braços e pernas abertos segurando o vento
 	var sky := {"fist": 0.1, "y": 0.0, "hip": Vector3(66, 0, 0), "spine": Vector3(-20, 0, 0), "head": Vector3(-34, 0, 0),
@@ -420,6 +435,10 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 		"al": reach(1.0, Vector3(0.215, 1.045, -0.03), Vector3(1.0, 0.0, -0.45)), "ar": [Vector3(-0.24, -0.97, 0.02), Vector3(-0.08, -0.96, 0.26)],
 		"ll": [Vector3(0.10, -0.99, 0.0), Vector3(0.03, -1.0, -0.03)], "lr": [Vector3(-0.26, -0.95, 0.18), Vector3(-0.12, -0.98, -0.12)]})
 	_add(sk, "hip", [[0.0, stand], [0.6, hipp, "io"], [1.9, p(hipp, {"spine": Vector3(-6, -7, -9), "head": Vector3(-3, 6, 2)})], [3.2, p(hipp, {"head": Vector3(0, -14, 5)}), "io"], [4.4, hipp], [5.1, stand, "io"]])
+	_add(sk, "hip_l", [[0.0, hipp], [1.6, p(hipp, {"spine": Vector3(-6, -7, -9), "head": Vector3(-3, 5, 2)}), "io"], [3.4, p(hipp, {"head": Vector3(0, -12, 5)}), "io"], [4.8, hipp, "io"]], true)
+	# parado no ar, um palmo do chão, de braços cruzados
+	var flo := p(fold, {"air": true, "y": 0.26, "spine": Vector3(-5, 0, 0), "ll": [Vector3(0.08, -0.99, 0.08), Vector3(0.02, -0.97, -0.24)], "lr": [Vector3(-0.10, -0.90, 0.36), Vector3(-0.04, -0.86, -0.50)]})
+	_add(sk, "flutua", [[0.0, flo], [1.5, p(flo, {"y": 0.33, "spine": Vector3(-8, 0, 0)}), "io"], [3.0, flo, "io"]], true)
 	# soca a palma: abre, bate, aperta e encara
 	var open_w := p(stand, {"spine": Vector3(-6, 8, 0), "head": Vector3(8, 0, 0), "fist": 0.9, "al": reach(1.0, Vector3(0.14, 1.26, 0.26), Vector3(1, -0.4, 0)), "ar": reach(-1.0, Vector3(-0.30, 1.30, 0.12), Vector3(-1, -0.1, -0.5))})
 	var slap := p(stand, {"spine": Vector3(5, -6, 0), "head": Vector3(10, 4, 0), "fist": 1.0, "al": reach(1.0, Vector3(0.115, 1.24, 0.27), Vector3(1, -0.4, 0)), "ar": reach(-1.0, Vector3(-0.115, 1.25, 0.27), Vector3(-1, -0.3, 0))})
@@ -429,6 +448,61 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	# confere a roupa: olha para baixo, puxa a manga, vira para os dois lados
 	var see := p(stand, {"spine": Vector3(8, 10, 0), "head": Vector3(20, 14, 0), "fist": 0.5, "al": reach(1.0, Vector3(0.17, 1.20, 0.24), Vector3(1, -0.4, -0.2)), "ar": reach(-1.0, Vector3(0.02, 1.21, 0.27), Vector3(-1, -0.5, 0))})
 	_add(sk, "check", [[0.0, stand], [0.5, see, "io"], [0.95, p(see, {"head": Vector3(22, 18, 0), "ar": reach(-1.0, Vector3(0.07, 1.20, 0.27), Vector3(-1, -0.5, 0))})], [1.5, p(stand, {"hip": Vector3(0, 24, 3), "spine": Vector3(-3, 14, -4), "head": Vector3(6, -14, 0)}), "io"], [2.2, p(stand, {"hip": Vector3(0, -22, 2), "spine": Vector3(-4, -14, -2), "head": Vector3(4, 16, 0)}), "io"], [2.9, stand, "io"]])
+	# sentado no chão, pernas cruzadas
+	var sit := {"air": true, "y": -0.83, "fist": 0.25, "hip": Vector3(-10, 0, 0), "spine": Vector3(16, 0, 0), "head": Vector3(-6, 0, 0),
+		"al": reach(1.0, Vector3(0.30, 1.02, 0.26), Vector3(1, -0.2, -0.4)), "ar": reach(-1.0, Vector3(-0.30, 1.02, 0.26), Vector3(-1, -0.2, -0.4)),
+		"ll": [Vector3(0.78, 0.10, 0.62), Vector3(-0.92, -0.26, 0.28)], "lr": [Vector3(-0.78, 0.10, 0.62), Vector3(0.92, -0.30, 0.10)]}
+	var sit2 := p(sit, {"spine": Vector3(12, 0, 0), "head": Vector3(-4, 14, 0)})
+	_add(sk, "senta", [[0.0, sit], [1.6, sit2, "io"], [3.2, p(sit, {"spine": Vector3(17, 0, 0)}), "io"], [4.8, p(sit2, {"head": Vector3(-6, -12, 0)}), "io"], [6.4, sit, "io"]], true)
+	# agarrado nas costas de alguém
+	var ride := {"air": true, "y": 0.0, "fist": 0.8, "hip": Vector3(8, 0, 0), "spine": Vector3(10, 0, 0), "head": Vector3(-10, 22, 8),
+		"al": reach(1.0, Vector3(0.05, 1.40, 0.36), Vector3(1, -0.5, 0)), "ar": reach(-1.0, Vector3(-0.05, 1.36, 0.36), Vector3(-1, -0.5, 0)),
+		"ll": [Vector3(0.52, -0.42, 0.75), Vector3(-0.18, -0.55, 0.55)], "lr": [Vector3(-0.52, -0.42, 0.75), Vector3(0.18, -0.55, 0.55)]}
+	_add(sk, "carona", [[0.0, ride], [0.5, p(ride, {"head": Vector3(-6, 20, 10)}), "io"], [1.0, ride, "io"]], true)
+	# agachado, coçando a orelha de um cachorro
+	var pet := p(stand, {"fist": 0.2, "hip": Vector3(18, 0, 0), "spine": Vector3(26, 0, 0), "head": Vector3(-4, 0, 0),
+		"al": [Vector3(0.35, -0.75, 0.55), Vector3(-0.35, -0.30, 0.85)], "ar": [Vector3(-0.12, -0.62, 0.78), Vector3(0.05, -0.60, 0.80)],
+		"ll": [Vector3(0.22, -0.10, 0.97), Vector3(0.05, -0.90, -0.42)], "lr": [Vector3(-0.18, -0.92, 0.36), Vector3(-0.06, 0.10, -0.99)]})
+	var pet2 := p(pet, {"spine": Vector3(29, 0, 0), "ar": [Vector3(-0.12, -0.55, 0.83), Vector3(0.12, -0.70, 0.70)]})
+	var pk: Array = [[0.0, stand], [0.45, pet, "io"]]
+	for i in 8:
+		pk.append([0.75 + i * 0.22, pet2 if i % 2 == 0 else pet, "io"])
+	pk.append([3.0, stand, "io"])
+	_add(sk, "carinho", pk)
+	# meditando: solto no ar, sobe e desce devagar
+	var med := p(sit, {"y": -0.42, "fist": 0.15, "hip": Vector3(0, 0, 0), "spine": Vector3(0, 0, 0), "head": Vector3(8, 0, 0)})
+	_add(sk, "medita", [[0.0, med], [1.8, p(med, {"y": -0.34, "spine": Vector3(-3, 0, 0)}), "io"], [3.6, med, "io"]], true)
+	# deitado olhando o céu, mãos atrás da cabeça e um joelho para cima
+	var lie := {"air": true, "y": -0.86, "fist": 0.4, "hip": Vector3(-88, 0, 0), "spine": Vector3(4, 0, 0), "head": Vector3(18, 0, 0),
+		"al": [Vector3(0.80, 0.55, 0.10), Vector3(-0.60, 0.72, -0.25)], "ar": [Vector3(-0.80, 0.55, 0.10), Vector3(0.60, 0.72, -0.25)],
+		"ll": [Vector3(0.12, -0.60, 0.79), Vector3(0.05, -0.62, -0.78)], "lr": [Vector3(-0.08, -1.0, 0.04), Vector3(-0.04, -1.0, 0.02)]}
+	var lie2 := p(lie, {"spine": Vector3(1, 0, 0), "lr": [Vector3(-0.10, -0.98, 0.10), Vector3(-0.04, -1.0, -0.03)]})
+	_add(sk, "deita", [[0.0, lie], [2.0, lie2, "io"], [4.0, lie, "io"]], true)
+	# reverência
+	var bow := p(stand, {"hip": Vector3(24, 0, 0), "spine": Vector3(26, 0, 0), "head": Vector3(14, 0, 0), "fist": 0.1,
+		"al": [Vector3(0.20, -0.97, 0.12), Vector3(0.05, -0.98, 0.18)], "ar": [Vector3(-0.20, -0.97, 0.12), Vector3(-0.05, -0.98, 0.18)], "ll": [Vector3(0.10, -0.90, 0.50), Vector3(0.04, -0.93, 0.36)], "lr": [Vector3(-0.10, -0.90, 0.50), Vector3(-0.04, -0.93, 0.36)]})
+	_add(sk, "reverencia", [[0.0, stand], [0.55, bow, "io"], [1.25, p(bow, {"spine": Vector3(28, 0, 0)})], [1.9, stand, "io"]])
+	# chama com a mão: "vem"
+	var come := p(g, {"spine": Vector3(-2, 10, 0), "head": Vector3(-10, 12, 6), "fist": 0.15, "al": [Vector3(0.35, -0.10, 0.93), Vector3(0.05, 0.15, 0.99)], "ar": reach(-1.0, Vector3(-0.21, 1.045, -0.03), Vector3(-1.0, 0.0, -0.45))})
+	var call_ := p(come, {"fist": 0.9, "al": [Vector3(0.35, -0.10, 0.93), Vector3(-0.05, 0.62, 0.78)]})
+	_add(sk, "provoca", [[0.0, g], [0.35, come, "io"], [0.55, call_, "out"], [0.75, come, "io"], [0.95, call_, "out"], [1.45, call_], [2.0, g, "io"]])
+	# braço no alto
+	var win0 := p(stand, {"y": 0.0, "spine": Vector3(18, 12, 0), "head": Vector3(14, 0, 0), "fist": 1.0, "ar": [Vector3(-0.35, -0.80, 0.30), Vector3(0.30, 0.30, 0.90)], "ll": [Vector3(0.30, -0.80, 0.50), Vector3(0.10, -0.88, -0.46)], "lr": [Vector3(-0.32, -0.80, 0.48), Vector3(-0.10, -0.88, -0.46)]})
+	var win := p(stand, {"spine": Vector3(-12, -10, 4), "head": Vector3(-20, 4, 0), "fist": 1.0, "ar": [Vector3(-0.16, 0.98, 0.10), Vector3(0.02, 1.0, 0.04)], "al": reach(1.0, Vector3(0.215, 1.045, -0.03), Vector3(1.0, 0.0, -0.45)), "ll": [Vector3(0.24, -0.96, 0.10), Vector3(0.10, -0.99, -0.05)], "lr": [Vector3(-0.28, -0.95, 0.0), Vector3(-0.12, -0.98, -0.12)]})
+	_add(sk, "vitoria", [[0.0, stand], [0.32, win0, "io"], [0.52, win, "out"], [1.4, p(win, {"spine": Vector3(-15, -10, 4)})], [2.4, win, "io"], [3.0, stand, "io"]])
+	# rindo de segurar a barriga
+	var lk: Array = [[0.0, stand]]
+	var la := p(stand, {"spine": Vector3(-14, 0, 0), "head": Vector3(-24, 0, 0), "fist": 0.3, "al": reach(1.0, Vector3(0.02, 1.14, 0.17), Vector3(1, -0.3, 0)), "ar": reach(-1.0, Vector3(-0.03, 1.19, 0.18), Vector3(-1, -0.3, 0))})
+	for i in 9:
+		lk.append([0.35 + i * 0.13, p(la, {"spine": Vector3(-14 + (5 if i % 2 == 0 else 0), 0, 0), "head": Vector3(-24 - (4 if i % 2 == 0 else 0), 0, 0)}), "io"])
+	for i in 7:
+		lk.append([1.65 + i * 0.13, p(la, {"hip": Vector3(14, 0, 0), "spine": Vector3(20 + (6 if i % 2 == 0 else 0), 0, 0), "head": Vector3(8, 0, 0)}), "io"])
+	lk.append([2.95, stand, "io"])
+	_add(sk, "ri", lk)
+	# varrendo a porta de casa
+	var sw0 := p(stand, {"fist": 1.0, "hip": Vector3(8, 10, 0), "spine": Vector3(14, 14, 0), "head": Vector3(10, -6, 0), "ar": reach(-1.0, Vector3(0.02, 1.32, 0.26), Vector3(-1, -0.2, 0)), "al": reach(1.0, Vector3(0.20, 1.02, 0.30), Vector3(1, -0.5, -0.2)), "ll": [Vector3(0.18, -0.95, 0.24), Vector3(0.05, -0.97, -0.22)], "lr": [Vector3(-0.20, -0.96, -0.10), Vector3(-0.08, -0.96, -0.24)]})
+	var sw1 := p(sw0, {"hip": Vector3(8, -8, 0), "spine": Vector3(16, -14, 0), "al": reach(1.0, Vector3(0.02, 1.02, 0.33), Vector3(1, -0.5, -0.2)), "ar": reach(-1.0, Vector3(0.06, 1.33, 0.22), Vector3(-1, -0.2, 0))})
+	_add(sk, "varre", [[0.0, sw0], [0.55, sw1, "out"], [0.75, sw1], [1.35, sw0, "io"]], true)
 	# exausto: mãos nos joelhos, costas subindo e descendo
 	var tired := {"y": 0.0, "fist": 0.25, "hip": Vector3(34, 0, 0), "spine": Vector3(30, 0, 0), "head": Vector3(-26, 0, 0),
 		"al": [Vector3(0.2, -0.45, 0.87), Vector3(0.02, -0.95, 0.3)], "ar": [Vector3(-0.2, -0.45, 0.87), Vector3(-0.02, -0.95, 0.3)],

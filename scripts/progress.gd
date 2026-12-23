@@ -8,6 +8,11 @@ var points := 0
 var gym := {}           # treinos já feitos em cada peso
 var found := {}         # segredos do espaço e do mapa
 var honor := 0
+var n := {}             # contadores: brigas, km voados, baús...
+var wanted := {}        # procurados já pegos
+var hunt := ""          # procurado escolhido
+var titles: Array = []
+var title := ""         # título em uso
 var flasks := 3
 var chapter := 0
 var step := 0
@@ -32,8 +37,8 @@ func need() -> int:
 
 
 # soma experiência; devolve quantos níveis subiu
-func add_xp(n: int) -> int:
-	xp += n
+func add_xp(v: int) -> int:
+	xp += v
 	var up := 0
 	while xp >= need() and level < TOP:
 		xp -= need()
@@ -45,21 +50,21 @@ func add_xp(n: int) -> int:
 
 # efeito de cada atributo, com retorno que diminui para ninguém ficar imortal
 func mult(k: String) -> float:
-	var n: float = lv[k]
+	var q: float = lv[k]
 	match k:
 		"forca":
-			return 1.0 + 0.055 * n
+			return 1.0 + 0.055 * q
 		"veloz":
-			return 1.0 + 0.75 * n / (n + 45.0)
+			return 1.0 + 0.75 * q / (q + 45.0)
 		"defesa":
-			return 1.0 - 0.62 * n / (n + 38.0)
+			return 1.0 - 0.62 * q / (q + 38.0)
 	return 1.0
 
 
 func save() -> void:
 	var f := FileAccess.open(FILE, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"lv": lv, "level": level, "xp": xp, "points": points, "gym": gym, "found": found, "honor": honor, "flasks": flasks, "chapter": chapter, "step": step, "ended": ended, "spared": spared, "cleared": cleared, "rest": rest, "lost": lost, "job": job}))
+		f.store_string(JSON.stringify({"lv": lv, "level": level, "xp": xp, "points": points, "gym": gym, "found": found, "n": n, "wanted": wanted, "hunt": hunt, "titles": titles, "title": title, "honor": honor, "flasks": flasks, "chapter": chapter, "step": step, "ended": ended, "spared": spared, "cleared": cleared, "rest": rest, "lost": lost, "job": job}))
 
 
 func load_file() -> void:
@@ -75,6 +80,11 @@ func load_file() -> void:
 	points = int(d.get("points", 0))
 	gym = d.get("gym", {})
 	found = d.get("found", {})
+	n = d.get("n", {})
+	wanted = d.get("wanted", {})
+	hunt = str(d.get("hunt", ""))
+	titles = d.get("titles", [])
+	title = str(d.get("title", ""))
 	if level == 0:
 		# partida antiga: cada melhoria comprada na fonte vira um terço de nível, e o treino guardado vira experiência
 		var had := 0
@@ -102,6 +112,11 @@ func reset() -> void:
 	points = 0
 	gym = {}
 	found = {}
+	n = {}
+	wanted = {}
+	hunt = ""
+	titles = []
+	title = ""
 	honor = 0
 	flasks = 3
 	chapter = 0

@@ -12,15 +12,15 @@ var spin := 0.0
 var hero_i := -1
 var name_e: LineEdit
 const TABS := [
-	["HERÓI", [["hero", "Herói pronto"], ["race", "Raça"], ["sex", "Corpo"], ["build", "Porte"], ["height", "Altura"], ["skin", "Pele"], ["voice", "Voz"], ["aura", "Aura"]]],
-	["ROSTO", [["face", "Formato"], ["mood", "Jeito"], ["eyes", "Olhos"], ["iris", "Cor dos olhos"], ["brows", "Sobrancelha"], ["nose", "Nariz"], ["mouth", "Boca"], ["marks", "Cicatriz e marca"]]],
+	["HERÓI", [["hero", "Herói pronto"], ["race", "Raça"], ["sex", "Corpo"], ["build", "Porte"], ["height", "Altura"], ["skin", "Pele"], ["voice", "Voz"], ["face", "Formato do rosto"]]],
+	["ROSTO", [["mood", "Jeito"], ["eyes", "Olhos"], ["iris", "Cor dos olhos"], ["iris2", "Olho esquerdo"], ["brows", "Sobrancelha"], ["nose", "Nariz"], ["mouth", "Boca"], ["marks", "Cicatriz e marca"]]],
 	["CABELO", [["hair", "Penteado"], ["hairc", "Cor"], ["tipc", "Pontas"], ["beard", "Barba"], ["extra", "Na cabeça"]]],
-	["ROUPA", [["cut", "Modelo"], ["c1", "Cor principal"], ["c2", "Cor secundária"], ["c3", "Detalhes"], ["acc", "Acessório"], ["tail", "Rabo"]]],
+	["ROUPA", [["cut", "Modelo"], ["c1", "Cor principal"], ["c2", "Cor secundária"], ["c3", "Detalhes"], ["acc", "Acessório"], ["acess", "Enfeite"], ["tail", "Rabo"]]],
+	["LUTA", [["aura", "Cor da aura"], ["aura2", "Segunda cor"], ["aurat", "Tipo de aura"], ["luta", "Estilo de luta"], ["voo", "Jeito de voar"], ["parado", "Pose parada"], ["festa", "Comemoração"]]],
 ]
-const HAIRC := ["Preto", "Castanho", "Loiro", "Prata", "Vermelho", "Azul", "Turquesa", "Rosa", "Verde", "Roxo", "Laranja", "Cinza"]
+const HAIRC := ["Preto", "Castanho", "Loiro", "Prata", "Vermelho", "Azul", "Turquesa", "Rosa", "Verde", "Roxo", "Laranja", "Cinza", "Platina", "Vinho", "Marinho", "Menta", "Lavanda", "Limão"]
 const SKIN := ["Clara", "Bege", "Morena", "Parda", "Marrom", "Negra", "Azul", "Verde-água", "Lilás", "Vermelha", "Pedra", "Branca"]
-const IRISN := ["Castanho", "Azul", "Verde", "Dourado", "Vermelho", "Violeta", "Ciano", "Preto"]
-const AURA := ["Dourada", "Azul", "Vermelha", "Verde", "Roxa"]
+const IRISN := ["Castanho", "Azul", "Verde", "Dourado", "Vermelho", "Violeta", "Ciano", "Preto", "Rosa", "Laranja", "Prata", "Limão"]
 
 
 func _ready() -> void:
@@ -50,7 +50,7 @@ func _ready() -> void:
 	tabs.add_theme_constant_override("separation", 6)
 	box.add_child(tabs)
 	for i in TABS.size():
-		var b := btn(TABS[i][0], Vector2(119, 54), _tab.bind(i))
+		var b := btn(TABS[i][0], Vector2(94, 54), _tab.bind(i))
 		tab_btns.append(b)
 		tabs.add_child(b)
 	for t in TABS:
@@ -82,6 +82,9 @@ func _ready() -> void:
 	end.add_theme_constant_override("separation", 10)
 	end.add_child(btn("SORTEAR", Vector2(170, 66), func():
 		_swap(Look.random())
+		for k in ["acess", "aura", "aura2"]:
+			while _owner(k) != "":
+				d[k] = randi() % int(Look.SIZES[k])
 		hero_i = -1
 		_refresh(true)))
 	var ok := btn("PRONTO", Vector2(316, 66), func(): done.emit())
@@ -145,7 +148,7 @@ static func btn(t: String, size_min: Vector2, f: Callable) -> Button:
 
 # onde a câmera olha em cada parte: altura, distância, giro
 const FACE_CAM := [1.655, 1.05, 0.0]
-const FOCUS := {"face": [1.645, 1.08, 0.45], "mood": FACE_CAM, "eyes": FACE_CAM, "iris": FACE_CAM, "brows": FACE_CAM, "nose": [1.655, 1.05, 0.35], "mouth": FACE_CAM, "marks": FACE_CAM, "beard": [1.64, 1.1, 0.25], "hair": [1.62, 1.35, 0.45], "hairc": [1.62, 1.35, 0.45], "tipc": [1.62, 1.35, 0.45], "extra": [1.66, 1.35, 0.3], "acc": [1.3, 2.1, 0.35], "tail": [0.95, 3.0, 2.4]}
+const FOCUS := {"face": [1.645, 1.08, 0.45], "mood": FACE_CAM, "eyes": FACE_CAM, "iris": FACE_CAM, "brows": FACE_CAM, "nose": [1.655, 1.05, 0.35], "mouth": FACE_CAM, "marks": FACE_CAM, "beard": [1.64, 1.1, 0.25], "hair": [1.62, 1.35, 0.45], "hairc": [1.62, 1.35, 0.45], "tipc": [1.62, 1.35, 0.45], "extra": [1.66, 1.35, 0.3], "acc": [1.3, 2.1, 0.35], "acess": [1.60, 1.25, 0.4], "iris2": FACE_CAM, "tail": [0.95, 3.0, 2.4]}
 var focus := [1.12, 3.1, 0.0]
 
 
@@ -171,8 +174,19 @@ func _swap(n: Dictionary) -> void:
 	d = n
 
 
+var locked := ""
+
+func _owner(k: String) -> String:
+	if k == "acess":
+		return main.aventura.owner_of("acess:%d" % int(d[k]))
+	if k == "aura" or k == "aura2" and int(d[k]) > 0:
+		return main.aventura.owner_of("aura:%d" % (int(d[k]) - (1 if k == "aura2" else 0)))
+	return ""
+
+
 func _step(k: String, by: int) -> void:
 	_aim(k)
+	locked = ""
 	if k == "hero":
 		hero_i = posmod(hero_i + by, Look.HEROES.size()) if hero_i >= 0 else (0 if by > 0 else Look.HEROES.size() - 1)
 		_swap(Look.hero(hero_i))
@@ -184,6 +198,10 @@ func _step(k: String, by: int) -> void:
 		hero_i = -1
 	else:
 		d[k] = posmod(int(d[k]) + by, int(Look.SIZES[k]))
+		# o que é prêmio de procurado só aparece depois de ganho
+		while _owner(k) != "":
+			locked = "Prenda %s para liberar mais" % _owner(k)
+			d[k] = posmod(int(d[k]) + by, int(Look.SIZES[k]))
 	_refresh(true)
 	main.player.pose_preview(k)
 	if k == "voice":
@@ -191,12 +209,12 @@ func _step(k: String, by: int) -> void:
 
 
 func _refresh(apply: bool) -> void:
-	var names := {"sex": Look.SEXES, "face": Look.FACES, "build": Look.BUILDS, "height": Look.HEIGHTS, "skin": SKIN, "voice": Look.VOICES, "aura": AURA, "eyes": Look.EYES, "brows": Look.BROWS, "nose": Look.NOSES, "mouth": Look.MOUTHS, "mood": Look.MOODS, "iris": IRISN, "marks": Look.MARKS, "beard": Look.BEARDS, "hair": Look.HAIRS, "hairc": HAIRC, "tipc": ["Iguais"] + HAIRC, "cut": Look.CUTS, "c1": Look.CLOTHN, "c2": Look.CLOTHN, "c3": Look.CLOTHN, "acc": Look.ACCS, "extra": Look.EXTRAS, "tail": Look.TAILS}
+	var names := {"sex": Look.SEXES, "face": Look.FACES, "build": Look.BUILDS, "height": Look.HEIGHTS, "skin": SKIN, "voice": Look.VOICES, "aura": Look.AURA_NAMES, "aura2": ["Igual"] + Look.AURA_NAMES, "aurat": Look.AURA_KINDS, "acess": Look.ACESS, "luta": Look.FIGHTS, "parado": Look.STANDS, "voo": Look.FLIGHTS, "festa": Look.CHEERS, "iris2": ["Igual"] + IRISN, "eyes": Look.EYES, "brows": Look.BROWS, "nose": Look.NOSES, "mouth": Look.MOUTHS, "mood": Look.MOODS, "iris": IRISN, "marks": Look.MARKS, "beard": Look.BEARDS, "hair": Look.HAIRS, "hairc": HAIRC, "tipc": ["Iguais"] + HAIRC, "cut": Look.CUTS, "c1": Look.CLOTHN, "c2": Look.CLOTHN, "c3": Look.CLOTHN, "acc": Look.ACCS, "extra": Look.EXTRAS, "tail": Look.TAILS}
 	for k in names:
 		values[k].text = names[k][d[k]]
 	values["race"].text = Look.RACE_NAME[d["race"]]
 	values["hero"].text = Look.HEROES[hero_i]["name"] if hero_i >= 0 else "Personalizado"
-	info.text = "%s: %s\n%s" % [Look.RACE_NAME[d["race"]], Look.RACE_INFO[d["race"]], Look.HEROES[hero_i]["bio"] if hero_i >= 0 else "Arraste para girar"]
+	info.text = "%s: %s\n%s" % [Look.RACE_NAME[d["race"]], Look.RACE_INFO[d["race"]], Look.HEROES[hero_i]["bio"] if hero_i >= 0 else (locked if locked != "" else "Arraste para girar")]
 	if apply:
 		main.player.set_look(d)
 		Look.save(d)

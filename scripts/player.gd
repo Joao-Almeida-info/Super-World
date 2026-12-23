@@ -24,6 +24,15 @@ const COMBOS := [
 	["knee", "kick", "spin"],
 ]
 
+# jeitos de lutar que dá para escolher na criação
+const SETS := [COMBOS,
+	[["jab", "jab", "cross", "hook"], ["jab", "cross", "body", "upper"], ["body", "hook", "cross", "upper"], ["cross", "body", "hook"]],
+	[["knee", "kick", "palm"], ["kick", "palm", "spin"], ["knee", "knee", "kick", "hammer"], ["palm", "spin", "hammer"]],
+	[["cross", "hammer"], ["body", "upper", "hammer"], ["palm", "spin"], ["hook", "palm"]],
+]
+const CHEER := ["", "p/vitoria", "p/reverencia", "p/fold", "Dance_Loop", "p/ri", "p/medita", "p/provoca"]
+const STAND := ["p/calm", "p/fold", "p/hip_l", "p/idle", "p/flutua"]
+
 var race := ""
 var max_hp := 100.0
 var hp := 100.0
@@ -84,6 +93,8 @@ func set_look(d: Dictionary) -> void:
 	race = d["race"]
 	stats()
 	aura_color = Look.AURAS[d["aura"]]
+	stand_pose = STAND[int(d.get("parado", 0))]
+	rest_pick = ""
 	apply_look(d)
 	hp = max_hp
 	stamina = max_stamina
@@ -112,6 +123,42 @@ func stats() -> void:
 		run *= 1.0 + (pr.mult("veloz") - 1.0) * 0.6
 		swift = pr.mult("veloz")
 		armor = pr.mult("defesa")
+
+
+# animação de voo do jeito escolhido
+func air_name(fast_one: bool) -> String:
+	var k := int(look.get("voo", 0))
+	return ("p/fly_fast" if fast_one else "p/fly") + ("" if k == 0 else "_%d" % k)
+
+
+# depois de uma luta grande, comemora do seu jeito
+func cheer() -> void:
+	var a: String = CHEER[int(look.get("festa", 0))]
+	if a != "" and grounded and not busy() and not flying:
+		gesture(a)
+
+
+func second_color() -> Color:
+	var k := int(look.get("aura2", 0))
+	return aura_color if k == 0 else Look.AURAS[k - 1]
+
+
+var gesto := ""
+
+func gesture(a: String) -> void:
+	gesto = a
+	idle_t = 0.0
+	rest_pick = ""
+	play(a, 1.0, true, 0.35)
+	var main = get_parent()
+	if a in ["p/vitoria", "p/provoca"]:
+		main.fx.voice("voz_golpe3", tone, -4.0)
+	# vira de frente para a câmera, menos quando é para alguém
+	if a in ["p/vitoria", "p/ri", "Dance_Loop", "p/medita", "p/senta"]:
+		var d: Vector3 = main.camera.global_position - global_position
+		d.y = 0.0
+		if d.length() > 0.5:
+			face(d)
 
 
 func busy() -> bool:
@@ -147,8 +194,9 @@ func power() -> float:
 
 func _start_hit(i: int) -> void:
 	if i == 0:
-		chain_i = (chain_i + 1) % COMBOS.size()
-		chain = COMBOS[chain_i]
+		var mine: Array = SETS[int(look.get("luta", 0))]
+		chain_i = (chain_i + 1) % mine.size()
+		chain = mine[chain_i]
 	combo = i
 	var c: Array = HITS[chain[i]]
 	stamina = maxf(0.0, stamina - float(c[1]))
@@ -190,10 +238,19 @@ var warned := {}
 # no menu, o herói reage ao que foi trocado
 func pose_preview(k: String) -> void:
 	var n: String = {"hero": "p/palmfist", "race": "p/palmfist", "build": "p/show", "cut": "p/check", "c1": "p/check", "c2": "p/check", "c3": "p/check", "acc": "p/check"}.get(k, "")
-	if k == "aura":
+	if k == "luta":
+		var mv: Array = SETS[int(look.get("luta", 0))]
+		n = HITS[mv[randi() % mv.size()][-1]][0]
+	elif k == "parado":
+		n = STAND[int(look.get("parado", 0))]
+	elif k == "voo":
+		n = air_name(true)
+	elif k == "festa":
+		n = CHEER[int(look.get("festa", 0))]
+	if k in ["aura", "aura2", "aurat"]:
 		ki_show = 2.6
 		rest_pick = ""
-	elif n != "" and rest_pick != n:
+	elif n != "" and (rest_pick != n or k == "luta"):
 		rest_pick = n
 		idle_t = 0.0
 		play(n, 1.0, true, 0.3)
@@ -270,7 +327,7 @@ func on_button(key: String) -> void:
 					# investida até o inimigo travado
 					ki -= 6.0
 					start_action("dash", 1.2)
-					play("p/fly_fast", 1.0, true, 0.1)
+					play(air_name(true), 1.0, true, 0.1)
 					main.fx.sound("teleport", 0.6, -4.0)
 					main.fx.ring(global_position + Vector3(0, 1, 0), aura_color, 2.0)
 				else:
@@ -753,7 +810,7 @@ func _physics_process(delta: float) -> void:
 		_update_action(delta)
 	elif flying:
 		_fly(main, delta, h, stick, foe, charging, blocking)
-		if anim.assigned_animation in ["p/fly", "p/fly_fast"] and velocity.length() > 1.0:
+		if anim.assigned_animation in ["p/fly", "p/fly_fast", "p/fly_1", "p/fly_2", "p/fly_3", "p/fly_fast_1", "p/fly_fast_2", "p/fly_fast_3"] and velocity.length() > 1.0:
 			pitch_goal = -asin(clampf(velocity.y / velocity.length(), -0.95, 0.95)) * 0.9
 	else:
 		var speed := SPEED * run / gravity_mult * (0.35 if blocking else 1.0)
@@ -809,6 +866,16 @@ func _physics_process(delta: float) -> void:
 				play("Jump_Loop")
 		elif yell_t > 0.0:
 			pass
+		elif gesto != "" and not foe and stick < 0.15:
+			velocity.x = 0.0
+			velocity.z = 0.0
+			if anim.assigned_animation == gesto and not anim.is_playing():
+				gesto = ""
+			else:
+				play(gesto, 1.0, false, 0.35)
+			if gesto == "p/medita":
+				ki = minf(max_ki, ki + 9.0 * delta)
+				stamina = minf(max_stamina, stamina + 9.0 * delta)
 		elif foe and (strafe or stick < 0.15):
 			play_guard_step()
 		elif stick > 0.15:
@@ -830,6 +897,11 @@ func _physics_process(delta: float) -> void:
 		else:
 			play_rest(delta)
 	gaze = foe.global_position + Vector3(0, 1.4, 0) if foe else (main.camera.global_position - main.camera.global_transform.basis.z * 30.0 if not flying else Vector3.INF)
+	if gesto != "":
+		if stick > 0.15 or action != "" or flying or not grounded or foe or charging or blocking:
+			gesto = ""
+		else:
+			gaze = Vector3.INF
 	if charging or yell_t > 0.0:
 		gaze = Vector3.INF   # cabeça baixa: quem encara são os olhos
 	pitch_extra = lerpf(pitch_extra, pitch_goal, 1.0 - exp(-8.0 * delta))
@@ -933,8 +1005,8 @@ func _physics_process(delta: float) -> void:
 		size = (0.4 if not fast else 0.55) + 0.22 * form
 	if yell_t > 0.3:
 		size = 1.35
-	set_aura(size > 0.0 and (yell_t > 0.3 or charging or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry"] or action == "leap" and t > 0.4), aura_color, size)
-	feel = "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "flurry", "pursue"] else ("focus" if foe else "")))
+	set_aura(size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry"] or action == "leap" and t > 0.4), aura_color, size)
+	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/vitoria": "happy", "p/wave": "happy", "p/provoca": "focus", "p/medita": "gone", "p/deita": "gone"}.get(gesto, "") if gesto != "" else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "flurry", "pursue"] else ("focus" if foe else "")))
 	main.fx.loop_sound("charge", charging and charge_time > 0.2)
 	main.fx.loop_sound("wind", fast or action == "dash" or (falling and velocity.y < -14.0))
 	# no voo o corpo deita para dentro da curva
@@ -947,7 +1019,9 @@ func _physics_process(delta: float) -> void:
 	spin = TAU * smoothstep(0.04, 0.96, spin_t) if spin_t < 1.0 and flying else 0.0
 	apply_lean(delta, 0.25 if flying else 1.0)
 	update_aura(delta)
-	if form > 0:
+	if form == 0 and look.get("aurat", 0) == 1 and (aura_size > 0.1 or bolts != null):
+		crackle(delta, clampf(aura_size, 0.0, 1.0) * 0.5, second_color())
+	elif form > 0:
 		crackle(delta, (0.45 if form == 1 else 0.95) * (1.0 if form < 3 else 0.35), aura_color)
 
 	if not charging:
@@ -1026,7 +1100,7 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 		elif anim.assigned_animation in ["p/fly_go", "p/fly_spin"] and anim.is_playing():
 			pass
 		else:
-			play("p/fly_fast" if turbo > 0.35 else "p/fly", 1.0, false, 0.45)
+			play(air_name(turbo > 0.35), 1.0, false, 0.45)
 	else:
 		play("p/hover", 1.0, false, 0.35)
 

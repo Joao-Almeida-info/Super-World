@@ -3,6 +3,7 @@ render_mode specular_disabled, ambient_light_disabled, cull_disabled;
 #include "res://shaders/toon.gdshaderinc"
 // rosto desenhado: cada parte tem formato próprio e é movida pela expressão
 uniform vec3 iris : source_color = vec3(0.2, 0.45, 0.8);
+uniform vec3 iris2 : source_color = vec3(0.2, 0.45, 0.8);
 uniform vec3 brow : source_color = vec3(0.15, 0.08, 0.05);
 uniform vec3 skin : source_color = vec3(0.9, 0.7, 0.55);
 uniform vec3 mark_color : source_color = vec3(0.6, 0.2, 0.2);
@@ -76,6 +77,7 @@ void fragment() {
 		if (on) { put(c, a, mark_color, 1.0); }
 	}
 	// ---- olho
+	vec3 irs = side > 0.0 ? iris : iris2;
 	vec2 e = vec2(abs(q.x) - 0.0335, q.y - 1.6915);
 	float op = side > 0.0 ? open.y : open.x;
 	float W = eye_a.x;
@@ -96,21 +98,21 @@ void fragment() {
 		vec2 i = vec2(e.x * side - look.x * W * 0.34 + 0.0012 * side, e.y - look.y * 0.004 - sl * 0.4 - (eye_a.y - eye_a.z) * 0.32) / eye_b.xy;
 		float r = length(i);
 		float ip = px / eye_b.x;
-		vec3 ic = mix(iris * 0.32, iris * 1.05, smoothstep(0.75, -0.55, i.y));
-		ic = mix(ic, min(iris * 1.7 + 0.18, vec3(1.0)), smoothstep(-0.25, -0.75, i.y) * smoothstep(1.0, 0.7, r)); // luz embaixo
+		vec3 ic = mix(irs * 0.32, irs * 1.05, smoothstep(0.75, -0.55, i.y));
+		ic = mix(ic, min(irs * 1.7 + 0.18, vec3(1.0)), smoothstep(-0.25, -0.75, i.y) * smoothstep(1.0, 0.7, r)); // luz embaixo
 		ic *= 0.92 + 0.16 * step(0.0, sin(atan(i.y, i.x) * 17.0)) * smoothstep(0.45, 0.75, r);  // raios da íris
-		ic = mix(ic, iris * 0.16, smoothstep(0.80, 0.90, r));
+		ic = mix(ic, irs * 0.16, smoothstep(0.80, 0.90, r));
 		float pup;
 		if (eye_b.z < 0.5) pup = inside(0.40 - length(i * vec2(1.0, 0.82)), ip);
 		else if (eye_b.z < 1.5) pup = inside(0.19 * (1.0 - i.y * i.y * 0.9) - abs(i.x), ip);
 		else pup = inside(0.10 - abs(r - 0.42), ip) + inside(0.13 - r, ip);
-		ic = mix(ic, iris * 0.05 + 0.01, clamp(pup, 0.0, 1.0));
+		ic = mix(ic, irs * 0.05 + 0.01, clamp(pup, 0.0, 1.0));
 		// brilhos: um grande em cima, um pequeno embaixo, sempre do mesmo lado
 		ic = mix(ic, vec3(1.0), inside(0.27 - length((i - vec2(-0.34, 0.42)) * vec2(1.0, 0.85)), ip));
 		ic = mix(ic, vec3(1.0), inside(0.13 - length(i - vec2(0.36, -0.46)), ip) * 0.9);
 		w = mix(w, ic, inside(1.0 - r, ip));
 		w = mix(w, w * vec3(0.55, 0.52, 0.7), smoothstep(-0.0042, -0.0012, e.y - top) * 0.75);
-		w = mix(w, mix(iris, vec3(1.0), 0.45), shine);
+		w = mix(w, mix(irs, vec3(1.0), 0.45), shine);
 		put(c, a, w, in_eye * (1.0 - shut));
 		glow = in_eye * shine;
 	}

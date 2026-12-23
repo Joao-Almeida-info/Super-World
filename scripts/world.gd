@@ -984,6 +984,8 @@ func _make_props() -> void:
 	prop_mesh = [st.commit(), rock.commit(), tuft.commit(), bone.commit(), ring.commit(), tower.commit()]
 
 
+var gray := 0.0        # céu fechado: 0 limpo, 1 tempestade
+
 # dia e noite: um dia dura 16 minutos
 func advance(delta: float) -> void:
 	clock = fposmod(clock + delta / 960.0, 1.0)
@@ -998,6 +1000,13 @@ func advance(delta: float) -> void:
 	var hor: Color = data["hor"]
 	top = top.lerp(Color(0.02, 0.03, 0.1), night * 0.92)
 	hor = hor.lerp(Color(1.0, 0.55, 0.3), dusk * 0.6).lerp(Color(0.09, 0.12, 0.26), night * 0.9)
+	if gray > 0.0:
+		var g := hor.lerp(top, 0.5).get_luminance()
+		var dull := Color(g, g, g * 1.06).lerp(hor, 0.25)
+		top = top.lerp(dull * 0.62, gray)
+		hor = hor.lerp(dull * 0.88, gray)
+		sun.light_energy *= 1.0 - 0.38 * gray
+		sun.light_color = sun.light_color.lerp(Color(0.86, 0.90, 1.0), gray * 0.7)
 	sky_mat.sky_top_color = top
 	sky_mat.sky_horizon_color = hor
 	sky_mat.ground_horizon_color = hor

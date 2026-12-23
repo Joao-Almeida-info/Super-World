@@ -73,8 +73,16 @@ func _ready() -> void:
 		plus.add_theme_font_size_override("font_size", 32)
 		h.add_child(plus)
 		rows[r[0]] = [a, b, plus]
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 10)
+	v.add_child(foot)
+	var bk := C.btn("LIVRO", Vector2(190, 58), func():
+		visible = false
+		main.livro.open_it(0))
+	foot.add_child(bk)
 	var close := C.btn("VOLTAR AO JOGO", Vector2(0, 58), close_it)
-	v.add_child(close)
+	close.size_flags_horizontal = SIZE_EXPAND_FILL
+	foot.add_child(close)
 
 
 func _l(px: int, c: Color) -> Label:

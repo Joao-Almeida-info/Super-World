@@ -66,18 +66,25 @@ const MOOD := [
 	[0.96, 0.0, 0.45, -0.55, 0.0, 0.62, -0.2, 0.0, 0.0, 0.0, 1.0],
 	[1.02, 0.15, -0.4, 1.05, 0.0, 1.25, 0.35, 0.5, 0.0, 1.0, 0.0],
 ]
-const IRIS := [Color(0.35, 0.22, 0.12), Color(0.2, 0.45, 0.9), Color(0.25, 0.7, 0.3), Color(0.95, 0.65, 0.12), Color(0.9, 0.15, 0.15), Color(0.6, 0.3, 0.9), Color(0.35, 0.95, 0.95), Color(0.1, 0.1, 0.13)]
+const IRIS := [Color(0.35, 0.22, 0.12), Color(0.2, 0.45, 0.9), Color(0.25, 0.7, 0.3), Color(0.95, 0.65, 0.12), Color(0.9, 0.15, 0.15), Color(0.6, 0.3, 0.9), Color(0.35, 0.95, 0.95), Color(0.1, 0.1, 0.13), Color(1.0, 0.45, 0.72), Color(1.0, 0.48, 0.10), Color(0.72, 0.78, 0.86), Color(0.72, 1.0, 0.20)]
 const MARKS := ["Nenhuma", "Cicatriz no olho", "Listras", "Pintura de guerra", "Sardas", "Símbolo na testa", "Corte no nariz", "Garras na bochecha", "Corte na sobrancelha", "Pinta"]
 const SKINS := [Color(0.98, 0.8, 0.67), Color(0.94, 0.7, 0.53), Color(0.82, 0.57, 0.4), Color(0.63, 0.41, 0.28), Color(0.45, 0.29, 0.2), Color(0.3, 0.19, 0.14), Color(0.42, 0.64, 0.85), Color(0.35, 0.68, 0.62), Color(0.76, 0.66, 0.92), Color(0.86, 0.4, 0.36), Color(0.6, 0.6, 0.64), Color(0.93, 0.93, 0.97)]
-const HAIRC := [Color(0.1, 0.09, 0.13), Color(0.36, 0.18, 0.1), Color(0.92, 0.75, 0.3), Color(0.9, 0.9, 0.96), Color(0.75, 0.15, 0.16), Color(0.2, 0.42, 0.85), Color(0.25, 0.85, 0.8), Color(0.9, 0.45, 0.7), Color(0.3, 0.65, 0.25), Color(0.5, 0.25, 0.75), Color(0.95, 0.5, 0.15), Color(0.5, 0.5, 0.55)]
+const HAIRC := [Color(0.1, 0.09, 0.13), Color(0.36, 0.18, 0.1), Color(0.92, 0.75, 0.3), Color(0.9, 0.9, 0.96), Color(0.75, 0.15, 0.16), Color(0.2, 0.42, 0.85), Color(0.25, 0.85, 0.8), Color(0.9, 0.45, 0.7), Color(0.3, 0.65, 0.25), Color(0.5, 0.25, 0.75), Color(0.95, 0.5, 0.15), Color(0.5, 0.5, 0.55), Color(0.98, 0.90, 0.62), Color(0.42, 0.06, 0.14), Color(0.10, 0.18, 0.42), Color(0.60, 0.95, 0.72), Color(0.72, 0.62, 0.98), Color(0.70, 0.95, 0.15)]
 const CUTS := ["Malha de faixa", "Colete aberto", "Regata", "Placas leves", "Traje de linhas", "Peito nu", "Túnica cruzada", "Macacão de viagem"]
-const CLOTH := [Color(0.08, 0.42, 0.48), Color(0.62, 0.08, 0.14), Color(0.16, 0.2, 0.34), Color(0.93, 0.93, 0.96), Color(0.34, 0.2, 0.5), Color(0.2, 0.42, 0.22), Color(0.12, 0.13, 0.18), Color(0.45, 0.3, 0.2), Color(0.95, 0.75, 0.25), Color(0.85, 0.35, 0.55), Color(0.3, 0.75, 0.85), Color(0.55, 0.57, 0.62), Color(0.78, 0.66, 0.48), Color(0.6, 0.95, 0.4)]
-const CLOTHN := ["Petróleo", "Vinho", "Marinho", "Branco", "Roxo", "Mata", "Grafite", "Couro", "Ouro", "Rosa", "Céu", "Aço", "Areia", "Limão"]
+const CLOTH := [Color(0.08, 0.42, 0.48), Color(0.62, 0.08, 0.14), Color(0.16, 0.2, 0.34), Color(0.93, 0.93, 0.96), Color(0.34, 0.2, 0.5), Color(0.2, 0.42, 0.22), Color(0.12, 0.13, 0.18), Color(0.45, 0.3, 0.2), Color(0.95, 0.75, 0.25), Color(0.85, 0.35, 0.55), Color(0.3, 0.75, 0.85), Color(0.55, 0.57, 0.62), Color(0.78, 0.66, 0.48), Color(0.6, 0.95, 0.4), Color(1.0, 0.45, 0.12), Color(0.95, 0.14, 0.16), Color(0.10, 0.38, 0.95), Color(0.66, 0.55, 0.95), Color(0.50, 0.92, 0.80), Color(1.0, 0.70, 0.60)]
+const CLOTHN := ["Petróleo", "Vinho", "Marinho", "Branco", "Roxo", "Mata", "Grafite", "Couro", "Ouro", "Rosa", "Céu", "Aço", "Areia", "Limão", "Laranja", "Vermelho", "Azulão", "Lavanda", "Menta", "Pêssego"]
 const ACCS := ["Nada", "Capa curta", "Cachecol", "Ombreiras", "Faixa na testa", "Manto de um ombro", "Mochila"]
+const ACESS := ["Nada", "Óculos de piloto", "Colar de contas", "Óculos escuros", "Máscara", "Chapéu de palha", "Brincos", "Pano no rosto", "Fones", "Tiara", "Tapa-olho", "Colar de presas", "Viseira", "Argolas", "Curativo", "Palito na boca"]
+const FIGHTS := ["Equilibrado", "Só punhos", "Só pernas", "Pesado"]
+const STANDS := ["Solto", "Braços cruzados", "Mão na cintura", "Em guarda", "Flutuando"]
+const FLIGHTS := ["Clássico", "Punho na frente", "Braços cruzados", "Deitado de costas"]
+const CHEERS := ["Nada", "Braço no alto", "Reverência", "Braços cruzados", "Dança", "Risada", "Medita", "Provoca"]
 const BEARDS := ["Sem barba", "Por fazer", "Cavanhaque", "Cheia", "Bigode"]
 const HEIGHTS := ["Baixo", "Médio", "Alto"]
 const VOICES := ["Grave", "Média", "Aguda"]
-const AURAS := [Color(1.0, 0.8, 0.12), Color(0.25, 0.65, 1.0), Color(1.0, 0.25, 0.18), Color(0.3, 1.0, 0.55), Color(0.8, 0.35, 1.0)]
+const AURAS := [Color(1.0, 0.8, 0.12), Color(0.25, 0.65, 1.0), Color(1.0, 0.25, 0.18), Color(0.3, 1.0, 0.55), Color(0.8, 0.35, 1.0), Color(1.0, 0.48, 0.08), Color(0.92, 0.72, 0.46), Color(1.0, 0.42, 0.75), Color(0.90, 0.95, 1.0), Color(0.15, 0.95, 0.90), Color(0.72, 0.02, 0.10), Color(0.30, 0.22, 0.95)]
+const AURA_NAMES := ["Dourada", "Azul", "Vermelha", "Verde", "Roxa", "Brasa", "Areia", "Rosa", "Branca", "Turquesa", "Sangue", "Meia-noite"]
+const AURA_KINDS := ["Chama", "Com raios", "Com brasas"]
 const DEFAULTS := {
 	"Humano": {"build": 1, "height": 1, "hair": 0, "hairc": 1, "skin": 0, "eyes": 0, "iris": 0, "marks": 0, "beard": 0, "extra": 0, "cut": 0, "c1": 0, "c2": 2, "c3": 8, "tail": 0, "acc": 0, "aura": 1, "voice": 1},
 	"Áureo": {"build": 2, "height": 1, "hair": 1, "hairc": 3, "skin": 2, "eyes": 1, "iris": 3, "marks": 0, "beard": 0, "extra": 0, "cut": 6, "c1": 1, "c2": 6, "c3": 8, "tail": 0, "acc": 0, "aura": 2, "voice": 1},
@@ -97,7 +104,7 @@ const HEROES := [
 	{"name": "Bento", "bio": "Ferreiro aposentado. Voltou por causa da neta.", "race": "Humano", "brows": 1, "nose": 4, "mouth": 0, "mood": 2, "build": 2, "height": 1, "hair": 3, "hairc": 3, "skin": 4, "eyes": 1, "iris": 3, "marks": 1, "beard": 3, "extra": 0, "cut": 3, "c1": 11, "c2": 7, "c3": 1, "tail": 0, "acc": 0, "aura": 0, "voice": 0},
 	{"name": "Iara-7", "bio": "Acordou numa oficina vazia, com uma flor na mão.", "sex": 1, "race": "Autômato", "brows": 5, "nose": 0, "mouth": 2, "mood": 6, "build": 1, "height": 1, "hair": 8, "hairc": 6, "skin": 11, "eyes": 2, "iris": 6, "marks": 1, "beard": 0, "extra": 0, "cut": 4, "c1": 3, "c2": 9, "c3": 6, "tail": 0, "acc": 6, "aura": 1, "voice": 2},
 ]
-const SIZES := {"sex": 2, "face": 7, "build": 4, "height": 3, "hair": 23, "tipc": 13, "hairc": 12, "skin": 12, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 8, "marks": 10, "beard": 5, "extra": 6, "cut": 8, "c1": 14, "c2": 14, "c3": 14, "tail": 7, "acc": 7, "aura": 5, "voice": 3}
+const SIZES := {"luta": 4, "parado": 5, "voo": 4, "festa": 8, "acess": 16, "aura2": 13, "aurat": 3, "iris2": 13, "sex": 2, "face": 7, "build": 4, "height": 3, "hair": 23, "tipc": 19, "hairc": 18, "skin": 12, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 12, "marks": 10, "beard": 5, "extra": 6, "cut": 8, "c1": 20, "c2": 20, "c3": 20, "tail": 7, "acc": 7, "aura": 12, "voice": 3}
 
 
 # mecha: [raiz, direção, curvatura, largura, comprimento]; coordenadas da cabeça sem escala
@@ -244,6 +251,9 @@ static func hair(style: String) -> Array:
 static func full(d: Dictionary) -> Dictionary:
 	var by_race: Dictionary = {"Humano": [0, 1, 0, 0], "Áureo": [1, 3, 0, 1], "Cristalino": [2, 1, 2, 4], "Ferino": [1, 0, 3, 5], "Rochoso": [6, 2, 3, 2], "Abissal": [3, 0, 1, 0], "Astral": [2, 1, 2, 4], "Autômato": [4, 0, 2, 4]}
 	var v: Array = by_race.get(d.get("race", "Humano"), [0, 1, 0, 0])
+	for k in ["acess", "aura2", "aurat", "iris2", "luta", "parado", "voo", "festa"]:
+		if not d.has(k):
+			d[k] = 0
 	if not d.has("tipc"):
 		d["tipc"] = 0
 	if not d.has("sex"):
@@ -290,6 +300,9 @@ static func random() -> Dictionary:
 	var d := preset(RACES[randi() % RACES.size()])
 	for k in SIZES:
 		d[k] = randi() % int(SIZES[k])
+	for k in ["acess", "aura2", "iris2", "aurat"]:
+		if randf() < 0.75:
+			d[k] = 0
 	if d["sex"] == 1:
 		d["beard"] = 0
 		d["voice"] = 1 + randi() % 2

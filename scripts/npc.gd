@@ -12,31 +12,50 @@ var habit := "Idle_Loop"
 var rng := RandomNumberGenerator.new()
 
 
+static func face_of(rng: RandomNumberGenerator, who: String) -> Dictionary:
+	var d: Dictionary = Look.preset(Look.RACES[rng.randi() % Look.RACES.size()])
+	for k in ["hair", "hairc", "cut", "c1", "c2", "c3", "iris", "height", "beard", "brows", "nose", "mouth"]:
+		d[k] = rng.randi() % int(Look.SIZES[k])
+	d["build"] = rng.randi() % 2
+	d["eyes"] = [0, 3, 6, 7][rng.randi() % 4]
+	d["mood"] = [0, 0, 1, 3, 6][rng.randi() % 5]
+	d["marks"] = [0, 0, 4][rng.randi() % 3]
+	if d["cut"] == 5:
+		d["cut"] = 7
+	d["acc"] = [0, 0, 2, 4, 6][rng.randi() % 5]
+	d["acess"] = [0, 0, 0, 0, 5, 6, 13, 14, 15, 3][rng.randi() % 10]
+	# nome de mulher, corpo de mulher; cada um com o seu rosto
+	d["sex"] = 1 if who.ends_with("a") or who in ["Odete", "Pilar", "Nadir", "Flor"] else 0
+	d["face"] = rng.randi() % 7
+	if d["sex"] == 1:
+		d["beard"] = 0
+	return d
+
+
 func _ready() -> void:
 	rng.seed = sd
 	build_body()
-	var d: Dictionary = fixed
-	if d.is_empty():
-		d = Look.preset(Look.RACES[rng.randi() % Look.RACES.size()])
-		for k in ["hair", "hairc", "cut", "c1", "c2", "c3", "iris", "height", "beard", "brows", "nose", "mouth"]:
-			d[k] = rng.randi() % int(Look.SIZES[k])
-		d["build"] = rng.randi() % 2
-		d["eyes"] = [0, 3, 6, 7][rng.randi() % 4]
-		d["mood"] = [0, 0, 1, 3, 6][rng.randi() % 5]
-		d["marks"] = [0, 0, 4][rng.randi() % 3]
-		if d["cut"] == 5:
-			d["cut"] = 7
-		d["acc"] = [0, 0, 2, 4, 6][rng.randi() % 5]
-	if fixed.is_empty():
-		# nome de mulher, corpo de mulher; cada um com o seu rosto
-		d["sex"] = 1 if who.ends_with("a") or who in ["Odete", "Pilar", "Nadir", "Flor"] else 0
-		d["face"] = rng.randi() % 7
-		if d["sex"] == 1:
-			d["beard"] = 0
+	var d: Dictionary = fixed if not fixed.is_empty() else face_of(rng, who)
 	apply_look(d)
 	goal = home
 	if roam > 0.0:
-		habit = ["Idle_Loop", "Idle_Loop", "p/fold", "Dance_Loop"][rng.randi() % 4]
+		habit = ["Idle_Loop", "Idle_Loop", "p/fold", "Dance_Loop", "p/senta", "p/hip", "p/stretch", "p/varre", "p/scout"][rng.randi() % 9]
+	if habit == "p/varre":
+		var h := _holder("hand_r")
+		var st := CylinderMesh.new()
+		st.top_radius = 0.014
+		st.bottom_radius = 0.014
+		st.height = 1.35
+		st.radial_segments = 7
+		broom = Node3D.new()
+		h.add_child(broom)
+		_part(broom, st, _plain(Color(0.62, 0.44, 0.28), 0.0, false, 0.0))
+		var br := CylinderMesh.new()
+		br.top_radius = 0.04
+		br.bottom_radius = 0.13
+		br.height = 0.28
+		br.radial_segments = 9
+		_part(broom, br, _plain(Color(0.88, 0.72, 0.36), 0.0, false, 0.0)).position.y = -0.78
 	wait = rng.randf_range(1.0, 6.0)
 	for c in get_children():
 		if c is CollisionShape3D:
@@ -44,7 +63,19 @@ func _ready() -> void:
 
 
 func anim_set() -> Array:
-	return ["Idle_Loop", "Walk_Loop", "Idle_Talking_Loop", "Dance_Loop", "wave", "fold"]
+	return ["Idle_Loop", "Walk_Loop", "Idle_Talking_Loop", "Dance_Loop", "wave", "fold", "senta", "ri", "reverencia", "provoca", "scout", "stretch", "hip", "varre", "deita"]
+
+
+var broom: Node3D
+var reply := ""
+var reply_t := 0.0
+
+func answer(a: String) -> void:
+	reply = {"p/wave": "p/wave", "Dance_Loop": "Dance_Loop", "p/reverencia": "p/reverencia", "p/provoca": "p/provoca", "p/ri": "p/ri", "p/vitoria": "p/wave", "p/senta": "p/senta" if roam > 0.0 else "p/hip"}.get(a, "")
+	reply_t = 0.0
+	if reply != "":
+		reply_t = {"Dance_Loop": 14.0, "p/senta": 12.0}.get(reply, 2.6)
+		get_tree().create_timer(randf_range(0.0, 0.5)).timeout.connect(func(): wait = randf_range(1.0, 4.0))
 
 
 func _physics_process(delta: float) -> void:
@@ -58,7 +89,14 @@ func _physics_process(delta: float) -> void:
 	if p.length() > 90.0:
 		anim.pause()
 		return
-	if p.length() < 5.0:
+	reply_t -= delta
+	if reply_t > 0.0 and p.length() < 16.0:
+		# responde ao gesto do herói
+		turn(p, delta, 6.0)
+		gaze = main.player.global_position + Vector3(0, 1.4, 0)
+		feel = "happy" if reply != "p/provoca" else "focus"
+		play(reply, 1.0, false, 0.3)
+	elif p.length() < 5.0:
 		turn(p, delta, 9.0 if main.talking else 6.0)
 		gaze = main.player.global_position + Vector3(0, 1.5, 0)
 		if main.talking and anim.assigned_animation == "p/wave":
@@ -69,6 +107,8 @@ func _physics_process(delta: float) -> void:
 			play("p/wave", 1.0, true, 0.2)
 		elif anim.assigned_animation != "p/wave" or not anim.is_playing():
 			play("Idle_Talking_Loop" if lip.x >= 0.0 else "Idle_Loop", 1.0, false, 0.45)
+	elif reply_t > 0.0:
+		play(reply, 1.0, false, 0.3)
 	elif here.distance_to(goal) > 0.6 and roam > 0.0 and habit == "Idle_Loop":
 		greeted = greeted and p.length() < 25.0
 		var d := (goal - here).normalized()
@@ -85,3 +125,13 @@ func _physics_process(delta: float) -> void:
 	if not anim.is_playing():
 		anim.play()
 	global_position.y = w.ground(global_position.x, global_position.z)
+	if broom and p.length() < 40.0:
+		# o cabo passa pelas duas mãos e a palha encosta no chão
+		var a := bone_at("hand_r")
+		var b := bone_at("hand_l")
+		var up := (a - b) if a.y > b.y else (b - a)
+		broom.visible = habit == anim.assigned_animation and up.length() > 0.05
+		if broom.visible:
+			up = up.normalized()
+			var x := up.cross(global_transform.basis.z).normalized()
+			broom.global_transform = Transform3D(Basis(x, up, x.cross(up)), (a + b) * 0.5 - up * 0.30)

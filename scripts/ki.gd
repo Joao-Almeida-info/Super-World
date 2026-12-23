@@ -99,13 +99,60 @@ func _mat(path: String) -> ShaderMaterial:
 func color(c: Color) -> void:
 	for m in mats:
 		m.set_shader_parameter("color", c)
+	if f.aura_b.a > 0.0:
+		mats[1].set_shader_parameter("color", f.aura_b)
+		mats[2].set_shader_parameter("color", f.aura_b)
+	if f.embers and sparks == null:
+		_embers()
+	if sparks:
+		sparks.visible = f.embers
+		(sparks.mesh.material as StandardMaterial3D).albedo_color = (f.aura_b if f.aura_b.a > 0.0 else c).lightened(0.35)
 	lamp.light_color = c.lerp(Color.WHITE, 0.25)
+
+
+var sparks: CPUParticles3D
+
+# brasas que sobem em volta do corpo
+func _embers() -> void:
+	sparks = CPUParticles3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(0.022, 0.022, 0.022)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	b.material = m
+	sparks.mesh = b
+	sparks.amount = 22
+	sparks.lifetime = 1.1
+	sparks.local_coords = false
+	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	sparks.emission_ring_axis = Vector3.UP
+	sparks.emission_ring_radius = 0.6
+	sparks.emission_ring_inner_radius = 0.25
+	sparks.emission_ring_height = 0.6
+	sparks.direction = Vector3.UP
+	sparks.spread = 14.0
+	sparks.gravity = Vector3(0, 1.5, 0)
+	sparks.initial_velocity_min = 0.6
+	sparks.initial_velocity_max = 2.2
+	sparks.angular_velocity_min = -200.0
+	sparks.angular_velocity_max = 200.0
+	sparks.scale_amount_min = 0.4
+	sparks.scale_amount_max = 1.3
+	var cv := Curve.new()
+	cv.add_point(Vector2(0, 1))
+	cv.add_point(Vector2(1, 0))
+	sparks.scale_amount_curve = cv
+	sparks.position.y = 0.5
+	sparks.custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40))
+	add_child(sparks)
 
 
 func show_all(on: bool) -> void:
 	visible = on
 	for s in shells:
 		s.visible = on
+	if sparks:
+		sparks.emitting = on
 
 
 func update(delta: float, s: float, grounded: bool, slope: Vector3) -> void:

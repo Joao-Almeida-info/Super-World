@@ -97,7 +97,7 @@ func _build_ui() -> void:
 # ---------- a cozinha ----------
 func _room() -> void:
 	global_position = HERE + main.player.global_position * Vector3(1, 0, 1)
-	bits = {"steam": []}
+	bits = {"steam": [], "jolt": 0.0}
 	var wood := Color(0.44, 0.28, 0.18)
 	var wall := Color(0.86, 0.74, 0.58)
 	_box(Vector3(0, -0.1, 0), Vector3(8.4, 0.2, 7.0), Color(0.52, 0.35, 0.22))

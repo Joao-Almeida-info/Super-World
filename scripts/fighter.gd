@@ -230,6 +230,8 @@ func apply_look(d: Dictionary) -> void:
 	hair_node = null
 	base_hair = hairc
 	base_iris = Look.IRIS[d["iris"]]
+	base_iris2 = base_iris if d["iris2"] == 0 else Look.IRIS[d["iris2"] - 1]
+	face_mat.set_shader_parameter("iris2", base_iris2)
 	base_tip = Color(0, 0, 0, 0) if d.get("tipc", 0) == 0 else Look.HAIRC[d["tipc"] - 1]
 	face_mat.set_shader_parameter("brow_a", Look.BROW_SHAPE[d["brows"]] * (Vector4(0.74, 1.0, 1.03, 0.96) if woman else Vector4.ONE))
 	face_mat.set_shader_parameter("nose", float(d["nose"]))
@@ -270,6 +272,11 @@ func apply_look(d: Dictionary) -> void:
 	_extra(Look.EXTRAS[d["extra"]], hairc, skin, suit[2])
 	_tail(Look.TAILS[d["tail"]], hairc, skin)
 	_accessory(Look.ACCS[d["acc"]], suit, skin)
+	_trinket(Look.ACESS[d["acess"]], suit, skin)
+	aura_b = Color(0, 0, 0, 0) if d["aura2"] == 0 else Look.AURAS[d["aura2"] - 1]
+	embers = d["aurat"] == 2
+	if ki_fx:
+		ki_fx.color(ki_color)
 
 
 func _accessory(kind: String, suit: Array, _skin: Color) -> void:
@@ -314,6 +321,136 @@ func _accessory(kind: String, suit: Array, _skin: Color) -> void:
 			var r := _part(h, roll, _plain(suit[2], 0.0, false, 0.0))
 			r.position = Vector3(0, 1.475, -0.262 - thick)
 			r.rotation.z = PI * 0.5
+
+
+# enfeite no rosto, na orelha ou no pescoço
+func _trinket(kind: String, suit: Array, skin: Color) -> void:
+	if kind == "Nada":
+		return
+	var h := _holder("spine_03" if kind.begins_with("Colar") else "Head")
+	var solid := func(c: Color) -> Material: return _plain(c, 0.0, false, 0.0)
+	var ball := func(at: Vector3, r: Vector3, c: Color) -> MeshInstance3D:
+		var s := SphereMesh.new()
+		s.radius = 1.0
+		s.height = 2.0
+		s.radial_segments = 14
+		s.rings = 7
+		var p := _part(h, s, solid.call(c))
+		p.position = at
+		p.scale = r
+		return p
+	var ring := func(at: Vector3, r: float, w: float, c: Color) -> MeshInstance3D:
+		var t := TorusMesh.new()
+		t.inner_radius = r - w
+		t.outer_radius = r + w
+		t.rings = 20
+		t.ring_segments = 6
+		var p := _part(h, t, solid.call(c))
+		p.position = at
+		return p
+	var box := func(at: Vector3, s: Vector3, c: Color) -> MeshInstance3D:
+		var b := BoxMesh.new()
+		b.size = s
+		var p := _part(h, b, solid.call(c))
+		p.position = at
+		return p
+	var dark := Color(0.07, 0.07, 0.10)
+	var gold := Color(1.0, 0.80, 0.28)
+	match kind:
+		"Óculos escuros":
+			for x in [-1.0, 1.0]:
+				var l: MeshInstance3D = ball.call(Vector3(0.0345 * x, 1.690, 0.098), Vector3(0.029, 0.021, 0.012), dark)
+				l.rotation.y = 0.30 * x
+				box.call(Vector3(0.079 * x, 1.694, 0.045), Vector3(0.006, 0.007, 0.10), dark)
+			box.call(Vector3(0, 1.696, 0.112), Vector3(0.018, 0.005, 0.006), dark)
+		"Óculos de piloto":
+			var strap: MeshInstance3D = ring.call(Vector3(0, 1.762, -0.004), 0.112, 0.010, Color(0.30, 0.20, 0.14))
+			strap.scale = Vector3(1.03, 1.3, 1.15)
+			strap.rotation.x = -0.16
+			for x in [-1.0, 1.0]:
+				var r: MeshInstance3D = ring.call(Vector3(0.037 * x, 1.782, 0.122), 0.026, 0.006, gold)
+				r.rotation = Vector3(PI * 0.5 - 0.35, 0.0, -0.30 * x)
+				var l: MeshInstance3D = ball.call(Vector3(0.037 * x, 1.782, 0.121), Vector3(0.024, 0.024, 0.010), suit[2].lightened(0.35))
+				l.rotation = Vector3(-0.35, 0.30 * x, 0)
+		"Máscara":
+			var m: MeshInstance3D = ball.call(Vector3(0, 1.622, 0.034), Vector3(0.084, 0.060, 0.092), dark.lightened(0.10))
+			m.rotation.x = 0.10
+			for x in [-1.0, 1.0]:
+				box.call(Vector3(0.068 * x, 1.650, 0.025), Vector3(0.012, 0.010, 0.085), dark.lightened(0.05))
+				ball.call(Vector3(0.042 * x, 1.612, 0.106), Vector3(0.007, 0.007, 0.006), suit[2])
+		"Pano no rosto":
+			ball.call(Vector3(0, 1.612, 0.030), Vector3(0.086, 0.062, 0.094), suit[1])
+			_ribbon("Head", Vector3(0.0, 1.625, -0.105), Vector3(0, 0, -1), Vector3(1, 0, 0), 0.22, 0.07, suit[1], suit[1].darkened(0.3))
+		"Chapéu de palha":
+			var straw := Color(0.93, 0.78, 0.42)
+			var brim := CylinderMesh.new()
+			brim.top_radius = 0.10
+			brim.bottom_radius = 0.225
+			brim.height = 0.045
+			brim.radial_segments = 26
+			var b := _part(h, brim, solid.call(straw))
+			b.position = Vector3(0, 1.802, -0.012)
+			b.rotation.x = -0.10
+			var top: MeshInstance3D = ball.call(Vector3(0, 1.822, -0.014), Vector3(0.116, 0.112, 0.126), straw)
+			top.rotation.x = -0.10
+			var bn: MeshInstance3D = ring.call(Vector3(0, 1.832, -0.014), 0.110, 0.010, suit[1])
+			bn.scale = Vector3(1.0, 1.5, 1.08)
+			bn.rotation.x = -0.10
+		"Brincos":
+			for x in [-1.0, 1.0]:
+				ball.call(Vector3(0.090 * x, 1.640, 0.0), Vector3(0.006, 0.006, 0.006), gold)
+				ball.call(Vector3(0.091 * x, 1.618, 0.0), Vector3(0.008, 0.016, 0.008), suit[2])
+		"Argolas":
+			for x in [-1.0, 1.0]:
+				var r: MeshInstance3D = ring.call(Vector3(0.092 * x, 1.620, 0.0), 0.021, 0.0032, gold)
+				r.rotation = Vector3(0, 0, PI * 0.5)
+		"Fones":
+			var band: MeshInstance3D = ring.call(Vector3(0, 1.725, -0.012), 0.116, 0.009, dark)
+			band.rotation.x = PI * 0.5
+			band.scale = Vector3(0.93, 1.5, 1.04)
+			for x in [-1.0, 1.0]:
+				ball.call(Vector3(0.101 * x, 1.680, -0.006), Vector3(0.018, 0.036, 0.036), suit[1])
+				ball.call(Vector3(0.112 * x, 1.680, -0.006), Vector3(0.012, 0.022, 0.022), suit[2])
+		"Tiara":
+			var t: MeshInstance3D = ring.call(Vector3(0, 1.768, 0.0), 0.110, 0.006, gold)
+			t.scale = Vector3(1.03, 1.0, 1.16)
+			t.rotation.x = -0.12
+			for i in 5:
+				var a := (i - 2) * 0.33
+				ball.call(Vector3(sin(a) * 0.112, 1.784 + 0.010 * (2 - absi(i - 2)), cos(a) * 0.127), Vector3(0.007, 0.014 + 0.006 * (2 - absi(i - 2)), 0.006), suit[2] if i == 2 else gold)
+		"Tapa-olho":
+			var l: MeshInstance3D = ball.call(Vector3(0.0345, 1.689, 0.095), Vector3(0.026, 0.024, 0.013), dark)
+			l.rotation.y = 0.30
+			var r: MeshInstance3D = ring.call(Vector3(0, 1.716, -0.004), 0.096, 0.004, dark)
+			r.scale = Vector3(1.03, 1.0, 1.13)
+			r.rotation = Vector3(0.10, 0, -0.30)
+		"Viseira":
+			var g: MeshInstance3D = ball.call(Vector3(0, 1.692, 0.032), Vector3(0.104, 0.024, 0.100), suit[2].lightened(0.15))
+			g.rotation.x = -0.05
+			for x in [-1.0, 1.0]:
+				ball.call(Vector3(0.104 * x, 1.690, 0.005), Vector3(0.014, 0.026, 0.026), dark.lightened(0.15))
+		"Curativo":
+			var c: MeshInstance3D = box.call(Vector3(0, 1.664, 0.118), Vector3(0.034, 0.012, 0.004), Color(0.95, 0.80, 0.62) if skin.get_luminance() < 0.55 else Color(0.80, 0.50, 0.32))
+			c.rotation = Vector3(-0.15, 0, 0.10)
+		"Palito na boca":
+			var c: MeshInstance3D = box.call(Vector3(0.030, 1.606, 0.124), Vector3(0.0028, 0.0028, 0.055), Color(0.90, 0.75, 0.48))
+			c.rotation = Vector3(0.22, 0.55, 0)
+		"Colar de contas":
+			for i in 22:
+				var a := TAU * i / 22.0
+				ball.call(Vector3(sin(a) * (0.118 + thick * 0.6), 1.522 - 0.105 * pow(cos(a) * 0.5 + 0.5, 1.4), -0.030 + cos(a) * (0.112 + thick * 1.35 + 0.025 * maxf(cos(a), 0.0))), Vector3.ONE * (0.019 if i == 0 else 0.014), suit[2] if i % 5 == 0 else Color(0.45, 0.22, 0.14))
+		"Colar de presas":
+			var r: MeshInstance3D = ring.call(Vector3(0, 1.488, -0.018), 0.110 + thick * 0.6, 0.004, dark)
+			r.rotation.x = 0.36
+			for i in 5:
+				var a := (i - 2) * 0.30
+				var c := CylinderMesh.new()
+				c.top_radius = 0.009
+				c.bottom_radius = 0.0
+				c.height = 0.040 + 0.010 * (2 - absi(i - 2))
+				c.radial_segments = 8
+				var p := _part(h, c, solid.call(Color(0.96, 0.93, 0.84)))
+				p.position = Vector3(sin(a) * (0.112 + thick * 0.6), 1.424, -0.018 + cos(a) * (0.112 + thick * 0.9))
 
 
 # ombreira: presa na clavícula, por fora da manga
@@ -680,6 +817,7 @@ func set_form(n: int, aura := Color(1.0, 0.8, 0.12)) -> void:
 		m.set_shader_parameter("glow", Color(0, 0, 0, 0) if n == 0 else Color(hair_c.r, hair_c.g, hair_c.b, 0.22))
 	face_mat.set_shader_parameter("brow", base_hair.darkened(0.45) if n == 0 else c.darkened(0.74))
 	face_mat.set_shader_parameter("iris", base_iris if n == 0 else c)
+	face_mat.set_shader_parameter("iris2", base_iris2 if n == 0 else c)
 	face_mat.set_shader_parameter("shine", 1.0 if eyes_lit else 0.0)
 	if n == 0 and bolts:
 		(bolts.mesh as ImmediateMesh).clear_surfaces()
@@ -742,6 +880,11 @@ func _bolt(im: ImmediateMesh, a: Vector3, b: Vector3, w: float, color: Color, ca
 func hair_glow(c: Color) -> void:
 	for m in hair_mats:
 		m.set_shader_parameter("glow", c)
+
+
+var base_iris2 := Color.BLACK
+var aura_b := Color(0, 0, 0, 0)
+var embers := false
 
 
 func set_aura(on: bool, color := Color(1.0, 0.8, 0.12), size := 1.0) -> void:
@@ -1746,7 +1889,10 @@ func play_rest(delta: float) -> void:
 		idle_t = 0.0
 		play(rest_pick, 0.72, true, 0.7)
 	elif rest_pick == "":
-		play("p/calm", 1.0, false, 0.6)
+		play(stand_pose, 1.0, false, 0.6)
+
+
+var stand_pose := "p/calm"
 
 
 func bone_at(n: String) -> Vector3:

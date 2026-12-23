@@ -15,8 +15,26 @@ const MOVES := {
 	"estouro": {"anims": ["p/slam"], "ant": 0.3, "windup": 1.0, "swing": 0.55, "hit": 0.1, "recover": 1.1, "reach": 6.0, "mult": 2.2, "color": RED, "red": true},
 	"giro": {"anims": ["p/spin"], "ant": 0.1, "windup": 0.5, "swing": 0.5, "hit": 0.17, "recover": 0.6, "reach": 3.0, "mult": 1.6, "color": YELLOW, "red": false},
 	"gancho": {"anims": ["p/hook", "p/upper"], "ant": 0.1, "windup": 0.45, "swing": 0.36, "hit": 0.09, "recover": 0.6, "reach": 2.5, "mult": 1.2, "color": YELLOW, "red": false},
+	"salva": {"anims": ["p/cross"], "ant": 0.11, "windup": 0.75, "swing": 1.05, "hit": 0.09, "recover": 0.8, "reach": 60.0, "mult": 0.7, "color": YELLOW, "red": false},
+	"cadeia": {"anims": ["p/fly"], "ant": 0.0, "windup": 0.55, "swing": 0.5, "hit": 0.0, "recover": 1.1, "reach": 1.9, "mult": 1.1, "color": YELLOW, "red": false},
+	"mergulho": {"anims": ["p/slam"], "ant": 0.3, "windup": 1.25, "swing": 1.3, "hit": 0.1, "recover": 1.2, "reach": 4.6, "mult": 2.4, "color": RED, "red": true},
 	"onda": {"anims": ["p/beam_charge"], "ant": 0.45, "windup": 1.15, "swing": 1.4, "hit": 0.0, "recover": 1.1, "reach": 60.0, "mult": 3.2, "color": VIOLET, "red": true},
 }
+
+# jeito de lutar: o que usa de perto e de longe, passo, ritmo do preparo, sorte na defesa
+const STYLES := {
+	"": {},
+	"trovao": {"near": ["sequencia", "chute", "sequencia", "gancho"], "far": ["cadeia", "cadeia", "investida", "rajada"], "speed": 1.55, "wind": 0.78, "luck": 0.10, "vanish": 0.75, "aura": Color(1.0, 0.92, 0.25)},
+	"muralha": {"near": ["martelo", "gancho", "martelo", "sequencia"], "far": ["mergulho", "investida", "rajada"], "speed": 0.8, "wind": 1.1, "luck": -0.10, "armor": true, "aura": Color(1.0, 0.55, 0.2)},
+	"atirador": {"near": ["chute", "giro"], "far": ["salva", "salva", "rajada", "onda"], "speed": 1.15, "wind": 0.95, "luck": 0.05, "keep": 8.0, "aura": Color(0.3, 0.8, 1.0)},
+	"piao": {"near": ["giro", "giro", "chute", "giro"], "far": ["cadeia", "investida", "mergulho"], "speed": 1.2, "wind": 0.9, "luck": 0.12, "vanish": 0.1, "aura": Color(0.4, 1.0, 0.6)},
+	"fera": {"near": ["gancho", "sequencia", "gancho", "chute"], "far": ["cadeia", "mergulho", "cadeia"], "speed": 1.4, "wind": 0.82, "luck": -0.18, "rage": true, "aura": Color(1.0, 0.25, 0.2)},
+	"mestre": {"near": ["sequencia", "gancho", "giro", "martelo", "chute"], "far": ["cadeia", "salva", "mergulho", "onda", "investida"], "speed": 1.25, "wind": 0.88, "luck": 0.10, "vanish": 0.5, "aura": Color(0.7, 0.2, 1.0)},
+}
+var style := ""
+var sty := {}
+var chain := 0
+var dive := Vector3.ZERO
 
 var max_hp := 180.0
 var hp := 180.0
@@ -37,6 +55,7 @@ var boss := {}       # nome, look, tamanho; vazio para inimigos comuns
 var phase := 1
 # a luta de chefe dura a música: a vida acompanha o relógio e ele só cai perto do fim
 const SONG := 60.0
+var beat := SONG
 var song_t := 0.0
 var fell := 0.0
 var slide := Vector3.ZERO    # arrasto dos pés depois da pancada
@@ -50,9 +69,19 @@ var evade_dir := Vector3.ZERO
 func _ready() -> void:
 	build_body()
 	if not boss.is_empty():
+		style = boss.get("style", "")
+		sty = STYLES[style]
+		beat = float(boss.get("beat", SONG))
 		apply_look(boss["look"])
-		model.scale = Vector3.ONE * 1.38
+		if boss.has("size"):
+			model.scale *= float(boss["size"])
+		else:
+			model.scale = Vector3.ONE * 1.38
 		return
+	# quase metade dos capangas tem um jeito próprio de brigar
+	if randf() < 0.45 and not get_parent().testing:
+		style = ["trovao", "muralha", "atirador", "piao", "fera"][randi() % 5]
+		sty = STYLES[style]
 	var d := Look.random()
 	d["eyes"] = [1, 2, 4, 5, 8][randi() % 5]
 	d["mood"] = [2, 4, 5, 7][randi() % 4]
@@ -103,7 +132,10 @@ func _start(m: String, speed := 1.0) -> void:
 	second = false
 	_set_state("windup")
 	var d: Dictionary = MOVES[m]
-	windup = d["windup"] / speed / [1.0, 1.0, 1.18, 1.32][phase]
+	chain = 0
+	windup = d["windup"] / speed / [1.0, 1.0, 1.18, 1.32][phase] * float(sty.get("wind", 1.0))
+	if sty.has("rage") and hp < max_hp * 0.4:
+		windup *= 0.85
 	_timing(d["anims"][0])
 	flash(d["color"])
 	var fx = get_parent().fx
@@ -112,7 +144,12 @@ func _start(m: String, speed := 1.0) -> void:
 		beam_cd = 9.0
 		fx.sound("beamcharge", 0.7)
 	# arma o golpe devagar e segura; o ataque em si sai rápido
-	if m == "investida":
+	if m == "mergulho":
+		dive = Vector3.ZERO
+		play("p/hover", 1.0, true, 0.12)
+		fx.sound("sonic", 1.3, -8.0)
+		fx.dust(global_position, 6, 1.0)
+	elif m in ["investida", "cadeia"]:
 		play("p/glide", 1.0, true)
 	else:
 		play(d["anims"][0], maxf(0.05, ant / windup), true, 0.12)
@@ -126,6 +163,15 @@ func on_player_beam() -> void:
 
 func _choose(dist: float) -> void:
 	var r := randf()
+	if sty.has("near"):
+		var pick: Array = sty["far"] if dist > 3.4 else sty["near"]
+		var m: String = pick[randi() % pick.size()]
+		if m == "onda" and beam_cd > 0.0:
+			m = "salva"
+		if dist <= 3.4 and not boss.is_empty() and r < ([0.0, 0.10, 0.20, 0.30][phase]):
+			m = "estouro"
+		_start(m)
+		return
 	if dist > 5.0:
 		if beam_cd <= 0.0 and r < 0.4:
 			_start("onda")
@@ -208,7 +254,11 @@ func _physics_process(delta: float) -> void:
 			if cooldown <= 0.0 and (dist < 2.7 or randf() < delta * 1.1):
 				_choose(to.length())
 			elif dist > 2.4:
-				want = flat.normalized() * SPEED * (1.6 if air else 1.0)
+				want = flat.normalized() * SPEED * (1.6 if air else 1.0) * float(sty.get("speed", 1.0))
+				var keep: float = sty.get("keep", 0.0)
+				if dist < keep:
+					# atirador: não deixa encostar, anda de lado e recua
+					want = (flat.normalized().cross(Vector3.UP) * strafe - flat.normalized() * (0.7 if dist < keep - 2.0 else 0.0)) * SPEED * 0.8
 				if air:
 					play("p/fly" if dist > 5.0 else "p/hover")
 				else:
@@ -225,17 +275,25 @@ func _physics_process(delta: float) -> void:
 		"windup":
 			if t < windup * 0.8:
 				turn(flat, delta, 9.0)
+			if move == "mergulho" and dive == Vector3.ZERO and t > windup * 0.62:
+				# marca o chão onde vai cair: dá tempo de sair
+				dive = p.global_position
+				dive.y = main.world.ground(dive.x, dive.z)
+				main.fx.ring(dive + Vector3(0, 0.25, 0), Color(1.0, 0.2, 0.15, 0.95), 9.0, windup * 0.38 + 0.25)
 			if t >= windup:
 				_set_state("swing")
-				foe_hit = p if move not in ["onda", "rajada", "estouro", "investida"] else null
+				foe_hit = p if move not in ["onda", "rajada", "estouro", "investida", "salva", "cadeia", "mergulho"] else null
 				flash(Color(0, 0, 0, 0))
 				if move == "onda":
 					play("p/beam_fire", 1.0, true, 0.06)
 					face(flat)
 					beam = main.spawn_beam(self, false, dmg * d["mult"])
-				elif move == "investida":
+				elif move in ["investida", "cadeia"]:
 					play("p/fly", 1.5, true, 0.08)
 					main.fx.sound("teleport", 0.6, -4.0)
+				elif move == "mergulho":
+					play("p/slam", 1.4, true, 0.06)
+					main.fx.sound("sonic", 0.9, -4.0)
 				else:
 					# solta o golpe na velocidade cheia, a partir da pose armada
 					anim.play(anim.assigned_animation, -1, 1.0)
@@ -251,6 +309,42 @@ func _physics_process(delta: float) -> void:
 					want = -global_transform.basis.z * 17.0
 				if hits == 0:
 					_strike(p, d)
+			elif move == "cadeia":
+				# três arrancadas em zigue-zague, mirando de novo a cada uma
+				if dist > 1.0:
+					want = -global_transform.basis.z * 19.0
+				if hits == 0:
+					_strike(p, d)
+				if t >= 0.42 and chain < 2:
+					chain += 1
+					hits = 0
+					t = 0.0
+					main.fx.ghost(self, sty.get("aura", AURA_COLOR), 0.22)
+					face(flat)
+					play("p/fly", 1.5, true, 0.05)
+					main.fx.sound("teleport", 0.75 + 0.12 * chain, -5.0)
+			elif move == "mergulho":
+				var down := dive - global_position
+				if hits == 0 and (down.length() < 1.6 or grounded or t > 1.0):
+					hits = 1
+					t = maxf(t, swing_t - 0.3)
+					main.fx.smash_ground(global_position, 3.0)
+					main.fx.ring(global_position + Vector3(0, 0.4, 0), Color(1.0, 0.4, 0.2, 0.9), 8.0, 0.4)
+					main.fx.shake(0.6)
+					main.fx.sound("boom", 1.0, -3.0)
+					if to.length() < d["reach"] and p.altitude() < 2.5:
+						p.take_hit(dmg * d["mult"], global_position, true)
+				elif hits == 0:
+					global_position += down.normalized() * minf(46.0 * delta, down.length())
+			elif move == "salva":
+				if hits < 4 and t >= hit_t + hits * 0.2:
+					hits += 1
+					play("p/cross" if hits % 2 == 0 else "p/jab", 1.6, true, 0.05)
+					face(flat)
+					var origin := global_position + Vector3(0, 1.3, 0) - global_transform.basis.z * 0.8
+					var aim: Vector3 = (p.global_position + p.velocity * 0.25 + Vector3(0, 1.1, 0) - origin).normalized()
+					main.spawn_blast(origin, aim.rotated(Vector3.UP, (hits - 2.5) * 0.035), dmg * d["mult"], false)
+					main.fx.sound("blast", 0.9 + hits * 0.06, -2.0)
 			elif hits == 0 and t < hit_t and foe_hit != null and LIMB.has(hit_name()):
 				# dá o passo que falta, sem perseguir quem já saiu
 				lunge = true
@@ -315,16 +409,18 @@ func _physics_process(delta: float) -> void:
 		anim.speed_scale = 1.0
 	gaze = p.global_position + Vector3(0, 1.4, 0)
 	if state != "launched":
-		var k := 1.0 - exp(-(14.0 if move == "investida" else (30.0 if state == "stagger" or lunge else 9.0)) * delta)
+		var k := 1.0 - exp(-(14.0 if move in ["investida", "cadeia"] else (30.0 if state == "stagger" or lunge else 9.0)) * delta)
 		velocity.x = lerpf(velocity.x, want.x, k)
 		velocity.z = lerpf(velocity.z, want.z, k)
 		if move == "onda" and state in ["windup", "swing"]:
 			velocity.y = 0.0
+		elif move == "mergulho" and state in ["windup", "swing"]:
+			velocity.y = 15.0 * (1.0 - smoothstep(0.35, 0.75, t)) if state == "windup" else 0.0
 		elif air:
 			velocity.y = clampf(to.y * 3.0, -8.0, 8.0)
 		else:
 			velocity.y = 0.0 if grounded else velocity.y - 14.0 * delta
-	set_aura(phase >= 2 or (move == "onda" and state in ["windup", "swing"]) or (move == "investida" and state == "swing"), AURA_COLOR, 0.95)
+	set_aura(phase >= 2 or (move == "onda" and state in ["windup", "swing"]) or (move in ["investida", "cadeia", "mergulho"] and state == "swing") or (sty.has("rage") and hp < max_hp * 0.4), sty.get("aura", AURA_COLOR), 0.95)
 	feel = "hurt" if state in ["stagger", "launched"] else ("shout" if state == "swing" else ("effort" if state == "windup" else "focus"))
 	move_on_world(main.world)
 	update_aura(delta)
@@ -343,7 +439,7 @@ func hit_name() -> String:
 func read_strike(when: float, last: bool) -> void:
 	if dead or plan != "" or state not in ["chase", "stagger", "recover", "guard"]:
 		return
-	var luck: float = [0.18, 0.08, 0.15, 0.26][mini(taken, 3)] + (0.12 if not boss.is_empty() else 0.0) + 0.03 * get_parent().world.planet
+	var luck: float = [0.18, 0.08, 0.15, 0.26][mini(taken, 3)] + (0.12 if not boss.is_empty() else 0.0) + 0.03 * get_parent().world.planet + float(sty.get("luck", 0.0))
 	if state == "recover":
 		luck = 0.0       # errou o golpe: está aberto
 	elif taken > 4:
@@ -353,7 +449,7 @@ func read_strike(when: float, last: bool) -> void:
 	if randf() > luck:
 		return
 	plan = "lado" if state == "guard" or randf() < 0.55 else "guarda"
-	if taken >= 3 and randf() < 0.5:
+	if taken >= 3 and randf() < float(sty.get("vanish", 0.5)):
 		plan = "sumir"
 	plan_t = maxf(when - {"lado": 0.17, "guarda": 0.16, "sumir": 0.05}[plan], 0.0)
 
@@ -477,7 +573,7 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 		amount *= 1.5  # punir na recuperação dá mais dano
 	if not boss.is_empty():
 		# adiantado em relação à música, ele aguenta mais; no ritmo, o golpe entra inteiro
-		var least := clampf(1.0 - song_t / SONG, 0.0, 1.0)
+		var least := clampf(1.0 - song_t / maxf(beat, 0.1), 0.0, 1.0)
 		amount *= clampf((hp / max_hp - least) / 0.10, 0.10, 1.0)
 		if least > 0.0:
 			amount = minf(amount, maxf(hp - 1.0, 0.0))
@@ -519,7 +615,9 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 		play("Death01", 1.0, true)
 		main.on_enemy_defeated(self)
 		return
-	var armored := state in ["windup", "swing"] and move in ["martelo", "investida", "onda", "estouro"]
+	var armored := state in ["windup", "swing"] and move in ["martelo", "investida", "onda", "estouro", "cadeia", "mergulho"]
+	if sty.has("armor") and boss.is_empty() and not smash and state in ["windup", "swing"]:
+		return       # muralha: só pancada pesada interrompe
 	if not boss.is_empty():
 		# chefe só cambaleia quando a postura quebra
 		if poise < 95.0 or armored:
