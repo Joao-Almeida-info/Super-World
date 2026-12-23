@@ -959,6 +959,7 @@ func _physics_process(delta: float) -> void:
 # voo livre: não gasta ki e não tem teto; segue para onde a câmera aponta
 func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: bool, blocking: bool) -> void:
 	var want := Vector3.ZERO
+	var pace: float = main.espaco.pace(turbo) if main.espaco.on else 1.0
 	var j: Vector2 = main.joy_vec
 	if charging:
 		_charge_pose(delta)
@@ -976,14 +977,14 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 			var dir := (c.z * j.y + c.x * j.x)
 			# direcional todo para a frente por um tempo liga o turbo
 			turbo = minf(1.0, turbo + delta * 0.3) if stick > 0.9 and j.y < -0.5 else maxf(0.0, turbo - delta * 1.5)
-			want = dir * lerpf(FLY_SPEED, main.TURBO_SPEED, turbo * turbo) * swift
+			want = dir * lerpf(FLY_SPEED, main.TURBO_SPEED, turbo * turbo) * swift * pace
 			turn(dir, delta, 7.0)
 		else:
 			turbo = maxf(0.0, turbo - delta * 2.0)
 	if main.btn["pulo"]:
-		want.y += lerpf(11.0, 60.0, turbo)
+		want.y += lerpf(11.0, 60.0, turbo) * pace
 	if main.btn["blk"] and foe == null:
-		want.y -= lerpf(13.0, 60.0, turbo)
+		want.y -= lerpf(13.0, 60.0, turbo) * pace
 	# arco: a velocidade gira para o novo rumo em vez de cortar caminho, e solta devagar
 	var sp0 := velocity.length()
 	if sp0 > 4.0 and want.length() > 4.0 and velocity.normalized().dot(want.normalized()) > -0.6 and foe == null:

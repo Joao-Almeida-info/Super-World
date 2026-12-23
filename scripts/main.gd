@@ -32,6 +32,7 @@ var btn := {"atk": false, "blk": false, "pulo": false, "ki": false}
 var buttons := {}
 var held := {}
 var treino
+var espaco
 var ficha
 var level_t := 0.0
 var in_room := false
@@ -133,6 +134,9 @@ func _ready() -> void:
 	corte = load("res://scripts/corte.gd").new()
 	corte.main = self
 	add_child(corte)
+	espaco = load("res://scripts/espaco.gd").new()
+	espaco.main = self
+	add_child(espaco)
 	_build_ui()
 	_to_spawn()
 	if FileAccess.file_exists("user://viu_abertura_4.txt"):
@@ -358,6 +362,8 @@ func travel(p: Vector2) -> void:
 
 # mantém a cena perto da origem: números pequenos = sem tremedeira
 func _recenter() -> void:
+	if espaco.on:
+		return
 	var p: Vector3 = player.global_position
 	if maxf(absf(p.x), absf(p.z)) < 1500.0:
 		return
@@ -644,7 +650,7 @@ func creator_button(t: String, f: Callable) -> Button:
 
 
 func _open_map(on: bool) -> void:
-	if clash or testing:
+	if clash or testing or espaco.on:
 		return
 	map_open = on
 	map_panel.visible = on
@@ -752,15 +758,9 @@ func watch(k: int, part: String) -> void:
 	if watching:
 		return
 	watching = true
-	if curtain == null:
-		var cl := CanvasLayer.new()
-		cl.layer = 50
-		add_child(cl)
-		curtain = ColorRect.new()
-		curtain.color = Color.BLACK
-		curtain.mouse_filter = Control.MOUSE_FILTER_STOP
-		curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
-		cl.add_child(curtain)
+	_curtain()
+	curtain.color = Color.BLACK
+	curtain.mouse_filter = Control.MOUSE_FILTER_STOP
 	curtain.visible = true
 	curtain.modulate.a = 1.0
 	await get_tree().process_frame
@@ -858,6 +858,45 @@ func watch(k: int, part: String) -> void:
 	menu.scene_done()
 
 
+# véu de cor para trocar de lugar sem tela preta
+func veil(c: Color, time: float) -> void:
+	_curtain()
+	curtain.color = c
+	curtain.modulate.a = 0.0
+	curtain.visible = true
+	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tw := create_tween()
+	tw.tween_property(curtain, "modulate:a", 1.0, time)
+	await tw.finished
+
+
+func lift(time := 0.7) -> void:
+	var tw := create_tween()
+	tw.tween_property(curtain, "modulate:a", 0.0, time)
+	tw.tween_callback(func():
+		curtain.visible = false
+		curtain.color = Color.BLACK)
+
+
+# põe a câmera atrás do jogador, olhando para esse lado
+func look_along(d: Vector3) -> void:
+	cam_yaw = atan2(-d.x, -d.z)
+	cam_pitch = clampf(asin(clampf(-d.y, -1.0, 1.0)), -1.2, 1.2)
+	cam_focus = player.global_position + Vector3(0, 1.35, 0)
+
+
+func _curtain() -> void:
+	if curtain != null:
+		return
+	var cl := CanvasLayer.new()
+	cl.layer = 50
+	add_child(cl)
+	curtain = ColorRect.new()
+	curtain.color = Color.BLACK
+	curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cl.add_child(curtain)
+
+
 func test_done() -> void:
 	testing = false
 	joy_vec = Vector2.ZERO
@@ -866,6 +905,7 @@ func test_done() -> void:
 
 
 func _to_menu() -> void:
+	espaco.leave()
 	progress.save()
 	fight = {}
 	started = false
@@ -887,6 +927,9 @@ func _to_menu() -> void:
 
 
 func _on_fly_pressed() -> void:
+	if espaco.on:
+		_msg("Aqui em cima não tem chão para pousar", 1.5)
+		return
 	if started and not player_dead and not clash:
 		player.toggle_fly()
 
@@ -912,7 +955,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _press(index: int, pos: Vector2) -> void:
-	if Rect2(minimap.position, minimap.size).has_point(pos):
+	if minimap.visible and Rect2(minimap.position, minimap.size).has_point(pos):
 		_open_map(true)
 		return
 	for key in buttons:
@@ -986,7 +1029,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_recenter()
 	var rp: Vector2 = room_abs() - Vector2(world.ox, world.oz)
-	room.visible = rp.length() < 4000.0
+	room.visible = rp.length() < 4000.0 and not espaco.on
 	room.global_position = Vector3(rp.x, world.spawn_h, rp.y)
 	if not started:
 		if mode == "abertura":
@@ -1052,10 +1095,15 @@ func _physics_process(delta: float) -> void:
 		joy_vec = Vector2(0, -1)
 		cam_yaw += delta * 0.05
 		cam_pitch = clampf((player.altitude() - 90.0) * 0.006, -0.5, 0.5)
-	if not testing:
+	if not testing and not espaco.on:
 		places.update(delta)
 		_world_logic(delta)
 	world.advance(delta)
+	if espaco.on:
+		use_now = {}
+		buttons["use"].visible = false
+	elif not testing and not talking:
+		espaco.air(delta)
 	var head: Vector3 = player.global_position + Vector3(0, 1.35, 0)
 	var focus := head
 	var want_dist: float = 5.0 - player.turbo * 0.9
@@ -1111,7 +1159,7 @@ func _physics_process(delta: float) -> void:
 		return
 	camera.global_position = pos
 	camera.look_at(cam_focus, Vector3.UP)
-	camera.fov = lerpf(camera.fov, 65.0 + 13.0 * maxf(player.turbo, clampf((-player.velocity.y - 14.0) / 45.0, 0.0, 1.0) if player.falling else 0.0), 1.0 - exp(-4.0 * delta))
+	camera.fov = lerpf(camera.fov, (74.0 if espaco.on else 65.0) + 13.0 * maxf(player.turbo, clampf((-player.velocity.y - 14.0) / 45.0, 0.0, 1.0) if player.falling else 0.0), 1.0 - exp(-4.0 * delta))
 	world.update(player.global_position)
 	var sh: float = fx.shake_amount
 	camera.h_offset = randf_range(-sh, sh) * 0.5
@@ -1238,7 +1286,9 @@ func _process(delta: float) -> void:
 		status_label.text = "%s, %s  |  Nível %d%s" % [creator.hero_name(), progress.honor_name(), progress.level, "   (%d pontos!)" % progress.points if progress.points > 0 else ""]
 		if player.impeto > 0.0:
 			status_label.text += "  |  ÍMPETO %d s" % ceili(player.impeto)
-		if player.flying:
+		if espaco.on:
+			status_label.text += espaco.status()
+		elif player.flying:
 			status_label.text += "\n%d km/h  |  %d m de altura" % [int(player.velocity.length() * 3.6), int(player.altitude())]
 	if map_open:
 		var side: float = world.HALF * 2.0 / 1000.0
@@ -1274,6 +1324,8 @@ var song := "estrada"
 var song_t := 0.0
 
 func _song() -> String:
+	if espaco.on:
+		return "voo"
 	var n := "estrada"
 	if is_instance_valid(enemy) and not enemy.dead:
 		n = "chefe" if not enemy.boss.is_empty() else "combate"
@@ -1749,7 +1801,7 @@ func _hud_goal() -> void:
 	if progress.ended != "":
 		t = "Exploração livre"
 	elif progress.chapter != world.planet:
-		t = "Viaje para %s (abra o mapa)" % World.Planets.LIST[progress.chapter]["name"]
+		t = "Viaje para %s: suba voando até o espaço, ou abra o mapa" % World.Planets.LIST[progress.chapter]["name"]
 	else:
 		t = Story.STEPS[progress.step] if progress.chapter != 1 or progress.step != 2 else "Entre na câmara de gravidade do Tavo"
 		if progress.step in [0, 4]:

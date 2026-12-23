@@ -5,14 +5,15 @@ uniform vec3 sky : source_color = vec3(0.7, 0.85, 1.0);
 uniform vec3 sun_dir = vec3(0.3, 0.6, 0.4);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.95, 0.85);
 uniform vec2 offset;
+uniform float calm = 0.0;    // visto do alto: o grão sossega
 uniform float fancy = 0.0;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 varying vec3 wv;
 void vertex() { wv = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 w = wv.xz + offset;
-	float a = texture(grain, w * 0.013 + TIME * 0.008).r;
-	float b = texture(grain, w * 0.017 - TIME * 0.006).r;
+	float a = mix(texture(grain, w * 0.013 + TIME * 0.008).r, 0.53, calm);
+	float b = mix(texture(grain, w * 0.017 - TIME * 0.006).r, 0.53, calm);
 	float line = step(0.035, abs(a - b));
 	vec3 c = mix(min(color * 1.7 + 0.15, vec3(1.0)), color, line);
 	if (fancy > 0.5) {

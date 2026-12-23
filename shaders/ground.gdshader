@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode specular_disabled, ambient_light_disabled;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+uniform float calm = 0.0;    // visto do alto: o grão sossega
 uniform float fancy = 0.0;   // sombra de nuvem, transição pintada
 uniform float sway = 0.0;    // copa e arbusto mexem com o vento
 uniform vec2 offset;
@@ -15,8 +16,8 @@ void vertex() {
 	}
 }
 void fragment() {
-	float g = texture(grain, UV).r;
-	float g2 = texture(grain, UV * 0.13).r;
+	float g = mix(texture(grain, UV).r, 0.53, calm);
+	float g2 = mix(texture(grain, UV * 0.13).r, 0.53, calm);
 	float a = mix(step(0.52, g2), smoothstep(0.44, 0.6, g2), fancy);
 	float b = mix(step(0.55, g), smoothstep(0.5, 0.6, g), fancy);
 	vec3 c = pow(COLOR.rgb, vec3(2.0)) * (0.86 + 0.2 * a) * (0.93 + 0.12 * b);
@@ -24,7 +25,7 @@ void fragment() {
 	float gr = dot(c, vec3(0.3, 0.6, 0.1));
 	c = mix(vec3(gr), c, 0.72) * vec3(1.12, 1.0, 1.0) + vec3(0.02, 0.022, 0.012);
 		c *= mix(vec3(0.94, 1.0, 1.02), vec3(1.1, 1.03, 0.86), a);
-		float cloud = texture(grain, wp * 0.0011 + vec2(TIME * 0.0016, TIME * 0.0007)).r;
+		float cloud = mix(texture(grain, wp * 0.0011 + vec2(TIME * 0.0016, TIME * 0.0007)).r, 0.53, calm);
 		c *= mix(vec3(0.66, 0.74, 0.9), vec3(1.0), smoothstep(0.42, 0.52, cloud));
 	}
 	ALBEDO = c;

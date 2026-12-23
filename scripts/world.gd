@@ -343,7 +343,11 @@ func _corner(ix: int, iz: int) -> float:
 
 
 # chão exatamente igual aos triângulos desenhados (posição da cena)
+var empty := false       # no espaço não existe chão
+
 func ground(x: float, z: float) -> float:
+	if empty:
+		return -100000.0
 	return maxf(_terrain(x, z), -0.7)
 
 
@@ -372,6 +376,8 @@ func open_field(x: float, z: float) -> bool:
 
 
 func is_water(x: float, z: float) -> bool:
+	if empty:
+		return false
 	return _terrain(x, z) < -0.1
 
 
@@ -568,6 +574,8 @@ func _exit_tree() -> void:
 
 # chamado a cada quadro com a posição do jogador
 func update(pos: Vector3) -> void:
+	if empty:
+		return
 	var a := to_abs(pos)
 	var c := Vector2i(int(floor(a.x / CHUNK)), int(floor(a.y / CHUNK)))
 	sea.position = Vector3(pos.x, 0, pos.z)
