@@ -100,6 +100,31 @@ static func perto(w, a: Vector2, raio: float) -> Array:
 static var memo := {}
 
 
+# ---- a beira da estrada: lanterna para quem anda de noite, cerca onde o barranco engana, placa na saída
+const BEIRA := ["poste", "poste", "cerca", "marcok", "poste", "cerca", "banco"]
+static func beira(w, a: Vector2, raio: float) -> Array:
+	var out: Array = []
+	for e in w.trilhas(a, raio):
+		var l: float = e[0].distance_to(e[1])
+		var u: Vector2 = (e[1] - e[0]) / l
+		var s0: float = (a - e[0]).dot(u)
+		for i in range(maxi(1, int((s0 - raio) / 46.0)), mini(int(l / 46.0), int((s0 + raio) / 46.0) + 1)):
+			var h := hash(Vector3i(i, int(e[0].x) ^ int(e[1].y), w.planet * 7 + 3))
+			if h % 100 >= 74:
+				continue
+			var lado := 3.3 if (h / 100) % 2 == 0 else -3.3
+			var q: Array = w.trilha_em(e, i * 46.0 + float((h / 200) % 17), lado)
+			var p: Vector2 = q[0]
+			if p.distance_to(a) > raio or p.distance_to(w.spawn) < 60.0:
+				continue
+			var y: float = w.height(p.x, p.y)
+			if y < 2.8 or y > 165.0 or absf(w.height(p.x + 2.0, p.y) - w.height(p.x - 2.0, p.y)) > 1.6:
+				continue
+			var d: Vector2 = q[1] * (1.0 if lado > 0.0 else -1.0)
+			out.append({"kind": "recanto", "tipo": BEIRA[(h / 7) % BEIRA.size()], "pos": p, "h": y - 0.04, "id": "rb%d:%d:%d" % [int(p.x), int(p.y), w.planet], "seed": absi(h), "yaw": atan2(-d.y, d.x)})
+	return out
+
+
 # ---- a malha
 func faz(tipo: String, planet: int, v: int, rock_: Color) -> Dictionary:
 	begin(planet, v + 40, rock_)
@@ -554,6 +579,66 @@ func _cogumelos(v: int) -> void:
 			_ball(at + Vector3(cos(b) * k * 0.5, k * 1.30, sin(b) * k * 0.5), Vector3.ONE * 0.05 * k, Color(0.75, 1.0, 0.85), 5, 3, gl)
 		boxes.append([at + Vector3(0, k * 1.55, 0), Vector3(k * 1.3, k * 0.6, k * 1.3), 0.0])
 		boxes.append([at + Vector3(0, k * 0.6, 0), Vector3(k * 0.5, k * 1.2, k * 0.5), 0.0])
+
+
+func _poste(v: int) -> void:
+	# lanterna de estrada: poste torto, braço e luz pendurada para o lado do caminho
+	var c := wood.darkened(0.12)
+	_pedra(Vector3(0.12, 0, 0.1), 0.26)
+	_pedra(Vector3(-0.2, 0, 0.05), 0.2)
+	_tube(Vector3.ZERO, 0.0, 2.9, 0.095, 0.07, c, 7, st)
+	_box(st, Vector3(0, 2.72, -0.36), Vector3(0.09, 0.09, 0.95), c)
+	_box(dt, Vector3(0, 2.50, -0.18), Vector3(0.06, 0.06, 0.5), c, 0.0)
+	_tube(Vector3(0, 0, -0.72), 2.46, 2.70, 0.012, 0.012, Color(0.2, 0.18, 0.18), 4, dt)
+	_tube(Vector3(0, 0, -0.72), 2.38, 2.48, 0.19, 0.05, c.darkened(0.3), 6, st)
+	_box(gl, Vector3(0, 2.23, -0.72), Vector3(0.20, 0.28, 0.20), Color(0.78, 0.60, 1.0) if style == 4 else Color(1.0, 0.80, 0.46))
+	_box(st, Vector3(0, 2.07, -0.72), Vector3(0.27, 0.05, 0.27), c.darkened(0.3))
+	if v == 1:
+		_box(dt, Vector3(0, 1.55, 0.0), Vector3(0.52, 0.66, 0.04), Color(0.88, 0.82, 0.66), PI * 0.5)
+		_box(dt, Vector3(0.03, 1.62, 0.0), Vector3(0.28, 0.30, 0.03), Color(0.46, 0.34, 0.26), PI * 0.5)
+	boxes.append([Vector3(0, 1.4, 0), Vector3(0.24, 2.8, 0.24), 0.0])
+
+
+func _cerca(v: int) -> void:
+	var c := wood.lightened(0.06)
+	for i in 5:
+		if v == 2 and i == 3:
+			continue
+		var x := -3.2 + i * 1.6
+		_box(st, Vector3(x, 0.45, 0), Vector3(0.13, 1.2, 0.13), c.darkened(0.06 * (i % 3)), 0.1 * i)
+	for y in [0.42, 0.82]:
+		for i in 4:
+			if v == 2 and i == 3 and y > 0.5:
+				continue
+			_box(st if y > 0.5 else dt, Vector3(-2.4 + i * 1.6, y + 0.03 * ((i + v) % 2), 0.07), Vector3(1.66, 0.12, 0.05), c.lightened(0.04 * (i % 2)))
+	if v == 1:
+		# alguém largou o chapéu
+		_tube(Vector3(-1.6, 0, 0), 1.05, 1.08, 0.24, 0.24, Color(0.82, 0.68, 0.38), 9, dt)
+		_tube(Vector3(-1.6, 0, 0), 1.08, 1.22, 0.13, 0.10, Color(0.82, 0.68, 0.38), 8, dt)
+	boxes.append([Vector3(0, 0.5, 0), Vector3(6.5, 1.0, 0.2), 0.0])
+
+
+func _marcok(v: int) -> void:
+	# pedra de légua, com o que viajante deixa em cima
+	_box(st, Vector3(0, 0.42, 0), Vector3(0.44, 0.95, 0.30), rock.lightened(0.08))
+	_box(st, Vector3(0, 0.92, 0), Vector3(0.34, 0.14, 0.24), rock.lightened(0.14))
+	for i in 3:
+		_box(dt, Vector3(0, 0.70 - i * 0.13, -0.155), Vector3(0.05 + 0.08 * ((i + v) % 3), 0.05, 0.02), rock.darkened(0.5))
+	for i in 3 + v:
+		_pedra(Vector3(0.0, 0.98 + i * 0.075, 0.0), 0.10 - i * 0.012)
+	_pedra(Vector3(0.42, 0, 0.1), 0.22)
+	boxes.append([Vector3(0, 0.5, 0), Vector3(0.5, 1.0, 0.36), 0.0])
+
+
+func _banco(_v: int) -> void:
+	var c := wood.lightened(0.10)
+	for x in [-0.75, 0.75]:
+		_box(st, Vector3(x, 0.20, 0), Vector3(0.12, 0.44, 0.40), c.darkened(0.2))
+	for i in 3:
+		_box(st, Vector3(0, 0.45, -0.15 + i * 0.15), Vector3(1.9, 0.06, 0.13), c.darkened(0.04 * i))
+	_box(dt, Vector3(0.62, 0.56, 0.02), Vector3(0.34, 0.16, 0.26), Color(0.72, 0.24, 0.22))
+	_box(dt, Vector3(0.62, 0.65, 0.02), Vector3(0.10, 0.06, 0.08), Color(0.86, 0.36, 0.30), 0.6)
+	boxes.append([Vector3(0, 0.25, 0), Vector3(1.9, 0.5, 0.46), 0.0])
 
 
 func _lanternas(_v: int) -> void:

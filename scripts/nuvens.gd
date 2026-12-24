@@ -7,7 +7,7 @@ var main
 const BASE := 300.0
 const SPAN := 5200.0
 # por planeta: quanto soma ao cúmulo, à tempestade, ao lençol e aos carneirinhos; e a força do fiapo de gelo
-const CLIMA := [[Vector4(0.0, 0.0, -0.06, 0.0), 1.0], [Vector4(-0.10, -0.6, -0.6, -0.12), 1.4], [Vector4(-0.06, -0.10, 0.16, -0.1), 0.8], [Vector4(0.03, -0.25, -0.12, 0.10), 1.2], [Vector4(0.0, 0.14, 0.05, -0.4), 0.5]]
+const CLIMA := [[Vector4(0.0, 0.0, -0.06, 0.0), 1.0], [Vector4(-0.10, -0.6, -0.6, -0.12), 1.4], [Vector4(-0.06, -0.10, 0.16, -0.1), 0.8], [Vector4(0.03, -0.25, -0.12, 0.10), 1.2], [Vector4(0.0, 0.14, -0.24, -1.0), 0.45]]
 static var ruido: ImageTexture3D
 static var ruido_i: Image
 static var tempo_i: Image

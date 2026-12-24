@@ -294,7 +294,7 @@ func _exit_tree() -> void:
 # desenha uma vez, bem pequeno, tudo que costuma aparecer de repente: evita travar na hora da luta
 func _warm() -> void:
 	const F = preload("res://scripts/fighter.gd")
-	F.Hair.warm(F.Look.HAIRS + F.Hair.FORMS)
+	F.Hair.warm(F.Look.HAIRS.slice(0, 23) + F.Hair.FORMS)      # os penteados novos já vêm prontos
 	var x = F.new()
 	add_child(x)
 	x.build_body()
@@ -649,11 +649,13 @@ func _layout() -> void:
 	var s := get_viewport().get_visible_rect().size
 	msg_label.position = Vector2(0, 122)
 	msg_label.size = Vector2(s.x, 40)
-	enemy_bar.position = Vector2(s.x * 0.5 - 200, 16)
-	postura_b.position = Vector2(s.x * 0.5 - 200, 38)
+	var meio := maxf(s.x * 0.5 - 200, minf(632.0, s.x - 740.0))      # nunca por cima das barras do herói
+	enemy_bar.position = Vector2(meio, 16)
+	postura_b.position = Vector2(meio, 38)
 	postura_b.size = Vector2(400, 8)
-	golpes_l.position = Vector2(s.x * 0.60, s.y * 0.22)
-	boss_label.position = Vector2(s.x * 0.5 - 300, 58)
+	golpes_l.position = Vector2(s.x * 0.62, s.y * 0.20)
+	golpes_l.size = Vector2(320, 56)
+	boss_label.position = Vector2(meio - 100, 50)
 	boss_label.size = Vector2(600, 30)
 	buttons["heal"].position = Vector2(s.x - 470, s.y - 215)
 	buttons["use"].position = Vector2(s.x * 0.5 - 64, s.y - 170)

@@ -50,16 +50,26 @@ func update(delta: float) -> void:
 		want[m["id"]] = m
 	for m in Recantos.perto(w, a, [300.0, 420.0, 560.0, 480.0][main.gfx]):
 		want[m["id"]] = m
+	for m in Recantos.beira(w, a, [130.0, 190.0, 260.0, 220.0][main.gfx]):
+		want[m["id"]] = m
+	_viajante(w, a, want)
 	for k in live.keys():
 		if not want.has(k) and live[k].get_meta("pos").distance_to(a) > float(live[k].get_meta("far", 760.0)) * (0.82 if k.begins_with("r") else 1.0):
 			live[k].queue_free()
 			live.erase(k)
+	# o mais perto primeiro: quem passa voando não vê coisa brotando na cara
+	var fila: Array = []
 	for k in want:
 		if not live.has(k):
-			if want[k]["kind"] == "vila" and not _city_ready(want[k], a):
-				continue
-			live[k] = _build(want[k])
-			return  # um por vez, para não engasgar
+			fila.append([(want[k]["pos"] as Vector2).distance_to(a), k])
+	fila.sort_custom(func(x, y): return x[0] < y[0])
+	for q in fila:
+		var k: String = q[1]
+		if want[k]["kind"] == "vila" and not _city_ready(want[k], a):
+			continue
+		live[k] = _build(want[k])
+		tick = 0.06 if k.begins_with("rb") else (0.2 if k.begins_with("r") else 0.4)
+		return  # um por vez, para não engasgar
 
 
 # a primeira vila entra junto com o carregamento; as outras são montadas enquanto você voa até lá
@@ -151,6 +161,8 @@ func _build(pl: Dictionary) -> Node3D:
 		return marcos.build(pl)
 	if pl["kind"] == "recanto":
 		return _recanto(pl)
+	if pl["kind"] == "viajante":
+		return _anda(pl)
 	var w = main.world
 	var n := Node3D.new()
 	n.position = Vector3(pl["pos"].x - w.ox, pl["h"], pl["pos"].y - w.oz)
@@ -250,7 +262,7 @@ func _recanto(pl: Dictionary) -> Node3D:
 	var m: Dictionary = meshes[key]
 	var n := Node3D.new()
 	n.position = Vector3(pl["pos"].x - w.ox, pl["h"], pl["pos"].y - w.oz)
-	n.rotation.y = float(pl["seed"] % 628) * 0.01
+	n.rotation.y = float(pl.get("yaw", float(pl["seed"] % 628) * 0.01))
 	n.set_meta("pos", pl["pos"])
 	n.set_meta("data", pl)
 	n.set_meta("use", [])
@@ -288,6 +300,9 @@ func _recanto(pl: Dictionary) -> Node3D:
 			cs.position = b[0]
 			cs.rotation.y = b[2]
 			body.add_child(cs)
+	if not Recantos.VER.has(pl["tipo"]):
+		n.set_meta("far", 330.0)
+		return n
 	var ver: Array = Recantos.VER[pl["tipo"]]
 	_use(n, Vector3(0, 0, 0.8), {"kind": "recanto", "label": ver[0], "id": pl["id"], "txt": ver[1][int(pl["seed"] / 7) % ver[1].size()], "tipo": pl["tipo"], "r": 1.4})
 	return n
@@ -333,6 +348,52 @@ func _fire(n: Node3D, at: Vector3) -> void:
 	f.position = at + Vector3(0, 1.0, 0)
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(f)
+
+
+# gente na estrada: um de cada vez, vindo de um lugar e indo para outro
+func _viajante(w, a: Vector2, want: Dictionary) -> void:
+	for k in live:
+		if k.begins_with("rv"):
+			if live[k].get_meta("pos").distance_to(a) < 170.0:
+				want[k] = live[k].get_meta("data")
+			return
+	if not main.fight.is_empty() or main.enemy != null:
+		return
+	for e in w.trilhas(a, 60.0):
+		var l: float = e[0].distance_to(e[1])
+		var u: Vector2 = (e[1] - e[0]) / l
+		var s0: float = (a - e[0]).dot(u)
+		var ida := randf() < 0.5
+		var s := s0 + (-78.0 if ida else 78.0)
+		if s < 30.0 or s > l - 30.0:
+			continue
+		var p: Vector2 = w.trilha_em(e, s)[0]
+		if w.height(p.x, p.y) < 2.8:
+			continue
+		var id := "rv%d:%d" % [int(p.x), int(p.y)]
+		want[id] = {"kind": "viajante", "pos": p, "h": w.height(p.x, p.y), "id": id, "seed": randi() % 100000, "via": e, "s": s, "vai": 1.0 if ida else -1.0}
+		return
+
+
+func _anda(pl: Dictionary) -> Node3D:
+	var w = main.world
+	var n := Node3D.new()
+	n.position = Vector3(pl["pos"].x - w.ox, pl["h"], pl["pos"].y - w.oz)
+	n.set_meta("pos", pl["pos"])
+	n.set_meta("far", 170.0)
+	n.set_meta("data", pl)
+	n.set_meta("use", [])
+	main.add_child(n)
+	var p = Npc.new()
+	p.sd = pl["seed"]
+	p.home = pl["pos"]
+	p.via = pl["via"]
+	p.via_s = pl["s"]
+	p.via_d = pl["vai"]
+	p.who = Story.NAMES[int(pl["seed"]) % Story.NAMES.size()]
+	n.add_child(p)
+	n.get_meta("use").append({"kind": "morador", "label": "Falar com " + p.who, "npc": p, "id": pl["id"], "node": p})
+	return n
 
 
 func _people(n: Node3D, pl: Dictionary) -> void:

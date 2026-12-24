@@ -278,6 +278,80 @@ func _poi_free(c: Vector2i) -> bool:
 	return spawn.x == INF or Vector2((c.x + 0.5) * POI - spawn.x, (c.y + 0.5) * POI - spawn.y).length() > 950.0
 
 
+# estradas de terra: ligam a vila aos lugares e um lugar ao outro, com as curvas de quem desvia de pedra
+func trilhas(a: Vector2, raio: float) -> Array:
+	var out: Array = []
+	var c := Vector2i(int(floor(a.x / POI)), int(floor(a.y / POI)))
+	var perto: Array = []
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var k := c + Vector2i(dx, dz)
+			var pl := place(k)
+			if pl.is_empty():
+				continue
+			perto.append(pl["pos"])
+			for v in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var q := place(k + v)
+				if not q.is_empty() and (hash(Vector3i(k.x, k.y, v.x)) % 100) < 78:
+					out.append([pl["pos"], q["pos"]])
+	if spawn.x != INF and a.distance_to(spawn) < 2600.0:
+		for v in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var s0 := Vector2i(int(floor(spawn.x / POI)), int(floor(spawn.y / POI)))
+			for n in [1, 2]:
+				var q := place(s0 + v * n)
+				if not q.is_empty():
+					out.append([spawn + Vector2(v) * 44.0, q["pos"]])
+					break
+	return out.filter(func(e): return Geometry2D.get_closest_point_to_segment(a, e[0], e[1]).distance_to(a) < raio)
+
+
+# distância até o meio da estrada; a mesma conta está no shader do chão
+static func na_trilha(p: Vector2, e: Array) -> float:
+	var ab: Vector2 = e[1] - e[0]
+	var l := ab.length()
+	var u := ab / l
+	var s := (p - (e[0] as Vector2)).dot(u)
+	if s < 0.0 or s > l:
+		return 99.0
+	var fim := smoothstep(0.0, 60.0, s) * smoothstep(0.0, 60.0, l - s)
+	var w := (sin(s * 0.021 + l * 0.37) * 7.0 + sin(s * 0.057 + l) * 3.0) * fim
+	return absf((p - (e[0] as Vector2)).dot(Vector2(-u.y, u.x)) - w)
+
+
+# ponto da estrada a s metros do começo, com passo para o lado; [posição, direção]
+static func trilha_em(e: Array, s: float, lado := 0.0) -> Array:
+	var ab: Vector2 = e[1] - e[0]
+	var l := ab.length()
+	var u := ab / l
+	var at := func(q: float) -> Vector2:
+		var fim := smoothstep(0.0, 60.0, q) * smoothstep(0.0, 60.0, l - q)
+		return e[0] + u * q + Vector2(-u.y, u.x) * (sin(q * 0.021 + l * 0.37) * 7.0 + sin(q * 0.057 + l) * 3.0) * fim
+	var p: Vector2 = at.call(s)
+	var d: Vector2 = (at.call(s + 1.0) - p).normalized()
+	return [p + Vector2(-d.y, d.x) * lado, d]
+
+
+var trilha_t := 0
+func _pinta_trilhas(a: Vector2) -> void:
+	trilha_t -= 1
+	if trilha_t > 0:
+		return
+	trilha_t = 20
+	var l := trilhas(a, 420.0)
+	l.sort_custom(func(x, y): return Geometry2D.get_closest_point_to_segment(a, x[0], x[1]).distance_to(a) < Geometry2D.get_closest_point_to_segment(a, y[0], y[1]).distance_to(a))
+	var v := PackedVector4Array()
+	for i in 6:
+		if i < l.size():
+			v.append(Vector4(l[i][0].x - ox, l[i][0].y - oz, l[i][1].x - ox, l[i][1].y - oz))
+		else:
+			v.append(Vector4(0, 0, 0, 0))
+	ground_mat.set_shader_parameter("trilha", v)
+	ground_mat.set_shader_parameter("trilhas", mini(l.size(), 6))
+	for m in [tuft_mat, campo.mat]:
+		m.set_shader_parameter("trilha", v.slice(0, 2))
+		m.set_shader_parameter("trilhas", mini(l.size(), 2))
+
+
 # o que existe num quadrado do mapa ({} se for mar, pico ou perto do início)
 func place(c: Vector2i) -> Dictionary:
 	if not _poi_free(c):
@@ -390,8 +464,8 @@ func color_at(x: float, z: float, h: float, flat: float) -> Color:
 		# espelho d'água dos terraços
 		var tk := terrace(x, z)
 		var f := fposmod(h / 7.0, 1.0)
-		if tk > 0.4 and f < 0.10:
-			c = c.lerp(data["sea"].lerp(data["hor"], 0.55), 0.62 * tk)
+		if tk > 0.3 and f < 0.12:
+			c = c.lerp(data["sea"].lerp(data["hor"], 0.55), 0.46 * smoothstep(0.3, 0.8, tk) * (1.0 - smoothstep(0.04, 0.12, f)))
 	c = c.lerp(data["beach"], 1.0 - smoothstep(1.5, 5.0, h))
 	c = c.lerp(data["rock"], maxf(smoothstep(110.0, 190.0, h), 1.0 - smoothstep(0.72, 0.86, flat)))
 	c = c.lerp(data["peak"], smoothstep(250.0, 310.0, h) * smoothstep(0.5, 0.7, flat))
@@ -514,6 +588,12 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 			if absf(q.x - x) < r and absf(q.y - z) < r:
 				return true
 		return false
+	var estr := trilhas(Vector2(x0 + CHUNK * 0.5, z0 + CHUNK * 0.5), CHUNK)
+	var estrada := func(x: float, z: float, r: float) -> bool:
+		for e in estr:
+			if na_trilha(Vector2(x0 + x, z0 + z), e) < r:
+				return true
+		return false
 	var density := int(8.0 + 10.0 * clampf(n_biome.get_noise_2d(x0, z0) * 2.0 + 0.4, 0.0, 1.0) + 34.0 * grove)
 	for q in density:
 		var px := rng.randf() * CHUNK
@@ -530,7 +610,7 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 		var pc := Vector2i(int(floor((x0 + px) / POI)), int(floor((z0 + pz) / POI)))
 		if _poi_pos(pc).distance_to(Vector2(x0 + px, z0 + pz)) < 44.0:
 			continue
-		if ocupa.call(px, pz, 8.5):
+		if ocupa.call(px, pz, 8.5) or estrada.call(px, pz, 3.6):
 			continue
 		var s := rng.randf_range(0.8, 1.7)
 		# altura exata do chão naquele ponto, enterrando um pouco mais na ladeira
@@ -551,7 +631,7 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 			var fz := pz / CELL - j
 			var o := (j + 1) * w + i + 1
 			var h := hs[o] + (hs[o + 1] - hs[o]) * fx + (hs[o + w] - hs[o]) * fz if fx + fz <= 1.0 else hs[o + w + 1] + (hs[o + w] - hs[o + w + 1]) * (1.0 - fx) + (hs[o + 1] - hs[o + w + 1]) * (1.0 - fz)
-			if h > 4.0 and h < 150.0 and not ocupa.call(px, pz, 3.4):
+			if h > 4.0 and h < 150.0 and not ocupa.call(px, pz, 3.4) and not estrada.call(px, pz, 2.0):
 				var s := rng.randf_range(0.7, 1.5)
 				tint.append(Color(color_at(x0 + px, z0 + pz, h, 1.0), 0.0))
 				props[2].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(px, h - 0.03, pz)))
@@ -705,6 +785,7 @@ func update(pos: Vector3) -> void:
 	for m in [ground_mat, prop_mat, tree_mat, tuft_mat, far_mat, mid_mat]:
 		m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
 	tuft_mat.set_shader_parameter("who", pos)
+	_pinta_trilhas(a)
 	campo.update(pos)
 	# recebe o que ficou pronto (no máximo 2 por quadro, para não engasgar)
 	for q in 2:
@@ -1261,9 +1342,14 @@ var sun_dir := Vector3(0.3, 0.6, 0.4)
 func _big_sun(k: float) -> void:
 	# névoa: fina de dia, dourada no fim da tarde, grossa e baixa de manhã cedo
 	var early := smoothstep(0.215, 0.25, clock) * (1.0 - smoothstep(0.29, 0.36, clock))
-	env.fog_density = lerpf(lerpf(0.00026, 0.00060, k), 0.0021, early * 0.75)
-	env.fog_height = spawn_h + 6.0
-	env.fog_height_density = 0.012 * early + 0.004 * k
+	env.fog_density = lerpf(lerpf(0.00026, 0.00060, k), 0.0013, early * 0.75)
+	# a névoa baixa fica no fundo do vale onde a câmera está: medida de longe, ela cobria tudo de laranja
+	var olho := get_viewport().get_camera_3d()
+	var vale := spawn_h
+	if olho != null:
+		vale = minf(spawn_h, ground(olho.global_position.x, olho.global_position.z))
+	env.fog_height = vale - 14.0
+	env.fog_height_density = 0.0045 * early + 0.004 * k
 	if disc == null:
 		disc = MeshInstance3D.new()
 		var q := QuadMesh.new()

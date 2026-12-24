@@ -275,7 +275,7 @@ func _scenes() -> void:
 
 func _credits() -> void:
 	_open("CRÉDITOS")
-	var l := _text("Criação e direção: João Almeida\n\nHistória, letra da abertura, personagens, efeitos, ícones e mundos: originais do Super World\nMúsicas e canto: feitos com ElevenLabs\n\n\"Monkeys Spinning Monkeys\" Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0\nhttps://creativecommons.org/licenses/by/4.0/ (trecho editado)\n\n\"Wet Cough\" unfa (freesound.org), CC BY 3.0 (trecho)\nOutros sons: Freesound, rubberduck, Warfork (CC0)\n\nCorpo base e parte das animações: Quaternius (CC0)\nMotor: Godot Engine (licença MIT)\n\nFeito inteiro pelo celular.", 22)
+	var l := _text("Criação e direção: João Almeida\n\nHistória, letra da abertura, personagens, efeitos, ícones e mundos: originais do Super World\nMúsicas e canto: feitos com ElevenLabs\n\n\"Monkeys Spinning Monkeys\" Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0\nhttps://creativecommons.org/licenses/by/4.0/ (trecho editado)\n\n\"Wet Cough\" unfa (freesound.org), CC BY 3.0 (trecho)\nOutros sons: Freesound, rubberduck, Warfork (CC0)\n\nModelos de amostra que serviram de base aos personagens: VRoid Studio, pixiv (CC0)\nCorpo base e parte das animações: Quaternius (CC0)\nMotor: Godot Engine (licença MIT)\n\nFeito inteiro pelo celular.", 22)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(l)
 

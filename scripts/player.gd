@@ -3,6 +3,11 @@ extends "res://scripts/fighter.gd"
 const SPEED := 6.5
 const FLY_SPEED := 14.0
 const GRAV := 24.0
+var chao_t := 0.0            # há quanto tempo está sem chão
+var pulo_t := 9.0            # há quanto tempo apertou pular
+var pulo_was := false
+var pulando := false         # ainda subindo com o botão segurado
+var freia := 0.0             # planta o pé para virar de costas
 # golpe: animação, duração, momento do acerto, dano, avanço, inclinação do rastro
 const HITS := {
 	# boxe
@@ -102,6 +107,7 @@ func _ready() -> void:
 	acts_on = true
 	build_body()
 	set_look(Look.load_saved())
+	passo.connect(_pisa)
 
 
 func set_look(d: Dictionary) -> void:
@@ -490,6 +496,38 @@ func coil() -> bool:
 
 func in_air() -> bool:
 	return flying and not dead
+
+
+func _pula() -> void:
+	var main = get_parent()
+	pulo_t = 9.0
+	chao_t = 9.0
+	pulando = true
+	velocity.y = 9.0 / sqrt(gravity_mult)
+	grounded = false
+	main.treino.did("jump")
+	main.fx.sound("dodge", 1.25, -13.0)
+	main.fx.dust(global_position, 2, 0.8)
+	play("Jump_Start", 1.7, true, 0.07)
+	anim.seek(0.28, true)
+
+
+# cada chão tem o seu som
+func som_passo(at: Vector3, tom := 1.0, vol := 0.0) -> void:
+	var main = get_parent()
+	if main.world.is_water(at.x, at.z) or main.agua.swim:
+		return
+	var n := "passo_neve" if main.world.planet == 2 else ("passo_mato" if main.world.planet in [0, 3] and not on_solid else "passo_chao")
+	main.fx.sound(n, tom, vol)
+
+
+func _pisa(_lado: String, at: Vector3) -> void:
+	if dead or flying or not grounded:
+		return
+	var sp := Vector2(velocity.x, velocity.z).length()
+	som_passo(at, lerpf(1.08, 0.88, clampf(sp / 11.0, 0.0, 1.0)), lerpf(-19.0, -9.0, clampf(sp / 9.0, 0.0, 1.0)))
+	if sp > 5.5:
+		get_parent().fx.dust(at, 1, 0.45 + sp * 0.03, Color(0.72, 0.64, 0.5, 0.26) if get_parent().world.planet != 2 else Color(0.95, 0.97, 1.0, 0.4))
 
 
 func toggle_fly() -> void:
@@ -1121,6 +1159,9 @@ func _physics_process(delta: float) -> void:
 	var h: Vector3 = main.move_dir()
 	var stick: float = main.joy_vec.length()
 	var free := not busy()
+	chao_t = 0.0 if grounded else chao_t + delta
+	pulo_t = 0.0 if main.btn["pulo"] and not pulo_was else pulo_t + delta
+	pulo_was = main.btn["pulo"]
 	# qualquer comando corta o grito
 	yell_t = maxf(0.0, yell_t - delta) if free and stick < 0.15 and not main.btn["blk"] and not main.btn["pulo"] and not main.btn["ki"] else 0.0
 	if main.btn["atk"] and not main.clash:
@@ -1162,20 +1203,31 @@ func _physics_process(delta: float) -> void:
 		# correndo reto por um tempo ele dispara
 		rush = move_toward(rush, 1.0 if stick > 0.9 and foe == null and grounded and not charging and not blocking and velocity.length() > 5.5 else 0.0, delta * (0.9 if stick > 0.9 else 3.0))
 		speed *= 1.0 + 0.75 * smoothstep(0.35, 1.0, rush)
-		if grounded and Vector2(velocity.x, velocity.z).length() > 7.5:
-			step_t -= delta
-			if step_t <= 0.0:
-				step_t = 0.17
-				main.fx.dust(global_position - velocity * 0.03, 1, 0.5, Color(0.72, 0.64, 0.5, 0.28))
+		# ladeira cobra: subindo pesa, descendo embala
+		if grounded and stick > 0.15 and not main.agua.swim:
+			var sobe: float = main.world.ground(global_position.x + h.normalized().x, global_position.z + h.normalized().z) - main.world.ground(global_position.x, global_position.z)
+			speed *= clampf(1.0 - sobe * 0.42, 0.62, 1.10)
 		if charging:
 			speed = 0.0
 		if main.agua.swim:
 			speed *= 0.72
 		# acelera e freia aos poucos, dá peso ao corpo
-		var k := 1.0 - exp(-12.0 * delta)
+		var k := 1.0 - exp(-lerpf(12.0, 6.5, clampf((velocity.length() - 5.0) / 6.0, 0.0, 1.0)) * delta)
 		var flat := Vector2(velocity.x, velocity.z)
+		# meia-volta correndo: crava o pé, o corpo ainda vai um palmo, e só então sai para o outro lado
+		freia = maxf(0.0, freia - delta)
+		if grounded and foe == null and stick > 0.5 and flat.length() > 4.2 and freia <= 0.0 and not main.agua.swim and flat.normalized().dot(Vector2(h.x, h.z).normalized()) < -0.45:
+			freia = clampf(flat.length() / 40.0, 0.12, 0.26)
+			mola_v = maxf(mola_v, 1.5)
+			rush = 0.0
+			main.fx.dust(global_position + Vector3(flat.x, 0, flat.y) * 0.06, 5, 1.5)
+			main.fx.sound("passo_chao", 0.72, -4.0)
 		var letting_go := stick < 0.15 and foe == null and not charging and not blocking and grounded
-		if letting_go:
+		if freia > 0.0 and grounded:
+			flat = flat.move_toward(Vector2.ZERO, 40.0 * delta)
+			velocity.x = flat.x
+			velocity.z = flat.y
+		elif letting_go:
 			# gente não para de uma vez: dá mais dois passos, cada um menor
 			flat = flat.move_toward(Vector2.ZERO, (9.0 + flat.length() * 1.6) * delta)
 			velocity.x = flat.x
@@ -1192,8 +1244,10 @@ func _physics_process(delta: float) -> void:
 			velocity.z = lerpf(velocity.z, h.z * 3.4, k)
 		if strafe or (foe and stick < 0.15):
 			turn(foe.global_position - global_position, delta)
+		elif freia > 0.09:
+			pass         # ainda freando: o corpo só vira quando o pé já segurou
 		else:
-			turn(h, delta)
+			turn(h, delta, lerpf(15.0, 8.0, clampf((velocity.length() - 5.0) / 6.0, 0.0, 1.0)))
 		if main.agua.swim and not charging and not blocking and foe == null:
 			play("p/nada" if Vector2(velocity.x, velocity.z).length() > 1.4 else "p/boia", 1.0, false, 0.35)
 			rest_pick = ""
@@ -1212,8 +1266,10 @@ func _physics_process(delta: float) -> void:
 					play("p/sky", 1.0, false, 0.28)
 				if velocity.y < -20.0 and Engine.get_physics_frames() % 3 == 0:
 					main.fx.streak(global_position, velocity)
+			elif anim.assigned_animation == "Jump_Start" and anim.is_playing():
+				pass
 			else:
-				play("Jump_Loop")
+				play("Jump_Loop", 1.0, false, 0.25)
 		elif yell_t > 0.0:
 			pass
 		elif gesto != "" and not foe and stick < 0.15:
@@ -1266,12 +1322,22 @@ func _physics_process(delta: float) -> void:
 		velocity.y = lerpf(velocity.y, 0.0, 1.0 - exp(-7.0 * delta))
 	elif grounded:
 		velocity.y = 0.0
-		if main.btn["pulo"] and free and not charging:
-			velocity.y = 8.0 / sqrt(gravity_mult)
-			main.treino.did("jump")
-			grounded = false
+		pulando = false
+		if pulo_t < 0.15 and free and not charging:
+			_pula()
+	elif chao_t < 0.12 and pulo_t < 0.15 and velocity.y <= 0.0 and free and not charging and not falling:
+		_pula()          # saiu da beirada agora mesmo: ainda vale
 	else:
-		velocity.y = maxf(velocity.y - GRAV * delta, -70.0)
+		# sobe leve enquanto segura, para um instante no alto e cai com peso
+		var g := GRAV
+		if pulando:
+			if velocity.y > 0.0 and not main.btn["pulo"]:
+				g *= 2.3
+			elif absf(velocity.y) < 1.7:
+				g *= 0.62
+			elif velocity.y < 0.0:
+				g *= 1.45
+		velocity.y = maxf(velocity.y - g * delta, -70.0)
 
 	_cast(delta)
 	push = push.lerp(Vector3.ZERO, 1.0 - exp(-7.0 * delta))
@@ -1286,6 +1352,14 @@ func _physics_process(delta: float) -> void:
 	if was_air and grounded and main.agua.swim:
 		main.agua.land(self, fall)
 	elif was_air and grounded:
+		# o joelho recebe o peso, e quem parou no lugar assenta
+		if fall < -3.0:
+			mola_v = maxf(mola_v, clampf(-fall * 0.34, 1.2, 5.2))
+			if fall >= -13.0 and not flying:
+				main.fx.dust(global_position, 3, 1.1)
+				som_passo(global_position, 0.85, -5.0)
+				if stick < 0.15 and free:
+					play("p/settle_" + ("l" if foot_ahead() else "r"), 1.0, true, 0.10)
 		if fall < -13.0:
 			main.fx.smash_ground(global_position, 1.3 if fall > -35.0 else 2.4)
 			play("p/land", 1.0, true, 0.04)

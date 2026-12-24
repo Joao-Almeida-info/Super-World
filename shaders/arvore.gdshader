@@ -37,7 +37,7 @@ void fragment() {
 		vec4 t = texture(folhas, UV);
 		// longe, o recorte engorda um pouco para a copa não ficar rala
 		float far = smoothstep(20.0, 160.0, length(VERTEX));
-		if (t.a < mix(0.48, 0.22, far)) discard;
+		if (t.a < mix(0.48, 0.32, far)) discard;
 		lum = 0.30 + 1.05 * t.r;
 		c = (c.g > c.r ? relva(c) : c) * mix(vec3(0.86, 0.96, 0.92), vec3(1.22, 1.06, 0.78), var_k);
 		c *= lum * mix(0.42, 1.05, inner);

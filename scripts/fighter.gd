@@ -20,6 +20,8 @@ const Pano = preload("res://scripts/pano.gd")
 const Ombro = preload("res://scripts/ombro.gd")
 const Cauda = preload("res://scripts/cauda.gd")
 const Ki = preload("res://scripts/ki.gd")
+const Anime = preload("res://scripts/anime.gd")
+var an = null                 # corpo de desenho, quando é o caso
 const HEAD_PIVOT := Vector3(0, 1.585, -0.01)
 
 var model: Node3D
@@ -149,13 +151,20 @@ static func _subset(lib: AnimationLibrary, want: Array) -> AnimationLibrary:
 	return subsets[k]
 
 
-func _holder(bone: String) -> Node3D:
+# cabeça do corpo novo: um pouco menor e mais baixa; o que foi feito para a antiga vem junto
+const CABECA_NOVA := Transform3D(Basis(Vector3(0.95, 0, 0), Vector3(0, 0.95, 0), Vector3(0, 0, 0.95)), Vector3(0, 1.69 - 1.73 * 0.95, -0.030 + 0.006 * 0.95))
+var novo := false
+var an_mulher := false
+
+func _holder(bone: String, cru := false) -> Node3D:
 	var b := skeleton.find_bone(bone)
 	var att := BoneAttachment3D.new()
 	att.bone_name = bone
 	skeleton.add_child(att)
 	var h := Node3D.new()
 	h.transform = skeleton.get_bone_global_rest(b).affine_inverse()
+	if novo and bone == "Head" and not cru:
+		h.transform = h.transform * CABECA_NOVA
 	att.add_child(h)
 	return h
 
@@ -203,6 +212,10 @@ func _frame_bones(woman: bool, slim := 0.0) -> void:
 # aplica a aparência escolhida no menu
 func apply_look(d: Dictionary) -> void:
 	d = Look.full(d.duplicate())
+	if int(d.get("auto", 0)) == 1:
+		Look.traje(d)
+	novo = int(d["base"]) == 1
+	an_mulher = int(d["sex"]) == 1
 	mood = Look.MOOD[d["mood"]]
 	for c in skeleton.get_children():
 		if c is BoneAttachment3D and not c.has_meta("fixed"):
@@ -218,9 +231,9 @@ func apply_look(d: Dictionary) -> void:
 		x.queue_free()
 	extras.clear()
 	tone = [1.12, 1.0, 0.92, 0.8][d["build"]] * float([0.86, 1.0, 1.24][d["voice"]]) * float({"Rochoso": 0.85, "Autômato": 0.88, "Astral": 1.1, "Ferino": 1.05}.get(d["race"], 1.0))
-	var hairc: Color = Look.HAIRC[d["hairc"]]
-	var skin: Color = Look.SKINS[d["skin"]]
-	var suit: Array = [Look.CLOTH[d["c1"]], Look.CLOTH[d["c2"]], Look.CLOTH[d["c3"]]]
+	var hairc: Color = Look.cor(d, "hairc")
+	var skin: Color = Look.cor(d, "skin")
+	var suit: Array = [Look.cor(d, "c1"), Look.cor(d, "c2"), Look.cor(d, "c3")]
 	body_mat.set_shader_parameter("cut", float(d["cut"]))
 	face_mat.set_shader_parameter("beard", float(d["beard"]))
 	face_mat.set_shader_parameter("skin", skin)
@@ -258,17 +271,17 @@ func apply_look(d: Dictionary) -> void:
 	rise = 0.0
 	hair_node = null
 	base_hair = hairc
-	base_iris = Look.IRIS[d["iris"]]
-	base_iris2 = base_iris if d["iris2"] == 0 else Look.IRIS[d["iris2"] - 1]
+	base_iris = Look.cor(d, "iris")
+	base_iris2 = Look.cor(d, "iris2", base_iris)
 	face_mat.set_shader_parameter("iris2", base_iris2)
-	base_tip = Color(0, 0, 0, 0) if d.get("tipc", 0) == 0 else Look.HAIRC[d["tipc"] - 1]
+	base_tip = Look.cor(d, "tipc", Color(0, 0, 0, 0))
 	face_mat.set_shader_parameter("brow_a", Look.BROW_SHAPE[d["brows"]] * (Vector4(0.74, 1.0, 1.03, 0.96) if woman else Vector4.ONE))
 	face_mat.set_shader_parameter("nose", float(d["nose"]))
 	body_mat.set_shader_parameter("larga", 1.14 if d["mouth"] == 3 else (0.86 if d["mouth"] == 2 else 1.0))
 	face_mat.set_shader_parameter("lips", 1.0 if woman and d["mouth"] == 0 else float(d["mouth"]))
 	face_now.clear()
 	face_mat.set_shader_parameter("brow", hairc.darkened(0.45))
-	face_mat.set_shader_parameter("iris", Look.IRIS[d["iris"]])
+	face_mat.set_shader_parameter("iris", base_iris)
 	face_mat.set_shader_parameter("marks", float(d["marks"]))
 	face_mat.set_shader_parameter("mark_color", suit[2] if d["marks"] in [3, 5] else skin.darkened(0.7) if d["marks"] == 9 else Color(0.72, 0.36, 0.34).lerp(skin, 0.25) if d["marks"] in [1, 6, 7, 8] else skin.darkened(0.45))
 	for i in 2:
@@ -297,15 +310,32 @@ func apply_look(d: Dictionary) -> void:
 		face_mat.set_shader_parameter("beard", 0.0)
 	thick = [0.024, 0.032, 0.024, 0.017, 0.014, 0.0, 0.032, 0.028][d["cut"]] * 0.9 + 0.012 + maxf(bulk, 0.0)
 	leg_thick = [0.050, 0.062, 0.052, 0.036, 0.024, 0.078, 0.062, 0.050][d["cut"]] * 0.85 + 0.008 + maxf(bulk, 0.0)
-	_hanging(d["cut"], suit)
-	coat = 1.0 if d["acc"] in [1, 5] else 0.0
-	if style != "Careca":
-		var tc: int = d.get("tipc", 0)
-		_hair(style, hairc, Color(0, 0, 0, 0) if tc == 0 else Look.HAIRC[tc - 1])
+	if novo:
+		thick = 0.020 + maxf(bulk, 0.0)
+		leg_thick = 0.045 if d["baixo"] in [1, 3] else 0.030
+		if int(d["faixa"]) > 0:
+			for k in 2:
+				_ribbon("pelvis", Vector3(0.085 + 0.055 * k, 1.0, 0.115 + thick), Vector3(0, 0, 1), Vector3(1, 0, 0), 0.46 - 0.10 * k, 0.055, suit[2], suit[1])
+	else:
+		_hanging(d["cut"], suit)
+	coat = 1.0 if d["acc"] in [1, 5, 7] else 0.0
+	if style != "Careca" and not Anime.CABELOS.has(style):
+		_hair(style, hairc, Look.cor(d, "tipc", Color(0, 0, 0, 0)))
 	_extra(Look.EXTRAS[d["extra"]], hairc, skin, suit[2])
 	_tail(Look.TAILS[d["tail"]], hairc, skin)
 	_accessory(Look.ACCS[d["acc"]], suit, skin)
 	_trinket(Look.ACESS[d["acess"]], suit, skin)
+	if int(d["base"]) == 1:
+		if an == null:
+			an = Anime.new(self)
+		an.veste(d)
+	elif an != null:
+		an.limpa()
+		an = null
+		for x in [body_mi, cloth[1], face_node]:
+			x.visible = true
+		cloth[0].visible = d["cut"] != 5
+		_frame_bones(woman, minf(Look.shape(d).x, 1.0))
 	aura_b = Color(0, 0, 0, 0) if d["aura2"] == 0 else Look.AURAS[d["aura2"] - 1]
 	embers = d["aurat"] == 2
 	if ki_fx:
@@ -354,6 +384,10 @@ func _accessory(kind: String, suit: Array, _skin: Color) -> void:
 			var r := _part(h, roll, _plain(suit[2], 0.0, false, 0.0))
 			r.position = Vector3(0, 1.475, -0.262 - thick)
 			r.rotation.z = PI * 0.5
+		"Nada":
+			pass
+		_:
+			_acc2(kind, suit)
 
 
 # enfeite no rosto, na orelha ou no pescoço
@@ -484,13 +518,15 @@ func _trinket(kind: String, suit: Array, skin: Color) -> void:
 				c.radial_segments = 8
 				var p := _part(h, c, solid.call(Color(0.96, 0.93, 0.84)))
 				p.position = Vector3(sin(a) * (0.112 + thick * 0.6), 1.424, -0.018 + cos(a) * (0.112 + thick * 0.9))
+		_:
+			_enf2(kind, suit, h, ball, ring, box)
 
 
 # ombreira: presa na clavícula, por fora da manga
 func _shoulder(sg: float, color: Color, trim: Color) -> void:
-	var r := 0.128 + thick * 1.1
+	var r := (0.080 if novo else 0.128) + thick * 1.1
 	var m := _part(_holder("clavicle_l" if sg > 0.0 else "clavicle_r"), _dome(r), _plain(color, 0.0, false, 0.0))
-	m.position = Vector3(0.225 * sg, 1.452, -0.062)
+	m.position = Vector3((0.185 if novo and an_mulher else 0.225) * sg, 1.452, -0.062)
 	m.rotation.z = -0.62 * sg
 	m.scale = Vector3(1.0, 0.92, 1.04)
 	var rim := TorusMesh.new()
@@ -600,8 +636,9 @@ func _yoke(x: float, row: int) -> Array:
 # Com cauda, ela tem uma fenda no meio por onde a cauda passa
 func _cape(color: Color, trim: Color, x0: float, x1: float, length: float) -> void:
 	var slit := not tails.is_empty() and x0 < 0.0 and x1 > 0.0
-	x0 = maxf(x0, -0.165)
-	x1 = minf(x1, 0.165)
+	var lim := 0.128 if novo and an_mulher else 0.165
+	x0 = maxf(x0, -lim)
+	x1 = minf(x1, lim)
 	var parts: Array = [[x1, 0.0], [0.0, x0]] if slit else [[x1, x0]]
 	var prev = null
 	for q in parts:
@@ -639,7 +676,7 @@ func _cape(color: Color, trim: Color, x0: float, x1: float, length: float) -> vo
 				p.twin = prev
 				p.sewn = 5
 			prev = p
-	if x0 < 0.0 and x1 > 0.1 and x0 < -0.1:
+	if x0 < 0.0 and x1 > 0.1 and x0 < -0.1 and not novo:
 		_skinned("capa", trim, trim.lightened(0.2))
 
 
@@ -718,6 +755,250 @@ func _extra(kind: String, hairc: Color, skin: Color, accent: Color) -> void:
 			for i in 4:
 				c.append([Vector3(0, 1.80 - i * 0.02, -0.02 - i * 0.03), Vector3(0, 0.9 - i * 0.2, -0.3 - i * 0.2), Vector3.ZERO, 0.035, 0.12])
 			_locks_on("Head", c, _plain(skin.darkened(0.25)), true)
+		"Nada":
+			pass
+		_:
+			_extra2(kind, hairc, skin, accent)
+
+
+# o resto do que vai na cabeça
+func _extra2(kind: String, hairc: Color, _skin: Color, accent: Color) -> void:
+	var h := _holder("Head")
+	var ball := func(at: Vector3, r: Vector3, c: Color) -> MeshInstance3D:
+		var s := SphereMesh.new()
+		s.radius = 1.0
+		s.height = 2.0
+		s.radial_segments = 12
+		s.rings = 6
+		var p := _part(h, s, _plain(c, 0.0, false, 0.0))
+		p.position = at
+		p.scale = r
+		return p
+	match kind:
+		"Orelhas de coelho":
+			for x in [-1.0, 1.0]:
+				var a: MeshInstance3D = ball.call(Vector3(0.052 * x, 1.975, -0.030), Vector3(0.030, 0.140, 0.016), hairc.lightened(0.05))
+				a.rotation.z = -0.16 * x
+				var b: MeshInstance3D = ball.call(Vector3(0.053 * x, 1.972, -0.018), Vector3(0.018, 0.108, 0.010), Color(0.98, 0.70, 0.72))
+				b.rotation.z = -0.16 * x
+				b.material_override.next_pass = null
+		"Orelhas caídas":
+			for x in [-1.0, 1.0]:
+				var a: MeshInstance3D = ball.call(Vector3(0.128 * x, 1.735, -0.010), Vector3(0.024, 0.092, 0.046), hairc.darkened(0.12))
+				a.rotation.z = 0.30 * x
+		"Auréola":
+			var t := TorusMesh.new()
+			t.inner_radius = 0.088
+			t.outer_radius = 0.104
+			t.rings = 26
+			t.ring_segments = 6
+			var p := _part(h, t, _plain(Color(1.0, 0.92, 0.50), 0.0, false, 0.0))
+			p.position = Vector3(0, 1.945, -0.02)
+			p.rotation.x = -0.16
+		"Chifre único":
+			_locks_on("Head", [[Vector3(0, 1.80, 0.075), Vector3(0, 0.85, 0.75), Vector3.ZERO, 0.022, 0.20]], _plain(Color(0.97, 0.93, 0.86)), true)
+		"Chifrinhos":
+			_locks_on("Head", _pair([Vector3(0.048, 1.795, 0.050), Vector3(0.25, 0.95, 0.25), Vector3(-0.1, 0.1, 0.0), 0.018, 0.075]), _plain(accent), true)
+		"Antenas":
+			for x in [-1.0, 1.0]:
+				for i in 14:
+					var t := i / 13.0
+					var p0 := Vector3((0.034 + 0.13 * t * t) * x, 1.815 + 0.21 * sin(t * 1.75), 0.045 + 0.10 * t * t)
+					ball.call(p0, Vector3.ONE * (0.0060 if i < 13 else 0.019) * (1.0 if i < 13 else 1.0) + (Vector3(0, 0.008, 0) if i < 13 else Vector3.ZERO), hairc.darkened(0.3) if i < 13 else accent)
+		"Chifres de carneiro":
+			for x in [-1.0, 1.0]:
+				for i in 9:
+					var a := 0.5 + i * 0.52
+					var r := 0.074 - 0.0045 * i
+					ball.call(Vector3((0.098 + 0.006 * i) * x, 1.735 + sin(a) * r, -0.020 - cos(a) * r), Vector3.ONE * (0.034 - 0.0030 * i), Color(0.80, 0.72, 0.58).darkened(0.05 * (i % 2)))
+		"Folhinha":
+			_locks_on("Head", [[Vector3(0, 1.82, -0.01), Vector3(0.1, 1.0, 0.0), Vector3(0.0, 0.0, 0.1), 0.006, 0.09]], _plain(Color(0.30, 0.55, 0.22)), true)
+			for x in [-1.0, 1.0]:
+				var l: MeshInstance3D = ball.call(Vector3(0.036 * x + 0.010, 1.945, 0.0), Vector3(0.038, 0.007, 0.018), Color(0.40, 0.75, 0.28))
+				l.rotation.z = 0.35 * x
+		"Coroa de flores":
+			for i in 14:
+				var a := TAU * i / 14.0
+				var c: Color = [Color(1.0, 0.55, 0.65), Color(1.0, 0.92, 0.95), Color(1.0, 0.82, 0.30), accent][i % 4]
+				ball.call(Vector3(sin(a) * 0.110, 1.795 + 0.006 * sin(i * 2.3), -0.006 + cos(a) * 0.124), Vector3(0.022, 0.017, 0.022), c)
+				if i % 2 == 0:
+					var l: MeshInstance3D = ball.call(Vector3(sin(a + 0.2) * 0.114, 1.786, -0.006 + cos(a + 0.2) * 0.128), Vector3(0.020, 0.006, 0.010), Color(0.35, 0.62, 0.28))
+					l.rotation.y = a
+
+
+func _acc2(kind: String, suit: Array) -> void:
+	match kind:
+		"Capa longa":
+			_cape(suit[2], suit[1], -0.235, 0.235, 1.34)
+		"Cachecol longo":
+			_scarf(suit[1])
+			_ribbon("spine_03", Vector3(0.0, 1.545, -0.128 - thick * 0.6), Vector3(0, 0, -1), Vector3(1, 0, 0), 1.05, 0.13, suit[1], suit[2])
+		"Asas de pena", "Asas de morcego":
+			var pena := kind == "Asas de pena"
+			for x in [-1.0, 1.0]:
+				var l: Array = []
+				var c: Color = suit[2] if pena else suit[1].darkened(0.25)
+				if pena:
+					for i in 11:
+						var t := i / 10.0
+						l.append([Vector3(0.05 + 0.42 * t, 1.40 + 0.20 * sin(t * 2.2), -0.15 - thick - 0.05 * t) * Vector3(x, 1, 1), Vector3(0.35 * x + 0.35 * x * t, -1.0 + 0.55 * t, -0.18), Vector3(0.05 * x, -0.2, 0), 0.060 - 0.018 * t, 0.34 + 0.22 * sin(t * 2.6)])
+				else:
+					# asa de couro: braço, três dedos e a pele esticada entre eles
+					var o0 := Vector3(0.05 * x, 1.36, -0.15 - thick)
+					var pu := Vector3(0.40 * x, 1.66, -0.26 - thick)
+					var tip := [Vector3(0.92 * x, 1.50, -0.34 - thick), Vector3(0.74 * x, 1.10, -0.32 - thick), Vector3(0.44 * x, 0.92, -0.26 - thick), Vector3(0.10 * x, 1.00, -0.17 - thick)]
+					l.append([o0, pu - o0, Vector3.ZERO, 0.026, o0.distance_to(pu) * 1.05])
+					for q in tip.slice(0, 3):
+						l.append([pu, q - pu, Vector3(0, -0.08, 0), 0.018, pu.distance_to(q) * 1.02])
+					var st := SurfaceTool.new()
+					st.begin(Mesh.PRIMITIVE_TRIANGLES)
+					for i in 3:
+						var a: Vector3 = tip[i]
+						var b: Vector3 = tip[i + 1]
+						var ant := a
+						for j in range(1, 7):
+							var t := j / 6.0
+							var e := a.lerp(b, t).lerp(pu, 0.24 * sin(PI * t))
+							for v in [pu, ant, e, pu, e, ant]:
+								st.add_vertex(v)
+							ant = e
+					for v in [o0, pu, tip[3], o0, tip[3], pu]:
+						st.add_vertex(v)
+					st.generate_normals()
+					var pele := _part(_holder("spine_03"), st.commit(), _plain(suit[1].lightened(0.12), 0.0, false, 0.0))
+					pele.material_override.next_pass = null
+				_locks_on("spine_03", l, _plain(c))
+		"Espada nas costas":
+			var h := _holder("spine_03")
+			var n := Node3D.new()
+			h.add_child(n)
+			n.position = Vector3(0, 1.30, -0.165 - thick)
+			n.rotation.z = 0.72
+			var cy := func(at: Vector3, r: float, hh: float, c: Color, sx := 1.0) -> void:
+				var m := CylinderMesh.new()
+				m.top_radius = r
+				m.bottom_radius = r
+				m.height = hh
+				m.radial_segments = 10
+				var p := _part(n, m, _plain(c, 0.0, false, 0.0))
+				p.position = at
+				p.scale = Vector3(sx, 1, 0.6)
+			cy.call(Vector3(0, -0.10, 0), 0.026, 0.78, suit[1].darkened(0.3), 1.0)
+			cy.call(Vector3(0, 0.31, 0), 0.050, 0.020, Color(1.0, 0.80, 0.28), 1.5)
+			cy.call(Vector3(0, 0.43, 0), 0.018, 0.22, suit[2], 1.0)
+			cy.call(Vector3(0, 0.55, 0), 0.026, 0.030, Color(1.0, 0.80, 0.28), 1.0)
+		"Laço nas costas":
+			var h := _holder("spine_01")
+			for x in [-1.0, 1.0]:
+				var s := SphereMesh.new()
+				s.radius = 1.0
+				s.height = 2.0
+				s.radial_segments = 12
+				s.rings = 6
+				var p := _part(h, s, _plain(suit[2], 0.0, false, 0.0))
+				p.position = Vector3(0.085 * x, 1.09, -0.165 - thick)
+				p.scale = Vector3(0.095, 0.062, 0.030)
+				p.rotation.z = 0.28 * x
+			for k in 2:
+				_ribbon("spine_01", Vector3(0.05 - 0.10 * k, 1.07, -0.165 - thick), Vector3(0, -0.2, -1), Vector3(1, 0, 0), 0.62, 0.085, suit[2], suit[1])
+		"Bandeira nas costas":
+			var h := _holder("spine_03")
+			var m := CylinderMesh.new()
+			m.top_radius = 0.009
+			m.bottom_radius = 0.011
+			m.height = 1.25
+			m.radial_segments = 8
+			var p := _part(h, m, _plain(Color(0.45, 0.32, 0.22), 0.0, false, 0.0))
+			p.position = Vector3(0.0, 1.72, -0.165 - thick)
+			_ribbon("spine_03", Vector3(0.0, 2.30, -0.175 - thick), Vector3(0, 0, -1), Vector3(0, 1, 0), 0.52, 0.30, suit[2], suit[1])
+
+
+func _enf2(kind: String, suit: Array, h: Node3D, ball: Callable, ring: Callable, box: Callable) -> void:
+	var dark := Color(0.07, 0.07, 0.10)
+	var gold := Color(1.0, 0.80, 0.28)
+	var cone := func(at: Vector3, r0: float, r1: float, hh: float, c: Color, n := 22) -> MeshInstance3D:
+		var m := CylinderMesh.new()
+		m.top_radius = r1
+		m.bottom_radius = r0
+		m.height = hh
+		m.radial_segments = n
+		var p := _part(h, m, _plain(c, 0.0, false, 0.0))
+		p.position = at
+		return p
+	match kind:
+		"Chapéu de bruxo":
+			var b: MeshInstance3D = cone.call(Vector3(0, 1.800, -0.012), 0.235, 0.205, 0.018, suit[1])
+			b.rotation.x = -0.12
+			var a: MeshInstance3D = cone.call(Vector3(0, 1.880, -0.022), 0.122, 0.070, 0.150, suit[1])
+			a.rotation.x = -0.14
+			var c: MeshInstance3D = cone.call(Vector3(0.012, 2.005, -0.060), 0.070, 0.008, 0.150, suit[1])
+			c.rotation = Vector3(-0.50, 0, -0.18)
+			var f: MeshInstance3D = cone.call(Vector3(0, 1.826, -0.015), 0.125, 0.118, 0.034, suit[2])
+			f.rotation.x = -0.14
+			box.call(Vector3(0, 1.848, 0.106), Vector3(0.040, 0.034, 0.010), gold)
+		"Boina":
+			var a: MeshInstance3D = ball.call(Vector3(0.022, 1.832, -0.016), Vector3(0.142, 0.050, 0.146), suit[2])
+			a.rotation = Vector3(-0.12, 0, -0.20)
+			ball.call(Vector3(0.034, 1.884, -0.020), Vector3(0.008, 0.014, 0.008), suit[2].darkened(0.2))
+		"Coroa":
+			cone.call(Vector3(0, 1.836, -0.008), 0.094, 0.102, 0.040, gold)
+			for i in 8:
+				var a := TAU * i / 8.0
+				var p: MeshInstance3D = cone.call(Vector3(sin(a) * 0.100, 1.874, -0.008 + cos(a) * 0.100), 0.018, 0.001, 0.046, gold, 5)
+				p.rotation = Vector3(cos(a) * 0.12, 0, -sin(a) * 0.12)
+				ball.call(Vector3(sin(a) * 0.102, 1.838, -0.008 + cos(a) * 0.102), Vector3.ONE * 0.008, suit[2] if i % 2 == 0 else Color(0.9, 0.95, 1.0))
+		"Máscara de raposa":
+			var m: MeshInstance3D = ball.call(Vector3(0.078, 1.775, 0.045), Vector3(0.056, 0.070, 0.026), Color(0.97, 0.95, 0.92))
+			m.rotation = Vector3(0, 0.95, -0.15)
+			for q in [[0.045, 0.075], [0.102, 0.010]]:
+				var e: MeshInstance3D = cone.call(Vector3(q[0], 1.850, q[1]), 0.020, 0.001, 0.055, Color(0.97, 0.95, 0.92), 6)
+				e.rotation.z = -0.1
+			ball.call(Vector3(0.108, 1.752, 0.078), Vector3(0.015, 0.012, 0.018), Color(0.85, 0.15, 0.18))
+			for q in [[0.080, 0.080], [0.112, 0.045]]:
+				ball.call(Vector3(q[0], 1.785, q[1]), Vector3(0.013, 0.005, 0.013), Color(0.85, 0.15, 0.18))
+		"Monóculo":
+			var r: MeshInstance3D = ring.call(Vector3(0.0355, 1.690, 0.104), 0.025, 0.003, gold)
+			r.rotation = Vector3(PI * 0.5, 0, -0.25)
+			for i in 6:
+				ball.call(Vector3(0.060 + 0.004 * i, 1.672 - 0.015 * i, 0.094 - 0.008 * i), Vector3.ONE * 0.0026, gold)
+		"Flor no cabelo":
+			for i in 6:
+				var a := TAU * i / 6.0
+				var p: MeshInstance3D = ball.call(Vector3(-0.100, 1.765 + sin(a) * 0.024, 0.032 + cos(a) * 0.024), Vector3(0.008, 0.019, 0.019), suit[2])
+				p.rotation.x = a
+			ball.call(Vector3(-0.107, 1.765, 0.032), Vector3(0.009, 0.012, 0.012), Color(1.0, 0.86, 0.35))
+		"Fita no cabelo":
+			for x in [-1.0, 1.0]:
+				var p: MeshInstance3D = ball.call(Vector3(0.050 * x, 1.858, -0.055), Vector3(0.052, 0.034, 0.016), suit[2])
+				p.rotation.z = 0.45 * x
+			ball.call(Vector3(0, 1.850, -0.052), Vector3(0.016, 0.018, 0.016), suit[2].darkened(0.15))
+		"Gorro":
+			var a: MeshInstance3D = ball.call(Vector3(0, 1.792, -0.014), Vector3(0.120, 0.112, 0.130), suit[2])
+			a.rotation.x = -0.12
+			var b: MeshInstance3D = ring.call(Vector3(0, 1.782, -0.010), 0.112, 0.018, suit[2].lightened(0.18))
+			b.scale = Vector3(1.02, 1.3, 1.12)
+			b.rotation.x = -0.14
+			ball.call(Vector3(0, 1.918, -0.030), Vector3.ONE * 0.030, suit[2].lightened(0.35))
+		"Boné":
+			var a: MeshInstance3D = ball.call(Vector3(0, 1.786, -0.012), Vector3(0.117, 0.098, 0.127), suit[1])
+			a.rotation.x = -0.06
+			var b: MeshInstance3D = ball.call(Vector3(0, 1.790, 0.135), Vector3(0.082, 0.009, 0.074), suit[2])
+			b.rotation.x = 0.14
+			ball.call(Vector3(0, 1.884, -0.014), Vector3(0.010, 0.006, 0.010), suit[2])
+		"Óculos redondos", "Óculos de grau":
+			var red := kind == "Óculos redondos"
+			for x in [-1.0, 1.0]:
+				var r: MeshInstance3D = ring.call(Vector3(0.0365 * x, 1.688, 0.104), 0.025, 0.0024, gold if red else dark)
+				r.rotation = Vector3(PI * 0.5, 0, -0.22 * x)
+				if not red:
+					r.scale = Vector3(1.15, 1.6, 0.82)
+				box.call(Vector3(0.082 * x, 1.692, 0.050), Vector3(0.004, 0.004, 0.10), gold if red else dark)
+			box.call(Vector3(0, 1.692, 0.114), Vector3(0.022, 0.003, 0.004), gold if red else dark)
+		"Piercing":
+			ball.call(Vector3(-0.053, 1.727, 0.088), Vector3.ONE * 0.0040, Color(0.85, 0.88, 0.95))
+			ball.call(Vector3(-0.056, 1.718, 0.086), Vector3.ONE * 0.0040, Color(0.85, 0.88, 0.95))
+			for i in 3:
+				ball.call(Vector3(-0.099, 1.700 - 0.016 * i, -0.010), Vector3.ONE * 0.0050, Color(0.85, 0.88, 0.95))
 
 
 func _ears(color: Color) -> void:
@@ -730,13 +1011,21 @@ func _ears(color: Color) -> void:
 func _scarf(color: Color) -> void:
 	var h := _holder("spine_03")
 	var t := TorusMesh.new()
-	t.inner_radius = 0.07
-	t.outer_radius = 0.128 + thick * 0.6
+	t.inner_radius = 0.052 if novo else 0.07
+	t.outer_radius = (0.098 if novo else 0.128) + thick * 0.4
 	t.rings = 18
 	t.ring_segments = 8
 	var w := _part(h, t, _plain(color, 0.0, false, 0.0))
 	w.position = Vector3(0, 1.538 + thick * 0.4, -0.036)
 	w.rotation.x = 0.25
+	if novo:
+		# duas voltas desencontradas: pano enrolado, não boia
+		w.position.y = 1.492
+		w.scale = Vector3(1.0, 1.5, 1.0)
+		var w2 := _part(h, t, _plain(color.darkened(0.12), 0.0, false, 0.0))
+		w2.position = Vector3(0.006, 1.520, -0.040)
+		w2.rotation = Vector3(0.10, 0.6, 0.14)
+		w2.scale = Vector3(0.90, 1.3, 0.90)
 	for k in 2:
 		_ribbon("spine_03", Vector3(0.045 - 0.085 * k, 1.545, -0.128 - thick * 0.6), Vector3(0, 0, -1), Vector3(1, 0, 0.3 - 0.6 * k).normalized(), 0.62 - 0.12 * k, 0.1, color, color.darkened(0.3))
 		panos[-1].chest = true
@@ -853,6 +1142,10 @@ func set_form(n: int, aura := Color(1.0, 0.8, 0.12)) -> void:
 	face_mat.set_shader_parameter("brow", base_hair.darkened(0.45) if n == 0 else c.darkened(0.74))
 	face_mat.set_shader_parameter("iris", base_iris if n == 0 else c)
 	face_mat.set_shader_parameter("iris2", base_iris2 if n == 0 else c)
+	if an:
+		for q in an.olhos:
+			q.set_shader_parameter("iris", base_iris if n == 0 else c)
+			q.set_shader_parameter("iris2", base_iris2 if n == 0 else c)
 	face_mat.set_shader_parameter("shine", 1.0 if eyes_lit else 0.0)
 	if n == 0 and bolts:
 		(bolts.mesh as ImmediateMesh).clear_surfaces()
@@ -943,6 +1236,8 @@ func update_aura(delta: float) -> void:
 	var k := Color(ki_color.r, ki_color.g, ki_color.b, minf(aura_size, 1.0) * 0.5)
 	for m in [body_mat, cloth[0].material_override, cloth[1].material_override] + hair_mats + [face_mat]:
 		m.set_shader_parameter("ki", k)
+	if an:
+		an.aura(k)
 	for x in panos + tails:
 		x.mat.set_shader_parameter("ki", k)
 
@@ -1138,7 +1433,10 @@ func _face(delta: float) -> void:
 	face_mat.set_shader_parameter("blush", n[11])
 	look_now = look_now.lerp((micro[3] if feel == "" else (Vector2(0, 0.95) if feel == "rage" else Vector2.ZERO)) + Vector2(clampf(gaze_now.x * 1.1, -1.0, 1.0), clampf(-gaze_now.y, -0.8, 0.8)), 1.0 - exp(-24.0 * delta))
 	face_mat.set_shader_parameter("look", look_now)
-	_inner(delta)
+	if an:
+		an.expressao(n, b, Vector2(look_now.x, -look_now.y), press_now, m[9])
+	else:
+		_inner(delta)
 
 var look_now := Vector2.ZERO
 
@@ -1214,6 +1512,8 @@ func _ease(delta: float) -> void:
 
 func flash(color: Color) -> void:
 	body_mat.set_shader_parameter("glow", color)
+	if an:
+		an.brilho(color)
 	for c in cloth:
 		c.material_override.set_shader_parameter("glow", color)
 	for x in panos + tails:
@@ -1226,7 +1526,7 @@ func apply_lean(delta: float, strength := 1.0) -> void:
 	# arrancando o tronco vai na frente; freando ele fica para trás
 	var ac := (global_transform.basis.inverse() * (velocity - lean_vel) / maxf(delta, 0.001)).limit_length(30.0)
 	lean_vel = velocity
-	push_lean = push_lean.lerp(Vector2(-ac.z * 0.011, ac.x * 0.008) * strength, 1.0 - exp(-9.0 * delta))
+	push_lean = push_lean.lerp(Vector2(-ac.z * 0.011, ac.x * 0.0115) * strength, 1.0 - exp(-9.0 * delta))
 	want += push_lean
 	lean = lean.lerp(want, 1.0 - exp(-10.0 * delta))
 	model.rotation = Vector3(lean.x + pitch_extra, PI, lean.y + bank + spin)
@@ -1248,13 +1548,18 @@ func turn(dir: Vector3, delta: float, rate := 14.0) -> void:
 const STRIDE := {"Walk_Loop": 0.97, "Jog_Fwd_Loop": 5.2, "Sprint_Loop": 7.2, "p/run": 6.6, "p/rush": 10.6, "p/side_l": 1.63, "p/side_r": 1.63, "p/back": 1.94}
 
 
+var passada := 1.0           # quanto o passo abre ou fecha em relação ao clipe
+var passada_v := 1.0
 func step_anim(n: String, speed: float, blend := 0.2) -> void:
 	var was := anim.assigned_animation
 	var phase := anim.current_animation_position / maxf(anim.current_animation_length, 0.01) if was in STRIDE and anim.is_playing() else -1.0
 	play(n, 1.0, false, blend)
 	if phase >= 0.0 and was != n:
 		anim.seek(phase * anim.get_animation(n).length)   # mesma fase: não troca de perna no meio do passo
-	anim.speed_scale = clampf(speed / float(STRIDE[n]), 0.55, 1.7)
+	# velocidade fora da natural do clipe: metade vai no ritmo, metade no tamanho do passo (o pé não patina)
+	var rt := speed / float(STRIDE[n])
+	passada = clampf(sqrt(rt), 0.55, 1.26)
+	anim.speed_scale = clampf(rt / passada, 0.55, 1.75)
 
 
 func walk_anim(speed: float, blend := 0.2) -> void:
@@ -1751,6 +2056,11 @@ func plain_blow(from: Vector3, power: float) -> Dictionary:
 
 var world_ref = null
 var foot_w := 0.0
+var mola := 0.0              # joelho que cede: quanto o quadril está abaixo (m) e a que velocidade
+var mola_v := 0.0
+var crava := {"l": [false, Vector3.ZERO, Vector3.ZERO], "r": [false, Vector3.ZERO, Vector3.ZERO]}     # [preso, onde, quanto está fora do clipe]
+var pisou := {"l": false, "r": false}
+signal passo(lado: String, onde: Vector3)
 var drop := 0.0
 var foot_y := {"l": 0.0, "r": 0.0}
 
@@ -1768,6 +2078,13 @@ func _feet(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var on: bool = grounded and absf(pitch_extra) < 0.15 and not (anim.assigned_animation in ["Death01", "Hit_Knockback"]) and (cam == null or cam.global_position.distance_to(global_position) < 26.0)
 	foot_w = move_toward(foot_w, 1.0 if on else 0.0, delta * 7.0)
+	# mola do corpo: aterrissagem, freada e arranque dobram o joelho de verdade
+	mola_v += (-mola * 260.0 - mola_v * 23.0) * delta
+	mola = clampf(mola + mola_v * delta, -0.06, 0.34)
+	var andando: bool = anim.assigned_animation in STRIDE and anim.is_playing()
+	passada_v = lerpf(passada_v, passada if andando else 1.0, 1.0 - exp(-10.0 * delta))
+	var rumo := Vector3(velocity.x, 0, velocity.z)
+	rumo = rumo.normalized() if rumo.length() > 0.4 else Vector3.ZERO
 	if foot_w <= 0.0:
 		drop = 0.0
 		return
@@ -1780,6 +2097,25 @@ func _feet(delta: float) -> void:
 		var fi := skeleton.find_bone("foot_" + sd)
 		var A: Vector3 = S * skeleton.get_bone_global_pose(fi).origin
 		var toe: Vector3 = S * skeleton.get_bone_global_pose(skeleton.find_bone("ball_" + sd)).origin
+		var puxa := rumo * ((A - global_position).dot(rumo) * (passada_v - 1.0))
+		# sola no chão não anda: fica onde encostou até a perna esticar; no ar ela alcança o clipe de novo
+		var cr: Array = crava[sd]
+		var baixo: bool = andando and A.y - global_position.y < 0.125 * model.scale.y and rumo != Vector3.ZERO
+		if baixo and not pisou[sd] and not cr[0]:
+			cr[0] = true
+			cr[1] = A + puxa + cr[2]
+		if cr[0]:
+			var falta: Vector3 = cr[1] - A - puxa
+			falta.y = 0.0
+			if not andando or (cr[1] - global_position).dot(rumo) < -0.46 * model.scale.y or A.y - global_position.y > 0.17 * model.scale.y or falta.length() > 1.1:
+				cr[0] = false
+			else:
+				cr[2] = falta
+		if not cr[0]:
+			cr[2] *= exp(-(16.0 if andando else 30.0) * delta)
+		puxa += cr[2]
+		A += puxa
+		toe += puxa
 		var fw := Vector3(toe.x - A.x, 0, toe.z - A.z)
 		fw = fw.normalized() if fw.length() > 0.02 else global_transform.basis.z * -1.0
 		var h := _floor(space, A)
@@ -1792,15 +2128,26 @@ func _feet(delta: float) -> void:
 		# numa quina, vale o ponto mais alto debaixo da sola
 		var want := maxf(h, maxf(hf, hb) - 0.16 * absf(pitch)) - global_position.y + 0.088 * model.scale.y * (1.0 / maxf(n.y, 0.5) - 1.0) + 0.006
 		want = clampf(want, -0.45, 0.5)
+		if not cr[0] and andando:
+			want += minf(cr[2].length() * 0.30, 0.14)      # soltou lá atrás: levanta em vez de arrastar
 		foot_y[sd] = lerpf(foot_y[sd], want, 1.0 - exp(-(38.0 if not on_solid else 16.0) * delta))
-		plan.append([sd, fi, A, foot_y[sd], n, A.y - global_position.y])
+		plan.append([sd, fi, A, foot_y[sd], n, A.y - global_position.y, puxa])
+		# o instante em que a sola encosta
+		var alto: float = A.y - global_position.y
+		if alto < 0.125 * model.scale.y and not pisou[sd]:
+			pisou[sd] = true
+			if velocity.length() > 0.7:
+				passo.emit(sd, Vector3(A.x, global_position.y + foot_y[sd], A.z))
+		elif alto > 0.17 * model.scale.y:
+			pisou[sd] = false
 		low = minf(low, foot_y[sd])
 	drop = lerpf(drop, low, 1.0 - exp(-14.0 * delta))
-	model.position.y += drop * foot_w
+	var desce := drop - mola * model.scale.y
+	model.position.y += desce * foot_w
 	S = skeleton.global_transform
 	Si = S.affine_inverse()
 	for q in plan:
-		_leg(q[0], q[1], Si * (S * skeleton.get_bone_global_pose(q[1]).origin + Vector3(0, (q[3] - drop) * foot_w, 0)), (Si.basis * q[4]).normalized(), foot_w * (1.0 - smoothstep(0.05, 0.24, q[5] - 0.09 * model.scale.y)))
+		_leg(q[0], q[1], Si * (S * skeleton.get_bone_global_pose(q[1]).origin + q[6] * foot_w + Vector3(0, (q[3] - desce) * foot_w, 0)), (Si.basis * q[4]).normalized(), foot_w * (1.0 - smoothstep(0.05, 0.24, q[5] - 0.09 * model.scale.y)))
 
 
 func _floor(space: PhysicsDirectSpaceState3D, p: Vector3) -> float:
@@ -2216,6 +2563,8 @@ func _soft(delta: float) -> void:
 			x.set_shader_parameter("pull", to_model * pull)
 			x.set_shader_parameter("wind", wind)
 			x.set_shader_parameter("gust", gust)
+	if an and not an.soltos.is_empty():
+		an.vento(to_model * pull, wind, gust)
 	# o ki corre no cabelo: pouco com a aura, muito transformado; estoura quando carrega
 	surge_now = lerpf(surge_now, clampf(aura_size, 0.0, 1.4) * 0.8 + [0.0, 0.55, 0.95, 0.35][form], 1.0 - exp(-7.0 * delta))
 	skip += 1

@@ -106,10 +106,12 @@ vec3 face_move(vec3 q, float hd) {
 	// queixo: gira para baixo e um tico para trás; o canto da boca fica preso
 	float jaw = smoothstep(0.001, -0.022, ly) * smoothstep(1.548, 1.575, q.y) * fr;
 	float lip = smoothstep(0.0, -FENDA, ly) * smoothstep(-0.030, -0.010, ly) * smoothstep(0.0185, 0.0165, ax);
-	float down = 0.0150 * op;
+	float down = (0.0150 - 0.0025 * fem) * op;
 	float gap = 0.0185 * op * cap;
-	d.y -= max(down * jaw * mix(0.35, 1.0, smoothstep(0.050, 0.020, ax)), gap * smoothstep(0.0, -FENDA, ly) * smoothstep(-0.034, -0.012, ly));
+	d.y -= max(down * jaw * mix(0.74, 1.0, smoothstep(0.056, 0.020, ax)), gap * smoothstep(0.0, -FENDA, ly) * smoothstep(-0.034, -0.012, ly));
 	d.z -= 0.0045 * op * jaw;
+	// a pele da bochecha estica até o osso: sem isto fica um degrau entre a maçã do rosto e o queixo
+	d.x += sx * 0.0105 * op * bell(ly, -0.021, 0.021) * smoothstep(0.014, 0.036, ax) * smoothstep(-0.03, 0.01, q.z);
 	// lábio de cima levanta um pouco, mais no meio
 	d.y += (0.0028 * op + 0.0012 * max(boca.z, 0.0)) * cap * smoothstep(-0.0004, 0.0006, ly) * smoothstep(0.016, 0.003, ly);
 	// miolo da boca afunda

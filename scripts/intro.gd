@@ -347,6 +347,125 @@ func _box(st: SurfaceTool, c: Vector3, s: Vector3, col: Color, turn := Basis.IDE
 				st.add_vertex(q[i])
 
 
+# chapa de quatro cantos com espessura
+func _chapa(st: SurfaceTool, q: Array, e: float, col: Color, borda: Color) -> void:
+	var n: Vector3 = (q[1] - q[0]).cross(q[3] - q[0]).normalized()
+	var m: Vector3 = (q[0] + q[1] + q[2] + q[3]) * 0.25
+	var tri := func(a: Vector3, b: Vector3, c: Vector3, nn: Vector3, cc: Color) -> void:
+		if (b - a).cross(c - a).dot(nn) > 0.0:
+			var x := b
+			b = c
+			c = x
+		for v in [a, b, c]:
+			st.set_color(cc)
+			st.set_normal(nn)
+			st.set_uv(Vector2(v.x, v.z))
+			st.add_vertex(v)
+	for sg in [-1.0, 1.0]:
+		var o: Vector3 = n * e * 0.5 * sg
+		tri.call(q[0] + o, q[1] + o, q[2] + o, n * sg, col)
+		tri.call(q[0] + o, q[2] + o, q[3] + o, n * sg, col)
+	for i in 4:
+		var a: Vector3 = q[i]
+		var b: Vector3 = q[(i + 1) % 4]
+		var out: Vector3 = (b - a).cross(n).normalized()
+		if out.dot((a + b) * 0.5 - m) < 0.0:
+			out = -out
+		var o: Vector3 = n * e * 0.5
+		tri.call(a + o, b + o, b - o, out, borda)
+		tri.call(a + o, b - o, a - o, out, borda)
+
+
+# peça de torno deitada no eixo z: [z, raio, cor]
+func _torno(st: SurfaceTool, c: Vector3, perfil: Array, lados := 14) -> void:
+	for i in perfil.size() - 1:
+		var p0: Array = perfil[i]
+		var p1: Array = perfil[i + 1]
+		var inc: float = (p0[1] - p1[1]) / maxf(absf(p1[0] - p0[0]), 0.001) * signf(p1[0] - p0[0])
+		for k in lados:
+			var a0 := TAU * k / lados
+			var a1 := TAU * (k + 1) / lados
+			var d0 := Vector3(cos(a0), sin(a0), 0)
+			var d1 := Vector3(cos(a1), sin(a1), 0)
+			var v := [c + d0 * p0[1] + Vector3(0, 0, p0[0]), c + d1 * p0[1] + Vector3(0, 0, p0[0]), c + d1 * p1[1] + Vector3(0, 0, p1[0]), c + d0 * p1[1] + Vector3(0, 0, p1[0])]
+			var ns := [(d0 + Vector3(0, 0, inc)).normalized(), (d1 + Vector3(0, 0, inc)).normalized(), (d1 + Vector3(0, 0, inc)).normalized(), (d0 + Vector3(0, 0, inc)).normalized()]
+			for j in [0, 1, 2, 0, 2, 3]:
+				st.set_color(p0[2])
+				st.set_normal(ns[j])
+				st.set_uv(Vector2(v[j].x, v[j].z))
+				st.add_vertex(v[j])
+
+
+func _nave(st: SurfaceTool, w, wood: Color, red: Color, cream: Color) -> void:
+	var amb := Color(0.90, 0.56, 0.16)
+	# casco: cada anel vai da borda até a quilha e volta
+	var est := 15
+	var arco := 12
+	var ponto := func(i: int, k: int, dentro := 1.0) -> Vector3:
+		var t := float(i) / (est - 1)
+		var z := lerpf(-4.7, 3.5, t)
+		var larg := 1.75 * pow(sin(PI * clampf(0.10 + 0.72 * t, 0.0, 1.0)), 0.75) * dentro
+		if i == 0:
+			larg = 0.06
+		var fundo := (0.55 + 0.75 * sin(PI * clampf(t * 0.9 + 0.08, 0.0, 1.0))) * dentro
+		var borda := 0.62 + 0.75 * pow(1.0 - t, 3.0) + 0.30 * pow(t, 4.0)
+		var a := PI * k / arco
+		return Vector3(-cos(a) * larg, borda - sin(a) * (fundo + borda * 0.4) * (0.35 + 0.65 * minf(t * 3.0, 1.0)), z)
+	for i in est - 1:
+		for k in arco:
+			var v := [ponto.call(i, k), ponto.call(i, k + 1), ponto.call(i + 1, k + 1), ponto.call(i + 1, k)]
+			var c: Color = cream if k in [0, arco - 1] else (red.darkened(0.1) if k in [1, arco - 2] else amb.darkened(0.10 * ((k + i / 4) % 2)))
+			if (i * 7 + k * 5) % 23 == 0:
+				c = Color(0.42, 0.55, 0.56)       # remendo de lata
+			for j in [0, 2, 1, 0, 3, 2]:
+				var n: Vector3 = Vector3(v[j].x, (v[j].y - 0.4) * 1.3, 0).normalized()
+				st.set_color(c)
+				st.set_normal(n)
+				st.set_uv(Vector2(v[j].x, v[j].z))
+				st.add_vertex(v[j])
+			for j in [0, 1, 2, 0, 2, 3]:
+				st.set_color(wood.darkened(0.25))
+				st.set_normal(-Vector3(v[j].x, v[j].y - 0.6, 0).normalized())
+				st.set_uv(Vector2(v[j].x, v[j].z))
+				st.add_vertex(v[j])
+	# popa fechada e convés de tábuas
+	for k in arco:
+		var c0: Vector3 = Vector3(0, 0.55, 3.5)
+		var a: Vector3 = ponto.call(est - 1, k)
+		var b: Vector3 = ponto.call(est - 1, k + 1)
+		for v in [c0, a, b]:
+			st.set_color(wood)
+			st.set_normal(Vector3(0, 0, 1))
+			st.add_vertex(v)
+	for i in range(3, est - 1):
+		var a: Vector3 = ponto.call(i, 0)
+		var b: Vector3 = ponto.call(i + 1, 0)
+		_box(st, Vector3(0, 0.58, (a.z + b.z) * 0.5), Vector3(absf(a.x + b.x) * 0.96, 0.08, absf(b.z - a.z) - 0.03), wood if i % 2 == 0 else wood.lightened(0.10))
+	# para-brisa com moldura
+	for sg in [-1.0, 1.0]:
+		_chapa(st, [Vector3(0, 0.66, -2.75), Vector3(sg * 1.05, 0.66, -1.95), Vector3(sg * 0.86, 1.42, -1.62), Vector3(0, 1.55, -2.30)], 0.03, Color(0.62, 0.88, 0.95), wood.darkened(0.2))
+		_box(st, Vector3(sg * 0.95, 1.05, -1.78), Vector3(0.07, 0.86, 0.07), wood.darkened(0.35), Basis(Vector3.RIGHT, 0.40) * Basis(Vector3.BACK, sg * 0.24))
+	_box(st, Vector3(0, 1.11, -2.52), Vector3(0.07, 0.95, 0.07), wood.darkened(0.35), Basis(Vector3.RIGHT, 0.46))
+	# asas, cauda e lemes
+	for sg in [-1.0, 1.0]:
+		_chapa(st, [Vector3(sg * 1.45, 0.42, -1.1), Vector3(sg * 5.0, 0.98, 1.15), Vector3(sg * 5.0, 0.98, 1.95), Vector3(sg * 1.45, 0.42, 1.75)], 0.10, red, cream)
+		_chapa(st, [Vector3(sg * 3.5, 0.80, 0.22), Vector3(sg * 3.95, 0.87, 0.50), Vector3(sg * 3.95, 0.87, 1.90), Vector3(sg * 3.5, 0.80, 1.86)], 0.13, cream, cream)
+		_chapa(st, [Vector3(sg * 4.96, 0.98, 1.0), Vector3(sg * 5.12, 1.60, 1.60), Vector3(sg * 5.12, 1.60, 2.05), Vector3(sg * 4.96, 0.98, 2.0)], 0.07, amb, cream)
+		_box(st, Vector3(sg * 2.2, 0.30, 0.6), Vector3(0.07, 0.07, 1.6), wood.darkened(0.3), Basis(Vector3.UP, sg * 0.5))
+	_chapa(st, [Vector3(0, 0.8, 1.9), Vector3(0, 2.75, 3.3), Vector3(0, 2.75, 4.0), Vector3(0, 0.8, 3.5)], 0.10, red, cream)
+	_chapa(st, [Vector3(0, 1.75, 2.62), Vector3(0, 2.15, 2.90), Vector3(0, 2.15, 3.82), Vector3(0, 1.75, 3.72)], 0.13, cream, cream)
+	# motores: um é turbina, o outro foi panela
+	var ferro := Color(0.40, 0.43, 0.50)
+	_torno(st, Vector3(-1.62, 0.30, 2.3), [[-1.0, 0.05, ferro], [-0.9, 0.34, ferro.lightened(0.2)], [-0.55, 0.50, ferro], [0.5, 0.52, amb], [0.62, 0.52, ferro], [1.35, 0.38, ferro.darkened(0.3)], [1.35, 0.30, Color(0.10, 0.10, 0.12)], [0.9, 0.05, Color(1.0, 0.55, 0.2)]])
+	_torno(st, Vector3(1.62, 0.30, 2.3), [[-0.8, 0.05, ferro], [-0.75, 0.58, Color(0.72, 0.44, 0.24)], [0.45, 0.60, Color(0.62, 0.36, 0.20)], [0.47, 0.68, Color(0.80, 0.52, 0.30)], [0.58, 0.68, ferro], [0.6, 0.45, ferro.darkened(0.2)], [1.3, 0.34, ferro.darkened(0.3)], [1.3, 0.27, Color(0.10, 0.10, 0.12)], [0.9, 0.05, Color(1.0, 0.55, 0.2)]])
+	# carga amarrada: caixote, saco e barril
+	_box(st, Vector3(-0.75, 0.95, 2.2), Vector3(0.68, 0.66, 0.68), Color(0.62, 0.44, 0.26), Basis(Vector3.UP, 0.2))
+	for y in [0.72, 1.18]:
+		_box(st, Vector3(-0.75, y, 2.2), Vector3(0.72, 0.09, 0.72), Color(0.46, 0.31, 0.18), Basis(Vector3.UP, 0.2))
+	w._blob(st, Vector3(0.72, 0.92, 2.35), Vector3(0.42, 0.40, 0.38), Color(0.80, 0.70, 0.52), 10, 7)
+	w._blob(st, Vector3(0.70, 1.30, 2.35), Vector3(0.12, 0.10, 0.12), Color(0.70, 0.58, 0.40), 8, 5)
+
+
 func _build_sets() -> void:
 	var w = main.world
 	var wood := Color(0.46, 0.27, 0.15)
@@ -362,55 +481,62 @@ func _build_sets() -> void:
 		for i in 8:
 			var x := -1.75 + 0.5 * i
 			_box(st, Vector3(x, 2.86, -0.85), Vector3(0.5, 0.07, 3.0), red if i % 2 == 0 else cream, Basis(Vector3.RIGHT, 0.12))
-			_box(st, Vector3(x, 2.55, 0.66), Vector3(0.5, 0.36, 0.05), red if i % 2 == 0 else cream)
-		w._blob(st, Vector3(1.15, 1.12, -0.05), Vector3(0.3, 0.24, 0.3), Color(0.25, 0.27, 0.32), 10, 6))
+			_box(st, Vector3(x, 2.55, 0.66), Vector3(0.5, 0.36, 0.05), red if i % 2 == 0 else cream))
+	# caldeirão: bojo, boca e caldo
+	var pan := _mesh(func(st):
+		var fe := Color(0.24, 0.25, 0.29)
+		var pf := [[0.0, 0.17], [0.06, 0.25], [0.17, 0.29], [0.28, 0.26], [0.33, 0.24], [0.35, 0.275], [0.37, 0.275]]
+		for i in pf.size() - 1:
+			w._cone(st, pf[i][0], pf[i + 1][0], pf[i][1], pf[i + 1][1], fe.lightened(0.10) if i >= 4 else fe, 18)
+		w._cone(st, 0.352, 0.354, 0.25, 0.0, Color(0.85, 0.60, 0.26), 18))
+	pan.reparent(sets["barraca"])
+	pan.position = Vector3(1.15, 0.905, -0.05)
 	sets["barraca"].global_transform = Transform3D(Basis.looking_at(-F, Vector3.UP).rotated(Vector3.UP, PI), _g(0, 0))
-	# nave de sucata da turma
-	sets["nave"] = _mesh(func(st):
-		w._blob(st, Vector3(0, 0, 0), Vector3(1.9, 0.95, 4.2), Color(0.93, 0.62, 0.18), 10, 7)
-		_box(st, Vector3(0, 0.55, 0.3), Vector3(2.6, 0.14, 4.4), wood)
-		_box(st, Vector3(0, 1.0, -1.9), Vector3(2.0, 0.8, 0.12), Color(0.55, 0.85, 0.95))
-		for sg in [-1.0, 1.0]:
-			_box(st, Vector3(sg * 2.9, 0.1, 0.9), Vector3(3.6, 0.14, 1.7), red, Basis(Vector3.UP, sg * -0.35) * Basis(Vector3.BACK, sg * 0.14))
-			w._blob(st, Vector3(sg * 1.5, 0.1, 3.4), Vector3(0.55, 0.55, 1.2), Color(0.35, 0.37, 0.43), 8, 5)
-			_box(st, Vector3(sg * 1.25, 1.0, 1.2), Vector3(0.08, 0.7, 2.6), wood.darkened(0.2))
-		_box(st, Vector3(0, 1.7, 3.3), Vector3(0.14, 1.9, 1.3), red, Basis(Vector3.RIGHT, -0.4))
-		_box(st, Vector3(-0.9, 1.1, 2.3), Vector3(0.7, 0.7, 0.7), Color(0.6, 0.42, 0.25))
-		_box(st, Vector3(0.7, 1.0, 2.5), Vector3(0.5, 0.5, 0.5), Color(0.35, 0.6, 0.45)))
+	# nave de sucata da turma: casco de tábua, asa remendada, dois motores que não combinam
+	sets["nave"] = _mesh(func(st): _nave(st, w, wood, red, cream))
 	# ilha que anda: pedra embaixo, mato e árvores em cima
 	sets["ilha"] = _mesh(func(st):
-		w._cone(st, -15.0, -1.0, 1.0, 9.5, Color(0.45, 0.36, 0.33), 9)
-		w._cone(st, -1.0, 0.2, 9.5, 10.5, Color(0.5, 0.4, 0.3), 9)
-		w._cone(st, 0.2, 0.7, 10.5, 9.0, Color(0.3, 0.68, 0.3), 9)
-		w._cone(st, 0.7, 0.75, 9.0, 0.0, Color(0.36, 0.74, 0.33), 9)
-		for q in [Vector3(-5, 0, -3), Vector3(5.5, 0, -2.5), Vector3(0, 0, 2.0)]:
-			_box(st, q + Vector3(0, 2.0, 0), Vector3(0.5, 3.0, 0.5), wood)
-			w._blob(st, q + Vector3(0, 4.6, 0), Vector3(2.4, 2.1, 2.4), Color(0.95, 0.55, 0.7), 8, 5))
+		var nz := FastNoiseLite.new()
+		nz.seed = 8
+		nz.frequency = 0.22
+		var an := [[-17.0, 0.4], [-13.5, 2.6], [-9.5, 4.6], [-6.0, 6.8], [-3.0, 8.8], [-1.0, 10.0], [0.25, 10.4], [0.62, 9.6], [0.72, 6.0], [0.72, 0.0]]
+		var cor := [Color(0.34, 0.29, 0.28), Color(0.40, 0.34, 0.31), Color(0.46, 0.38, 0.33), Color(0.42, 0.34, 0.29), Color(0.38, 0.29, 0.22), Color(0.30, 0.36, 0.17), Color(0.27, 0.41, 0.17), Color(0.30, 0.45, 0.18), Color(0.31, 0.46, 0.19)]
+		var lad := 26
+		var pt := func(i: int, k: int) -> Vector3:
+			var a := TAU * (k % lad) / lad
+			var r: float = an[i][1]
+			var am := 0.38 if i < 6 else 0.10
+			r *= 1.0 + am * nz.get_noise_3d(cos(a) * 5.0, an[i][0] * 0.8, sin(a) * 5.0)
+			return Vector3(cos(a) * r, an[i][0] + (nz.get_noise_2d(cos(a) * 9.0, sin(a) * 9.0) * 1.4 if i < 5 else 0.0), sin(a) * r)
+		for i in an.size() - 1:
+			for k in lad:
+				var v := [pt.call(i, k), pt.call(i + 1, k), pt.call(i + 1, k + 1), pt.call(i, k + 1)]
+				for tri in [[0, 2, 1], [0, 3, 2]]:
+					var n: Vector3 = (v[tri[2]] - v[tri[0]]).cross(v[tri[1]] - v[tri[0]]).normalized()
+					if i >= 6:
+						n = n.lerp(Vector3.UP, 0.7).normalized()
+					for j in tri:
+						st.set_color((cor[i] as Color).darkened(0.12 * absf(nz.get_noise_2d(k * 7.0, i * 9.0))))
+						st.set_normal(n)
+						st.set_uv(Vector2(v[j].x, v[j].z) * 0.2)
+						st.add_vertex(v[j]))
+	for q in [[Vector3(-5.2, 0.7, -3), 0.0, 1.0], [Vector3(5.6, 0.7, -2.2), 1.7, 0.85], [Vector3(0.6, 0.7, 3.4), 3.0, 1.15]]:
+		var ar := MeshInstance3D.new()
+		ar.mesh = w.mata.make(2, Color(0.4, 0.5, 0.2), true)
+		ar.material_override = w.tree_mat
+		sets["ilha"].add_child(ar)
+		ar.position = q[0]
+		ar.rotation.y = q[1]
+		ar.scale = Vector3.ONE * q[2]
 	# marmita embrulhada em pano
 	sets["marmita"] = _mesh(func(st):
 		_box(st, Vector3(0, 0, 0), Vector3(0.26, 0.15, 0.2), red)
 		_box(st, Vector3(0, 0.03, 0), Vector3(0.27, 0.03, 0.21), cream)
 		_box(st, Vector3(-0.05, 0.11, 0), Vector3(0.12, 0.05, 0.05), red, Basis(Vector3.BACK, 0.6))
 		_box(st, Vector3(0.05, 0.11, 0), Vector3(0.12, 0.05, 0.05), red, Basis(Vector3.BACK, -0.6)))
-	# nuvens de atravessar
+	# as nuvens de atravessar agora são as do céu, de vapor
 	sets["nuvens"] = Node3D.new()
 	main.add_child(sets["nuvens"])
-	var rg := RandomNumberGenerator.new()
-	rg.seed = 5
-	for i in 16:
-		var c := _mesh(func(st):
-			for q in 5:
-				w._blob(st, Vector3(rg.randf_range(-9, 9), rg.randf_range(-1.5, 2.0), rg.randf_range(-4, 4)), Vector3(rg.randf_range(4, 8), rg.randf_range(2.2, 3.8), rg.randf_range(3.5, 6)), Color(1, 1, 1), 10, 6))
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.97, 0.98, 1.0)
-		m.emission_enabled = true
-		m.emission = Color(0.55, 0.62, 0.72)
-		m.roughness = 1.0
-		c.material_override = m
-		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		c.reparent(sets["nuvens"])
-		var a := TAU * i / 16.0
-		c.position = Vector3(cos(a) * rg.randf_range(24, 75), rg.randf_range(-9, 2), sin(a) * rg.randf_range(24, 75))
 	for k in sets:
 		sets[k].visible = false
 
@@ -794,6 +920,10 @@ func _process(delta: float) -> void:
 	white.color.a = maxf(0.0, white.color.a - delta * 4.5)
 	fade.color.a = clampf(maxf(1.0 - t / 0.4, (t - END + 1.8) / 1.8), 0.0, 1.0)
 	var cam: Camera3D = main.camera
+	# árvore da ilha não fica na frente da câmera
+	if sets["ilha"].visible:
+		for a in sets["ilha"].get_children():
+			a.visible = a.global_position.distance_to(cam.global_position - cam.global_transform.basis.z * 3.0) > 5.5
 	cam.h_offset = 0.0
 	cam.v_offset = 0.0
 	_frame(SHOTS[i][1], u, k, smoothstep(0.0, 1.0, k), delta)

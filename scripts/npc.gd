@@ -27,13 +27,33 @@ static func face_of(rng: RandomNumberGenerator, who: String) -> Dictionary:
 	# nome de mulher, corpo de mulher; cada um com o seu rosto
 	d["sex"] = 1 if who.ends_with("a") or who in ["Odete", "Pilar", "Nadir", "Flor"] else 0
 	d["face"] = rng.randi() % 7
-	# gente comum: quase ninguém na vila é fortão
-	d["corpo"] = [1, 1, 2, 3, 3, 4, 4, 5, 5, 0][rng.randi() % 10]
+	# gente comum: um ou outro gordinho, um ou outro idoso, a maioria no meio
+	d["corpo"] = [0, 0, 0, 1, 1, 1, 1, 2, 2, 5, 5, 0, 1, 3, 4][rng.randi() % 15]
 	if d["corpo"] == 5:
 		d["face"] = 4
 		d["hairc"] = [3, 11, 3][rng.randi() % 3]
 	if d["sex"] == 1:
 		d["beard"] = 0
+	if d["sex"] == 0 and rng.randf() < 0.3:
+		d["beard"] = 1 + rng.randi() % 4
+	d["build"] = [0, 1, 1, 2][rng.randi() % 4]
+	d["cut"] = [0, 0, 2, 6, 6, 7, 1][rng.randi() % 7]
+	# o tom da pele e do cabelo de gente; cor forte é exceção
+	if d["race"] in ["Humano", "Áureo", "Ferino"]:
+		d["skin"] = [0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 17][rng.randi() % 12]
+	if rng.randf() < 0.75 and d["corpo"] != 5:
+		d["hairc"] = [0, 1, 2, 11, 18, 19, 20, 21, 22, 13, 0, 18][rng.randi() % 12]
+	Look.traje(d)
+	Look.pinta(d, rng.randi())
+	# cada morador com o seu detalhe
+	for q in [["pescoco", 3, 0.25], ["mechas", 31, 0.06], ["est2", 18, 0.10], ["luva", 6, 0.12], ["batom", 6, 0.35 if d["sex"] == 1 else 0.0], ["faixa", 2, 0.15], ["cinto", 4, 0.3], ["est", 18, 0.35], ["pes", 4, 0.3]]:
+		if rng.randf() < q[2]:
+			d[q[0]] = rng.randi() % int(q[1])
+	for k in Look.AJUSTE:
+		d[k] = clampi(5 + int(rng.randfn(0.0, 1.6)), 0, 10)
+	# barriga de fora não combina com todo corpo
+	if int(d["corpo"]) in [3, 4, 5] and int(d.get("cima", 1)) in [10, 17, 6]:
+		d["cima"] = 5
 	return d
 
 
@@ -66,6 +86,8 @@ func _ready() -> void:
 		br.height = 0.28
 		br.radial_segments = 9
 		_part(broom, br, _plain(Color(0.88, 0.72, 0.36), 0.0, false, 0.0)).position.y = -0.78
+	if not via.is_empty():
+		habit = "Idle_Loop"
 	wait = rng.randf_range(1.0, 6.0)
 	for c in get_children():
 		if c is CollisionShape3D:
@@ -77,6 +99,9 @@ func anim_set() -> Array:
 
 
 var broom: Node3D
+var via: Array = []        # estrada por onde ele viaja
+var via_s := 0.0
+var via_d := 1.0
 var reply := ""
 var reply_t := 0.0
 
@@ -110,6 +135,8 @@ func _lod(delta: float) -> void:
 			if m.material_override and m.material_override.next_pass:
 				lines.append([m, m.material_override, m.material_override.next_pass, m.cast_shadow])
 	lod = want
+	if an:
+		an.longe(want)
 	for q in lines:
 		if is_instance_valid(q[0]):
 			q[1].next_pass = q[2] if want == 0 else null
@@ -159,6 +186,20 @@ func _physics_process(delta: float) -> void:
 			play("Idle_Talking_Loop" if lip.x >= 0.0 else "Idle_Loop", 1.0, false, 0.45)
 	elif reply_t > 0.0:
 		play(reply, 1.0, false, 0.3)
+	elif not via.is_empty():
+		greeted = greeted and p.length() < 25.0
+		var l: float = via[0].distance_to(via[1])
+		via_s += via_d * 1.25 * delta
+		var q: Array = w.trilha_em(via, via_s, 0.72 * via_d)
+		if via_s < 24.0 or via_s > l - 24.0 or w.height(q[0].x + q[1].x * via_d * 3.0, q[0].y + q[1].y * via_d * 3.0) < 2.6:
+			via_d = -via_d
+		var d: Vector2 = q[0] - here
+		velocity = Vector3(d.x, 0, d.y).limit_length(1.9 * delta) / maxf(delta, 0.001)
+		global_position += velocity * delta
+		if velocity.length() > 0.2:
+			turn(velocity.normalized(), delta, 4.0)
+		get_parent().set_meta("pos", w.to_abs(global_position))
+		play("Walk_Loop", 1.28, false, 0.3)
 	elif here.distance_to(goal) > 0.6 and roam > 0.0 and habit == "Idle_Loop":
 		greeted = greeted and p.length() < 25.0
 		var d := (goal - here).normalized()

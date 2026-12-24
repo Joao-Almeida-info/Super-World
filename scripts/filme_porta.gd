@@ -180,8 +180,8 @@ static func _empurra(R: Dictionary) -> Dictionary:
 		[23.7, "t", "poe", Vector3(1.55, 0, 2.5), 0.30], [23.7, "t", "corpo", "g/a_abre", 1.1, 0.0], [23.7, "t", "olha", "j"], [23.7, "t", "cara", "indignado", 99.0], [23.75, "t", "fala", "pt2", 2.0], [25, "t", "vai", Vector3(1.30, 0, 1.7), 0.7],
 		[26.32, "j", "vira", -0.60, 0.12], [26.3, "j", "olha", "t"], [26.3, "j", "cabeca", Vector3(-0.05, -0.42, 0)], [26.3, "j", "cara", "berro", 30.0], [26.32, "j", "fala", "pk2", 5.0], [26.32, "x", "som", "an_impacto", 0.75, -6.0],
 		[26.35, "t", "corpo", "p/a_recua", 0.7, 0.1], [26.5, "t", "cara", "medo", 14.0],
-		[28.7, "x", "som", "an_batida", 0.95, 5.0], [28.8, "j", "cara", "dor", 3.0], [29.1, "j", "olha", Vector3(1.4, 0.7, 1.2)], [29.1, "j", "cabeca", Vector3(0.12, -0.30, 0)], [29.3, "j", "fala", "pk3", 3.0], [29.8, "j", "cara", "adeus", 1.6], [30, "x", "som", "an_batida", 0.9, 4.0], [30.05, "x", "som", "crack", 0.8, 0.0],
-		[31.2, "n", "poe", Vector3(-0.35, 0, 3.5), 0.0], [31.2, "n", "corpo", "g/calm", 0.7, 0.0], [31.2, "n", "olha", "j"], [31.2, "n", "cara", "medo", 99.0], [31.95, "n", "cara", "desespero", 5.0], [31.8, "x", "som", "an_batida", 0.85, 3.0], [32, "j", "vira", 0.0, 0.4], [32, "j", "cabeca", Vector3.ZERO],
+		[28.7, "x", "som", "an_batida", 0.95, 5.0], [28.8, "j", "cara", "dor", 3.0], [29.1, "j", "cabeca", Vector3(-0.02, -0.38, 0.06)], [29.3, "j", "fala", "pk3", 3.0], [29.8, "j", "cara", "adeus", 1.6], [30, "x", "som", "an_batida", 0.9, 4.0], [30.05, "x", "som", "crack", 0.8, 0.0],
+		[31.2, "n", "poe", Vector3(-0.35, 0, 3.5), -0.16], [31.2, "n", "corpo", "g/calm", 0.7, 0.0], [31.2, "n", "olha", "j"], [31.2, "n", "cara", "medo", 99.0], [31.95, "n", "cara", "desespero", 5.0], [31.8, "x", "som", "an_batida", 0.85, 3.0], [32, "j", "vira", 0.0, 0.4], [32, "j", "cabeca", Vector3.ZERO],
 	]
 	R["planos"] += [
 		{"t": 23.65, "de": "t", "cam": Vector3(-0.62, -0.02, -1.05), "cam2": Vector3(-0.50, 0.0, -0.90), "alvo": "t", "fora": Vector3(0, -0.06, 0), "fov": 38.0, "mao": 0.006, "rebate": 0.2},

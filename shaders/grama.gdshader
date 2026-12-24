@@ -10,6 +10,8 @@ uniform float reach = 18.0;
 uniform float gust = 1.0;
 uniform float green = 1.0;
 uniform vec2 offset;
+uniform vec4 trilha[2];           // as duas estradas mais perto
+uniform int trilhas = 0;
 varying vec3 tint;
 varying float up;
 varying float flower;
@@ -32,11 +34,24 @@ void vertex() {
 	w.xz += lean * h * up;
 	w.y = root.y + h * s * (1.0 - 0.3 * min(dot(lean, lean), 1.6) * up);
 	glow = smoothstep(0.45, 0.7, wave) * up;
-	float mac = textureLod(chao, abs_p * 0.0078125, 0.0).a * 0.40 + textureLod(chao, abs_p.yx * 0.0625, 0.0).a * 0.28 + textureLod(chao, vec2(abs_p.x * 0.81 - abs_p.y * 0.59, abs_p.x * 0.59 + abs_p.y * 0.81) * 0.0017, 0.0).a * 0.32;
+	vec4 m3 = textureLod(chao, vec2(abs_p.x * 0.92 + abs_p.y * 0.39, abs_p.y * 0.92 - abs_p.x * 0.39) * 0.0067, 0.0);
+	float mac = m3.a * 0.40 + textureLod(chao, vec2(abs_p.x * 0.60 - abs_p.y * 0.80, abs_p.x * 0.80 + abs_p.y * 0.60) * 0.0571 + (m3.rg - 0.35) * 0.55, 0.0).a * 0.28 + textureLod(chao, vec2(abs_p.x * 0.81 - abs_p.y * 0.59, abs_p.x * 0.59 + abs_p.y * 0.81) * 0.0017, 0.0).a * 0.32;
 	tint = mix(tint, relva(tint), green) * mix(vec3(0.80, 0.90, 0.86), vec3(1.20, 1.10, 0.92), smoothstep(0.25, 0.75, mac));
 	if (green < 0.5) { tint = mix(vec3(dot(tint, vec3(0.36, 0.5, 0.14))), tint, 0.55); }
 	// onde é terra batida não nasce capim
 	if (mac > 0.80 && green > 0.5) { w = root - vec3(0.0, 0.4, 0.0); }
+	// nem onde a roda passa: na beira ele cresce baixo
+	for (int i = 0; i < trilhas; i++) {
+		vec2 ab = trilha[i].zw - trilha[i].xy;
+		float l = length(ab);
+		vec2 u = ab / max(l, 1.0);
+		vec2 r = root.xz - trilha[i].xy;
+		float q = dot(r, u);
+		if (q < 0.0 || q > l) continue;
+		float fim = smoothstep(0.0, 60.0, q) * smoothstep(0.0, 60.0, l - q);
+		float e = abs(dot(r, vec2(-u.y, u.x)) - (sin(q * 0.021 + l * 0.37) * 7.0 + sin(q * 0.057 + l) * 3.0) * fim);
+		w = mix(root - vec3(0.0, 0.4, 0.0), w, smoothstep(1.5, 2.9, e));
+	}
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 	vn = (VIEW_MATRIX * vec4(normalize(vec3(lean.x * 0.4, 1.0, lean.y * 0.4)), 0.0)).xyz;
 }

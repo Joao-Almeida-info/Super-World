@@ -11,6 +11,8 @@ uniform vec3 soil : source_color = vec3(0.46, 0.35, 0.24);
 uniform float green = 1.0;       // quanto o planeta tem mato
 uniform float snow = 0.0;        // neve: relevo macio, quase sem contraste
 uniform vec3 hole = vec3(0.0, 0.0, -1.0);
+uniform vec4 trilha[6];           // estradas perto: começo e fim
+uniform int trilhas = 0;
 varying vec2 wp;
 varying vec2 sp;
 varying float wy;
@@ -26,9 +28,12 @@ void fragment() {
 	if (max(abs(sp.x - hole.x), abs(sp.y - hole.y)) < hole.z) discard;
 	float cam = length(VERTEX);
 	float near = 1.0 - smoothstep(8.0, 60.0, cam);
-	vec4 t1 = texture(chao, wp * 0.3125);
-	vec4 t2 = texture(chao, wp.yx * 0.0625);
-	vec4 t3 = texture(chao, wp * 0.0078125);
+	// cada tamanho girado num ângulo, e de longe o miúdo dá lugar ao graúdo: some a trama de azulejo
+	vec4 t1 = texture(chao, vec2(wp.x * 0.96 - wp.y * 0.28, wp.x * 0.28 + wp.y * 0.96) * 0.3125);
+	vec4 t3 = texture(chao, vec2(wp.x * 0.92 + wp.y * 0.39, wp.y * 0.92 - wp.x * 0.39) * 0.0067);
+	vec4 t2 = texture(chao, vec2(wp.x * 0.60 - wp.y * 0.80, wp.x * 0.80 + wp.y * 0.60) * 0.0571 + (t3.rg - 0.35) * 0.55);
+	t1 = mix(t1, t2, smoothstep(25.0, 120.0, cam));
+	t2 = mix(t2, t3, smoothstep(110.0, 520.0, cam) * 0.85);
 	float mac = t3.a * 0.40 + t2.a * 0.28 + texture(chao, vec2(wp.x * 0.81 - wp.y * 0.59, wp.x * 0.59 + wp.y * 0.81) * 0.0017).a * 0.32;
 	float rock = 1.0 - smoothstep(0.70, 0.86, slope + (t2.b - 0.5) * 0.10);
 	float sand = 1.0 - smoothstep(2.0, 5.2, wy + (mac - 0.5) * 2.5);
@@ -37,6 +42,24 @@ void fragment() {
 	vec3 c = COLOR.rgb * COLOR.rgb;
 	c = mix(c, relva(c), green * (1.0 - rock) * (1.0 - sand));
 	c = mix(c, soil * soil * 1.15, bare * 0.72 * (1.0 - rock));
+	// estrada: dois sulcos de roda, capim que insiste no meio e a beirada comida
+	float via = 0.0, sulco = 0.0;
+	for (int i = 0; i < trilhas; i++) {
+		vec2 ab = trilha[i].zw - trilha[i].xy;
+		float l = length(ab);
+		vec2 u = ab / max(l, 1.0);
+		vec2 r = sp - trilha[i].xy;
+		float s = dot(r, u);
+		if (s < 0.0 || s > l) continue;
+		float fim = smoothstep(0.0, 60.0, s) * smoothstep(0.0, 60.0, l - s);
+		float d = abs(dot(r, vec2(-u.y, u.x)) - (sin(s * 0.021 + l * 0.37) * 7.0 + sin(s * 0.057 + l) * 3.0) * fim);
+		float b = 1.0 - smoothstep(1.35, 2.15, d + (t2.a - 0.5) * 1.6 + (t1.g - 0.5) * 0.5);
+		via = max(via, b);
+		sulco = max(sulco, (1.0 - smoothstep(0.10, 0.42, abs(d - 0.72))) * b);
+	}
+	via *= (1.0 - rock) * (1.0 - sand) * (1.0 - 0.45 * snow);
+	bare = max(bare, via);
+	c = mix(c, soil * soil * mix(1.35, 0.85, sulco), via * mix(0.80, 0.55, snow));
 	float dd = mix(t2.g, t1.g, 0.35 + 0.35 * near);
 	float dg = mix(dd, mix(t2.r, t1.r, 0.30 + 0.45 * near), smoothstep(0.2, 0.9, green));
 	float dr = mix(t2.b, t1.b, 0.30 + 0.30 * near);
@@ -44,6 +67,8 @@ void fragment() {
 	// deserto e cinza: cor de terra, não de tinta
 	c = mix(c, mix(vec3(dot(c, vec3(0.36, 0.5, 0.14))), c, 0.66) * vec3(1.0, 1.06, 1.10), (1.0 - green) * (1.0 - snow));
 	c = mix(c, mix(c, vec3(0.80, 0.85, 0.92), 0.55) * 0.50, snow * (1.0 - rock));
+	// neve pisada: mais escura e azulada no sulco
+	c *= mix(vec3(1.0), mix(vec3(0.80, 0.84, 0.90), vec3(0.50, 0.55, 0.64), sulco), via * snow);
 	float soft = (1.0 - 0.72 * snow * (1.0 - rock)) * mix(1.0, 0.45, smoothstep(120.0, 900.0, cam)) * (1.0 - 0.5 * calm);
 	float k = mix(mix(0.50 + 1.05 * dg, 0.74 + 0.52 * dd, max(sand, bare)), 0.46 + 1.05 * dr, rock);
 	c *= mix(1.0, k, soft);

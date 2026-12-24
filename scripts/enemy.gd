@@ -1,9 +1,9 @@
 extends "res://scripts/fighter.gd"
 
 const SPEED := 4.6
-const YELLOW := Color(1.0, 0.9, 0.1, 0.4)  # dá para bloquear
-const RED := Color(1.0, 0.05, 0.05, 0.5)   # teleporte ou saia de perto
-const VIOLET := Color(0.75, 0.2, 1.0, 0.45)  # responda com a sua onda
+const YELLOW := Color(1.0, 0.9, 0.1, 0.10)  # dá para bloquear
+const RED := Color(1.0, 0.05, 0.05, 0.20)   # teleporte ou saia de perto
+const VIOLET := Color(0.75, 0.2, 1.0, 0.18)  # responda com a sua onda
 const AURA_COLOR := Color(0.7, 0.2, 1.0)
 # ant = instante da animação em que o golpe está armado
 const MOVES := {
@@ -127,7 +127,7 @@ func _quebra() -> void:
 	partido_t = 2.4
 	plan = ""
 	move = ""
-	flash(Color(1.0, 0.85, 0.3, 0.35))
+	flash(Color(1.0, 0.85, 0.3, 0.10))
 	if is_instance_valid(beam):
 		beam.queue_free()
 	_set_state("stagger")
@@ -136,7 +136,7 @@ func _quebra() -> void:
 	play("p/tired", 0.9, true, 0.12)
 	main.fx.sound("rasga", 0.7, 2.0)
 	main.fx.sound("an_impacto", 0.8, 0.0)
-	main.fx.ring(global_position + Vector3(0, 1.0, 0), Color(1.0, 0.85, 0.35, 0.95), 6.0, 0.5)
+	main.fx.ring(global_position + Vector3(0, 1.0, 0), Color(1.0, 0.85, 0.35, 0.55), 5.0, 0.4)
 	main.fx.slowmo(0.35, 0.4)
 	main.ajustes.buzz(80)
 	main._msg("POSTURA QUEBRADA!\nATACAR!", 1.8)
@@ -359,7 +359,10 @@ func _physics_process(delta: float) -> void:
 				# faísca no punho: daqui a um piscar o golpe chega. É a hora de aparar
 				brilho = true
 				if move not in ["onda", "mergulho", "estouro"]:
-					main.fx.flash(bone_at("hand_r"), Color(1.0, 0.98, 0.8), 0.55)
+					# a cor diz o que fazer: amarelo apara, vermelho sai de perto (ou apara com coragem)
+					var arma := bone_at("foot_r" if move in ["chute", "giro"] else "hand_r")
+					main.fx.flash(arma, Color(1.0, 0.25, 0.15) if d["red"] else Color(1.0, 0.95, 0.55), 0.85)
+					main.fx.impact(arma, false, Vector3.UP)
 					main.fx.sound("an_brilho", 1.9, -9.0)
 			if t >= windup:
 				_set_state("swing")

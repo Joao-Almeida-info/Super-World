@@ -20,8 +20,9 @@ void fragment() {
 	vec3 o = transpose(cam) * d;
 	vec2 u = o.xy / max(-o.z, 0.05) / lens * vec2(0.5, -0.5) + 0.5;
 	u = clamp(u, vec2(0.002), vec2(0.998));
-	// quatro toques: some o grão da conta em baixa resolução
-	vec4 t = texture(volume, u) * 0.40 + (texture(volume, u + pixel * vec2(0.9, 0.4)) + texture(volume, u + pixel * vec2(-0.4, 0.9)) + texture(volume, u + pixel * vec2(-0.9, -0.4)) + texture(volume, u + pixel * vec2(0.4, -0.9))) * 0.15;
+	// quatro toques em volta do ponto: desfazem o grão 2x2 da conta e o degrau da baixa resolução
+	vec2 m = pixel * 0.5;
+	vec4 t = (texture(volume, u + m) + texture(volume, u - m) + texture(volume, u + m * vec2(1.0, -1.0)) + texture(volume, u + m * vec2(-1.0, 1.0))) * 0.25;
 	if (t.a < 0.006) discard;
 	vec3 q = t.rgb / t.a;
 	float far = q.g * q.g * 14000.0;

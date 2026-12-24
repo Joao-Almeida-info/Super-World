@@ -92,7 +92,9 @@ void fragment() {
 	float dy = abs(d.y) < 0.0004 ? 0.0004 : d.y;
 	float ta = (FUNDO - eye.y) / dy, tb = (TOPO - eye.y) / dy;
 	float t0 = max(min(ta, tb), 0.0), t1 = min(max(ta, tb), LONGE);
-	float gr = fract(52.9829189 * fract(dot(FRAGCOORD.xy + quadro * 5.588, vec2(0.06711056, 0.00583715))));
+	// grão em bloco 2x2, que a tela desfaz na média
+	int bx = int(FRAGCOORD.x) & 1, by = int(FRAGCOORD.y) & 1;
+	float gr = (float((bx ^ by) * 2 + by) + 0.5) * 0.25;
 	vec4 o = vec4(0.0);
 	vec2 g = gelo(vec3(d.x, dy, d.z));
 	bool por_cima = eye.y > 660.0;

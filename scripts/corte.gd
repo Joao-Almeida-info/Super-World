@@ -1148,8 +1148,17 @@ func _gravidade_move(delta: float) -> void:
 # mesma raça, mesma pele, mesma cor de cabelo e de olho que o jogador escolheu
 func _nox_look() -> Dictionary:
 	var d: Dictionary = main.player.look.duplicate()
-	d["hair"] = 5 if d.get("hair", 0) != 5 else 0
-	d.merge({"sex": 1, "face": 6, "build": 1, "corpo": 1, "beard": 0, "voice": 2, "marks": 0, "mood": 0, "cut": 3, "c1": 6, "c2": 4, "c3": 3, "acc": 0, "brows": 2, "height": 1}, true)
+	# orelha de gato vem no próprio penteado; sem orelha, o mesmo penteado sem ela
+	var gata: bool = int(d.get("extra", 0)) == 1
+	d["hair"] = Look.HAIRS.find("Gatinha" if gata else "Maria-chiquinha")
+	if gata:
+		d["extra"] = 0
+	d["alt"] = 0
+	d["peso"] = 0
+	for k in Look.AJUSTE:
+		d[k] = 5
+	d.merge({"base": 1, "rosto": 1, "sex": 1, "corpo": 1, "build": 1, "marks": 0, "cut": 3, "cima": 5, "baixo": 4, "pes": 1, "est": 11, "c1": 6, "c2": 4, "c3": 8, "b1": 7, "s1": 7, "height": 1, "brows": 1, "faixa": 0, "voice": 2, "mood": 0, "acc": 0, "beard": 0, "acess": 0, "cabeca": 1, "cinto": 1, "luva": 4, "luvac": 5}, true)
+	d.erase("auto")
 	return d
 
 

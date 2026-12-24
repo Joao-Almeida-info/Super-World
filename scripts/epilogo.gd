@@ -344,6 +344,9 @@ func run() -> void:
 	io.feel = "cry"
 	_cut("rosto")
 	await _wait(3.4)
+	# "a senhora nunca me chama pelo nome". Uma vez só, e ele não está mais para ouvir
+	await _say_it("Mestra Ione", "...%s." % main.creator.hero_name())
+	await _wait(1.6)
 	# ela encosta a mão no chão, como fazia quando ele dormia
 	await _press("Encostar a mão no chão")
 	_cut("chao")

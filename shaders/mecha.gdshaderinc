@@ -10,6 +10,7 @@ vec3 turn_by(vec3 v, vec3 ax, float a) {
 	float c = cos(a);
 	return v * c + cross(ax, v) * sin(a) + ax * dot(ax, v) * (1.0 - c);
 }
+uniform float empurra = 1.0;   // tira a mecha de dentro do crânio antigo
 uniform float coat = 0.0;   // tem capa: o cabelo cai por fora dela
 void over_coat(inout vec3 v) { v.z -= coat * 0.085 * smoothstep(1.62, 1.46, v.y) * smoothstep(0.03, -0.06, v.z); }
 void bend(inout vec3 vert, inout vec3 nor, vec4 root, float t, float rnd) {
@@ -38,5 +39,5 @@ void bend(inout vec3 vert, inout vec3 nor, vec4 root, float t, float rnd) {
 	}
 	vec3 q = (vert - HC) / HR;
 	float ql = length(q);
-	if (ql < 1.0) vert = HC + q / ql * HR;
+	if (ql < 1.0 && empurra > 0.5) vert = HC + q / ql * HR;
 }
