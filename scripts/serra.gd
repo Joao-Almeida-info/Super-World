@@ -4,6 +4,7 @@ const CELL := 1300.0
 const KINDS := 4
 var main
 var mm: Array = []          # por tipo de pilar
+var leves: Array = []       # o mesmo pilar com menos quinas: além de 420 m ninguém conta
 var tops: Array = []        # templo, portal
 var pines: Array = []       # árvores no topo: de perto e de longe
 var fall: MultiMeshInstance3D
@@ -25,7 +26,7 @@ func setup(m) -> void:
 	mat.shader = load("res://shaders/serra.gdshader")
 	mat.set_shader_parameter("grain", main.world.ground_mat.get_shader_parameter("grain"))
 	mat.set_shader_parameter("chao", main.world.tex["chao"])
-	for i in KINDS + 2:
+	for i in KINDS * 2 + 2:
 		var x := MultiMeshInstance3D.new()
 		x.multimesh = MultiMesh.new()
 		x.multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -34,10 +35,10 @@ func setup(m) -> void:
 		x.material_override = mat
 		x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		x.extra_cull_margin = 16000.0
-		if i >= KINDS:
+		if i >= KINDS * 2:
 			x.material_override = main.world.prop_mat
 		add_child(x)
-		(mm if i < KINDS else tops).append(x)
+		(mm if i < KINDS else (leves if i < KINDS * 2 else tops)).append(x)
 	for i in 2:
 		var x := MultiMeshInstance3D.new()
 		x.multimesh = MultiMesh.new()
@@ -151,6 +152,7 @@ func tick(delta: float) -> void:
 		_meshes()
 	if center.x == INF or a.distance_to(center) > 170.0:
 		_list(a)
+	_mostra()
 	list_t -= delta
 	if list_t <= 0.0:
 		list_t = 0.3
@@ -181,50 +183,44 @@ func _list(a: Vector2) -> void:
 			for o in at_cell(c + Vector2i(dx, dz)):
 				if a.distance_to(o[0]) < far:
 					now.append(o)
-	var by: Array = [[], [], [], [], [], []]
+	# cada pilar vira um pacote pronto para a placa: [lugar, raio, altura, [destino, números]...]
 	var falls: Array = []
 	var fog: Array = []
+	pacotes.clear()
+	var sp: int = [3, 3, 3, 2, 1][w.planet]
+	for i in 2:
+		pines[i].multimesh.instance_count = 0
+		pines[i].multimesh.mesh = w.trees[sp][i]
 	for o in now:
 		var at := Vector3(o[0].x - a.x, o[1], o[0].y - a.y)
-		by[o[4]].append([Transform3D(_basis(o), at), fposmod(o[5] * 3.7, 1.0)])
+		var d: float = a.distance_to(o[0])
+		var pk: Array = [at, float(o[2]), float(o[3]), o[4] + (0 if d < 420.0 else KINDS), _num(Transform3D(_basis(o), at), true, fposmod(o[5] * 3.7, 1.0)), -1, null, 0 if d < 260.0 else 1, null]
 		var top: Vector3 = at + Vector3(0, o[3] * 0.985, 0)
 		if o[6] in [1, 2]:
 			var s: float = o[2] / 30.0 * (1.0 if o[6] == 1 else 1.1)
-			by[KINDS + o[6] - 1].append([Transform3D(Basis(Vector3.UP, o[5] + 0.7).scaled(Vector3.ONE * s), top), 0.0])
+			pk[5] = o[6] - 1
+			pk[6] = _num(Transform3D(Basis(Vector3.UP, o[5] + 0.7).scaled(Vector3.ONE * s), top), true, 0.0)
 		elif o[6] == 3:
 			var y: float = o[5] + 1.2
 			falls.append(Transform3D(Basis(Vector3.UP, y).scaled(Vector3(o[2] * 0.30, o[3] * 0.97, o[2])), at))
-		if a.distance_to(o[0]) < 1500.0:
+		if d < 1500.0:
 			fog.append([at + Vector3(0, float(o[3]) * 0.10, 0), o[2], o[5]])
-	for i in KINDS + 2:
-		var m: MultiMesh = (mm[i] if i < KINDS else tops[i - KINDS]).multimesh
-		m.instance_count = 0
-		m.instance_count = by[i].size()
-		for q in by[i].size():
-			m.set_instance_transform(q, by[i][q][0])
-			m.set_instance_color(q, Color.WHITE)
-			m.set_instance_custom_data(q, Color(by[i][q][1], 0, 0, 0))
-	# pinheiros tortos na beira do topo, debruçados para fora
-	var top_trees: Array = [[], []]
-	for o in now:
+		# pinheiros tortos na beira do topo, debruçados para fora
 		var hs := absi(hash(o[7]))
 		var bas := _basis(o)
+		var arv := PackedFloat32Array()
 		for q in 6 if o[6] != 1 else 4:
 			var an := TAU * q / 6.0 + float(hs % 100) * 0.1
 			var rr := 0.42 + 0.28 * float((hs >> (q * 3)) & 7) / 7.0
 			if o[6] in [1, 2]:
 				rr = maxf(rr, 0.62)
-			var at: Vector3 = Vector3(o[0].x - a.x, o[1], o[0].y - a.y) + bas * Vector3(cos(an) * rr, 0.978, sin(an) * rr)
+			var ta: Vector3 = at + bas * Vector3(cos(an) * rr, 0.978, sin(an) * rr)
 			var sc: float = float(o[2]) / 30.0 * (1.25 + 0.6 * float((hs >> (q * 2 + 5)) & 7) / 7.0)
-			top_trees[0 if a.distance_to(o[0]) < 260.0 else 1].append(Transform3D(Basis(Vector3.UP, an * 2.3).scaled(Vector3.ONE * sc), at))
-	var sp: int = [3, 3, 3, 2, 1][w.planet]
-	for i in 2:
-		var pm: MultiMesh = pines[i].multimesh
-		pm.instance_count = 0
-		pm.mesh = w.trees[sp][i]
-		pm.instance_count = top_trees[i].size()
-		for q in top_trees[i].size():
-			pm.set_instance_transform(q, top_trees[i][q])
+			arv.append_array(_num(Transform3D(Basis(Vector3.UP, an * 2.3).scaled(Vector3.ONE * sc), ta), false, 0.0))
+		pk[8] = arv
+		pacotes.append(pk)
+	vistos = PackedByteArray()
+	_mostra(true)
 	fall.multimesh.instance_count = falls.size()
 	for q in falls.size():
 		fall.multimesh.set_instance_transform(q, falls[q])
@@ -236,6 +232,62 @@ func _list(a: Vector2) -> void:
 		var s: float = float(o[1]) * 1.9
 		haze.multimesh.set_instance_transform(q, Transform3D(Basis().scaled(Vector3.ONE * s), o[0] + Vector3(cos(o[2]) * o[1] * 1.1, s * 0.42 + 10.0 + fposmod(o[2] * 9.0, 14.0), sin(o[2]) * o[1] * 1.1)))
 		haze.multimesh.set_instance_custom_data(q, Color(fposmod(o[2], 1.0), 0, 0, 0))
+
+
+var pacotes: Array = []
+var vistos := PackedByteArray()
+var olhar := Vector3.ZERO
+static func _num(t: Transform3D, cor: bool, semente: float) -> PackedFloat32Array:
+	var b := t.basis
+	var n := PackedFloat32Array([b.x.x, b.y.x, b.z.x, t.origin.x, b.x.y, b.y.y, b.z.y, t.origin.y, b.x.z, b.y.z, b.z.z, t.origin.z])
+	if cor:
+		n.append_array([1.0, 1.0, 1.0, 1.0, semente, 0.0, 0.0, 0.0])
+	return n
+
+
+# só vai para a placa o pilar que a câmera pode ver: antes iam todos, os das costas também
+func _mostra(ja := false) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var fr := -cam.global_transform.basis.z
+	if not ja and fr.dot(olhar) > 0.9985:
+		return
+	olhar = fr
+	var ce: Vector3 = cam.global_position - global_position
+	var tam := get_viewport().get_visible_rect().size
+	var alto := tan(deg_to_rad(minf(cam.fov + 8.0, 100.0)) * 0.5)
+	# meia abertura do cone que cobre a tela inteira, com folga para a virada rápida
+	var cone := atan(alto * Vector2(1.0, tam.x / maxf(tam.y, 1.0)).length()) + 0.16
+	var novo := PackedByteArray()
+	novo.resize(pacotes.size())
+	for i in pacotes.size():
+		var p: Array = pacotes[i]
+		var d: Vector3 = p[0] + Vector3(0, p[2] * 0.5, 0) - ce
+		var l := d.length()
+		var bola: float = p[2] * 0.62 + p[1]
+		novo[i] = 1 if l < bola * 1.6 or d.angle_to(fr) < cone + asin(minf(bola / l, 1.0)) else 0
+	if not ja and novo == vistos:
+		return
+	vistos = novo
+	var by: Array = []
+	for i in KINDS * 2 + 4:
+		by.append(PackedFloat32Array())
+	for i in pacotes.size():
+		if novo[i] == 0:
+			continue
+		var p: Array = pacotes[i]
+		by[p[3]].append_array(p[4])
+		if p[5] >= 0:
+			by[KINDS * 2 + p[5]].append_array(p[6])
+		by[KINDS * 2 + 2 + p[7]].append_array(p[8])
+	for i in by.size():
+		var m: MultiMesh = (mm[i] if i < KINDS else (leves[i - KINDS] if i < KINDS * 2 else (tops[i - KINDS * 2] if i < KINDS * 2 + 2 else pines[i - KINDS * 2 - 2]))).multimesh
+		var n: int = by[i].size() / (12 if i >= KINDS * 2 + 2 else 20)
+		m.instance_count = 0
+		m.instance_count = n
+		if n > 0:
+			m.buffer = by[i]
 
 
 # ninguém fica dentro da pedra: se entrou, é empurrado para fora pelo lado mais perto
@@ -362,7 +414,8 @@ func mat_wood() -> ShaderMaterial:
 	return main.world.prop_mat
 
 
-func _pillar(i: int, rock: Color, leaf: Color) -> ArrayMesh:
+const LINHAS := [0, 3, 6, 8, 10, 12, 13, 15]
+func _pillar(i: int, rock: Color, leaf: Color, leve := false) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41 + i * 13
 	st = SurfaceTool.new()
@@ -393,8 +446,17 @@ func _pillar(i: int, rock: Color, leaf: Color) -> ArrayMesh:
 			var d: Vector3 = ring[r + 1][s]
 			var o := (a + b) * Vector3(1, 0, 1)
 			var col := stone.darkened(0.06 * ((s * 3 + r) % 3) + 0.14 * (1.0 - float(r) / rows))
-			_tri(a, b, c, col, o)
-			_tri(a, c, d, col, o)
+			if not leve:
+				_tri(a, b, c, col, o)
+				_tri(a, c, d, col, o)
+			elif r in LINHAS and s % 2 == 0:
+				# mesma silhueta: usa os mesmos pontos, pulando um lado sim, um não, e juntando fileiras
+				var r2: int = LINHAS[LINHAS.find(r) + 1]
+				var b2: Vector3 = ring[r][(s + 2) % sides]
+				var c2: Vector3 = ring[r2][(s + 2) % sides]
+				var d2: Vector3 = ring[r2][s]
+				_tri(a, b2, c2, col, o)
+				_tri(a, c2, d2, col, o)
 			# moita na beirada das prateleiras
 			if (s * 7 + r * 5 + i) % 29 == 0 and r > 3:
 				_pad(d * Vector3(1.03, 1, 1.03), rng.randf_range(0.16, 0.30), 0.18, Color(leaf.darkened(0.08), 0.0), sy)
@@ -638,6 +700,8 @@ func _meshes() -> void:
 		mm[i].multimesh.instance_count = 0
 		mm[i].multimesh.mesh = _pillar(i, w.data["rock"], w.data["leaf"])
 		faces.append(mm[i].multimesh.mesh.get_faces())
+		leves[i].multimesh.instance_count = 0
+		leves[i].multimesh.mesh = _pillar(i, w.data["rock"], w.data["leaf"], true)
 	for i in 2:
 		tops[i].multimesh.instance_count = 0
 		tops[i].multimesh.mesh = _temple() if i == 0 else _gate()
