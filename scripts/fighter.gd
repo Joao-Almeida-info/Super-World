@@ -1552,7 +1552,9 @@ func apply_lean(delta: float, strength := 1.0) -> void:
 	# arrancando o tronco vai na frente; freando ele fica para trás
 	var ac := (global_transform.basis.inverse() * (velocity - lean_vel) / maxf(delta, 0.001)).limit_length(30.0)
 	lean_vel = velocity
-	push_lean = push_lean.lerp(Vector2(-ac.z * 0.011, ac.x * 0.0115) * strength, 1.0 - exp(-9.0 * delta))
+	# correndo ele deita de verdade na curva, joga o peito na arrancada e senta para trás na freada
+	var gosto := 1.0 + 0.7 * smoothstep(3.5, 9.0, velocity.length()) if grounded else 1.0
+	push_lean = push_lean.lerp((Vector2(-ac.z * 0.011, ac.x * 0.0115) * strength * gosto).clamp(Vector2(-0.42, -0.44), Vector2(0.38, 0.44)), 1.0 - exp(-9.0 * delta))
 	want += push_lean
 	lean = lean.lerp(want, 1.0 - exp(-10.0 * delta))
 	model.rotation = Vector3(lean.x + pitch_extra, PI, lean.y + bank + spin)
@@ -1835,6 +1837,7 @@ func _body_layers() -> void:
 	_air(get_process_delta_time())
 	_look_at_gaze()
 	_flinch(get_process_delta_time())
+	_ginga(get_process_delta_time())
 	_feet(get_process_delta_time())
 	_cruza(get_process_delta_time())
 	_atua(get_process_delta_time())
@@ -2117,6 +2120,35 @@ var foot_y := {"l": 0.0, "r": 0.0}
 
 # pé no chão de verdade: cada pé acha a altura e a inclinação do terreno embaixo dele, o quadril
 # desce até o pé mais baixo alcançar e o joelho dobra o do outro lado (cinemática inversa de dois ossos)
+# GINGA: por cima do passo. A cabeça olha a curva antes, o ombro entra nela, o quadril chega depois; e nenhum passo é cópia do outro
+var gi_y := 0.0
+var gi_v := 0.0
+var gi_a := 0.0
+var gi_t := 0.0
+func _ginga(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var vira := clampf(wrapf(rotation.y - gi_a, -PI, PI) / delta, -7.0, 7.0)
+	gi_a = rotation.y
+	var corre: bool = grounded and anim.assigned_animation in ["p/trote", "p/run", "p/rush", "Walk_Loop"]
+	var d := minf(delta, 0.033)
+	gi_v += (((vira if corre else 0.0) - gi_y) * 90.0 - gi_v * 11.0) * d      # mola solta: passa do ponto e volta
+	gi_y += gi_v * d
+	if not corre or longe_da_camera():
+		return
+	gi_t += delta
+	var f := smoothstep(1.5, 9.0, velocity.length())
+	var g := clampf(gi_y * 0.10, -0.42, 0.42)
+	_rot("spine_01", Vector3(0.03 * sin(gi_t * 1.3) * f, g * 0.35 + 0.05 * sin(gi_t * 0.9) * f, 0))
+	_rot("spine_03", Vector3(0.03 * sin(gi_t * 2.1 + 1.0) * f, g * 0.55, 0.045 * sin(gi_t * 1.1) * f))
+	_rot("Head", Vector3(0, g * 0.60, 0))
+
+
+func longe_da_camera() -> bool:
+	var c := get_viewport().get_camera_3d()
+	return c == null or c.global_position.distance_squared_to(global_position) > 600.0
+
+
 var chao_sabe := {"l": [], "r": []}
 func _feet(delta: float) -> void:
 	if world_ref == null:

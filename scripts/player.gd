@@ -538,18 +538,27 @@ func no_vento() -> bool:
 	return (flying or falling) and not dead or vento_de != ""
 
 
+var salto := 0
 func _pula() -> void:
 	var main = get_parent()
 	pulo_t = 9.0
 	chao_t = 9.0
 	pulando = true
-	velocity.y = 9.0 / sqrt(gravity_mult)
+	var corre := Vector2(velocity.x, velocity.z).length()
+	velocity.y = (9.0 + 2.2 * smoothstep(5.0, 11.0, corre)) / sqrt(gravity_mult)
 	grounded = false
 	main.treino.did("jump")
 	main.fx.sound("dodge", 1.25, -13.0)
 	main.fx.dust(global_position, 2, 0.8)
-	play("Jump_Start", 1.7, true, 0.07)
-	anim.seek(0.28, true)
+	if corre > 5.5 and gravity_mult < 1.05 and _target(20.0) == null:
+		# correndo ele pula com gosto, e nunca repete o salto anterior
+		salto = 1 + (salto + randi() % 2) % 3
+		play("p/salto_%d" % salto, 1.0, true, 0.09)
+		main.fx.sound("pano", 1.25, -5.0)
+		main.fx.sound("whoosh", 1.35, -9.0)
+	else:
+		play("Jump_Start", 1.7, true, 0.07)
+		anim.seek(0.28, true)
 
 
 # cada chão tem o seu som
@@ -566,6 +575,9 @@ func _pisa(_lado: String, at: Vector3) -> void:
 		return
 	var sp := Vector2(velocity.x, velocity.z).length()
 	som_passo(at, lerpf(1.08, 0.88, clampf(sp / 11.0, 0.0, 1.0)), lerpf(-19.0, -9.0, clampf(sp / 9.0, 0.0, 1.0)))
+	# cada pisada afunda o corpo na mola e a câmera sente de leve
+	mola_v = maxf(mola_v, 0.0) + clampf((sp - 2.0) * 0.07, 0.0, 0.62)
+	get_parent().cam_passo += clampf((sp - 4.0) * 0.012, 0.0, 0.085)
 	if sp > 5.5:
 		get_parent().fx.dust(at, 1, 0.45 + sp * 0.03, Color(0.72, 0.64, 0.5, 0.26) if get_parent().world.planet != 2 else Color(0.95, 0.97, 1.0, 0.4))
 
@@ -1398,7 +1410,7 @@ func _passo_f(delta: float) -> void:
 					play("p/q_entra" if cai_t < 0.5 else CAIR[cai][0], 1.0, false, 0.34 if cai_t >= 0.5 else 0.14)
 				if velocity.y < -20.0 and Engine.get_process_frames() % 3 == 0:
 					main.fx.streak(global_position, velocity)
-			elif anim.assigned_animation == "Jump_Start" and anim.is_playing():
+			elif (anim.assigned_animation == "Jump_Start" or anim.assigned_animation.begins_with("p/salto_")) and anim.is_playing():
 				pass
 			else:
 				play("Jump_Loop", 1.0, false, 0.25)
@@ -1500,15 +1512,17 @@ func _passo_f(delta: float) -> void:
 		raspa = 1.0
 		velocity.y = maxf(velocity.y, 2.5)
 	elif was_air and grounded:
+		# pulo comum não racha o chão: só quem caiu de alto
+		var racha := -19.0 if pulando else -13.0
 		# o joelho recebe o peso, e quem parou no lugar assenta
 		if fall < -3.0:
 			mola_v = maxf(mola_v, clampf(-fall * 0.34, 1.2, 5.2))
-			if fall >= -13.0 and not flying:
+			if fall >= racha and not flying:
 				main.fx.dust(global_position, 3, 1.1)
 				som_passo(global_position, 0.85, -5.0)
 				if stick < 0.15 and free:
 					play("p/settle_" + ("l" if foot_ahead() else "r"), 1.0, true, 0.10)
-		if fall < -13.0:
+		if fall < racha:
 			main.fx.smash_ground(global_position, 1.3 if fall > -35.0 else 2.4)
 			play("p/land", 1.0, true, 0.04)
 			start_action("land", 0.3 if fall > -35.0 else 0.62)
@@ -1524,7 +1538,7 @@ func _passo_f(delta: float) -> void:
 				velocity.x = out.x
 				velocity.z = out.y
 			main.fx.dust(global_position, 6, 1.8)
-			if fall >= -13.0:
+			if fall >= racha:
 				main.fx.sound("dodge", 0.7, -5.0)
 				if out.length() < 3.0:
 					play("p/settle_" + ("l" if foot_ahead() else "r"), 1.0, true, 0.14)

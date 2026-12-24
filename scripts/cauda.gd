@@ -105,7 +105,7 @@ func step(delta: float, legs: Array, air: Vector3, push: Vector3, gn: Vector3, f
 	var sc: float = f.model.scale.x
 	# correnteza: parado ela tem forma própria; quanto mais rápido, mais vira fita no vento
 	var ar := air.length()
-	corrente = lerpf(corrente, smoothstep(2.4, 6.0, ar) * (1.0 if floor_y < -5.0 else 0.35), 1.0 - exp(-5.0 * delta))
+	corrente = lerpf(corrente, smoothstep(2.4, 6.0, ar) if floor_y < -5.0 else 0.92 * smoothstep(1.3, 3.6, ar), 1.0 - exp(-5.0 * delta))
 	var rumo := air / ar if ar > 0.05 else Vector3.ZERO
 	# o rumo chega atrasado: na curva a ponta ainda vai para onde ele estava indo
 	leva = leva.lerp(rumo, 1.0 - exp(-7.0 * delta))
@@ -133,7 +133,8 @@ func step(delta: float, legs: Array, air: Vector3, push: Vector3, gn: Vector3, f
 			var onda := (lado * sin(phase - t * 6.4) * 0.30 + trav * sin(phase * 0.71 - t * 5.2 + 1.3) * 0.26 + trav * sin(phase * 1.9 - t * 9.0) * 0.07) * t * (0.35 + 0.65 * t)
 			home = home.lerp(fio + onda * sc, corrente)
 		var v := (q[i] - old[i]) / was
-		var stiffness := lerpf(150.0, 46.0, t) * (1.0 + 4.0 * corrente * t)
+		# no chão ela é solta: o quadril sobe e desce, a ponta chega depois e chicoteia
+		var stiffness := lerpf(150.0, 46.0, t) * (1.0 + (4.0 if floor_y < -5.0 else 1.2) * corrente * t)
 		var acc := (home - q[i]) * stiffness - v * lerpf(16.0, 9.0, t) + air * 1.1 * t + push * 1.6 * t
 		old[i] = q[i]
 		q[i] += (v + acc * dt).limit_length(9.0 + 9.0 * corrente) * dt

@@ -97,6 +97,9 @@ var cam_dist := 5.0
 var cam_vel := Vector3.ZERO
 var cam_ac := Vector3.ZERO
 var cam_mola := Vector3.ZERO
+var cam_passo := 0.0         # o tranquinho de cada pisada
+var cam_passo_v := 0.0
+var corre_v := 0.0
 var cam_mola_v := Vector3.ZERO
 var melee := 0.0       # 0 atrás do ombro, 1 de lado na troca de golpes
 var melee_t := 0.0
@@ -1418,7 +1421,11 @@ func _passo(delta: float) -> void:
 	var focus := head
 	# quanto mais rápido, mais a câmera fica para trás e mais a lente abre: a velocidade se lê sem número
 	var veloz: float = 1.0 - exp(-player.velocity.length() / 60.0) if player.flying or player.falling else 0.0
-	var want_dist: float = 4.7 + 0.9 * veloz + 0.6 * player.kick
+	# correndo no chão também: a câmera abre um pouco, fica para trás na arrancada e balança com a pisada
+	var chao_v: float = smoothstep(5.0, 11.5, player.velocity.length()) if player.grounded and not player.flying else 0.0
+	corre_v = lerpf(corre_v, chao_v, 1.0 - exp(-3.0 * delta))
+	veloz = maxf(veloz, 0.20 * corre_v)
+	var want_dist: float = 4.7 + 0.9 * veloz + 0.6 * player.kick + 0.35 * corre_v
 	var on: bool = locked and started and is_instance_valid(enemy) and not enemy.dead
 	if on:
 		# por cima do ombro, com o inimigo sempre no quadro
@@ -1459,7 +1466,7 @@ func _passo(delta: float) -> void:
 	if player.jet:
 		offset = player.fly_b.z * cam_dist + player.fly_b.y * 0.95
 	# mola: arrancou, ela fica; freou, ela passa do ponto; curvou, ele sai do meio da tela e volta
-	if player.jet and not player.caca and not on:
+	if (player.jet and not player.caca or corre_v > 0.05 and player.grounded) and not on:
 		var ac: Vector3 = (player.velocity - cam_vel) / maxf(delta, 0.001)
 		cam_ac = cam_ac.lerp(ac.limit_length(90.0), 1.0 - exp(-7.0 * delta))
 		cam_mola_v += ((-cam_ac * 0.022).limit_length(1.15) - cam_mola) * 38.0 * delta - cam_mola_v * 9.5 * delta
@@ -1469,7 +1476,9 @@ func _passo(delta: float) -> void:
 		cam_mola = cam_mola.lerp(Vector3.ZERO, 1.0 - exp(-5.0 * delta))
 		cam_mola_v = Vector3.ZERO
 	cam_vel = player.velocity
-	var pos := cam_focus + offset + cam_mola
+	cam_passo_v += (-cam_passo * 210.0 - cam_passo_v * 20.0) * minf(delta, 0.033)
+	cam_passo += cam_passo_v * minf(delta, 0.033)
+	var pos := cam_focus + offset + cam_mola - Vector3(0, cam_passo * 0.5, 0)
 	pos.y = maxf(pos.y, world.ground(pos.x, pos.z) + 0.35)
 	# não entra em casas nem muros
 	var ray := PhysicsRayQueryParameters3D.create(head, pos)
