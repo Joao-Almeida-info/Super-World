@@ -46,10 +46,10 @@ static func _livre(t: float, dedos: Array) -> Array:
 static func _monta() -> void:
 	# contatos que se repetem
 	var nuca := [0.0, "Head", Vector3(0.105, 0.045, -0.135), Vector3(-0.90, 0.34, -0.12), Vector3(0.12, 0.1, -1), [0.20, 0.24, 0.28, 0.32, 0.10]]
-	var coxa := [0.0, "thigh_l", Vector3(0.105, -0.17, 0.02), Vector3(-0.04, -1, 0.06), Vector3(1, 0, 0.1), RETA]
-	var joelho := [0.0, "thigh_l", Vector3(-0.088, -0.25, 0.045), Vector3(0.05, -1, 0.10), Vector3(0.95, 0.1, -0.35), MUDRA]
+	var coxa := [0.0, "thigh_l", Vector3(0.112, 0.015, 0.02), Vector3(-0.10, -1, 0.06), Vector3(1, 0, 0.1), RETA, 0.0, 0.0, Vector3(0.6, 0.0, -1)]
+	var joelho := [0.0, "thigh_l", Vector3(-0.114, -0.24, 0.055), Vector3(-0.14, -1, 0.14), Vector3(0.95, 0.1, -0.35), MUDRA, 0.0, 0.0, Vector3(1, -0.2, -0.6)]
 	var prece := [0.0, "spine_03", Vector3(0.024, -0.010, 0.225), Vector3(-0.05, 1, 0.30), Vector3(1, 0.05, 0), RETA, 0.0, 0.0, Vector3(0.8, -1, 0.1)]
-	var canela := [0.0, "calf_l", Vector3(0.050, -0.12, 0.098), Vector3(-0.85, -0.45, 0.02), Vector3(0.25, 0, 1), [0.30, 0.34, 0.38, 0.42, 0.2]]
+	var canela := [0.0, "calf_l", Vector3(0.050, 0.035, 0.105), Vector3(-0.85, -0.45, 0.02), Vector3(0.25, 0, 1), [0.30, 0.34, 0.38, 0.42, 0.2]]
 	var braco := [0.0, "spine_03", Vector3(-0.095, 0.085, 0.120), Vector3(-0.78, 0.48, -0.42), Vector3(-0.30, 0.25, 1), PEGA]
 	var rosto := [0.0, "Head", Vector3(-0.105, -0.075, 0.055), Vector3(0.10, 0.95, -0.35), Vector3(-1, -0.05, 0.15), [0.10, 0.14, 0.18, 0.24, 0.10]]
 	var peito := [0.0, "spine_03", Vector3(0.10, -0.12, 0.185), Vector3(-0.85, 0.30, -0.05), Vector3(0.10, 0.10, 1), SOLTA]
@@ -60,22 +60,22 @@ static func _monta() -> void:
 			"cara": [[0.0, ""], [4.2, "focus"], [6.3, "smile"], [7.6, ""]]},
 		"p/q_cruza": {"vento": 0.45, "cara": [[0.0, "focus"], [2.6, ""], [5.2, "focus"]]},
 		# mãos na nuca; coça a barriga; espreguiça bocejando
-		"p/q_relaxa": {"vento": 0.5, "l": [nuca, _livre(7.2, ABERTA), _e(_e(nuca, 0), 9.3)],
-			"r": [_e(nuca, 0.0), [3.4, "spine_01", Vector3(-0.045, 0.02, 0.165), Vector3(0.92, -0.28, 0), Vector3(0, 0.05, 1), MEIA, 0.022], _e(nuca, 5.6), _livre(7.2, ABERTA), _e(nuca, 9.3)],
-			"cara": [[0.0, "smile"], [3.6, "gone"], [5.6, "smile"], [7.3, "yell"], [8.7, "gone"], [9.4, "smile"]]},
+		"p/q_relaxa": {"vento": 0.5, "l": [nuca, _livre(7.2, ABERTA), _e(_e(nuca, 0), 12.2)],
+			"r": [_e(nuca, 0.0), [3.4, "spine_01", Vector3(-0.045, 0.02, 0.165), Vector3(0.92, -0.28, 0), Vector3(0, 0.05, 1), MEIA, 0.022], _e(nuca, 5.6), _livre(7.2, ABERTA), _e(nuca, 12.2)],
+			"cara": [[0.0, "smile"], [3.6, "dorme"], [5.6, "smile"], [7.2, "boceja"], [12.2, "smile"]]},
 		"p/q_mergulho": {"vento": 1.4, "l": [coxa], "r": [_e(coxa, 0.0), _livre(4.0, PUNHO), _e(coxa, 5.8)],
 			"cara": [[0.0, "effort"], [2.0, "happy"], [3.6, "effort"]]},
 		"p/q_senta": {"vento": 0.35, "l": [joelho, _e(_e(prece, 0), 4.2), _e(_e(joelho, 0), 7.2)], "r": [_e(joelho, 0.0), _e(prece, 4.2), _e(joelho, 7.2)],
-			"cara": [[0.0, "gone"]]},
+			"cara": [[0.0, "dorme"]]},
 		"p/q_estrela": {"vento": 1.2, "l": [_livre(0.0, SOLTA), _livre(3.6, RETA), _livre(6.4, SOLTA)], "r": [_livre(0.0, SOLTA), _livre(3.6, RETA), _livre(6.4, SOLTA)],
 			"cara": [[0.0, "gone"], [3.4, "effort"], [6.4, "happy"]]},
-		"p/q_mortal": {"vento": 0.6, "l": [canela, _livre(1.75, ABERTA), _e(_e(canela, 0), 3.05)], "r": [_e(canela, 0.0), _livre(1.75, ABERTA), _e(canela, 3.05)],
+		"p/q_mortal": {"vento": 0.6, "l": [canela, _livre(1.42, ABERTA), _e(_e(canela, 0), 2.86)], "r": [_e(canela, 0.0), _livre(1.42, ABERTA), _e(canela, 2.86)],
 			"cara": [[0.0, "effort"], [1.75, "happy"], [3.0, "effort"]]},
 		# deitado de lado: bochecha na mão; coça; vira para o outro lado
 		"p/q_soneca": {"vento": 0.4,
 			"l": [peito, [2.6, "pelvis", Vector3(0.165, 0.0, -0.105), Vector3(-0.35, -0.85, -0.25), Vector3(0.65, 0, -0.8), MEIA, 0.022], _e(_e(peito, 0), 4.8), _livre(6.2, SOLTA), _e(rosto, 7.1), _livre(12.6, SOLTA), _e(_e(peito, 0), 13.4)],
 			"r": [rosto, _livre(6.2, SOLTA), _e(peito, 7.1), _livre(12.6, SOLTA), _e(_e(rosto, 0), 13.4)],
-			"cara": [[0.0, "gone"]]},
+			"cara": [[0.0, "dorme"]]},
 		# trono: queixo no punho, dedos impacientes no joelho, confere as unhas
 		"p/q_trono": {"vento": 0.3,
 			"l": [[0.0, "thigh_l", Vector3(0.015, -0.26, 0.092), Vector3(-0.15, -1, -0.05), Vector3(0, 0.05, 1), [0.18, 0.20, 0.24, 0.28, 0.15], 0.0, 0.30]],
@@ -86,18 +86,20 @@ static func _monta() -> void:
 			"cara": [[0.0, "effort"], [2.4, "happy"], [4.4, "effort"]]},
 	}
 	var concha := [0.0, "Head", Vector3(0.050, -0.115, 0.165), Vector3(-0.72, 0.30, -0.45), Vector3(0.25, -0.95, 0.25), [0.42, 0.46, 0.50, 0.54, 0.25]]
-	var colo := [0.0, "thigh_l", Vector3(0.0, -0.20, 0.095), Vector3(-0.30, -1, 0), Vector3(0, 0.1, 1), SOLTA]
-	var jo := [0.0, "calf_l", Vector3(0.0, 0.065, 0.085), Vector3(-0.25, -1, -0.15), Vector3(0.1, 0.1, 1), PEGA]
+	var colo := [0.0, "thigh_l", Vector3(0.0, -0.17, 0.095), Vector3(-0.30, -1, 0), Vector3(0, 0.1, 1), SOLTA]
+	var jo := [0.0, "thigh_l", Vector3(0.0, -0.13, 0.105), Vector3(-0.12, -1, 0.02), Vector3(0.1, 0.1, 1), [0.26, 0.30, 0.34, 0.40, 0.2]]
+	var agachado := jo.duplicate()
+	agachado[2] = Vector3(0.0, -0.27, 0.105)
 	var orelha := [0.0, "Head", Vector3(0.115, -0.01, 0.045), Vector3(0.05, 0.95, -0.40), Vector3(1, 0, 0.1), RETA]
 	var esfrega := [0.0, "spine_03", Vector3(0.028, -0.05, 0.27), Vector3(-0.30, 0.55, 0.75), Vector3(1, 0.1, 0.2), RETA, 0.020, 0.0, Vector3(1, -0.7, 0)]
 	var palma := [0.3, "spine_03", Vector3(0.13, -0.11, 0.33), Vector3(0.05, 0.92, 0.42), Vector3(0.1, 0.35, -1), ABERTA]
 	tudo.merge({
 		"p/abre": {"l": [_livre(0.0, SOLTA), _livre(0.35, MEIA), _livre(1.2, SOLTA)], "r": [_livre(0.0, SOLTA), _livre(0.35, MEIA), _livre(1.2, SOLTA)], "cara": [[0.0, ""], [0.4, "effort"], [1.1, "wow"], [1.9, "happy"]]},
 		"p/bebe": {"l": [_livre(0.0, SOLTA), _livre(0.5, MEIA), _e(_e(concha, 0), 0.95), _livre(2.15, SOLTA)],
-			"r": [_livre(0.0, SOLTA), _livre(0.5, MEIA), _e(concha, 0.95), [2.15, "Head", Vector3(0.02, -0.075, 0.155), Vector3(0.95, 0.10, -0.10), Vector3(0, 0.1, -1), SOLTA, 0.02], _livre(2.75, SOLTA)], "cara": [[0.0, ""], [1.2, "gone"], [2.1, "smile"]]},
-		"p/fonte": {"l": [colo], "r": [_e(colo, 0.0)], "cara": [[0.0, "gone"], [3.6, "smile"], [5.6, "gone"]]},
-"p/aquece": {"l": [_livre(0.0, SOLTA), palma, _e(_e(esfrega, 0), 1.6), _e(_e(palma, 0), 2.95), _livre(4.3, SOLTA)], "r": [_livre(0.0, SOLTA), _e(palma, 0.3), _e(esfrega, 1.6), _e(palma, 2.95), _livre(4.3, SOLTA)], "cara": [[0.0, ""], [0.6, "smile"], [3.2, "gone"]]},
-		"p/pega": {"r": [_livre(0.0, SOLTA), _livre(0.4, ABERTA), _livre(0.78, MEIA), [2.3, "pelvis", Vector3(-0.17, 0.03, 0.05), Vector3(0.1, -1, 0.1), Vector3(-1, 0, 0.1), MEIA], _livre(2.75, SOLTA)], "l": [_livre(0.0, SOLTA), [0.35, "calf_l", Vector3(0.0, 0.065, 0.085), Vector3(-0.25, -1, -0.15), Vector3(0.1, 0.1, 1), PEGA], _livre(1.0, SOLTA)], "cara": [[0.0, ""], [1.3, "focus"], [2.2, "smile"]]},
+			"r": [_livre(0.0, SOLTA), _livre(0.5, MEIA), _e(concha, 0.95), [2.15, "Head", Vector3(0.02, -0.075, 0.155), Vector3(0.90, 0.25, -0.35), Vector3(0.1, -0.25, 0.95), SOLTA, 0.02], _livre(2.75, SOLTA)], "cara": [[0.0, ""], [1.2, "dorme"], [2.1, "smile"]]},
+		"p/fonte": {"l": [colo], "r": [_e(colo, 0.0)], "cara": [[0.0, "dorme"], [3.6, "smile"], [5.6, "dorme"]]},
+"p/aquece": {"l": [_livre(0.0, SOLTA), palma, _e(_e(esfrega, 0), 1.6), _e(_e(palma, 0), 2.95), _livre(4.3, SOLTA)], "r": [_livre(0.0, SOLTA), _e(palma, 0.3), _e(esfrega, 1.6), _e(palma, 2.95), _livre(4.3, SOLTA)], "cara": [[0.0, ""], [0.6, "smile"], [3.2, "dorme"], [4.2, "smile"]]},
+		"p/pega": {"r": [_livre(0.0, SOLTA), _livre(0.4, ABERTA), _livre(0.78, MEIA), [2.3, "pelvis", Vector3(-0.17, 0.03, 0.05), Vector3(0.1, -1, 0.1), Vector3(-1, 0, 0.1), MEIA], _livre(2.75, SOLTA)], "l": [_livre(0.0, SOLTA), _e(_e(agachado, 0), 0.10), _livre(1.0, SOLTA)], "cara": [[0.0, ""], [1.3, "focus"], [2.2, "smile"]]},
 		"p/espia": {"l": [_livre(0.0, SOLTA), _e(_e(jo, 0), 0.25), _livre(2.0, SOLTA)], "r": [_livre(0.0, SOLTA), _e(jo, 0.25), _livre(2.0, SOLTA)], "cara": [[0.0, ""], [0.6, "focus"], [2.1, "smile"]]},
 		"p/toca": {"r": [_livre(0.0, SOLTA), _livre(0.3, ABERTA), _livre(1.4, SOLTA)], "cara": [[0.0, "focus"], [1.35, "wow"], [1.9, "smile"]]},
 		"p/sino": {"r": [_livre(0.0, SOLTA), _livre(0.2, ABERTA), _e(orelha, 0.72), _livre(2.0, SOLTA)], "l": [_livre(0.0, SOLTA), _livre(0.2, ABERTA), _e(_e(orelha, 0), 0.72), _livre(2.0, SOLTA)], "cara": [[0.0, "effort"], [0.6, "hurt"], [1.9, "smile"]]},
@@ -106,14 +108,16 @@ static func _monta() -> void:
 		"come": {"tempo": 1.75, "r": [[0.0, "pelvis", Vector3(-0.185, 0.02, 0.04), Vector3(0.10, -1, 0.05), Vector3(-1, 0, 0.1), MEIA], [0.34, "Head", Vector3(-0.055, -0.125, 0.155), Vector3(0.55, 0.62, -0.55), Vector3(-0.45, -0.30, 0.85), MEIA], [1.25, "spine_03", Vector3(-0.17, -0.02, 0.25), Vector3(0.10, 1, 0.1), Vector3(-0.3, 0.1, -1), PUNHO]]},
 	})
 	# gestos: a mão encosta onde diz que encosta
+	var pousa := [0.0, "thigh_l", Vector3(-0.118, -0.21, 0.056), Vector3(-0.16, -1, 0.12), Vector3(-0.95, -0.1, 0.35), [0.20, 0.24, 0.28, 0.34, 0.15], 0.0, 0.0, Vector3(1, -0.2, -0.6)]
 	var chao := [0.0, "", Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, SOLTA]
 	tudo.merge({
-		"p/senta": {"l": [joelho.slice(0, 5) + [SOLTA]], "r": [_e(joelho.slice(0, 5) + [SOLTA], 0.0)]},
-		"p/medita": {"l": [joelho], "r": [_e(joelho, 0.0)]},
-		"p/deita": {"l": [nuca], "r": [_e(nuca, 0.0), [5.2, "spine_01", Vector3(-0.045, 0.02, 0.165), Vector3(0.92, -0.28, 0), Vector3(0, 0.05, 1), MEIA, 0.022], _e(nuca, 7.6)]},
+		"p/baixa": {"l": [_livre(0.0, SOLTA), _e(_e(agachado, 0), 0.02)], "r": [_livre(0.0, SOLTA), _livre(0.05, ABERTA)], "cara": [[0.0, ""]]},
+		"p/senta": {"l": [pousa], "r": [_e(pousa, 0.0)]},
+		"p/medita": {"l": [joelho], "r": [_e(joelho, 0.0)], "cara": [[0.0, "dorme"]]},
+		"p/deita": {"l": [nuca], "r": [_e(nuca, 0.0), [5.2, "spine_01", Vector3(-0.045, 0.02, 0.165), Vector3(0.92, -0.28, 0), Vector3(0, 0.05, 1), MEIA, 0.022], _e(nuca, 7.6)], "cara": [[0.0, "smile"], [2.4, "dorme"], [5.2, ""], [7.6, "smile"]]},
 		"p/wave": {"r": [_livre(0.0, SOLTA), _livre(0.12, ABERTA), _livre(1.25, SOLTA)], "l": [chao]},
 		"p/calm": {"l": [chao], "r": [chao]},
-		"p/reverencia": {"l": [_livre(0.0, SOLTA), [0.15, "thigh_l", Vector3(0.095, -0.12, 0.04), Vector3(0, -1, 0.05), Vector3(1, 0, 0.1), RETA], _livre(1.45, SOLTA)], "r": [_livre(0.0, SOLTA), [0.15, "thigh_r", Vector3(-0.095, -0.12, 0.04), Vector3(0, -1, 0.05), Vector3(-1, 0, 0.1), RETA], _livre(1.45, SOLTA)]},
+		"p/reverencia": {"l": [_livre(0.0, SOLTA), [0.15, "thigh_l", Vector3(0.105, 0.02, 0.05), Vector3(0, -1, 0.05), Vector3(1, 0, 0.1), RETA, 0.0, 0.0, Vector3(0.6, 0.0, -1)], _livre(1.45, SOLTA)], "r": [_livre(0.0, SOLTA), [0.15, "thigh_r", Vector3(-0.105, 0.02, 0.05), Vector3(0, -1, 0.05), Vector3(-1, 0, 0.1), RETA, 0.0, 0.0, Vector3(-0.6, 0.0, -1)], _livre(1.45, SOLTA)]},
 	})
 	# no pião e na cabeça as duas mãos não ocupam o mesmo lugar: a direita vai por baixo
 	for k in tudo["p/q_piao"]["r"]:

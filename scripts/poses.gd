@@ -1119,7 +1119,8 @@ static func _quedas(sk: Skeleton3D) -> void:
 		rk.append([i * 0.6, pe.call(1.0 if i % 2 == 1 else -1.0, ex), "io"])
 	var es0 := p(rx, {"hip": Vector3(-84, 0, 0), "spine": Vector3(-16, 0, 0), "head": Vector3(-14, 0, 6), "al": [Vector3(0.42, 0.90, 0.05), Vector3(0.16, 0.97, 0.10)], "ar": [Vector3(-0.42, 0.90, 0.05), Vector3(-0.12, 0.98, 0.12)],
 		"ll": [Vector3(0.10, -0.98, 0.14), Vector3(0.05, -1.0, 0.02)], "lr": [Vector3(-0.10, -0.98, 0.20), Vector3(-0.05, -1.0, 0.02)], "fl": 26.0, "fr": 26.0})
-	rk.append_array([[7.9, es0, "io"], [8.6, p(es0, {"spine": Vector3(-20, 0, 4), "hip": Vector3(-86, 0, -3)}), "io"], [9.7, pe.call(-1.0, {}), "io"], [10.3, pe.call(1.0, {}), "io"], [10.9, pe.call(-1.0, {}), "io"]])
+	rk.append_array([[7.6, p(rx, {"head": Vector3(10, 0, 0), "al": [Vector3(0.70, 0.40, 0.58), Vector3(-0.20, 0.70, 0.68)], "ar": [Vector3(-0.70, 0.40, 0.58), Vector3(0.20, 0.70, 0.68)]}), "io"], [9.8, es0, "io"], [10.8, p(es0, {"spine": Vector3(-21, 0, 5), "hip": Vector3(-87, 0, -3), "head": Vector3(-22, 0, 8)}), "io"],
+		[11.4, p(rx, {"spine": Vector3(14, 0, 0), "head": Vector3(26, 0, 0), "al": [Vector3(0.90, 0.10, 0.42), Vector3(0.40, 0.55, 0.72)], "ar": [Vector3(-0.90, 0.10, 0.42), Vector3(-0.40, 0.55, 0.72)]}), "io"], [12.6, pe.call(1.0, {}), "io"], [13.2, pe.call(-1.0, {}), "io"], [13.8, pe.call(1.0, {}), "io"], [14.4, pe.call(-1.0, {}), "io"]])
 	_add(sk, "q_relaxa", rk, true)
 
 	# MERGULHO: flecha com as mãos nas coxas; dá um parafuso; estica um punho para a frente e volta
