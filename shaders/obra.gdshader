@@ -12,9 +12,15 @@ uniform float sway = 0.0;
 uniform vec2 offset;
 varying vec3 p;
 varying vec3 q;
+varying vec2 fu;          // tecido da face, já pronto
+varying float cimo;
 void vertex() {
 	p = VERTEX;
 	q = NORMAL;
+	vec3 qn = normalize(NORMAL);
+	vec3 tu = abs(qn.y) > 0.97 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), qn));
+	fu = vec2(dot(VERTEX, tu), -dot(VERTEX, cross(qn, tu)));
+	cimo = 0.62 + 0.38 * smoothstep(0.0, 1.6, VERTEX.y);
 }
 void fragment() {
 	mediump vec3 c = COLOR.rgb * COLOR.rgb;
@@ -23,9 +29,7 @@ void fragment() {
 	float near = 1.0 - smoothstep(14.0, 70.0, cam);
 	vec3 qn = normalize(q);
 	// tecido da superfície: anda pela face, seja parede, chão ou água do telhado
-	vec3 tu = abs(qn.y) > 0.97 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), qn));
-	vec3 tv = cross(qn, tu);
-	vec2 u = vec2(dot(p, tu), -dot(p, tv));
+	vec2 u = fu;
 	mediump float g = texture(chao, u * 0.045).a;
 	mediump float h = 0.5;
 	mediump float k = 1.0;
@@ -79,13 +83,12 @@ void fragment() {
 	}
 	c *= k;
 	vec3 n = normalize(NORMAL);
-	if (fancy > 0.5 && deep > 0.0) { n = bump(n, VERTEX, h, deep * near); }
+	if (fancy > 0.5 && deep > 0.0 && near > 0.0) { n = bump(n, VERTEX, h, deep * near); }
 	NORMAL = n;
 	vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	// perto do chão chega menos céu
-	float occ = 0.62 + 0.38 * smoothstep(0.0, 1.6, p.y);
 	ALBEDO = c;
-	EMISSION = c * ambient(wn.y) * 1.25 * occ * (0.70 + 0.45 * h);
+	EMISSION = c * ambient(wn.y) * 1.25 * cimo * (0.70 + 0.45 * h);
 	ROUGHNESS = 1.0;
 }
 void light() {

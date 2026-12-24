@@ -661,6 +661,11 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 		if h > 5.0 and h < 160.0 and at.distance_to(spawn) > 200.0 and at.distance_to(_poi_pos(Vector2i(int(floor(at.x / POI)), int(floor(at.y / POI))))) > 110.0:
 			props[3 + rng.randi() % 3].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(i * CELL, h - 0.3, j * CELL)))
 	r["props"] = props
+	# a lista de árvores e pedras já sai pronta para a placa de vídeo: na linha principal é uma entrega só
+	var bufs: Array = []
+	for t in 6:
+		bufs.append(_empacota(props[t], tint if t == 2 else []))
+	r["bufs"] = bufs
 	r["k"] = k
 	r["ep"] = ep
 	lock.lock()
@@ -805,7 +810,7 @@ func update(pos: Vector3) -> void:
 	_pinta_trilhas(a)
 	campo.update(pos)
 	# recebe o que ficou pronto (no máximo 2 por quadro, para não engasgar)
-	for q in 2:
+	for q in 2 if chunks.size() < 9 else 1:
 		lock.lock()
 		var r: Dictionary = ready_list.pop_front() if not ready_list.is_empty() else {}
 		lock.unlock()
@@ -817,6 +822,14 @@ func update(pos: Vector3) -> void:
 			pending.erase(k)
 		if r["ep"] == epoch and not chunks.has(k) and maxi(absi(k.x - c.x), absi(k.y - c.y)) <= radius + 1:
 			_commit(r)
+	if c != quadra:
+		quadra = c
+		mudou = true
+	if not mudou and pending.is_empty() and far_task < 0 and mid_task < 0 and maxf(absf(mid_center.x + MID_CELL * MID_N * 0.5 - a.x), absf(mid_center.y + MID_CELL * MID_N * 0.5 - a.y)) <= 150.0:
+		_solids(c)
+		_furo(c)
+		return
+	mudou = false
 	# descarta blocos distantes
 	for k in chunks.keys():
 		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > radius + 1:
@@ -864,7 +877,7 @@ func update(pos: Vector3) -> void:
 	if mid_task < 0 and (mid_center.x == INF or maxf(absf(mm.x - a.x), absf(mm.y - a.y)) > 150.0):
 		mid_task = WorkerThreadPool.add_task(_build_ring.bind(snappedf(a.x, MID_CELL), snappedf(a.y, MID_CELL), epoch, MID_CELL, MID_N, 1.6, 0.05, true))
 	# onde o detalhe está completo, a malha de trás abre um buraco: nada de morro oco
-	var full := -1
+	full = -1
 	while full < radius:
 		var ok := true
 		for dz in range(-full - 1, full + 2):
@@ -874,6 +887,15 @@ func update(pos: Vector3) -> void:
 		if not ok:
 			break
 		full += 1
+	_furo(c)
+
+
+var full := -1
+var mudou := true              # só refaz a conta dos blocos quando algo mudou
+var quadra := Vector2i(1 << 30, 0)
+func _furo(c: Vector2i) -> void:
+	var mm := mid_center + Vector2.ONE * MID_CELL * MID_N * 0.5
+	var half := MID_CELL * MID_N * 0.5
 	mid_mat.set_shader_parameter("hole", Vector3((c.x + 0.5) * CHUNK - ox, (c.y + 0.5) * CHUNK - oz, (full + 0.5) * CHUNK - 3.0 if full >= 0 else -1.0))
 	far_mat.set_shader_parameter("hole", Vector3(mm.x - ox, mm.y - oz, half - 20.0) if mid_mesh.mesh else Vector3(0, 0, -1))
 
@@ -888,7 +910,36 @@ func missing() -> int:
 	return pending.size()
 
 
+static func _empacota(l: Array, cores: Array) -> PackedFloat32Array:
+	var b := PackedFloat32Array()
+	var passo := 16 if not cores.is_empty() else 12
+	b.resize(l.size() * passo)
+	for i in l.size():
+		var t: Transform3D = l[i]
+		var o := i * passo
+		b[o] = t.basis.x.x
+		b[o + 1] = t.basis.y.x
+		b[o + 2] = t.basis.z.x
+		b[o + 3] = t.origin.x
+		b[o + 4] = t.basis.x.y
+		b[o + 5] = t.basis.y.y
+		b[o + 6] = t.basis.z.y
+		b[o + 7] = t.origin.y
+		b[o + 8] = t.basis.x.z
+		b[o + 9] = t.basis.y.z
+		b[o + 10] = t.basis.z.z
+		b[o + 11] = t.origin.z
+		if passo == 16:
+			var c: Color = cores[i]
+			b[o + 12] = c.r
+			b[o + 13] = c.g
+			b[o + 14] = c.b
+			b[o + 15] = c.a
+	return b
+
+
 func _commit(r: Dictionary) -> void:
+	mudou = true
 	var k: Vector2i = r["k"]
 	var node := Node3D.new()
 	var mi := MeshInstance3D.new()
@@ -913,10 +964,7 @@ func _commit(r: Dictionary) -> void:
 		mm.use_colors = t == 2
 		mm.mesh = trees[kind][1] if wood else prop_mesh[t]
 		mm.instance_count = list.size()
-		for i in list.size():
-			mm.set_instance_transform(i, list[i])
-			if t == 2:
-				mm.set_instance_color(i, r["tint"][i])
+		mm.buffer = r["bufs"][t]
 		mms[t].append(mm)
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
@@ -927,8 +975,7 @@ func _commit(r: Dictionary) -> void:
 			hm.transform_format = MultiMesh.TRANSFORM_3D
 			hm.mesh = trees[kind][0]
 			hm.instance_count = list.size()
-			for i in list.size():
-				hm.set_instance_transform(i, list[i])
+			hm.buffer = r["bufs"][t]
 			mms[t].append(hm)
 			var hi := MultiMeshInstance3D.new()
 			hi.multimesh = hm

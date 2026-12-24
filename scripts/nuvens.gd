@@ -174,6 +174,7 @@ var wet := 0.0               # umidade: enche dentro da nuvem, seca do lado de f
 var lens: ColorRect
 var lens_m := ShaderMaterial.new()
 var ribbons: Array = []
+var vez := 0
 var rib_m := ShaderMaterial.new()
 var was_in := false
 const FURO := 8              # quantas bolas de ar formam o buraco
@@ -270,8 +271,17 @@ func _tear(delta: float, base: float, _off: Vector2) -> void:
 	var fast := clampf((sp - 150.0) / 140.0, 0.0, 0.30) if p.flying else 0.0
 	var want := maxf(fast, clampf(wet * 1.3, 0.0, 1.0) * 0.45 * (1.0 - 0.7 * body) if p.flying and sp > 14.0 else 0.0)
 	var from := [p.bone_at("hand_l"), p.bone_at("hand_r"), p.bone_at("foot_l").lerp(p.bone_at("foot_r"), 0.5)]
+	# uma fita por quadro: elas mudam devagar, e refazer as três sempre era o que mais pesava no voo
+	vez = (vez + 1) % 3
 	for i in 3:
-		_ribbon(ribbons[i], from[i] + off, off, want * (1.0 if i < 2 else 0.75), delta, 0.10 if i < 2 else 0.22)
+		ribbons[i][0].position = (ribbons[i][2] if ribbons[i].size() > 2 else off) - off
+		if i != vez:
+			continue
+		while ribbons[i].size() < 3:
+			ribbons[i].append(off)
+		ribbons[i][2] = off
+		ribbons[i][0].position = Vector3.ZERO
+		_ribbon(ribbons[i], from[i] + off, off, want * (1.0 if i < 2 else 0.75), delta * 3.0, 0.10 if i < 2 else 0.22)
 
 
 # a mesma conta do shader, num ponto só: quanto vapor tem aqui (0 a 1)
@@ -319,15 +329,14 @@ func _ribbon(rb: Array, at: Vector3, off: Vector3, want: float, delta: float, th
 		q[1] += delta
 	while not l.is_empty() and l[l.size() - 1][1] > 4.2:
 		l.pop_back()
-	if l.is_empty() or at.distance_to(l[0][0]) > 1.6 + main.player.velocity.length() * 0.03:
+	if l.is_empty() or at.distance_to(l[0][0]) > 2.0 + main.player.velocity.length() * 0.055:
 		var run: float = (l[0][3] + at.distance_to(l[0][0])) if not l.is_empty() else 0.0
 		if want > 0.02 or not l.is_empty() and l[0][2] > 0.0:
 			l.push_front([at, 0.0, want, run])
-			if l.size() > 40:
+			if l.size() > 26:
 				l.pop_back()
 	var im: ImmediateMesh = rb[0].mesh
 	im.clear_surfaces()
-	rb[0].global_transform = Transform3D.IDENTITY
 	if l.size() < 3:
 		return
 	var cam: Vector3 = main.camera.global_position
