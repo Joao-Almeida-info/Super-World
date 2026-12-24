@@ -34,12 +34,12 @@ func _hands(delta: float) -> void:
 		super(delta)
 		for sd in ["l", "r"]:
 			if not is_instance_valid(carry) or not carry.has_meta("grip"):
-				_wrist(sd, 48.0)
+				_wrist(sd, 48.0 if ato_w < 0.3 else 78.0)
 		return
 	var inv := skeleton.global_transform.affine_inverse()
 	for sd in ["l", "r"]:
 		if not reach.has(sd):
-			_wrist(sd, 48.0)
+			_wrist(sd, 48.0 if ato_w < 0.3 else 78.0)
 			continue
 		var q: Array = reach[sd]
 		var hand = null

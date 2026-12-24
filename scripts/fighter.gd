@@ -7,6 +7,7 @@ const GENTE = preload("res://models/gente.res")   # movimento gravado de gente d
 const ANIMS = preload("res://models/anims.res")
 const Lab = preload("res://scripts/lab.gd")
 const Poses = preload("res://scripts/poses.gd")
+const Atos = preload("res://scripts/atos.gd")
 const Look = preload("res://scripts/look.gd")
 const S_BODY = preload("res://shaders/body.gdshader")
 const S_FACE = preload("res://shaders/face.gdshader")
@@ -1800,6 +1801,7 @@ func _body_layers() -> void:
 	_flinch(get_process_delta_time())
 	_feet(get_process_delta_time())
 	_cruza(get_process_delta_time())
+	_atua(get_process_delta_time())
 	_hands(get_process_delta_time())
 	_contact()
 	if soma:
@@ -2287,7 +2289,7 @@ func _hands(delta: float) -> void:
 	var busy_now: bool = String(get("action")) in ["atk", "flurry", "pursue", "beam", "dash"] if get("action") != null else false
 	for sd in ["l", "r"]:
 		var push := Vector3.ZERO
-		if fold_w < 0.3 and cruz < 0.3 and not busy_now and not (touch_w > 0.3 and TOUCH[touch_a][0] == sd) and not (cast_t < 0.5 and cast_side == sd):
+		if fold_w < 0.3 and cruz < 0.3 and ato_w < 0.3 and not busy_now and not (touch_w > 0.3 and TOUCH[touch_a][0] == sd) and not (cast_t < 0.5 and cast_side == sd):
 			var h := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
 			var k := h + (h - skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin).normalized() * 0.09
 			for q in [["thigh_" + sd, "calf_" + sd, 0.092 + leg_thick * 0.8], ["pelvis", "spine_02", 0.150 + thick]]:
@@ -2491,7 +2493,7 @@ func _palm(sd: String, fingers: Vector3, back: Vector3) -> Basis:
 
 
 # braços cruzados no corpo novo: cada ombro tem a sua largura, então a mão procura o braço de verdade
-const CRUZA := ["p/fold", "p/q_cruza", "p/q_piao", "p/fly_2", "p/fly_fast_2"]
+const CRUZA := ["p/fold", "p/q_cruza", "p/fly_2", "p/fly_fast_2"]
 var cruz := 0.0
 var jeito := -1
 var novo_cruz := true
@@ -2534,6 +2536,10 @@ func _cruza(delta: float) -> void:
 	if w > 0.5:
 		_fingers("r", 0.55 if jeito == 0 else 0.62)
 		_fingers("l", 0.62 if jeito == 0 else 0.62)
+		# impaciente: de vez em quando os dedos tamborilam no braço
+		var imp := smoothstep(0.3, 0.6, sin(sway_t * 0.8)) * w
+		if imp > 0.01:
+			_dedos("l", [0.62, 0.62, 0.62, 0.62, 0.62], imp * 0.30)
 
 
 func _arm(sd: String, goal: Vector3, w: float, hand, cotovelo := Vector3.ZERO) -> void:
@@ -2583,6 +2589,100 @@ static func _arc(a: Vector3, b: Vector3) -> Quaternion:
 	if a.dot(b) > 0.99999:
 		return Quaternion.IDENTITY
 	return Quaternion(a, b)
+
+
+# ---------- atuação das mãos: cada uma tem um serviço, com hora, lugar e dedos (atos.gd)
+var ato := ""
+var ato_w := 0.0
+var ato_t := 0.0
+func _dedos(sd: String, d: Array, bate := 0.0, peso := 1.0) -> void:
+	var n := 0
+	for f in ["index", "middle", "ring", "pinky", "thumb"]:
+		# mão viva: cada dedo respira no seu tempo; tamborilando, um cai depois do outro
+		var c: float = d[n] + 0.022 * sin(sway_t * (1.1 + n * 0.23) + n * 1.7 + (0.0 if sd == "l" else 2.0))
+		if bate > 0.0 and n < 4:
+			c -= bate * maxf(0.0, sin(sway_t * 9.0 + n * 0.85))
+		if d[n] >= 0.99:
+			c = 1.0
+		for j in 3:
+			var i := skeleton.find_bone("%s_0%d_%s" % [f, j + 1, sd])
+			if i < 0:
+				continue
+			var pr := skeleton.get_bone_global_rest(skeleton.get_bone_parent(i)).basis.orthonormalized()
+			var b := Poses.polegar(skeleton, sd, j, maxf(c, 0.0)) if f == "thumb" else Basis(Vector3(0, 0, 1), (-1.35 if sd == "l" else 1.35) * c * Poses.DOBRA[j])
+			var q := (pr.inverse() * b * pr * skeleton.get_bone_rest(i).basis.orthonormalized()).get_rotation_quaternion()
+			skeleton.set_bone_pose_rotation(i, skeleton.get_bone_pose_rotation(i).slerp(q, peso) if peso < 1.0 else q)
+		n += 1
+
+
+# lugar e giro da mão num trecho; mão livre fica onde a animação deixou
+func _alvo_mao(sd: String, k: Array) -> Array:
+	if k[1] == "":
+		var g := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd))
+		return [g.origin, g.basis.orthonormalized()]
+	var b := skeleton.find_bone(k[1])
+	var r := skeleton.get_bone_global_rest(b)
+	var m := skeleton.get_bone_global_pose(b).basis.orthonormalized() * r.basis.orthonormalized().inverse()
+	var p: Vector3 = k[2]
+	if String(k[1]).begins_with("spine"):
+		p.z += thick * signf(p.z)
+	elif String(k[1]).begins_with("thigh") or String(k[1]).begins_with("calf"):
+		var fora := Vector3(p.x, 0, p.z)
+		p += fora.normalized() * leg_thick * (0.6 if String(k[1]).begins_with("thigh") else 0.25)
+	if k.size() > 6 and k[6] > 0.0:
+		p += (k[3] as Vector3).normalized() * sin(sway_t * 17.0) * float(k[6]) * smoothstep(-0.2, 0.3, sin(sway_t * 2.6))
+	return [skeleton.get_bone_global_pose(b).origin + m * p, m * _palm(sd, k[3], k[4])]
+
+
+func _atua(delta: float) -> void:
+	var a := String(anim.assigned_animation) if an != null else ""
+	var d := Atos.pega(a)
+	if not d.is_empty() and (a == ato or ato_w <= 0.0):
+		ato = a
+		ato_t = anim.current_animation_position if anim.current_animation == a else ato_t
+		ato_w = move_toward(ato_w, 1.0, delta * 2.6)
+	else:
+		ato_w = move_toward(ato_w, 0.0, delta * 5.0)
+	if ato_w <= 0.0:
+		return
+	d = Atos.pega(ato)
+	var w := smoothstep(0.0, 1.0, ato_w)
+	var v: float = float(d.get("vento", 0.0)) * w
+	if v > 0.0 and in_air():
+		# o vento sacode o que está solto: braço, canela, tronco, cada um no seu ritmo
+		var s := sway_t * 21.0
+		_rot("spine_02", Vector3(sin(s * 0.31), sin(s * 0.23 + 1.0), sin(s * 0.27 + 2.0)) * 0.012 * v)
+		for sd in ["l", "r"]:
+			var o := 0.0 if sd == "l" else 2.4
+			_rot("upperarm_" + sd, Vector3(sin(s * 0.63 + o), 0, sin(s * 0.47 + o)) * 0.020 * v)
+			_rot("lowerarm_" + sd, Vector3(sin(s + o), 0, sin(s * 0.81 + o)) * 0.030 * v)
+			_rot("calf_" + sd, Vector3(sin(s * 0.9 + o), 0, 0) * 0.030 * v)
+			_rot("foot_" + sd, Vector3(sin(s * 0.7 + o), 0, 0) * 0.045 * v)
+	var ch := skeleton.find_bone("spine_03")
+	var G := skeleton.get_bone_global_pose(ch).basis.orthonormalized() * skeleton.get_bone_global_rest(ch).basis.orthonormalized().inverse()
+	for sd in ["l", "r"]:
+		if not d.has(sd):
+			continue
+		var tr := Atos.trecho(d[sd], ato_t)
+		var k: Array = tr[0]
+		var x := smoothstep(0.0, 0.55, float(tr[2]))
+		var alvo := _alvo_mao(sd, k)
+		var dedos: Array = k[5]
+		var solta := 0.0 if k[1] == "" else 1.0
+		if x < 1.0:
+			var antes: Array = tr[1]
+			var de := _alvo_mao(sd, antes)
+			# a mão faz a volta por fora: não corta caminho por dentro do corpo
+			alvo[0] = (de[0] as Vector3).lerp(alvo[0], x) + (G * Vector3(0.25 if sd == "l" else -0.25, 0, 0.75)) * sin(x * PI) * 0.12
+			alvo[1] = Basis((de[1] as Basis).get_rotation_quaternion().slerp((alvo[1] as Basis).orthonormalized().get_rotation_quaternion(), x))
+			var m: Array = []
+			for i in 5:
+				m.append(lerpf(antes[5][i], dedos[i], x))
+			dedos = m
+			solta = 1.0 if k[1] != "" or antes[1] != "" else 0.0
+		if solta > 0.0:
+			_arm(sd, alvo[0], w, alvo[1], G * (k[8] as Vector3) if k.size() > 8 else Vector3.ZERO)
+		_dedos(sd, dedos, float(k[7]) * smoothstep(-0.1, 0.3, sin(sway_t * 1.3)) if k.size() > 7 else 0.0, w)
 
 
 # tudo que é mole: vento, peso e inércia numa mola; roupa, cabelo e panos leem daqui

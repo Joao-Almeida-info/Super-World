@@ -2769,6 +2769,9 @@ func _hud_state() -> void:
 	buttons["ki"].set_ready(player.ki / player.max_ki)
 	buttons["lock"].set_ready(1.0 if locked else 0.0)
 	# no alto, o botão de gestos vira queda livre
+	# voando, o botão de voar solta o corpo; caindo, segura no ar de novo
+	if ajustes.v["legendas"] > 0.5:
+		buttons["fly"].set_caption("Queda" if player.flying and player.altitude() > 3.0 else ("Voar" if not player.flying or player.falling else "Pousar"))
 	buttons["gesto"].set_caption("Queda" if player.falling or player.flying and player.altitude() > 18.0 and not is_instance_valid(enemy) and not espaco.on else "")
 	if not testing:
 		ajustes.music("" if comic == "silencio" else "triste" if comic == "ninar" else "abertura" if comic == "abertura" else ("graca" if (comic == "graca" or corte.kind != "") and ResourceLoader.exists("res://music/graca.ogg") else _song()), 2.0 if comic == "ninar" else 0.35 if corte.kind == "nox" else 0.08 if comic != "" or corte.kind != "" else 1.2, -13.0 if comic == "ninar" else -5.0)
