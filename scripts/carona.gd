@@ -42,7 +42,11 @@ func say(k: String) -> void:
 	main.bark(["[%s]%s" % [who, LINES[k][i]]])
 
 
-func _physics_process(delta: float) -> void:
+func _enter_tree() -> void:
+	add_to_group("anda")
+
+
+func _passo(delta: float) -> void:
 	if done:
 		play("p/tired", 1.0, false, 0.3)
 		global_position.y = main.world.ground(global_position.x, global_position.z)

@@ -373,7 +373,11 @@ func _nest(a: Vector2) -> void:
 	at = 700.0 + fposmod(home.x, 900.0)
 
 
-func _physics_process(delta: float) -> void:
+func _enter_tree() -> void:
+	add_to_group("anda")
+
+
+func _passo(delta: float) -> void:
 	if main == null or main.world == null or main.serra == null:
 		return
 	var w = main.world

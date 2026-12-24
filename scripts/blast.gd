@@ -36,7 +36,11 @@ func _ready() -> void:
 	add_child(halo)
 
 
-func _physics_process(delta: float) -> void:
+func _enter_tree() -> void:
+	add_to_group("anda")
+
+
+func _passo(delta: float) -> void:
 	if is_queued_for_deletion():
 		return
 	var main = get_parent()

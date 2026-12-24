@@ -149,7 +149,7 @@ func _dog(delta: float) -> void:
 		if act_t < 0.0 and foe == null and not main.talking:
 			# parou um tempo: cava alguma coisa
 			dog.pose = "cava"
-			if Engine.get_physics_frames() % 8 == 0:
+			if Engine.get_process_frames() % 8 == 0:
 				main.fx.dust(dog.global_position + dog.global_transform.basis.z * 0.3, 1, 0.4)
 			if act_t < -2.6:
 				act_t = randf_range(80.0, 200.0)

@@ -7,6 +7,7 @@ const GENTE = preload("res://models/gente.res")   # movimento gravado de gente d
 const ANIMS = preload("res://models/anims.res")
 const Lab = preload("res://scripts/lab.gd")
 const Poses = preload("res://scripts/poses.gd")
+const Passo = preload("res://scripts/passo.gd")
 const Atos = preload("res://scripts/atos.gd")
 const Look = preload("res://scripts/look.gd")
 const S_BODY = preload("res://shaders/body.gdshader")
@@ -1606,7 +1607,11 @@ func play_guard_step() -> void:
 # move e encosta no relevo
 func move_on_world(world) -> void:
 	var before := velocity
+	# o motor anda pelo tempo do quadro; aqui o quadro pode estar dividido em pedaços
+	var pedaco := Passo.dt / maxf(get_process_delta_time(), 0.0001)
+	velocity *= pedaco
 	move_and_slide()
+	velocity /= pedaco
 	if before.length() > 17.0:
 		for i in get_slide_collision_count():
 			if world.smash(get_slide_collision(i).get_collider_shape(), get_parent().fx, before):

@@ -153,7 +153,11 @@ func _lod(delta: float) -> void:
 var junta_d := 0.0
 var vez := 0
 var passo_q := 1
-func _physics_process(delta: float) -> void:
+func _enter_tree() -> void:
+	add_to_group("anda")
+
+
+func _passo(delta: float) -> void:
 	if Lab.medindo == null:
 		_passo_f(delta)
 		return

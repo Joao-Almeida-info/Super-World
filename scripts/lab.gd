@@ -226,7 +226,7 @@ func parte(k: String, sim: bool, valor := 1.0) -> void:
 		"p_ceu":
 			w.env.background_mode = Environment.BG_SKY if sim else Environment.BG_COLOR
 		"fisica":
-			Engine.physics_ticks_per_second = 60 if sim else 30
+			Engine.physics_ticks_per_second = 30 if sim else 15
 
 
 func _plano(l: Array, sim: bool) -> void:

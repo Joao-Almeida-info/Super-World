@@ -505,7 +505,7 @@ func leave(i := -1) -> void:
 
 
 func land(i: int) -> void:
-	set_physics_process(false)
+	remove_from_group("anda")
 	await main.veil(Color(1.0, 0.72, 0.42), 0.22)
 	leave(i)
 	var pl = main.player
@@ -522,11 +522,15 @@ func land(i: int) -> void:
 	main.fx.shake(0.7)
 	main.lift()
 	main._msg(Planets.LIST[i]["name"].to_upper(), 3.0)
-	set_physics_process(true)
+	add_to_group("anda")
 
 
 # ---------- lá em cima ----------
-func _physics_process(delta: float) -> void:
+func _enter_tree() -> void:
+	add_to_group("anda")
+
+
+func _passo(delta: float) -> void:
 	if not on or not visible:
 		return
 	t += delta

@@ -264,7 +264,11 @@ func _choose(dist: float) -> void:
 			_start(["sequencia", "gancho", "chute", "giro", "martelo"][randi() % 5])
 
 
-func _physics_process(delta: float) -> void:
+func _enter_tree() -> void:
+	add_to_group("anda")
+
+
+func _passo(delta: float) -> void:
 	var main = get_parent()
 	if frozen(delta):
 		song_t += delta     # a música não para na pausa do golpe
@@ -480,7 +484,7 @@ func _physics_process(delta: float) -> void:
 		"stagger":
 			want = slide
 			slide *= exp(-5.5 * delta)
-			if grounded and slide.length() > 2.2 and Engine.get_physics_frames() % 5 == 0:
+			if grounded and slide.length() > 2.2 and Engine.get_process_frames() % 5 == 0:
 				main.fx.dust(global_position + slide * 0.05, 1, 0.4, Color(0.72, 0.64, 0.5, 0.35))
 			if t >= 0.72:
 				cooldown = 0.35

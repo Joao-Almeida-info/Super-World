@@ -62,7 +62,11 @@ func _ball(r: float) -> SphereMesh:
 	return s
 
 
-func _physics_process(delta: float) -> void:
+func _enter_tree() -> void:
+	add_to_group("anda")
+
+
+func _passo(delta: float) -> void:
 	var main = get_parent()
 	var target = main.enemy if from_player else main.player
 	t += delta

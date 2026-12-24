@@ -119,7 +119,7 @@ func tick(delta: float) -> void:
 			main.ajustes.buzz(18)
 			if mult in [4, 8, 12]:
 				main.fx.ring_facing(p.global_position + Vector3(0, 1, 0), p.velocity.normalized(), Color(0.6, 0.95, 1.0, 0.8), 4.0 + mult * 0.4)
-		if mult > 3 and Engine.get_physics_frames() % 3 == 0:
+		if mult > 3 and Engine.get_process_frames() % 3 == 0:
 			main.fx.streak(p.global_position, p.velocity)
 	elif pts > 0.0:
 		away_t += delta

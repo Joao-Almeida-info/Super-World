@@ -635,7 +635,7 @@ func _retoma_passo(delta: float) -> void:
 		velocity.y = 0.0
 	if ret_t > 0.35:
 		turn(velocity, delta, 9.0)
-	if Engine.get_physics_frames() % 2 == 0:
+	if Engine.get_process_frames() % 2 == 0:
 		main.fx.streak(global_position, velocity)
 	if ret_t - delta < 0.62 and ret_t >= 0.62:
 		# fundo da curva: é aqui que o corpo sente o peso
@@ -1132,7 +1132,7 @@ func _update_action(delta: float) -> void:
 				if not wooshed:
 					wooshed = true
 					main.fx.sound("kistart", 1.2, -4.0)
-				if Engine.get_physics_frames() % 6 == 0:
+				if Engine.get_process_frames() % 6 == 0:
 					main.fx.shake(0.04 + 0.08 * k)
 			else:
 				if not did_hit:
@@ -1195,7 +1195,11 @@ func altitude() -> float:
 	return global_position.y - float(get_parent().world.ground(global_position.x, global_position.z))
 
 
-func _physics_process(delta: float) -> void:
+func _enter_tree() -> void:
+	add_to_group("anda")
+
+
+func _passo(delta: float) -> void:
 	var l = get_parent().lab
 	if l == null or l.prof == null:
 		_passo_f(delta)
@@ -1407,7 +1411,7 @@ func _passo_f(delta: float) -> void:
 					play("p/drop", 1.0, false, 0.16)
 				else:
 					play("p/q_entra" if cai_t < 0.5 else CAIR[cai][0], 1.0, false, 0.34 if cai_t >= 0.5 else 0.14)
-				if velocity.y < -20.0 and Engine.get_physics_frames() % 3 == 0:
+				if velocity.y < -20.0 and Engine.get_process_frames() % 3 == 0:
 					main.fx.streak(global_position, velocity)
 			elif anim.assigned_animation == "Jump_Start" and anim.is_playing():
 				pass
@@ -1683,9 +1687,9 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 			start_action("brake", 0.42)
 			main.fx.sound("dodge", 0.7)
 			return
-	if turbo > 0.5 and altitude() < 7.0 and not main.world.is_water(global_position.x, global_position.z) and Engine.get_physics_frames() % 5 == 0:
+	if turbo > 0.5 and altitude() < 7.0 and not main.world.is_water(global_position.x, global_position.z) and Engine.get_process_frames() % 5 == 0:
 		main.fx.dust(Vector3(global_position.x, main.world.ground(global_position.x, global_position.z), global_position.z), 4, 4.0, Color(0.9, 0.97, 1.0, 0.6) if main.world.is_water(global_position.x, global_position.z) else Color(0.72, 0.64, 0.5, 0.55))
-	if turbo > 0.45 and Engine.get_physics_frames() % 2 == 0:
+	if turbo > 0.45 and Engine.get_process_frames() % 2 == 0:
 		main.fx.streak(global_position, velocity)
 	var sp := velocity.length()
 	if yell_t > 0.0:

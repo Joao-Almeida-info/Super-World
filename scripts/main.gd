@@ -136,7 +136,12 @@ var joy_knob: Panel
 
 func _ready() -> void:
 	Engine.max_fps = 60          # a tela de 90 Hz pedia quadro à toa e esquentava o aparelho
-	Engine.max_physics_steps_per_frame = 3
+	# quem anda, anda no quadro (passo.gd); a física de fundo só guarda as paredes, e não precisa de pressa
+	Engine.physics_ticks_per_second = 30
+	Engine.max_physics_steps_per_frame = 1
+	var passo = load("res://scripts/passo.gd").new()
+	passo.main = self
+	add_child(passo)
 	ajustes = Ajustes.new()
 	add_child(ajustes)
 	if FileAccess.file_exists("user://graficos.txt"):
@@ -402,8 +407,6 @@ func _ritmo(_delta: float) -> void:
 	var fps := ritmo_n / s
 	ritmo_ms = now
 	ritmo_n = 0
-	# a física acompanha os quadros: a 20 quadros ela rodava três vezes em cada um e puxava tudo para baixo
-	Engine.physics_ticks_per_second = clampi(ceili(fps * 1.04), 26, 60)
 	_escada(fps, s)
 
 
@@ -1315,7 +1318,7 @@ func _notification(what: int) -> void:
 		_release(look_touch)
 
 
-func _physics_process(delta: float) -> void:
+func _passo(delta: float) -> void:
 	_update_clash(delta)
 	if camera == null or player == null:
 		return
