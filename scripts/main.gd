@@ -362,7 +362,7 @@ func _modo(q: int, fina: float, serrilha: bool) -> void:
 # Se descer não ajudou, o peso não é do desenho: volta e espera. Se subir engasgou, volta e demora mais a tentar de novo.
 # [modo, nitidez da cena, contorno sem serrilha]
 const NITIDEZ := [0.62, 0.68, 0.72, 0.82]
-const ESCADA := [[0, 0.50, false], [0, 0.62, false], [1, 0.60, false], [1, 0.68, false], [2, 0.66, false], [2, 0.74, false], [3, 0.72, false], [3, 0.78, true], [3, 0.90, true], [3, 1.0, true]]
+const ESCADA := [[0, 0.50, false], [0, 0.62, false], [1, 0.60, false], [1, 0.68, false], [2, 0.66, false], [2, 0.74, false], [3, 0.72, false], [3, 0.80, false], [3, 0.90, true], [3, 1.0, true]]
 const PARTIDA := [1, 3, 5, 7]
 var pronto_gfx := false
 var ritmo_t := 0.0

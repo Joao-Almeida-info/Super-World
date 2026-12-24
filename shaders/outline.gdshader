@@ -19,7 +19,7 @@ void vertex() {
 	VERTEX.y += cos(TIME * 2.5 - UV.x * 5.0) * k * 0.4;
 	float d = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	// nunca mais fino que um ponto da tela: abaixo disso o contorno vira tracejado
-	float px = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) * mix(1.0, 0.45, smoothstep(9.0, 30.0, d));
+	float px = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) * mix(1.0, 0.45, smoothstep(9.0, 30.0, d)) * (1.0 - step(0.5, PROJECTION_MATRIX[3][3]));      // na sombra (luz sem perspectiva) não engorda
 	VERTEX += NORMAL * max(width * 0.55 * clamp(d * 0.22, 0.55, 2.5), px) * (1.0 - 0.72 * step(0.5, UV2.y)) * (1.0 - taper * smoothstep(0.55, 1.0, UV.x));
 }
 void fragment() { ALBEDO = ink + vec3(0.03, 0.015, 0.01); }

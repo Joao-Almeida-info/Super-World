@@ -8,6 +8,7 @@ const ANIMS = preload("res://models/anims.res")
 const Lab = preload("res://scripts/lab.gd")
 const Poses = preload("res://scripts/poses.gd")
 const Passo = preload("res://scripts/passo.gd")
+const Sombra = preload("res://scripts/sombra.gd")
 const Atos = preload("res://scripts/atos.gd")
 const Look = preload("res://scripts/look.gd")
 const S_BODY = preload("res://shaders/body.gdshader")
@@ -346,6 +347,8 @@ func apply_look(d: Dictionary) -> void:
 	embers = d["aurat"] == 2
 	if ki_fx:
 		ki_fx.color(ki_color)
+	# o cabelo pode chegar um instante depois
+	Sombra.poe.call_deferred(model)
 
 
 func _accessory(kind: String, suit: Array, _skin: Color) -> void:

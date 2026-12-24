@@ -1,4 +1,5 @@
 extends RefCounted
+const Sombra = preload("res://scripts/sombra.gd")
 # Personagem de desenho: rosto com expressão na malha, cabelo em mechas e roupa de verdade, no mesmo esqueleto do jogo.
 # Base: modelos de amostra do VRoid Studio (CC0), refeitos para este esqueleto. Cor, estampa, porte e rosto são do jogo.
 const DIR := "res://models/anime/"
@@ -478,7 +479,8 @@ func longe(nivel: int) -> void:
 			m.next_pass = trk[m] if nivel == 0 else null
 	for n in nos:
 		for x in ([n] if n is MeshInstance3D else n.find_children("*", "MeshInstance3D", true, false)):
-			x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if nivel == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if not x.has_meta("molde"):
+				Sombra.liga(x, nivel == 0)
 
 
 func brilho(cor: Color) -> void:

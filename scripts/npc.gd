@@ -146,7 +146,10 @@ func _lod(delta: float) -> void:
 	for q in lines:
 		if is_instance_valid(q[0]):
 			q[1].next_pass = q[2] if want == 0 else null
-			q[0].cast_shadow = q[3] if want == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if q[0].has_meta("sombra"):
+				q[0].get_meta("sombra").visible = want == 0
+			else:
+				q[0].cast_shadow = q[3] if want == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # de longe ou atrás da câmera ele pensa e se mexe em menos quadros: ninguém percebe e o celular agradece
