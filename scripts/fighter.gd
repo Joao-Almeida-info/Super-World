@@ -1563,7 +1563,7 @@ func turn(dir: Vector3, delta: float, rate := 14.0) -> void:
 
 
 # velocidade natural de cada passada (medida no pé que está no chão): evita escorregar
-const STRIDE := {"Walk_Loop": 0.97, "Jog_Fwd_Loop": 5.2, "Sprint_Loop": 7.2, "p/run": 6.6, "p/rush": 10.6, "p/side_l": 1.63, "p/side_r": 1.63, "p/back": 1.94}
+const STRIDE := {"Walk_Loop": 0.97, "Jog_Fwd_Loop": 5.2, "Sprint_Loop": 7.2, "p/run": 6.2, "p/rush": 9.7, "p/side_l": 1.63, "p/side_r": 1.63, "p/back": 1.94}
 
 
 var passada := 1.0           # quanto o passo abre ou fecha em relação ao clipe

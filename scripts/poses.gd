@@ -333,42 +333,45 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	var bl_r := p(g, {"hip": Vector3(6, -36, 0), "spine": Vector3(4, 26, 0), "head": Vector3(-4, 6, 0), "fist": 0.1, "ar": [Vector3(-0.08, 0.02, 1.0), Vector3(0.0, 0.05, 1.0)], "al": [Vector3(0.55, -0.7, -0.4), Vector3(-0.05, 0.2, 0.98)]})
 	_add(sk, "blast_l", [[0.0, bl_r], [0.12, bl_l, "out"], [0.26, bl_l], [0.46, g, "io"]])
 	_add(sk, "blast_r", [[0.0, bl_l], [0.12, bl_r, "out"], [0.26, bl_r], [0.46, g, "io"]])
-	# corrida de herói: cada perna passa por contato, apoio, impulso, recolhe e joga o joelho
-	var LEG := [[0.0, Vector3(0, -0.78, 0.62), Vector3(0, -0.99, 0.05)], [0.12, Vector3(0, -0.96, 0.28), Vector3(0, -0.88, -0.48)], [0.32, Vector3(0, -0.76, -0.65), Vector3(0, -0.72, -0.70)],
-		[0.46, Vector3(0, -0.86, -0.50), Vector3(0, 0.12, -0.99)], [0.66, Vector3(0, -0.86, 0.50), Vector3(0, -0.12, -0.99)], [0.84, Vector3(0, -0.30, 0.95), Vector3(0, -0.93, -0.36)], [1.0, Vector3(0, -0.78, 0.62), Vector3(0, -0.99, 0.05)]]
-	var leg_at := func(ph: float, side: float, pitch: float) -> Array:
-		var t := fposmod(ph, 1.0)
-		var i := 0
-		while t > LEG[i + 1][0]:
-			i += 1
-		var w: float = smoothstep(0.0, 1.0, (t - LEG[i][0]) / (LEG[i + 1][0] - LEG[i][0]))
-		var res: Array = []
-		for c in [1, 2]:
-			var v: Vector3 = LEG[i][c].lerp(LEG[i + 1][c], w)
-			# as pernas são relativas ao quadril inclinado: desfaz a inclinação
-			res.append((Basis(Vector3.RIGHT, -deg_to_rad(pitch)) * v.normalized() + Vector3(0.05 * side, 0, 0)).normalized())
-		return res
+	# CORRIDA, em ângulos de gente. Cada perna: contato, amortece, passa, empurra, calcanhar no bumbum, joelho sobe, estende.
+	# [instante, coxa, joelho, pé] em graus; a coxa conta para a frente, o joelho dobra para trás
+	var PERNA := {"run": [[0.0, 27, 16, -6], [0.10, 21, 33, 2], [0.22, 3, 27, 4], [0.36, -17, 13, 22], [0.47, -20, 44, 34], [0.62, 12, 101, 22], [0.76, 46, 88, 2], [0.90, 42, 32, -8]],
+		"rush": [[0.0, 36, 18, -8], [0.10, 25, 37, 2], [0.22, 0, 27, 6], [0.36, -25, 10, 28], [0.47, -29, 52, 40], [0.62, 15, 121, 26], [0.76, 64, 104, 4], [0.90, 55, 36, -8]]}
 	for kind in ["run", "rush"]:
 		var rush: bool = kind == "rush"
 		var rk: Array = []
-		var pitch := 21.0 if rush else 14.0
-		for n in 13:
-			var ph := n / 12.0
-			var sw := cos(ph * TAU)              # 1 = perna esquerda na frente
-			var hop := absf(sin(ph * TAU + 0.35))
-			var po := {"fist": 0.75, "y": 0.0, "lift": (0.10 if rush else 0.075) * pow(clampf(sin(ph * TAU * 2.0 - 1.9), 0.0, 1.0), 1.0),
-				"hip": Vector3(pitch, -13.0 * sw, 5.0 * sin(ph * TAU)), "spine": Vector3(8.0 + 4.0 * hop, 24.0 * sw, -4.0 * sin(ph * TAU)), "head": Vector3(-pitch - 6.0 - 4.0 * hop, -11.0 * sw, 0),
-				"ll": leg_at.call(ph, 1.0, pitch), "lr": leg_at.call(ph + 0.5, -1.0, pitch)}
-			if rush:
-				# velocista: cotovelo dobrado, braço oposto à perna, punho sobe até o queixo
-				po["fist"] = 0.85
-				po["al"] = [Vector3(0.24, -0.74, -0.88 * sw - 0.02), Vector3(-0.14, 0.24 - 0.52 * sw, 0.92)]
-				po["ar"] = [Vector3(-0.24, -0.74, 0.88 * sw - 0.02), Vector3(0.14, 0.24 + 0.52 * sw, 0.92)]
-			else:
-				# braços em L, cotovelo sobe atrás e o punho chega na altura do queixo
-				po["al"] = [Vector3(0.26, -0.82, -0.62 * sw - 0.06), Vector3(-0.12, 0.30 - 0.35 * sw, 0.92)]
-				po["ar"] = [Vector3(-0.26, -0.82, 0.62 * sw - 0.06), Vector3(0.12, 0.30 + 0.35 * sw, 0.92)]
-			rk.append([ph * (0.42 if rush else 0.56), po])
+		var pitch := 17.0 if rush else 11.0
+		var N := 20
+		for n in N + 1:
+			var ph := float(n) / N
+			var L := _passada(PERNA[kind], ph)
+			var R := _passada(PERNA[kind], ph + 0.5)
+			var sw := cos((ph - 0.02) * TAU)              # 1 = perna esquerda na frente
+			var peso := cos((ph * 2.0 - 0.22) * TAU)      # 1 = joelho cedendo, o corpo no ponto mais baixo
+			var voa := pow(maxf(0.0, cos((ph * 2.0 - 0.92) * TAU)), 1.6)     # os dois pés no ar
+			var po := {"fist": 0.62 if rush else 0.50, "y": 0.0, "lift": (0.085 if rush else 0.055) * voa,
+				# o quadril gira com a perna que vai, cai do lado que está no ar e empurra para a frente
+				"hip": Vector3(pitch + 2.5 * peso, -(13.0 if rush else 10.0) * sw, 5.5 * sin(ph * TAU)),
+				# o peito responde ao contrário, um tempo depois, e amassa no impacto
+				"spine": Vector3((7.0 if rush else 4.0) + 4.5 * cos((ph * 2.0 - 0.30) * TAU), (30.0 if rush else 23.0) * cos((ph - 0.05) * TAU), -6.0 * sin((ph - 0.04) * TAU)),
+				# a cabeça fica: quem corre olha para onde vai
+				"head": Vector3(-pitch - 5.0 - 5.0 * cos((ph * 2.0 - 0.34) * TAU), -(17.0 if rush else 13.0) * cos((ph - 0.07) * TAU), 2.0 * sin(ph * TAU))}
+			for q in [["ll", "fl", L, 1.0], ["lr", "fr", R, -1.0]]:
+				var a := deg_to_rad(q[2][0] + pitch)
+				var b := deg_to_rad(q[2][0] + pitch - q[2][1])
+				# o pé pisa perto da linha do meio, e o joelho abre um pouco quando sobe
+				var abre := 0.02 + 0.07 * maxf(0.0, q[2][0] / 60.0)
+				po[q[0]] = [Vector3(abre * q[3], -cos(a), sin(a)).normalized(), Vector3((-0.05 - 0.04 * maxf(0.0, q[2][1] / 120.0)) * q[3], -cos(b), sin(b)).normalized()]
+				po[q[1]] = q[2][2]
+			for q in [["al", 1.0, -1.0], ["ar", -1.0, 1.0]]:
+				# braço contrário à perna. O ombro puxa; o cotovelo abre atrás e fecha na frente; a mão chega por último
+				var s := cos((ph - 0.05) * TAU) * float(q[2])
+				var s2 := cos((ph - 0.10) * TAU) * float(q[2])
+				var up := deg_to_rad(lerpf(-60.0 if rush else -44.0, 40.0 if rush else 26.0, s * 0.5 + 0.5) - (6.0 if rush else 4.0))
+				var dobra := deg_to_rad(lerpf(74.0, 108.0 if rush else 98.0, s2 * 0.5 + 0.5))
+				var fora := lerpf(0.34, 0.16, s * 0.5 + 0.5)
+				po[q[0]] = [Vector3(fora * q[1], -cos(up), sin(up)).normalized(), Vector3(lerpf(0.12, -0.42, s2 * 0.5 + 0.5) * q[1], -cos(up + dobra), sin(up + dobra)).normalized()]
+			rk.append([ph * (0.46 if rush else 0.60), po])
 		_add(sk, kind, rk, true)
 	# partida no ar: encolhe, dispara esticado e assenta no cruzeiro
 	var zcoil := p(hover, {"hip": Vector3(20, 0, 0), "spine": Vector3(26, 0, 0), "head": Vector3(-30, 0, 0), "fist": 0.9,
@@ -1028,6 +1031,30 @@ static func _where(keys: Array, time: float) -> Array:
 
 
 # jeitos de cair: cada um segura o vento de um modo. O tecido e o cabelo sobem sozinhos com a velocidade
+# curva fechada e macia que passa por todos os pontos: perna de gente não anda de quina
+static func _passada(k: Array, ph: float) -> Array:
+	var t := fposmod(ph, 1.0)
+	var n := k.size()
+	var i := n - 1
+	while i > 0 and k[i][0] > t:
+		i -= 1
+	var t1: float = k[i][0]
+	var t2: float = k[(i + 1) % n][0] + (1.0 if i == n - 1 else 0.0)
+	var t0: float = k[(i - 1 + n) % n][0] - (1.0 if i == 0 else 0.0)
+	var t3: float = k[(i + 2) % n][0] + (1.0 if i >= n - 2 else 0.0)
+	var u := (t - t1) / (t2 - t1)
+	var out: Array = []
+	for c in [1, 2, 3]:
+		var a: float = k[(i - 1 + n) % n][c]
+		var b: float = k[i][c]
+		var d: float = k[(i + 1) % n][c]
+		var e: float = k[(i + 2) % n][c]
+		var m1 := (d - a) / (t2 - t0) * (t2 - t1)
+		var m2 := (e - b) / (t3 - t1) * (t2 - t1)
+		out.append((2.0 * u * u * u - 3.0 * u * u + 1.0) * b + (u * u * u - 2.0 * u * u + u) * m1 + (-2.0 * u * u * u + 3.0 * u * u) * d + (u * u * u - u * u) * m2)
+	return out
+
+
 # RETOMADA: o ar bate no peito e abre os braços, as pernas vão para a frente como pêndulo, voltam, passam do ponto
 # atrás, e a onda sai pela ponta dos pés. O giro do corpo no mundo quem faz é a velocidade, não a pose.
 static func _retomada(sk: Skeleton3D) -> void:
