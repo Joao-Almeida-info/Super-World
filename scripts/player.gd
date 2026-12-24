@@ -370,6 +370,8 @@ func pose_preview(k: String) -> void:
 		rest_pick = n
 		idle_t = 0.0
 		play(n, 1.0, true, 0.3)
+		vento_de = n if k in ["voo", "queda"] else ""
+		vento_falso = Vector3(0, -58, 0) if k == "queda" else (-global_transform.basis.z * 30.0 if k == "voo" else Vector3.ZERO)
 
 
 # ---------------------------------------------------------------- voo de caça
@@ -506,6 +508,10 @@ func in_air() -> bool:
 	return flying and not dead
 
 
+func no_vento() -> bool:
+	return (flying or falling) and not dead or vento_de != ""
+
+
 func _pula() -> void:
 	var main = get_parent()
 	pulo_t = 9.0
@@ -574,6 +580,79 @@ func queda_livre() -> void:
 	main._msg(Look.QUEDAS[cai], 1.1)
 
 
+# RETOMAR O VOO: nada de freio. O embalo da queda vira curva: ele mergulha, puxa para a frente,
+# sobe e serpenteia como dragão, com a onda passando da cabeça para o quadril e do quadril para os pés
+var ret_t := 0.0
+var ret_dur := 0.0
+var ret_v := 40.0
+var ret_de := Vector3.DOWN
+var ret_rumo := Vector3.FORWARD
+var ret_sobra := 60.0
+var ret_lado := 1.0
+func _retoma() -> void:
+	var main = get_parent()
+	falling = false
+	flying = true
+	pulando = false
+	ret_sobra = maxf(altitude(), 2.0)
+	ret_v = clampf(velocity.length() * 0.92, 26.0, 78.0)
+	ret_de = velocity.normalized() if velocity.length() > 2.0 else Vector3.DOWN
+	var h := -global_transform.basis.z
+	if main.joy_vec.length() > 0.2:
+		var c: Basis = main.camera.global_transform.basis
+		h = c.z * main.joy_vec.y + c.x * main.joy_vec.x
+	h.y = 0.0
+	ret_rumo = h.normalized() if h.length() > 0.05 else Vector3.FORWARD
+	ret_lado = -1.0 if randf() < 0.5 else 1.0
+	ret_t = 0.0
+	ret_dur = 2.7
+	start_action("retoma", ret_dur)
+	play("p/retoma", 1.0, true, 0.24)
+	main.fx.sound("dodge", 0.75, -4.0)
+	main.fx.sound("whoosh", 0.55, -4.0)
+
+
+# rumo em cada instante: [para baixo -> para a frente -> para cima -> reto], com a onda de lado
+func _retoma_passo(delta: float) -> void:
+	var main = get_parent()
+	ret_t += delta
+	# perto do chão a curva fecha mais cedo: nunca encosta
+	var pressa := clampf(ret_v * 0.62 / ret_sobra, 1.0, 5.0)
+	var q := clampf(ret_t * pressa / 0.95, 0.0, 1.0)
+	var puxa := q * q * (3.0 - 2.0 * q)
+	var sobe := sin(clampf((ret_t - 0.55 / pressa) / 1.25, 0.0, 1.0) * PI) * 0.62
+	var k := smoothstep(0.45, 1.0, ret_t) * (1.0 - smoothstep(ret_dur - 0.55, ret_dur, ret_t))
+	var lado := ret_rumo.cross(Vector3.UP).normalized()
+	var alvo := (ret_rumo + Vector3.UP * sobe + lado * cos((ret_t - 0.45) * 4.4) * 0.52 * ret_lado * k).normalized()
+	var eixo := ret_de.cross(alvo)
+	var rumo := alvo
+	if eixo.length() > 0.02:
+		rumo = ret_de.rotated(eixo.normalized(), ret_de.angle_to(alvo) * puxa)
+	# a curva troca altura por velocidade; subindo, gasta um pouco
+	ret_v = move_toward(ret_v, FLY_SPEED * 1.7, delta * (8.0 + 12.0 * maxf(rumo.y, 0.0)))
+	velocity = rumo * ret_v
+	if altitude() < 3.0 and velocity.y < 0.0:
+		velocity.y = 0.0
+	if ret_t > 0.35:
+		turn(velocity, delta, 9.0)
+	if Engine.get_physics_frames() % 2 == 0:
+		main.fx.streak(global_position, velocity)
+	if ret_t - delta < 0.62 and ret_t >= 0.62:
+		# fundo da curva: é aqui que o corpo sente o peso
+		main.fx.ring_facing(global_position + Vector3(0, 1, 0), velocity.normalized(), aura_color, 5.0)
+		main.fx.sound("sonic", 1.45, -9.0)
+		main.fx.shake(0.22)
+		main.ajustes.buzz(28)
+	# o jogador manda: depois da curva, o direcional assume sem tranco
+	if ret_t > 1.15 and main.joy_vec.length() > 0.35:
+		action = ""
+		turbo = maxf(turbo, 0.25)
+		play(air_name(false), 1.0, false, 0.55)
+	elif ret_t >= ret_dur:
+		action = ""
+		play("p/hover", 1.0, false, 0.7)
+
+
 func toggle_fly() -> void:
 	if dead or action in ["hurt", "beam", "leap"]:
 		return
@@ -589,12 +668,7 @@ func toggle_fly() -> void:
 	elif falling or altitude() > 3.0:
 		# no meio da queda: retoma o voo freando no ar
 		_rasante()
-		falling = false
-		flying = true
-		play("p/fly_brake", 1.0, true, 0.1)
-		start_action("brake", 0.3)
-		get_parent().fx.ring(global_position + Vector3(0, 0.6, 0), aura_color, 5.0, 0.4)
-		get_parent().fx.sound("sonic", 1.3, -6.0)
+		_retoma()
 	elif Vector2(velocity.x, velocity.z).length() > 4.8 and gravity_mult < 1.05:
 		# correndo: salta para a frente, encolhe no ar e dispara, sem quebrar o chão
 		start_action("leap", 1.3)
@@ -623,7 +697,7 @@ func on_button(key: String) -> void:
 		# depois que o golpe encostou, o corpo está livre para emendar em ki
 		if key == "blast" and ki >= 8.0 or key == "beam" and ki >= 35.0 and combo >= 1:
 			action = ""
-	elif action in ["hurt", "appear", "vanish", "dodge", "brake", "land"] or action == "atk" and key in ["blast", "beam"]:
+	elif action in ["hurt", "appear", "vanish", "dodge", "brake", "land", "retoma"] or action == "atk" and key in ["blast", "beam"]:
 		if key in ["atk", "dodge", "tp", "beam", "blast"] and not (action == "dodge" and key == "dodge"):
 			_guarda_botao(key)
 	match key:
@@ -665,7 +739,7 @@ func on_button(key: String) -> void:
 					_start_hit(0)
 		"blast":
 			# sai só do braço: andar, correr, pular e voar continuam
-			if action in ["", "brake", "land"] and cast_t > 0.17 and ki >= 8.0:
+			if action in ["", "brake", "land", "retoma"] and cast_t > 0.17 and ki >= 8.0:
 				ki -= 8.0
 				main.treino.did("blast")
 				cast_side = "l" if cast_side == "r" else "r"
@@ -907,6 +981,9 @@ func _do_hit() -> void:
 func _update_action(delta: float) -> void:
 	var main = get_parent()
 	t += delta
+	if action == "retoma":
+		_retoma_passo(delta)
+		return
 	velocity = Vector3(0, velocity.y, 0)
 	match action:
 		"vanish":
@@ -1508,7 +1585,7 @@ func _passo_f(delta: float) -> void:
 	if yell_t > 0.3:
 		size = 1.35
 	set_aura(size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or boost or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry", "coil"] or action == "leap" and t > 0.4), aura_color, size)
-	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/vitoria": "happy", "p/wave": "happy", "p/provoca": "focus"}.get(gesto, Atos.cara(gesto, ato_t)) if gesto != "" else ("wow" if anim.assigned_animation == "p/drop" and cai == 7 or anim.assigned_animation == "p/q_entra" else Atos.cara(CAIR[cai][0], ato_t)) if falling and free else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
+	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/vitoria": "happy", "p/wave": "happy", "p/provoca": "focus"}.get(gesto, Atos.cara(gesto, ato_t)) if gesto != "" else ("wow" if anim.assigned_animation == "p/drop" and cai == 7 or anim.assigned_animation == "p/q_entra" else Atos.cara(CAIR[cai][0], ato_t)) if falling and free else Atos.cara("p/retoma", ret_t) if action == "retoma" else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
 	main.fx.loop_sound("charge", charging and charge_time > 0.2)
 	main.fx.loop_sound("wind", fast or action == "dash" or (falling and velocity.y < -14.0))
 	# no voo o corpo deita para dentro da curva

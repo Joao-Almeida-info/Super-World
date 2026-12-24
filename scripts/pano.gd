@@ -147,6 +147,8 @@ func _solve(xf: Transform3D, caps: Array, air: Vector3, push: Vector3, gust: flo
 	var bate := smoothstep(6.0, 12.0, speed)
 	var weight := Vector3.DOWN * (15.0 - 3.0 * light) * (1.0 - 0.55 * bate) + push
 	var catch := 1.3 + 1.0 * light         # quanto o pano pega de vento
+	# caindo, o ar vem de baixo e corre rente ao pano: é o atrito que o levanta, não a face
+	var sobe := bate * smoothstep(0.35, 0.85, air.y / maxf(speed, 0.01))
 	var top := maxf(float(gh - fix), 1.0)
 	# velocidade média de cada fileira: o pano balança inteiro, sem torcer como fita
 	var mean := PackedVector3Array()
@@ -171,7 +173,7 @@ func _solve(xf: Transform3D, caps: Array, air: Vector3, push: Vector3, gust: flo
 		var nn := (q[r] - q[l]).cross(q[d] - q[k - gw])
 		nn = nn.normalized() if nn.length_squared() > 0.0000001 else Vector3.ZERO
 		var rel := air * (0.55 + 0.45 * low) - v
-		var acc := weight + nn * rel.dot(nn) * catch + rel * 0.35 - v * 0.9
+		var acc := weight + nn * rel.dot(nn) * catch + rel * (0.35 + 0.95 * sobe) - v * 0.9
 		# ondas compridas que descem pelo pano, maiores na ponta e com mais vento
 		acc += nn * sin(gust - j * 0.95 + i * 0.35) * (0.25 + speed * 0.42) * low * (0.5 + light)
 		if bate > 0.0:

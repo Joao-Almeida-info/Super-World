@@ -48,11 +48,14 @@ func update(delta: float) -> void:
 				want[pl["id"]] = pl
 	for m in marcos.wanted(w, a, [1100.0, 1500.0, 1600.0, 1700.0][main.gfx]):
 		want[m["id"]] = m
-	for m in Recantos.perto(w, a, [300.0, 400.0, 440.0, 480.0][main.gfx]):
+	# lá do alto e correndo, tronco, espantalho e viajante não aparecem: nascem quando ele desce ou freia
+	var alto: bool = main.player.altitude() > 38.0 and main.player.velocity.length() > 26.0
+	for m in [] if alto else Recantos.perto(w, a, [300.0, 400.0, 440.0, 480.0][main.gfx]):
 		want[m["id"]] = m
-	for m in Recantos.beira(w, a, [130.0, 190.0, 205.0, 220.0][main.gfx]):
+	for m in [] if alto else Recantos.beira(w, a, [130.0, 190.0, 205.0, 220.0][main.gfx]):
 		want[m["id"]] = m
-	_viajante(w, a, want)
+	if not alto:
+		_viajante(w, a, want)
 	for k in live.keys():
 		if not want.has(k) and live[k].get_meta("pos").distance_to(a) > float(live[k].get_meta("far", 760.0)) * (0.82 if k.begins_with("r") else 1.0):
 			live[k].queue_free()
@@ -225,6 +228,39 @@ func _build(pl: Dictionary) -> Node3D:
 			tr.rotation.y = i * 1.7
 			tr.scale = Vector3.ONE * (0.95 + 0.12 * (i % 3))
 			n.add_child(tr)
+	# o corpo sólido e as pessoas entram logo depois, cada um no seu quadro: tudo junto travava o voo
+	if live.is_empty() or pl["pos"].distance_to(w.to_abs(main.player.global_position)) < 90.0:
+		_corpo(n, m)
+	else:
+		get_tree().create_timer(0.12, false).timeout.connect(func():
+			if is_instance_valid(n) and not n.is_queued_for_deletion():
+				_corpo(n, m))
+	match pl["kind"]:
+		"vila":
+			if live.is_empty() or pl["pos"].distance_to(w.to_abs(main.player.global_position)) < 90.0:
+				_people(n, pl)
+				_extra(n)
+			else:
+				get_tree().create_timer(0.30, false).timeout.connect(func():
+					if is_instance_valid(n) and not n.is_queued_for_deletion():
+						_people(n, pl))
+				get_tree().create_timer(0.45, false).timeout.connect(func():
+					if is_instance_valid(n) and not n.is_queued_for_deletion():
+						_extra(n))
+			_use(n, Vector3(0, 0, 21), {"kind": "santuario", "label": "Fonte de ki"})
+			if pl.get("home", false) and w.planet == 0:
+				main.dia.place_table(n, self)
+			_use(n, Vector3(-4.5, 0, 4.9), {"kind": "mural", "label": "Procurados"})
+		"santuario":
+			_use(n, Vector3(0, 0, 2.4), {"kind": "santuario", "label": "Fonte de ki"})
+		"arena":
+			_use(n, Vector3.ZERO, {"kind": "arena", "label": "Arena sem fim", "id": pl["id"], "r": 4.0})
+		"ruina":
+			_use(n, Vector3(0, 0, -6), {"kind": "bau", "label": "Abrir baú", "id": pl["id"]})
+	return n
+
+
+func _corpo(n: Node3D, m: Dictionary) -> void:
 	var body := StaticBody3D.new()
 	n.add_child(body)
 	for b in m["boxes"]:
@@ -246,21 +282,6 @@ func _build(pl: Dictionary) -> Node3D:
 		sh.points = pp
 		cs.shape = sh
 		body.add_child(cs)
-	match pl["kind"]:
-		"vila":
-			_people(n, pl)
-			_extra(n)
-			_use(n, Vector3(0, 0, 21), {"kind": "santuario", "label": "Fonte de ki"})
-			if pl.get("home", false) and w.planet == 0:
-				main.dia.place_table(n, self)
-			_use(n, Vector3(-4.5, 0, 4.9), {"kind": "mural", "label": "Procurados"})
-		"santuario":
-			_use(n, Vector3(0, 0, 2.4), {"kind": "santuario", "label": "Fonte de ki"})
-		"arena":
-			_use(n, Vector3.ZERO, {"kind": "arena", "label": "Arena sem fim", "id": pl["id"], "r": 4.0})
-		"ruina":
-			_use(n, Vector3(0, 0, -6), {"kind": "bau", "label": "Abrir baú", "id": pl["id"]})
-	return n
 
 
 # recanto: malha guardada por tipo; cada um virado para um lado

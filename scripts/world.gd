@@ -795,20 +795,39 @@ func _exit_tree() -> void:
 
 
 # chamado a cada quadro com a posição do jogador
+const Lab = preload("res://scripts/lab.gd")
 func update(pos: Vector3) -> void:
 	if empty:
 		return
+	if Lab.medindo == null:
+		_atualiza(pos)
+		return
+	var t0 := Time.get_ticks_usec()
+	_atualiza(pos)
+	Lab.medindo["mundo"] = Lab.medindo.get("mundo", 0) + Time.get_ticks_usec() - t0
+
+
+func _mede(n: String, f: Callable) -> void:
+	if Lab.medindo == null:
+		f.call()
+		return
+	var t0 := Time.get_ticks_usec()
+	f.call()
+	Lab.medindo[n] = Lab.medindo.get(n, 0) + Time.get_ticks_usec() - t0
+
+
+func _atualiza(pos: Vector3) -> void:
 	var a := to_abs(pos)
 	var c := Vector2i(int(floor(a.x / CHUNK)), int(floor(a.y / CHUNK)))
 	var eye := get_viewport().get_camera_3d()
 	sea.position = Vector3(eye.global_position.x, 0, eye.global_position.z) if eye else Vector3(pos.x, 0, pos.z)
-	_deep(a)
+	_mede("m_fundo", _deep.bind(a))
 	sea_mat.set_shader_parameter("offset", Vector2(fposmod(ox, 100000.0), fposmod(oz, 100000.0)))
 	for m in [ground_mat, prop_mat, tree_mat, tuft_mat, far_mat, mid_mat]:
 		m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
 	tuft_mat.set_shader_parameter("who", pos)
-	_pinta_trilhas(a)
-	campo.update(pos)
+	_mede("m_trilha", _pinta_trilhas.bind(a))
+	_mede("m_capim", campo.update.bind(pos))
 	# recebe o que ficou pronto (no máximo 2 por quadro, para não engasgar)
 	for q in 2 if chunks.size() < 9 else 1:
 		lock.lock()
@@ -821,12 +840,12 @@ func update(pos: Vector3) -> void:
 			WorkerThreadPool.wait_for_task_completion(pending[k])
 			pending.erase(k)
 		if r["ep"] == epoch and not chunks.has(k) and maxi(absi(k.x - c.x), absi(k.y - c.y)) <= radius + 1:
-			_commit(r)
+			_mede("m_bloco", _commit.bind(r))
 	if c != quadra:
 		quadra = c
 		mudou = true
 	if not mudou and pending.is_empty() and far_task < 0 and mid_task < 0 and maxf(absf(mid_center.x + MID_CELL * MID_N * 0.5 - a.x), absf(mid_center.y + MID_CELL * MID_N * 0.5 - a.y)) <= 150.0:
-		_solids(c)
+		_mede("m_solido", _solids.bind(c))
 		_furo(c)
 		return
 	mudou = false

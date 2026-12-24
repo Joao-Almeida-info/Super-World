@@ -695,6 +695,7 @@ func _build_ui() -> void:
 	serra = load("res://scripts/serra.gd").new()
 	add_child(serra)
 	serra.setup(self)
+	places.marcos._castelo()      # pesado: melhor aqui, na tela de carregar, do que no meio do voo
 	ceu = load("res://scripts/ceu.gd").new()
 	ceu.main = self
 	add_child(ceu)

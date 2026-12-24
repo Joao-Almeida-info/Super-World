@@ -25,7 +25,7 @@ static func polegar(sk: Skeleton3D, sd: String, j: int, curl: float) -> Basis:
 
 static var cache: AnimationLibrary
 # poses que não tocam o chão
-const AIR := ["hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin", "sky", "drop", "flexao", "leap", "senta", "caido", "bandeira", "no_colo", "colo", "colo_grito", "medita", "deita", "carona", "nada", "boia", "monta", "flutua", "fly_1", "fly_fast_1", "fly_2", "fly_fast_2", "fly_3", "fly_fast_3", "q_cruza", "q_relaxa", "q_mergulho", "q_senta", "q_estrela", "q_mortal", "q_soneca", "q_trono", "q_piao", "q_entra", "fonte"]
+const AIR := ["hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin", "sky", "drop", "flexao", "leap", "senta", "caido", "bandeira", "no_colo", "colo", "colo_grito", "medita", "deita", "carona", "nada", "boia", "monta", "flutua", "fly_1", "fly_fast_1", "fly_2", "fly_fast_2", "fly_3", "fly_fast_3", "q_cruza", "q_relaxa", "q_mergulho", "q_senta", "q_estrela", "q_mortal", "q_soneca", "q_trono", "q_piao", "q_entra", "fonte", "retoma"]
 # golpes: o pé de apoio fica cravado e o quadril passa por cima dele
 const PIN := ["jab", "cross", "hook", "kick", "knee", "upper", "palm", "spin", "hammer", "body", "slam", "settle_l", "settle_r", "rest_l", "rest_r"]
 # atraso de cada junta em segundos: o quadril puxa, a mão chega por último
@@ -184,6 +184,7 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 		"ll": [Vector3(0.42, -0.88, -0.12), Vector3(0.24, -0.72, -0.64)], "lr": [Vector3(-0.42, -0.88, -0.12), Vector3(-0.24, -0.72, -0.64)]}
 	_quedas(sk)
 	_acoes(sk)
+	_retomada(sk)
 	# perto do chão ele se vira, joga os pés para baixo e se prepara para o impacto
 	var drop := {"fist": 0.5, "y": 0.0, "hip": Vector3(4, -8, 0), "spine": Vector3(14, 0, 0), "head": Vector3(12, 6, 0),
 		"al": [Vector3(0.80, 0.25, 0.1), Vector3(0.45, 0.75, 0.4)], "ar": [Vector3(-0.85, 0.1, -0.1), Vector3(-0.5, 0.7, 0.3)],
@@ -924,7 +925,7 @@ static func _add(sk: Skeleton3D, anim_name: String, keys: Array, loop := false) 
 		k[1] = k[1].duplicate()
 		if anim_name in AIR:
 			k[1]["air"] = true
-			k[1]["pes"] = anim_name.begins_with("q_") or anim_name == "sky"
+			k[1]["pes"] = anim_name.begins_with("q_") or anim_name in ["sky", "retoma"]
 		solved.append(_solve(sk, k[1]))
 	for i in range(1, keys.size() - 1):
 		# pose segurada não congela: segue cedendo na direção do movimento
@@ -1027,6 +1028,38 @@ static func _where(keys: Array, time: float) -> Array:
 
 
 # jeitos de cair: cada um segura o vento de um modo. O tecido e o cabelo sobem sozinhos com a velocidade
+# a onda do dragão: começa na cabeça, desce pelo peito, passa no quadril e sai pelos pés, cada parte um tempo depois
+static func _retomada(sk: Skeleton3D) -> void:
+	var ks: Array = []
+	var n := 28
+	for i in n + 1:
+		var t := 2.7 * i / n
+		# de como caía -> flecha -> arco -> voo ondulando -> solto
+		var arco := smoothstep(0.10, 0.50, t) * (1.0 - smoothstep(0.62, 1.10, t))
+		var voo := smoothstep(0.45, 0.95, t) * (1.0 - smoothstep(2.15, 2.7, t))
+		var w := t * 4.4
+		var a := voo * 0.9 + 0.1
+		var cab := sin(w)
+		var pei := sin(w - 0.65)
+		var qua := sin(w - 1.35)
+		var pe := sin(w - 2.15)
+		var hip := lerpf(lerpf(120.0, 74.0, smoothstep(0.05, 0.75, t)), 18.0, smoothstep(2.0, 2.7, t))
+		# os braços: colados na flecha, abrem no fundo da curva como asa, e depois remam com a onda
+		var ab := smoothstep(0.38, 0.80, t)
+		var al := Vector3(0.24, -0.96, 0.06).lerp(Vector3(0.88, -0.20 + 0.34 * pei * a, -0.30 + 0.16 * cab), ab).normalized()
+		var al2 := Vector3(0.10, -0.99, 0.08).lerp(Vector3(0.80, -0.16 + 0.52 * qua * a, -0.18), ab).normalized()
+		var ar := Vector3(-0.24, -0.96, 0.06).lerp(Vector3(-0.88, -0.20 - 0.34 * pei * a, -0.30 - 0.16 * cab), ab).normalized()
+		var ar2 := Vector3(-0.10, -0.99, 0.08).lerp(Vector3(-0.80, -0.16 - 0.52 * qua * a, -0.18), ab).normalized()
+		var solto := smoothstep(2.1, 2.7, t)
+		var lx := 0.05 + 0.20 * qua * a
+		var p1 := Vector3(0.06 + 0.10 * qua * a, -0.98, -0.10 - 0.22 * arco + 0.10 * pe * a)
+		var p2 := Vector3(-0.06 + 0.10 * qua * a, -0.98, -0.10 - 0.22 * arco - 0.10 * pe * a)
+		ks.append([t, {"y": 0.04 * voo * sin(w * 0.5), "fist": 0.16, "hip": Vector3(hip, 0, 24.0 * qua * voo), "spine": Vector3(-14.0 - 22.0 * arco, 16.0 * pei * voo, 14.0 * pei * voo), "head": Vector3(-26.0 - 14.0 * arco + 18.0 * solto, 20.0 * cab * voo, -10.0 * cab * voo),
+			"al": [al.lerp(Vector3(0.35, -0.90, 0.15), solto), al2.lerp(Vector3(0.18, -0.85, 0.48), solto)], "ar": [ar.lerp(Vector3(-0.35, -0.90, 0.15), solto), ar2.lerp(Vector3(-0.18, -0.85, 0.48), solto)],
+			"ll": [p1, Vector3(lx * 0.8, -0.95, -0.24 - 0.30 * maxf(pe, 0.0) * a)], "lr": [p2, Vector3(lx * 0.8, -0.95, -0.24 - 0.30 * maxf(-pe, 0.0) * a)], "fl": 30.0, "fr": 30.0, "pes": true}])
+	_add(sk, "retoma", ks)
+
+
 # toda ação tem o seu movimento, e todo movimento tem a sua resposta: o corpo sente o que acabou de fazer
 static func _acoes(sk: Skeleton3D) -> void:
 	var stand := {"y": 0.0, "fist": 0.30, "hip": Vector3(0, 0, 3), "spine": Vector3(1, 0, -4), "head": Vector3(0, 0, 1),
@@ -1092,7 +1125,7 @@ static func _quedas(sk: Skeleton3D) -> void:
 		"ll": [Vector3(0.34, -0.92, -0.10), Vector3(0.16, -0.66, -0.74)], "lr": [Vector3(-0.34, -0.92, -0.10), Vector3(-0.16, -0.66, -0.74)]}
 	var pq_e := p(pq, {"hip": Vector3(78, 0, 13), "spine": Vector3(-18, 0, 5), "al": [Vector3(0.94, -0.16, -0.20), Vector3(0.62, 0.78, -0.05)]})
 	var pq_d := p(pq, {"hip": Vector3(78, 0, -13), "spine": Vector3(-18, 0, -5), "ar": [Vector3(-0.94, -0.16, -0.20), Vector3(-0.62, 0.78, -0.05)]})
-	var pq_h := p(pq, {"hip": Vector3(68, 0, 0), "spine": Vector3(-8, 0, 0), "head": Vector3(6, 12, 0), "al": [Vector3(0.52, -0.10, 0.84), Vector3(-0.72, 0.52, 0.46)]})
+	var pq_h := p(pq, {"hip": Vector3(74, 0, -6), "spine": Vector3(-14, 0, -4), "head": Vector3(-14, 16, 0), "al": [Vector3(0.62, 0.30, 0.72), Vector3(-0.72, 0.62, 0.30)], "ar": [Vector3(-0.95, 0.04, -0.26), Vector3(-0.60, 0.78, -0.10)]})
 	_add(sk, "sky", [[0.0, pq], [1.2, pq_e, "io"], [2.6, pq_d, "io"], [3.6, pq, "io"], [4.5, pq_h, "io"], [5.9, p(pq_h, {"hip": Vector3(70, 0, 2)}), "io"], [6.8, pq, "io"], [8.0, pq, "io"]], true)
 
 	# BRAÇOS CRUZADOS: espera o chão como quem espera o elevador: olha para um lado, bate o pé, suspira

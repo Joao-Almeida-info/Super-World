@@ -88,7 +88,21 @@ func _ordem(_r: int, code: int, _h: PackedStringArray, b: PackedByteArray) -> vo
 		raio_x()
 
 
+# o engasgo de cada parte: média boa esconde o quadro ruim
+var pico := {}
+var visto := {}
+func _picos() -> void:
+	for k in medindo:
+		if k == "_quadros":
+			continue
+		var d: int = medindo[k] - visto.get(k, 0)
+		visto[k] = medindo[k]
+		pico[k] = maxi(pico.get(k, 0), d)
+
+
 func _process(_d: float) -> void:
+	if medindo != null:
+		_picos()
 	var agora := Time.get_ticks_usec()
 	if ult > 0:
 		soma[2] += agora - ult
@@ -278,6 +292,8 @@ func raio_x() -> void:
 		r["base2"] = await _mede()
 		# no processador: quem gasta o quê, por quadro
 		prof = {}
+		pico = {}
+		visto = {}
 		medindo = prof
 		await get_tree().create_timer(1.5, true, false, true).timeout
 		var pp: Dictionary = prof
@@ -286,6 +302,11 @@ func raio_x() -> void:
 		var nq := maxf(pp.get("_quadros", 1), 1.0)
 		for k in pp:
 			pp[k] = snappedf(pp[k] / nq / 1000.0, 0.01) if k != "_quadros" else pp[k]
+		var pk := {}
+		for k in pico:
+			if pico[k] > 1500:
+				pk[k] = snappedf(pico[k] / 1000.0, 0.1)
+		pp["pico"] = pk
 		pp["fis"] = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 		pp["passos"] = Engine.physics_ticks_per_second
 		r["prof"] = pp

@@ -213,6 +213,16 @@ func _base(at: Vector3, r: float, h: float, col: Color, sides := 8) -> void:
 	places.boxes.append([at + Vector3(0, h * 0.5, 0), Vector3(r * 1.7, h, r * 1.7), 0.0])
 
 
+# a malha e a colisão do castelo saem uma vez por planeta, junto com o carregamento
+func _castelo() -> String:
+	var key := "castelo%d" % places.main.world.planet
+	if not trimesh.has(key):
+		var am: ArrayMesh = places.main.serra.castle()
+		trimesh[key] = [am, am.create_trimesh_shape()]
+		trimesh[key][1].backface_collision = true
+	return key
+
+
 func build(pl: Dictionary) -> Node3D:
 	var main = places.main
 	var w = main.world
@@ -376,11 +386,7 @@ func build(pl: Dictionary) -> Node3D:
 			chest = b * Vector3(0, 0, -11.0)
 		"castelo":
 			var sr = main.serra
-			var key := "castelo%d" % w.planet
-			if not trimesh.has(key):
-				var am: ArrayMesh = sr.castle()
-				trimesh[key] = [am, am.create_trimesh_shape()]
-				trimesh[key][1].backface_collision = true
+			var key := _castelo()
 			var mi := MeshInstance3D.new()
 			mi.mesh = trimesh[key][0]
 			mi.material_override = sr.mat_wood()

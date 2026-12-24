@@ -24,7 +24,9 @@ void vertex() {
 	} else if (rosto > 0.5) VERTEX += molda(rp);
 	else VERTEX += NORMAL * (engorda(rp) + folga * (bainha > 0.1 ? smoothstep(0.94, 0.82, rp.y) : 1.0) + estufa(rp));
 	float d = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
-	VERTEX += NORMAL * 0.0021 * clamp(d * 0.24, 0.45, 2.6) * (1.0 - 0.7 * cabelo * UV2.x);
+	// nunca mais fino que um ponto da tela: abaixo disso o contorno vira tracejado
+	float px = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) * mix(1.0, 0.45, smoothstep(9.0, 30.0, d));
+	VERTEX += NORMAL * max(0.0021 * clamp(d * 0.24, 0.45, 2.6), px) * (1.0 - 0.7 * cabelo * UV2.x);
 }
 void fragment() {
 	if (rp.y < corte.x || rp.y > corte.y || abs(rp.x) > corte.z || abs(rp.x) < xmin) discard;

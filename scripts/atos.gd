@@ -45,7 +45,7 @@ static func _livre(t: float, dedos: Array) -> Array:
 
 static func _monta() -> void:
 	# contatos que se repetem
-	var nuca := [0.0, "Head", Vector3(0.105, 0.045, -0.135), Vector3(-0.90, 0.34, -0.12), Vector3(0.12, 0.1, -1), [0.20, 0.24, 0.28, 0.32, 0.10]]
+	var nuca := [0.0, "Head", Vector3(0.118, 0.010, -0.120), Vector3(-0.72, 0.66, -0.12), Vector3(0.12, 0.1, -1), [0.20, 0.24, 0.28, 0.32, 0.10]]
 	var coxa := [0.0, "thigh_l", Vector3(0.112, 0.015, 0.02), Vector3(-0.10, -1, 0.06), Vector3(1, 0, 0.1), RETA, 0.0, 0.0, Vector3(0.6, 0.0, -1)]
 	var joelho := [0.0, "thigh_l", Vector3(-0.114, -0.24, 0.055), Vector3(-0.14, -1, 0.14), Vector3(0.95, 0.1, -0.35), MUDRA, 0.0, 0.0, Vector3(1, -0.2, -0.6)]
 	var prece := [0.0, "spine_03", Vector3(0.024, -0.010, 0.225), Vector3(-0.05, 1, 0.30), Vector3(1, 0.05, 0), RETA, 0.0, 0.0, Vector3(0.8, -1, 0.1)]
@@ -55,8 +55,8 @@ static func _monta() -> void:
 	var peito := [0.0, "spine_03", Vector3(0.10, -0.12, 0.185), Vector3(-0.85, 0.30, -0.05), Vector3(0.10, 0.10, 1), SOLTA]
 	tudo = {
 		# paraquedista: palmas abertas no vento; olha a hora no pulso, sem pressa nenhuma
-		"p/sky": {"vento": 1.0, "l": [_livre(0.0, ABERTA), _livre(4.0, PUNHO), _livre(6.2, ABERTA)],
-			"r": [_livre(0.0, ABERTA), [4.4, "lowerarm_l", Vector3(0.175, 0.045, 0.06), Vector3(0.35, 0.10, -1), Vector3(0.05, 1, 0.1), [0.0, 0.85, 0.9, 0.95, 0.6], 0.008], _livre(5.9, ABERTA)],
+		"p/sky": {"vento": 1.0, "l": [_livre(0.0, ABERTA), _livre(4.0, [0.62, 0.70, 0.76, 0.80, 0.5]), _livre(6.0, ABERTA)],
+			"r": [_livre(0.0, ABERTA)],
 			"cara": [[0.0, ""], [4.2, "focus"], [6.3, "smile"], [7.6, ""]]},
 		"p/q_cruza": {"vento": 0.45, "cara": [[0.0, "focus"], [2.6, ""], [5.2, "focus"]]},
 		# mãos na nuca; coça a barriga; espreguiça bocejando
@@ -112,6 +112,7 @@ static func _monta() -> void:
 	var chao := [0.0, "", Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, SOLTA]
 	tudo.merge({
 		"p/baixa": {"l": [_livre(0.0, SOLTA), _e(_e(agachado, 0), 0.02)], "r": [_livre(0.0, SOLTA), _livre(0.05, ABERTA)], "cara": [[0.0, ""]]},
+		"p/retoma": {"vento": 0.6, "l": [_livre(0.0, RETA), _livre(0.45, ABERTA), _livre(1.1, SOLTA)], "r": [_livre(0.0, RETA), _livre(0.45, ABERTA), _livre(1.1, SOLTA)], "cara": [[0.0, "effort"], [0.7, "happy"], [2.0, "smile"]]},
 		"p/senta": {"l": [pousa], "r": [_e(pousa, 0.0)]},
 		"p/medita": {"l": [joelho], "r": [_e(joelho, 0.0)], "cara": [[0.0, "dorme"]]},
 		"p/deita": {"l": [nuca], "r": [_e(nuca, 0.0), [5.2, "spine_01", Vector3(-0.045, 0.02, 0.165), Vector3(0.92, -0.28, 0), Vector3(0, 0.05, 1), MEIA, 0.022], _e(nuca, 7.6)], "cara": [[0.0, "smile"], [2.4, "dorme"], [5.2, ""], [7.6, "smile"]]},
@@ -119,13 +120,11 @@ static func _monta() -> void:
 		"p/calm": {"l": [chao], "r": [chao]},
 		"p/reverencia": {"l": [_livre(0.0, SOLTA), [0.15, "thigh_l", Vector3(0.105, 0.02, 0.05), Vector3(0, -1, 0.05), Vector3(1, 0, 0.1), RETA, 0.0, 0.0, Vector3(0.6, 0.0, -1)], _livre(1.45, SOLTA)], "r": [_livre(0.0, SOLTA), [0.15, "thigh_r", Vector3(-0.105, 0.02, 0.05), Vector3(0, -1, 0.05), Vector3(-1, 0, 0.1), RETA, 0.0, 0.0, Vector3(-0.6, 0.0, -1)], _livre(1.45, SOLTA)]},
 	})
-	# no pião e na cabeça as duas mãos não ocupam o mesmo lugar: a direita vai por baixo
+	# no pião a direita vai por baixo da esquerda
 	for k in tudo["p/q_piao"]["r"]:
 		if k[1] != "":
 			k[2] += Vector3(-0.01, -0.060, -0.030)
-	for k in tudo["p/q_relaxa"]["r"]:
-		if k[1] == "Head":
-			k[2] += Vector3(0.0, -0.040, 0.022)
+	_encaixa()
 
 
 # trecho que vale num instante, o anterior e quanto da troca já passou
@@ -141,3 +140,14 @@ static func cara(n: String, t: float) -> String:
 	if not a.has("cara"):
 		return ""
 	return trecho(a["cara"], t)[0][1]
+
+
+# ENCAIXE: calculado contra a malha de verdade (ferramenta encaixa.gd). Para cada contato, quanto a mão
+# anda para a palma encostar na roupa e quanto cada dedo dobra para a ponta tocar.
+const Encaixe = preload("res://scripts/encaixe.gd")
+static func _encaixa() -> void:
+	for c in Encaixe.LISTA:
+		var a: Dictionary = tudo.get(c[0], {})
+		if a.has(c[1]) and c[2] < a[c[1]].size() and a[c[1]][c[2]][1] != "":
+			a[c[1]][c[2]][2] = c[3]
+			a[c[1]][c[2]][5] = c[4]

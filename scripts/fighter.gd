@@ -48,6 +48,8 @@ var jato := 0.0            # 0 a 1: voo rápido, tudo que é mole vira bandeira
 var gust := 0.0
 var last_pos := Vector3.INF
 var last_vel := Vector3.ZERO
+var vento_falso := Vector3.ZERO
+var vento_de := ""
 var skip := 0
 var thick := 0.0           # quanto a roupa deste corte engrossa o tronco
 var leg_thick := 0.0
@@ -2550,7 +2552,7 @@ func _cruza(delta: float) -> void:
 		# impaciente: de vez em quando os dedos tamborilam no braço
 		var imp := smoothstep(0.3, 0.6, sin(sway_t * 0.8)) * w
 		if imp > 0.01:
-			_dedos("l", [0.56, 0.60, 0.64, 0.68, 0.5], imp * 0.30)
+			_dedos("l", [0.62, 0.64, 0.67, 0.70, 0.5], imp * 0.17)
 		else:
 			_dedos("l", [0.56, 0.60, 0.64, 0.68, 0.5])
 
@@ -2687,7 +2689,7 @@ func _atua(delta: float) -> void:
 	d = Atos.pega(ato)
 	var w := smoothstep(0.0, 1.0, ato_w)
 	var v: float = float(d.get("vento", 0.0)) * w
-	if v > 0.0 and in_air():
+	if v > 0.0 and no_vento():
 		# o vento sacode o que está solto: braço, canela, tronco, cada um no seu ritmo
 		var s := sway_t * 21.0
 		_rot("spine_02", Vector3(sin(s * 0.31), sin(s * 0.23 + 1.0), sin(s * 0.27 + 2.0)) * 0.012 * v)
@@ -2701,8 +2703,9 @@ func _atua(delta: float) -> void:
 	var G := skeleton.get_bone_global_pose(ch).basis.orthonormalized() * skeleton.get_bone_global_rest(ch).basis.orthonormalized().inverse()
 	for sd in ["l", "r"]:
 		if not d.has(sd):
-			_dedos(sd, Atos.SOLTA, 0.0, w)
-			_desvia(sd, false, delta)
+			if cruz <= 0.0:
+				_dedos(sd, Atos.SOLTA, 0.0, w)
+				_desvia(sd, false, delta)
 			continue
 		var tr := Atos.trecho(d[sd], ato_t)
 		var k: Array = tr[0]
@@ -2794,7 +2797,11 @@ func _soft(delta: float) -> void:
 	if far > 45.0:
 		return
 	# velocidade da física: pela posição na tela ela tremia quando o FPS oscilava
-	var vel := velocity
+	# na vitrine ele está parado, mas a queda é queda: o ar passa por ele do mesmo jeito
+	if vento_de != "" and anim.assigned_animation != vento_de:
+		vento_de = ""
+		vento_falso = Vector3.ZERO
+	var vel := velocity + vento_falso
 	if far < 22.0:
 		_face(delta)
 	var acc := ((vel - last_vel) * 14.0).limit_length(45.0)
@@ -2802,7 +2809,7 @@ func _soft(delta: float) -> void:
 	var sp := last_vel.length()
 	wind = lerpf(wind, clampf(sp / 13.0, 0.0, 1.8) + aura_size * 0.55, 1.0 - exp(-6.0 * delta))
 	# fase acumulada: se fosse tempo x vento, cada mudança de velocidade dava um tranco no pano
-	var voando := in_air() and not grounded
+	var voando := no_vento()
 	jato = lerpf(jato, smoothstep(12.0, 70.0, sp) if voando else 0.0, 1.0 - exp(-4.0 * delta))
 	gust = fmod(gust + minf(delta, 0.05) * (2.2 + 5.5 * minf(wind, 1.6) + 7.0 * jato), TAU * 100.0)
 	var goal := Vector3.DOWN / (1.0 + sp * 0.03) - last_vel.limit_length(26.0) * 0.05 - acc * 0.011
@@ -2861,18 +2868,19 @@ func _soft(delta: float) -> void:
 		[on.call("spine_02", Vector3(0.08, 1.28, 0.0)), on.call("spine_02", Vector3(-0.08, 1.28, 0.0)), (0.176 + thick) * sc],
 		[on.call("pelvis", Vector3(0.075, 1.0, -0.035)), on.call("pelvis", Vector3(-0.075, 1.0, -0.035)), (0.120 + lt * 0.7) * sc],
 		[leg_caps[0][0], leg_caps[0][1], leg_caps[0][2] * 0.88], [leg_caps[1][0], leg_caps[1][1], leg_caps[1][2] * 0.88]]
-	var floor_y := -0.0 if grounded else -50.0
+	var chao := grounded and vento_de == ""
+	var floor_y := -0.0 if chao else -50.0
 	if floor_y > -1.0:
 		floor_y += 0.03
 	# o ar que chega no pano cresce com a velocidade, mas satura: disparar não vira prancha
 	var air := -last_vel.normalized() * (6.5 * (1.0 - exp(-sp / 9.0)) + 7.0 * jato) if sp > 0.05 else Vector3.ZERO
 	air += Vector3(0.35 * sin(gust * 0.31), 0.0, 0.3 * cos(gust * 0.23)) + Vector3.UP * aura_size * (3.4 if sp < 1.5 else 0.3)
 	var push := (-acc * 0.07).limit_length(3.0)
-	if grounded:            # subir e descer morro não sopra o pano
+	if chao:            # subir e descer morro não sopra o pano
 		air.y = maxf(air.y, 0.0) if aura_size > 0.1 else air.y * 0.2
 		push.y *= 0.2
 	var gn := Vector3.UP
-	if grounded and not on_solid and world_ref:
+	if chao and not on_solid and world_ref:
 		gn = world_ref.normal(global_position.x, global_position.z)
 	for x in tails:
 		x.step(delta, leg_caps, air, push, gn, floor_y)
@@ -2880,7 +2888,7 @@ func _soft(delta: float) -> void:
 			chest_caps += x.caps(sc)
 	for sd in ["l", "r"]:      # os braços também empurram a capa
 		chest_caps.append([at.call("upperarm_" + sd), at.call("lowerarm_" + sd), 0.052 * sc])
-	var hang := 0.55 if grounded and (aura_size < 0.3 or sp > 1.5) else -9.0
+	var hang := 0.55 if chao and (aura_size < 0.3 or sp > 1.5) else -9.0
 	for x in panos:
 		x.step(delta, chest_caps if x.chest else leg_caps, air, push, gust, floor_y, hang, gn)
 
@@ -2896,6 +2904,11 @@ var spin := 0.0                # giro completo em volta do eixo do voo
 
 func in_air() -> bool:
 	return false
+
+
+# o ar passa por ele: voando, caindo ou na vitrine das quedas
+func no_vento() -> bool:
+	return in_air() and not grounded or vento_de != ""
 
 
 # voo: membros têm peso próprio. Quem puxa é o quadril; o resto chega depois e passa do ponto
