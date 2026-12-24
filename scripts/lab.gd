@@ -7,6 +7,11 @@ const CHAVE := "sb_publishable_o8eZD9ySjgHkUJ4TLZlJMQ_ubh4E2or"      # chave pú
 const PARTES := ["nitidez", "sombra", "nuvem", "serra", "arvore", "grama", "contorno", "gente", "lugar", "msaa", "tela", "chao_longe", "corpo", "fisica", "lente", "meio", "p_chao", "p_longe", "p_mar", "p_obra", "p_serra", "p_arvore", "p_tufo", "p_ceu"]
 # as do Raio-X: "p_" troca a pintura por cor chapada, e a diferença é o preço dela
 const RAIOX := ["nitidez", "msaa", "nuvem", "lente", "meio", "p_chao", "p_longe", "p_mar", "p_obra", "p_serra", "p_arvore", "p_tufo", "p_ceu", "gente", "corpo", "tela"]
+# paisagem e vila levam a bateria inteira; o resto mede o essencial, com tudo em movimento
+const CURTO := ["nitidez", "msaa", "nuvem", "meio"]
+const CENAS := [["vila", "a vila", true], ["paisagem", "a paisagem", true], ["mato", "o mato", false], ["voo", "o voo", false], ["luta", "a luta", false]]
+var piloto := ""
+var golpe_t := 0
 const PLANO = preload("res://shaders/plano.gdshader")
 var pintura := {}
 var main
@@ -21,6 +26,7 @@ var junta := 0.0
 var t_pede := 0.0
 var soma := [0, 0, 0, 0]
 var ult := 0
+var pior := 0
 var painel: Label
 var volta := {}
 var prof = null            # dicionário só durante a medida; nulo não custa nada
@@ -86,8 +92,11 @@ func _process(_d: float) -> void:
 	var agora := Time.get_ticks_usec()
 	if ult > 0:
 		soma[2] += agora - ult
+		pior = maxi(pior, agora - ult)
 		soma[3] += 1
 	ult = agora
+	if rodando:
+		_pilota()
 	if not ligado() or rodando or not main.started:
 		return
 	var dt: float = (agora - int(junta)) / 1000000.0
@@ -105,9 +114,32 @@ func _process(_d: float) -> void:
 			pede.request(URL + "sw_ajustes?id=eq.1&select=versao,ordens", ["apikey: " + CHAVE])
 
 
+# no teste ninguém segura o celular: o jogo voa e luta sozinho, e ninguém morre
+func _pilota() -> void:
+	var p = main.player
+	p.hp = p.max_hp
+	p.ki = p.max_ki
+	p.stamina = p.max_stamina
+	if piloto == "voo":
+		p.velocity = p.velocity.lerp(Vector3(-55, 0, 24), 0.08)
+		if p.altitude() < 45.0:
+			p.velocity.y = 14.0
+		main.joy_vec = Vector2(0, -1)
+	elif piloto == "luta" and is_instance_valid(main.enemy):
+		main.enemy.hp = main.enemy.max_hp
+		main.joy_vec = Vector2(0, -0.4)
+		if Time.get_ticks_msec() - golpe_t > 420:
+			golpe_t = Time.get_ticks_msec()
+			p.on_button("atk" if randf() < 0.75 else "blast")
+	else:
+		main.joy_vec = Vector2.ZERO
+
+
 func _tira() -> Dictionary:
 	var n := maxf(soma[3], 1.0) * 1000.0
 	var m := {"ms": snappedf(soma[2] / n, 0.01), "contas": snappedf(soma[0] / n, 0.01), "envio": snappedf(soma[1] / n, 0.01), "des": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "tri": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0)}
+	m["pior"] = snappedf(pior / 1000.0, 0.1)
+	pior = 0
 	soma = [0, 0, 0, 0]
 	return m
 
@@ -213,19 +245,33 @@ func raio_x() -> void:
 	main.set_gfx(3)
 	var tudo := {"modelo": OS.get_model_name(), "placa": RenderingServer.get_video_adapter_name(), "versao": str(ProjectSettings.get_setting("application/config/version", "")), "build": Engine.get_meta("sw_build", 0), "tela": "%dx%d" % [get_viewport().size.x, get_viewport().size.y], "hz": DisplayServer.screen_get_refresh_rate(), "nucleos": OS.get_processor_count()}
 	var resumo := ""
-	for cena in ["vila", "mato"]:
+	var total := 0
+	for q in CENAS:
+		total += (RAIOX.size() if q[2] else CURTO.size())
+	var i := 0
+	for q in CENAS:
+		var cena: String = q[0]
+		var lista: Array = RAIOX if q[2] else CURTO
+		piloto = ""
+		main._remove_enemy()
 		var alvo: Vector2 = w.nearest("vila", w.spawn)["pos"] + Vector2(-4.5, 12) if cena == "vila" else w.spawn + Vector2(700, 300)
 		main.travel(alvo)
-		main.player.flying = false
+		main.player.flying = cena in ["paisagem", "voo"]
+		if main.player.flying:
+			main.player.global_position.y += 70.0
 		main.cam_yaw = 0.6
 		main.cam_pitch = -0.12
-		painel.text = "RAIO-X: preparando %s... pode largar o celular" % ("a vila" if cena == "vila" else "o mato")
-		await get_tree().create_timer(5.0, true, false, true).timeout
+		painel.text = "RAIO-X: preparando %s... pode largar o celular" % q[1]
+		if cena == "luta":
+			main.fight = {"kind": "emboscada", "left": 0, "id": ""}
+			main._spawn_enemy()
+		if cena in ["voo", "luta"]:
+			piloto = cena
+		await get_tree().create_timer(5.0 if q[2] else 4.0, true, false, true).timeout
 		var r := {"base": await _mede()}
-		var i := 0
-		for k in RAIOX:
+		for k in lista:
 			i += 1
-			painel.text = "RAIO-X %d de %d: medindo sem %s" % [i + (RAIOX.size() if cena == "mato" else 0), RAIOX.size() * 2, k.replace("_", " ")]
+			painel.text = "RAIO-X %d de %d, %s: medindo sem %s" % [i, total, q[1], k.replace("_", " ")]
 			parte(k, false, 0.0)
 			r[k] = await _mede()
 			parte(k, true, 1.0)
@@ -244,8 +290,11 @@ func raio_x() -> void:
 		pp["passos"] = Engine.physics_ticks_per_second
 		r["prof"] = pp
 		tudo[cena] = r
+		manda("raiox", {"cena": cena, "modelo": tudo["modelo"], "build": tudo["build"], "tela": tudo["tela"], "r": r})
 		resumo += "%s: %.0f FPS. " % [cena.capitalize(), 1000.0 / maxf(r["base"]["ms"], 1.0)]
-	manda("raiox", tudo)
+	piloto = ""
+	main._remove_enemy()
+	main.fight = {}
 	DisplayServer.clipboard_set("RAIOX " + JSON.stringify(tudo))
 	var f := FileAccess.open("user://raiox.json", FileAccess.WRITE)
 	if f:
@@ -253,6 +302,7 @@ func raio_x() -> void:
 	painel.text = resumo + "\nPronto! Resultado enviado (e copiado, se a internet falhar)."
 	main.set_gfx(volta["g"])
 	main.travel(volta["p"])
+	main.player.flying = volta["f"]
 	main.locked = false
 	rodando = false
 	junta = 0.0
