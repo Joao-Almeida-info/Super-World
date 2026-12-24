@@ -112,7 +112,9 @@ static func _monta() -> void:
 	var chao := [0.0, "", Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, SOLTA]
 	tudo.merge({
 		"p/baixa": {"l": [_livre(0.0, SOLTA), _e(_e(agachado, 0), 0.02)], "r": [_livre(0.0, SOLTA), _livre(0.05, ABERTA)], "cara": [[0.0, ""]]},
-		"p/retoma": {"vento": 0.6, "l": [_livre(0.0, RETA), _livre(0.45, ABERTA), _livre(1.1, SOLTA)], "r": [_livre(0.0, RETA), _livre(0.45, ABERTA), _livre(1.1, SOLTA)], "cara": [[0.0, "effort"], [0.7, "happy"], [2.0, "smile"]]},
+		"p/retoma": {"vento": 0.7, "l": [_livre(0.0, SOLTA), _livre(0.05, ABERTA), _livre(0.95, SOLTA)], "r": [_livre(0.0, SOLTA), _livre(0.05, ABERTA), _livre(0.95, SOLTA)], "cara": [[0.0, "wow"], [0.35, "effort"], [0.8, "happy"], [1.7, "smile"]]},
+		"p/plana": {"vento": 0.7, "l": [_livre(0.0, SOLTA)], "r": [_livre(0.0, SOLTA)], "cara": [[0.0, "smile"]]},
+		"p/pousa_ar": {"vento": 0.2, "l": [_livre(0.0, SOLTA), _livre(0.2, ABERTA), _livre(0.8, SOLTA)], "r": [_livre(0.0, SOLTA), _livre(0.2, ABERTA), _livre(0.8, SOLTA)]},
 		"p/senta": {"l": [pousa], "r": [_e(pousa, 0.0)]},
 		"p/medita": {"l": [joelho], "r": [_e(joelho, 0.0)], "cara": [[0.0, "dorme"]]},
 		"p/deita": {"l": [nuca], "r": [_e(nuca, 0.0), [5.2, "spine_01", Vector3(-0.045, 0.02, 0.165), Vector3(0.92, -0.28, 0), Vector3(0, 0.05, 1), MEIA, 0.022], _e(nuca, 7.6)], "cara": [[0.0, "smile"], [2.4, "dorme"], [5.2, ""], [7.6, "smile"]]},

@@ -94,6 +94,10 @@ var locked := true
 var marker: MeshInstance3D
 var cam_focus := Vector3.ZERO
 var cam_dist := 5.0
+var cam_vel := Vector3.ZERO
+var cam_ac := Vector3.ZERO
+var cam_mola := Vector3.ZERO
+var cam_mola_v := Vector3.ZERO
 var melee := 0.0       # 0 atrás do ombro, 1 de lado na troca de golpes
 var melee_t := 0.0
 # choque de ondas
@@ -1410,7 +1414,9 @@ func _passo(delta: float) -> void:
 		espaco.air(delta)
 	var head: Vector3 = player.global_position + Vector3(0, 1.35, 0)
 	var focus := head
-	var want_dist: float = 5.0 - player.turbo * 0.9
+	# quanto mais rápido, mais a câmera fica para trás e mais a lente abre: a velocidade se lê sem número
+	var veloz: float = 1.0 - exp(-player.velocity.length() / 60.0) if player.flying or player.falling else 0.0
+	var want_dist: float = 4.7 + 0.9 * veloz + 0.6 * player.kick
 	var on: bool = locked and started and is_instance_valid(enemy) and not enemy.dead
 	if on:
 		# por cima do ombro, com o inimigo sempre no quadro
@@ -1450,7 +1456,18 @@ func _passo(delta: float) -> void:
 	var offset := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * cam_dist
 	if player.jet:
 		offset = player.fly_b.z * cam_dist + player.fly_b.y * 0.95
-	var pos := cam_focus + offset
+	# mola: arrancou, ela fica; freou, ela passa do ponto; curvou, ele sai do meio da tela e volta
+	if player.jet and not player.caca and not on:
+		var ac: Vector3 = (player.velocity - cam_vel) / maxf(delta, 0.001)
+		cam_ac = cam_ac.lerp(ac.limit_length(90.0), 1.0 - exp(-7.0 * delta))
+		cam_mola_v += ((-cam_ac * 0.022).limit_length(1.15) - cam_mola) * 38.0 * delta - cam_mola_v * 9.5 * delta
+		cam_mola += cam_mola_v * delta
+	else:
+		cam_ac = cam_ac.lerp(Vector3.ZERO, 1.0 - exp(-6.0 * delta))
+		cam_mola = cam_mola.lerp(Vector3.ZERO, 1.0 - exp(-5.0 * delta))
+		cam_mola_v = Vector3.ZERO
+	cam_vel = player.velocity
+	var pos := cam_focus + offset + cam_mola
 	pos.y = maxf(pos.y, world.ground(pos.x, pos.z) + 0.35)
 	# não entra em casas nem muros
 	var ray := PhysicsRayQueryParameters3D.create(head, pos)
@@ -1467,13 +1484,13 @@ func _passo(delta: float) -> void:
 		world.update(player.global_position)
 		return
 	camera.global_position = pos
-	var up_to: Vector3 = player.fly_b.y.rotated(player.fly_b.z, -player.roll_k * 0.13) if player.jet else Vector3.UP
+	var up_to: Vector3 = player.fly_b.y.rotated(player.fly_b.z, -player.roll_k * 0.10 + player.banco * 0.16) if player.jet else Vector3.UP
 	if cam_up.dot(up_to) < -0.9:
 		cam_up += camera.global_transform.basis.x * 0.3
 	cam_up = cam_up.lerp(up_to, 1.0 - exp(-((16.0 if player.caca else 9.0) if player.jet else 7.0) * delta)).normalized()
 	var look_dir := (cam_focus - pos).normalized()
-	camera.look_at(cam_focus, cam_up if absf(cam_up.dot(look_dir)) < 0.98 else camera.global_transform.basis.y)
-	camera.fov = lerpf(camera.fov, (74.0 if espaco.on else 65.0) + 9.0 * voo.rush + 11.0 * player.boost_k * player.turbo + 13.0 * maxf(player.turbo, clampf((-player.velocity.y - 14.0) / 45.0, 0.0, 1.0) if player.falling else 0.0), 1.0 - exp(-4.0 * delta))
+	camera.look_at(cam_focus + cam_mola * 0.35, cam_up if absf(cam_up.dot(look_dir)) < 0.98 else camera.global_transform.basis.y)
+	camera.fov = lerpf(camera.fov, (74.0 if espaco.on else 65.0) + 9.0 * voo.rush + 11.0 * player.boost_k * player.turbo + 14.0 * veloz + 5.0 * player.kick, 1.0 - exp(-4.5 * delta))
 	world.update(player.global_position)
 	var sh: float = fx.shake_amount
 	camera.fov -= fov_soco * 0.35

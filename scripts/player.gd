@@ -473,13 +473,37 @@ func _caca(main, delta: float, drag: Vector2, j: Vector2, x: float, sp: float) -
 	jet_w = move_toward(jet_w, smoothstep(4.0, 15.0, -velocity.dot(fly_b.z)), delta * 3.0)
 
 
-# deita o corpo inteiro no rumo do nariz
+# deita o corpo inteiro no rumo em que ele VAI, não no da câmera: é isso que faz a curva parecer curva
+var vel_antes := Vector3.ZERO
 func _jet_body(delta: float) -> void:
 	if not jet:
+		banco = 0.0
+		vel_antes = velocity
 		return
 	var up := Basis(Vector3.UP, rotation.y)
-	var goal := up.slerp(fly_b * Basis(Vector3.BACK, -roll_k), jet_w).orthonormalized()
-	body_b = body_b.orthonormalized().slerp(goal, 1.0 - exp(-10.0 * delta)).orthonormalized()
+	var goal: Basis
+	var sp := velocity.length()
+	if caca:
+		goal = up.slerp(fly_b * Basis(Vector3.BACK, -roll_k), jet_w).orthonormalized()
+	else:
+		var h := Vector3(velocity.x, 0, velocity.z)
+		if h.length() < 3.0 or h.length() < sp * 0.12:
+			h = rumo_h
+		h = h.normalized()
+		var z := -velocity / sp if sp > 1.0 else -h
+		var x := Vector3.UP.cross(-h).normalized()
+		vel_b = Basis(x, z.cross(x).normalized(), z).orthonormalized()
+		# a força da curva deita o corpo: quem vira mais rápido deita mais
+		var ac := (velocity - vel_antes) / maxf(delta, 0.001)
+		banco = lerpf(banco, clampf(-ac.dot(x) * 0.021, -1.15, 1.15), 1.0 - exp(-4.5 * delta))
+		var reto := sqrt(velocity.x * velocity.x + velocity.z * velocity.z) / maxf(sp, 0.1)
+		var k := smoothstep(5.0, 16.0, sp)
+		if volta_t < 1.6:
+			# na retomada ele não vira de ponta-cabeça: deita no ar conforme a queda vira voo
+			k *= smoothstep(0.35, 0.95, reto)
+		goal = up.slerp(vel_b * Basis(Vector3.BACK, banco + -roll_k * 0.35), k).orthonormalized()
+	vel_antes = velocity
+	body_b = body_b.orthonormalized().slerp(goal, 1.0 - exp(-7.5 * delta)).orthonormalized()
 	var s := model.scale
 	model.basis = global_transform.basis.orthonormalized().inverse() * body_b * Basis(Vector3.UP, PI) * Basis.from_euler(Vector3(lean.x, 0, lean.y + spin))
 	model.scale = s
@@ -580,77 +604,36 @@ func queda_livre() -> void:
 	main._msg(Look.QUEDAS[cai], 1.1)
 
 
-# RETOMAR O VOO: nada de freio. O embalo da queda vira curva: ele mergulha, puxa para a frente,
-# sobe e serpenteia como dragão, com a onda passando da cabeça para o quadril e do quadril para os pés
-var ret_t := 0.0
-var ret_dur := 0.0
-var ret_v := 40.0
-var ret_de := Vector3.DOWN
-var ret_rumo := Vector3.FORWARD
-var ret_sobra := 60.0
-var ret_lado := 1.0
+# EMBALO: velocidade é uma coisa que ele tem, não um botão. A queda vira voo sem perder nada; descer dá velocidade,
+# subir gasta, e soltar o direcional plana. Quem quer parar puxa o direcional para trás.
+var embalo := 0.0
+var volta_t := 9.0           # tempo desde que retomou o voo
+var rumo_h := Vector3.FORWARD      # para onde ele vai no plano: vale mesmo caindo reto
+var vel_b := Basis.IDENTITY        # corpo deitado na velocidade
+var banco := 0.0             # quanto deita na curva
+var kick := 0.0              # tranco bom: abre a câmera e o corpo sente
 func _retoma() -> void:
 	var main = get_parent()
 	falling = false
 	flying = true
 	pulando = false
-	ret_sobra = maxf(altitude(), 2.0)
-	ret_v = clampf(velocity.length() * 0.92, 26.0, 78.0)
-	ret_de = velocity.normalized() if velocity.length() > 2.0 else Vector3.DOWN
-	var h := -global_transform.basis.z
+	embalo = clampf(velocity.length(), 22.0, 95.0)
+	volta_t = 0.0
+	kick = 1.0
+	# sem dedo no direcional, ele sai para onde a câmera olha
+	var h: Vector3 = -main.camera.global_transform.basis.z
 	if main.joy_vec.length() > 0.2:
 		var c: Basis = main.camera.global_transform.basis
 		h = c.z * main.joy_vec.y + c.x * main.joy_vec.x
+	elif Vector2(velocity.x, velocity.z).length() > 9.0:
+		h = velocity
 	h.y = 0.0
-	ret_rumo = h.normalized() if h.length() > 0.05 else Vector3.FORWARD
-	ret_lado = -1.0 if randf() < 0.5 else 1.0
-	ret_t = 0.0
-	ret_dur = 2.7
-	start_action("retoma", ret_dur)
-	play("p/retoma", 1.0, true, 0.24)
-	main.fx.sound("dodge", 0.75, -4.0)
-	main.fx.sound("whoosh", 0.55, -4.0)
-
-
-# rumo em cada instante: [para baixo -> para a frente -> para cima -> reto], com a onda de lado
-func _retoma_passo(delta: float) -> void:
-	var main = get_parent()
-	ret_t += delta
-	# perto do chão a curva fecha mais cedo: nunca encosta
-	var pressa := clampf(ret_v * 0.62 / ret_sobra, 1.0, 5.0)
-	var q := clampf(ret_t * pressa / 0.95, 0.0, 1.0)
-	var puxa := q * q * (3.0 - 2.0 * q)
-	var sobe := sin(clampf((ret_t - 0.55 / pressa) / 1.25, 0.0, 1.0) * PI) * 0.62
-	var k := smoothstep(0.45, 1.0, ret_t) * (1.0 - smoothstep(ret_dur - 0.55, ret_dur, ret_t))
-	var lado := ret_rumo.cross(Vector3.UP).normalized()
-	var alvo := (ret_rumo + Vector3.UP * sobe + lado * cos((ret_t - 0.45) * 4.4) * 0.52 * ret_lado * k).normalized()
-	var eixo := ret_de.cross(alvo)
-	var rumo := alvo
-	if eixo.length() > 0.02:
-		rumo = ret_de.rotated(eixo.normalized(), ret_de.angle_to(alvo) * puxa)
-	# a curva troca altura por velocidade; subindo, gasta um pouco
-	ret_v = move_toward(ret_v, FLY_SPEED * 1.7, delta * (8.0 + 12.0 * maxf(rumo.y, 0.0)))
-	velocity = rumo * ret_v
-	if altitude() < 3.0 and velocity.y < 0.0:
-		velocity.y = 0.0
-	if ret_t > 0.35:
-		turn(velocity, delta, 9.0)
-	if Engine.get_process_frames() % 2 == 0:
-		main.fx.streak(global_position, velocity)
-	if ret_t - delta < 0.62 and ret_t >= 0.62:
-		# fundo da curva: é aqui que o corpo sente o peso
-		main.fx.ring_facing(global_position + Vector3(0, 1, 0), velocity.normalized(), aura_color, 5.0)
-		main.fx.sound("sonic", 1.45, -9.0)
-		main.fx.shake(0.22)
-		main.ajustes.buzz(28)
-	# o jogador manda: depois da curva, o direcional assume sem tranco
-	if ret_t > 1.15 and main.joy_vec.length() > 0.35:
-		action = ""
-		turbo = maxf(turbo, 0.25)
-		play(air_name(false), 1.0, false, 0.55)
-	elif ret_t >= ret_dur:
-		action = ""
-		play("p/hover", 1.0, false, 0.7)
+	rumo_h = h.normalized() if h.length() > 0.05 else Vector3.FORWARD
+	play("p/retoma", 1.0, true, 0.20)
+	main.fx.ring(global_position + Vector3(0, 0.4, 0), Color(1, 1, 1, 0.55), 4.0, 0.5)
+	main.fx.sound("pano", 0.8, 1.0)
+	main.fx.sound("whoosh", 0.6, -3.0)
+	main.ajustes.buzz(25)
 
 
 func toggle_fly() -> void:
@@ -697,7 +680,7 @@ func on_button(key: String) -> void:
 		# depois que o golpe encostou, o corpo está livre para emendar em ki
 		if key == "blast" and ki >= 8.0 or key == "beam" and ki >= 35.0 and combo >= 1:
 			action = ""
-	elif action in ["hurt", "appear", "vanish", "dodge", "brake", "land", "retoma"] or action == "atk" and key in ["blast", "beam"]:
+	elif action in ["hurt", "appear", "vanish", "dodge", "brake", "land"] or action == "atk" and key in ["blast", "beam"]:
 		if key in ["atk", "dodge", "tp", "beam", "blast"] and not (action == "dodge" and key == "dodge"):
 			_guarda_botao(key)
 	match key:
@@ -739,7 +722,7 @@ func on_button(key: String) -> void:
 					_start_hit(0)
 		"blast":
 			# sai só do braço: andar, correr, pular e voar continuam
-			if action in ["", "brake", "land", "retoma"] and cast_t > 0.17 and ki >= 8.0:
+			if action in ["", "brake", "land"] and cast_t > 0.17 and ki >= 8.0:
 				ki -= 8.0
 				main.treino.did("blast")
 				cast_side = "l" if cast_side == "r" else "r"
@@ -981,9 +964,6 @@ func _do_hit() -> void:
 func _update_action(delta: float) -> void:
 	var main = get_parent()
 	t += delta
-	if action == "retoma":
-		_retoma_passo(delta)
-		return
 	velocity = Vector3(0, velocity.y, 0)
 	match action:
 		"vanish":
@@ -1589,7 +1569,7 @@ func _passo_f(delta: float) -> void:
 	if yell_t > 0.3:
 		size = 1.35
 	set_aura(size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or boost or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry", "coil"] or action == "leap" and t > 0.4), aura_color, size)
-	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/vitoria": "happy", "p/wave": "happy", "p/provoca": "focus"}.get(gesto, Atos.cara(gesto, ato_t)) if gesto != "" else ("wow" if anim.assigned_animation == "p/drop" and cai == 7 or anim.assigned_animation == "p/q_entra" else Atos.cara(CAIR[cai][0], ato_t)) if falling and free else Atos.cara("p/retoma", ret_t) if action == "retoma" else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
+	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/vitoria": "happy", "p/wave": "happy", "p/provoca": "focus"}.get(gesto, Atos.cara(gesto, ato_t)) if gesto != "" else ("wow" if anim.assigned_animation == "p/drop" and cai == 7 or anim.assigned_animation == "p/q_entra" else Atos.cara(CAIR[cai][0], ato_t)) if falling and free else Atos.cara("p/retoma", volta_t) if flying and volta_t < 2.2 and action == "" and foe == null else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
 	main.fx.loop_sound("charge", charging and charge_time > 0.2)
 	main.fx.loop_sound("wind", fast or action == "dash" or (falling and velocity.y < -14.0))
 	# no voo o corpo deita para dentro da curva
@@ -1665,7 +1645,11 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 		want.y -= lerpf(13.0, 60.0, turbo) * pace
 	# arco: a velocidade gira para o novo rumo em vez de cortar caminho, e solta devagar
 	var sp0 := velocity.length()
-	if sp0 > 4.0 and want.length() > 4.0 and velocity.normalized().dot(want.normalized()) > -0.6 and foe == null:
+	volta_t += delta
+	kick = move_toward(kick, 0.0, delta * 1.5)
+	if foe == null and not charging and not main.espaco.on:
+		_plana(delta, want, stick, j, sp0)
+	elif sp0 > 4.0 and want.length() > 4.0 and velocity.normalized().dot(want.normalized()) > -0.6 and foe == null:
 		var w := 1.0 - exp(-lerpf(5.6, 3.8, turbo) * delta)
 		velocity = velocity.normalized().slerp(want.normalized(), w) * lerpf(sp0, want.length(), 1.0 - exp(-3.6 * delta))
 	else:
@@ -1681,12 +1665,7 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 		spin_t = 0.0
 		play("p/fly_spin", 1.0, true, 0.12)
 	elif turbo < 0.4 and was_turbo:
-		was_turbo = false
-		if stick < 0.3:
-			play("p/fly_brake", 1.0, true, 0.1)
-			start_action("brake", 0.42)
-			main.fx.sound("dodge", 0.7)
-			return
+		was_turbo = false        # soltou: segue no embalo, planando
 	if turbo > 0.5 and altitude() < 7.0 and not main.world.is_water(global_position.x, global_position.z) and Engine.get_process_frames() % 5 == 0:
 		main.fx.dust(Vector3(global_position.x, main.world.ground(global_position.x, global_position.z), global_position.z), 4, 4.0, Color(0.9, 0.97, 1.0, 0.6) if main.world.is_water(global_position.x, global_position.z) else Color(0.72, 0.64, 0.5, 0.55))
 	if turbo > 0.45 and Engine.get_process_frames() % 2 == 0:
@@ -1698,6 +1677,15 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 		play("p/block")
 	elif sp > 5.0 and velocity.y > sp * 0.75 and jet_w < 0.3:
 		play("p/fly_up", 1.0, false, 0.25)
+	elif volta_t < 1.9 and anim.assigned_animation == "p/retoma" and foe == null and turbo < 0.5:
+		pass          # o corpo termina de se arrumar no ar
+	elif foe == null and stick <= 0.3 and sp > 9.0:
+		if anim.assigned_animation != "p/plana":
+			play("p/plana", 1.0, false, 0.70)
+	elif foe == null and stick <= 0.3 and sp > 3.0 and anim.assigned_animation in ["p/plana", "p/fly", "p/fly_fast", "p/retoma"]:
+		play("p/pousa_ar", 1.0, true, 0.35)
+	elif anim.assigned_animation == "p/pousa_ar" and anim.is_playing() and stick <= 0.3:
+		pass
 	elif sp > 5.0 and (foe == null or j.y < 0.3) and stick > 0.3:
 		if anim.assigned_animation in ["p/hover", "p/takeoff", "p/fly_brake"]:
 			play("p/fly_go", 1.0, true, 0.14)
@@ -1706,7 +1694,65 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 		else:
 			play(air_name(turbo > 0.35), 1.0, false, 0.45)
 	else:
-		play("p/hover", 1.0, false, 0.35)
+		play("p/hover", 1.0, false, 0.55)
+
+
+# o ar segura pouco: a velocidade cai devagar, e a direção gira com o peso do corpo
+func _plana(delta: float, want: Vector3, stick: float, j: Vector2, sp0: float) -> void:
+	var sobe := velocity.y / maxf(sp0, 1.0)
+	var perto := 1.0 - smoothstep(6.0, 22.0, altitude())
+	embalo = maxf(embalo, minf(sp0, want.length()))
+	embalo -= (1.4 + embalo * (0.085 + 0.12 * perto * (1.0 - minf(stick * 2.0, 1.0)))) * delta
+	embalo += clampf(-sobe, -1.0, 1.0) * 15.0 * delta
+	# puxar para trás é o freio de ar: abre o peito e segura
+	if j.y > 0.5:
+		embalo -= 55.0 * delta
+	embalo = clampf(embalo, 0.0, 130.0)
+	var alvo := want
+	if j.y > 0.5 and embalo > 9.0:
+		alvo = Vector3.ZERO
+	var tv := maxf(alvo.length(), embalo)
+	var dir := Vector3.ZERO
+	if alvo.length() > 2.0:
+		dir = alvo.normalized()
+	elif tv > 6.0:
+		# sem dedo ele plana: segue o rumo, quase reto, e vai virando devagar para onde a câmera olha
+		var cam: Vector3 = -fly_b.z if jet else rumo_h
+		cam.y = 0.0
+		if cam.length() > 0.2 and volta_t > 1.0:
+			var falta := rumo_h.signed_angle_to(cam.normalized(), Vector3.UP)
+			if absf(falta) < 2.6:         # olhar para trás é só olhar para trás
+				rumo_h = rumo_h.rotated(Vector3.UP, clampf(falta * 0.9, -0.38, 0.38) * delta).normalized()
+		dir = (rumo_h + Vector3(0, -0.07 * (1.0 - perto), 0)).normalized()
+		if j.y > 0.5:
+			dir = (rumo_h + Vector3(0, 0.22, 0)).normalized()
+	if dir == Vector3.ZERO:
+		velocity = velocity.lerp(want, 1.0 - exp(-2.4 * delta))
+		return
+	# giro: solto do ar no começo, firme depois. Perto do chão a curva fecha antes
+	var de := velocity.normalized() if sp0 > 1.0 else dir
+	var ang := de.angle_to(dir)
+	var giro_max := 7.0
+	if volta_t < 1.6:
+		giro_max = lerpf(0.5, 2.5, smoothstep(0.0, 0.55, volta_t)) + 1.5 * smoothstep(0.9, 1.6, volta_t)
+		if velocity.y < 0.0:
+			giro_max = maxf(giro_max, sp0 / maxf(altitude() * 0.75, 1.5))
+	var passo := minf(ang * (1.0 - exp(-lerpf(5.2, 3.4, turbo) * delta)), giro_max * delta)
+	if volta_t < 1.6:
+		passo = minf(ang, giro_max * delta * smoothstep(0.0, 0.35, ang + 0.05))
+	if ang > 0.001:
+		var eixo := de.cross(dir)
+		if eixo.length() < 0.01:
+			eixo = Vector3.UP
+		de = de.rotated(eixo.normalized(), passo).normalized()
+	velocity = de * lerpf(sp0, tv, 1.0 - exp(-(3.4 if tv > sp0 else 1.9) * delta))
+	if altitude() < 2.2 and velocity.y < 0.0 and not get_parent().btn["blk"]:
+		velocity.y *= 0.6
+	var f := Vector3(velocity.x, 0, velocity.z)
+	if f.length() > 5.0 and stick > 0.15:
+		rumo_h = f.normalized()
+	if stick <= 0.15 and f.length() > 4.0:
+		turn(f, delta, 5.0)
 
 
 # junta, abre e segura; na pose de segurar o corpo treme sem parar

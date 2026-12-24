@@ -25,7 +25,7 @@ static func polegar(sk: Skeleton3D, sd: String, j: int, curl: float) -> Basis:
 
 static var cache: AnimationLibrary
 # poses que não tocam o chão
-const AIR := ["hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin", "sky", "drop", "flexao", "leap", "senta", "caido", "bandeira", "no_colo", "colo", "colo_grito", "medita", "deita", "carona", "nada", "boia", "monta", "flutua", "fly_1", "fly_fast_1", "fly_2", "fly_fast_2", "fly_3", "fly_fast_3", "q_cruza", "q_relaxa", "q_mergulho", "q_senta", "q_estrela", "q_mortal", "q_soneca", "q_trono", "q_piao", "q_entra", "fonte", "retoma"]
+const AIR := ["hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin", "sky", "drop", "flexao", "leap", "senta", "caido", "bandeira", "no_colo", "colo", "colo_grito", "medita", "deita", "carona", "nada", "boia", "monta", "flutua", "fly_1", "fly_fast_1", "fly_2", "fly_fast_2", "fly_3", "fly_fast_3", "q_cruza", "q_relaxa", "q_mergulho", "q_senta", "q_estrela", "q_mortal", "q_soneca", "q_trono", "q_piao", "q_entra", "fonte", "retoma", "plana", "pousa_ar"]
 # golpes: o pé de apoio fica cravado e o quadril passa por cima dele
 const PIN := ["jab", "cross", "hook", "kick", "knee", "upper", "palm", "spin", "hammer", "body", "slam", "settle_l", "settle_r", "rest_l", "rest_r"]
 # atraso de cada junta em segundos: o quadril puxa, a mão chega por último
@@ -925,7 +925,7 @@ static func _add(sk: Skeleton3D, anim_name: String, keys: Array, loop := false) 
 		k[1] = k[1].duplicate()
 		if anim_name in AIR:
 			k[1]["air"] = true
-			k[1]["pes"] = anim_name.begins_with("q_") or anim_name in ["sky", "retoma"]
+			k[1]["pes"] = anim_name.begins_with("q_") or anim_name in ["sky", "retoma", "plana", "pousa_ar"]
 		solved.append(_solve(sk, k[1]))
 	for i in range(1, keys.size() - 1):
 		# pose segurada não congela: segue cedendo na direção do movimento
@@ -953,7 +953,7 @@ static func _add(sk: Skeleton3D, anim_name: String, keys: Array, loop := false) 
 		var key := n if LAG.has(n) else n.get_slice("_", 0)
 		lag[i] = LAG.get(key, 0.05 if key in FINGERS or key == "thumb" else 0.0)
 	# movimento comprido e macio não precisa de trinta quadros gravados por segundo
-	var fps := 12.0 if loop and length > 6.5 and anim_name.begins_with("q_") or anim_name == "sky" else 30.0
+	var fps := 12.0 if loop and length > 6.5 and anim_name.begins_with("q_") or anim_name in ["sky", "plana"] else 30.0
 	var steps := int(ceil(length * fps))
 	var anchor := -1
 	var held := Vector3.ZERO   # onde o pé de apoio está cravado
@@ -1028,36 +1028,43 @@ static func _where(keys: Array, time: float) -> Array:
 
 
 # jeitos de cair: cada um segura o vento de um modo. O tecido e o cabelo sobem sozinhos com a velocidade
-# a onda do dragão: começa na cabeça, desce pelo peito, passa no quadril e sai pelos pés, cada parte um tempo depois
+# RETOMADA: o ar bate no peito e abre os braços, as pernas vão para a frente como pêndulo, voltam, passam do ponto
+# atrás, e a onda sai pela ponta dos pés. O giro do corpo no mundo quem faz é a velocidade, não a pose.
 static func _retomada(sk: Skeleton3D) -> void:
-	var ks: Array = []
-	var n := 28
-	for i in n + 1:
-		var t := 2.7 * i / n
-		# de como caía -> flecha -> arco -> voo ondulando -> solto
-		var arco := smoothstep(0.10, 0.50, t) * (1.0 - smoothstep(0.62, 1.10, t))
-		var voo := smoothstep(0.45, 0.95, t) * (1.0 - smoothstep(2.15, 2.7, t))
-		var w := t * 4.4
-		var a := voo * 0.9 + 0.1
-		var cab := sin(w)
-		var pei := sin(w - 0.65)
-		var qua := sin(w - 1.35)
-		var pe := sin(w - 2.15)
-		var hip := lerpf(lerpf(120.0, 74.0, smoothstep(0.05, 0.75, t)), 18.0, smoothstep(2.0, 2.7, t))
-		# os braços: colados na flecha, abrem no fundo da curva como asa, e depois remam com a onda
-		var ab := smoothstep(0.38, 0.80, t)
-		var al := Vector3(0.24, -0.96, 0.06).lerp(Vector3(0.88, -0.20 + 0.34 * pei * a, -0.30 + 0.16 * cab), ab).normalized()
-		var al2 := Vector3(0.10, -0.99, 0.08).lerp(Vector3(0.80, -0.16 + 0.52 * qua * a, -0.18), ab).normalized()
-		var ar := Vector3(-0.24, -0.96, 0.06).lerp(Vector3(-0.88, -0.20 - 0.34 * pei * a, -0.30 - 0.16 * cab), ab).normalized()
-		var ar2 := Vector3(-0.10, -0.99, 0.08).lerp(Vector3(-0.80, -0.16 - 0.52 * qua * a, -0.18), ab).normalized()
-		var solto := smoothstep(2.1, 2.7, t)
-		var lx := 0.05 + 0.20 * qua * a
-		var p1 := Vector3(0.06 + 0.10 * qua * a, -0.98, -0.10 - 0.22 * arco + 0.10 * pe * a)
-		var p2 := Vector3(-0.06 + 0.10 * qua * a, -0.98, -0.10 - 0.22 * arco - 0.10 * pe * a)
-		ks.append([t, {"y": 0.04 * voo * sin(w * 0.5), "fist": 0.16, "hip": Vector3(hip, 0, 24.0 * qua * voo), "spine": Vector3(-14.0 - 22.0 * arco, 16.0 * pei * voo, 14.0 * pei * voo), "head": Vector3(-26.0 - 14.0 * arco + 18.0 * solto, 20.0 * cab * voo, -10.0 * cab * voo),
-			"al": [al.lerp(Vector3(0.35, -0.90, 0.15), solto), al2.lerp(Vector3(0.18, -0.85, 0.48), solto)], "ar": [ar.lerp(Vector3(-0.35, -0.90, 0.15), solto), ar2.lerp(Vector3(-0.18, -0.85, 0.48), solto)],
-			"ll": [p1, Vector3(lx * 0.8, -0.95, -0.24 - 0.30 * maxf(pe, 0.0) * a)], "lr": [p2, Vector3(lx * 0.8, -0.95, -0.24 - 0.30 * maxf(-pe, 0.0) * a)], "fl": 30.0, "fr": 30.0, "pes": true}])
-	_add(sk, "retoma", ks)
+	var a0 := {"y": 0.0, "fist": 0.2, "hip": Vector3(2, 0, 0), "spine": Vector3(2, 0, 0), "head": Vector3(6, 0, 0),
+		"al": [Vector3(0.62, -0.60, 0.50), Vector3(0.30, 0.20, 0.93)], "ar": [Vector3(-0.62, -0.60, 0.50), Vector3(-0.30, 0.20, 0.93)],
+		"ll": [Vector3(0.10, -0.86, 0.50), Vector3(0.04, -0.92, -0.38)], "lr": [Vector3(-0.10, -0.94, 0.30), Vector3(-0.04, -0.86, -0.50)], "fl": 20.0, "fr": 20.0}
+	# o ar pega
+	var pega := p(a0, {"hip": Vector3(-24, 0, 0), "spine": Vector3(-16, 0, 0), "head": Vector3(26, 0, 0),
+		"al": [Vector3(0.84, 0.46, -0.28), Vector3(0.60, 0.79, -0.10)], "ar": [Vector3(-0.84, 0.46, -0.28), Vector3(-0.60, 0.79, -0.10)],
+		"ll": [Vector3(0.12, -0.62, 0.77), Vector3(0.05, -0.80, 0.60)], "lr": [Vector3(-0.12, -0.74, 0.66), Vector3(-0.05, -0.92, 0.38)]})
+	# deita e as pernas passam para trás
+	var deita_ := p(a0, {"hip": Vector3(34, 0, 0), "spine": Vector3(-22, 0, 0), "head": Vector3(-14, 0, 0),
+		"al": [Vector3(0.94, 0.10, -0.32), Vector3(0.86, 0.36, -0.36)], "ar": [Vector3(-0.94, 0.10, -0.32), Vector3(-0.86, 0.36, -0.36)],
+		"ll": [Vector3(0.09, -0.99, 0.08), Vector3(0.04, -0.98, -0.16)], "lr": [Vector3(-0.09, -0.99, -0.02), Vector3(-0.04, -0.96, -0.28)]})
+	var passa := p(a0, {"hip": Vector3(62, 0, 0), "spine": Vector3(-34, 0, 0), "head": Vector3(-34, 0, 0),
+		"al": [Vector3(0.90, -0.30, -0.32), Vector3(0.80, -0.36, -0.48)], "ar": [Vector3(-0.90, -0.30, -0.32), Vector3(-0.80, -0.36, -0.48)],
+		"ll": [Vector3(0.08, -0.93, -0.36), Vector3(0.03, -0.86, -0.50)], "lr": [Vector3(-0.08, -0.90, -0.42), Vector3(-0.03, -0.80, -0.60)]})
+	var onda := p(passa, {"hip": Vector3(70, 0, 0), "spine": Vector3(-6, 0, 0), "head": Vector3(-40, 0, 0), "al": [Vector3(0.78, -0.58, -0.22), Vector3(0.58, -0.78, -0.22)], "ar": [Vector3(-0.78, -0.58, -0.22), Vector3(-0.58, -0.78, -0.22)],
+		"ll": [Vector3(0.07, -0.99, 0.14), Vector3(0.03, -0.99, -0.10)], "lr": [Vector3(-0.07, -0.99, 0.08), Vector3(-0.03, -0.98, -0.20)]})
+	var fim := _asa()
+	_add(sk, "retoma", [[0.0, a0], [0.16, pega, "out"], [0.30, p(pega, {"hip": Vector3(-20, 0, 0)}), "io"], [0.62, deita_, "io"], [0.96, passa, "io"], [1.34, onda, "io"], [1.72, p(fim, {"spine": Vector3(-19, 0, 0)}), "io"], [2.1, fim, "io"]])
+	# PLANAR: braços de asa, o corpo respira no vento e balança de um lado para o outro
+	_add(sk, "plana", [[0.0, fim], [1.1, p(fim, {"hip": Vector3(68, 0, 5), "spine": Vector3(-20, 0, 3), "head": Vector3(-36, 4, 0), "al": [Vector3(0.88, -0.26, -0.40), Vector3(0.78, -0.30, -0.52)], "ar": [Vector3(-0.90, -0.40, -0.20), Vector3(-0.80, -0.52, -0.30)], "ll": [Vector3(0.09, -0.98, 0.10), Vector3(0.04, -0.97, -0.24)]}), "io"],
+		[2.3, p(fim, {"spine": Vector3(-12, 0, 0), "ll": [Vector3(0.09, -0.98, -0.10), Vector3(0.04, -0.98, -0.20)]}), "io"], [3.5, p(fim, {"hip": Vector3(68, 0, -5), "spine": Vector3(-20, 0, -3), "head": Vector3(-36, -5, 0), "ar": [Vector3(-0.88, -0.26, -0.40), Vector3(-0.78, -0.30, -0.52)], "al": [Vector3(0.90, -0.40, -0.20), Vector3(0.80, -0.52, -0.30)], "lr": [Vector3(-0.09, -0.98, 0.10), Vector3(-0.04, -0.97, -0.24)]}), "io"], [4.8, fim, "io"]], true)
+	# PARAR no ar: levanta o peito, as pernas passam para a frente, balançam e assentam
+	var ho := {"fist": 0.35, "y": 0.0, "hip": Vector3(2, -12, 0), "spine": Vector3(0, 4, 0), "head": Vector3(2, 8, 0),
+		"al": [Vector3(0.38, -0.92, 0.05), Vector3(0.12, -0.92, 0.32)], "ar": [Vector3(-0.38, -0.92, 0.05), Vector3(-0.12, -0.92, 0.32)],
+		"ll": [Vector3(0.1, -0.98, 0.1), Vector3(0.02, -0.97, -0.22)], "lr": [Vector3(-0.12, -0.84, 0.5), Vector3(-0.05, -0.8, -0.58)]}
+	var abre_ := p(ho, {"fist": 0.12, "hip": Vector3(-16, -4, 0), "spine": Vector3(-6, 0, 0), "head": Vector3(14, 2, 0), "al": [Vector3(0.88, -0.30, 0.20), Vector3(0.66, 0.05, 0.74)], "ar": [Vector3(-0.88, -0.30, 0.20), Vector3(-0.66, 0.05, 0.74)],
+		"ll": [Vector3(0.12, -0.86, 0.50), Vector3(0.05, -0.98, 0.10)], "lr": [Vector3(-0.12, -0.72, 0.68), Vector3(-0.05, -0.94, -0.10)]})
+	_add(sk, "pousa_ar", [[0.0, p(fim, {"hip": Vector3(44, 0, 0)})], [0.45, abre_, "io"], [0.95, p(ho, {"hip": Vector3(9, -10, 0), "ll": [Vector3(0.1, -0.98, -0.12), Vector3(0.02, -0.93, -0.36)]}), "io"], [1.5, ho, "io"]])
+
+
+static func _asa() -> Dictionary:
+	return {"y": 0.0, "fist": 0.18, "hip": Vector3(66, 0, 0), "spine": Vector3(-16, 0, 0), "head": Vector3(-36, 0, 0),
+		"al": [Vector3(0.89, -0.34, -0.30), Vector3(0.79, -0.42, -0.42)], "ar": [Vector3(-0.89, -0.34, -0.30), Vector3(-0.79, -0.42, -0.42)],
+		"ll": [Vector3(0.09, -0.99, 0.02), Vector3(0.04, -0.98, -0.16)], "lr": [Vector3(-0.09, -0.99, -0.04), Vector3(-0.04, -0.97, -0.24)], "fl": 30.0, "fr": 30.0}
 
 
 # toda ação tem o seu movimento, e todo movimento tem a sua resposta: o corpo sente o que acabou de fazer
