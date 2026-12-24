@@ -83,14 +83,14 @@ func setup(m) -> void:
 # resolução e passos por qualidade: no Baixo o volume é refeito um quadro sim, dois não
 func size(g: int) -> void:
 	gfx = g
-	faixas = [5, 4, 3, 4][g]
-	var t: Vector2i = [Vector2i(224, 100), Vector2i(288, 128), Vector2i(416, 186), Vector2i(352, 160)][g]
+	faixas = [5, 4, 4, 4][g]
+	var t: Vector2i = [Vector2i(224, 100), Vector2i(288, 128), Vector2i(320, 144), Vector2i(352, 160)][g]
 	for sv in [vista, pronta]:
 		sv.size = t
 		sv.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
 	faixa = 0
-	conta.set_shader_parameter("passo", [24.0, 20.0, 13.0, 16.0][g])
-	conta.set_shader_parameter("voltas", [24, 32, 50, 40][g])
+	conta.set_shader_parameter("passo", [24.0, 20.0, 18.0, 16.0][g])
+	conta.set_shader_parameter("voltas", [24, 32, 36, 40][g])
 	mat.set_shader_parameter("pixel", Vector2.ONE / Vector2(t))
 
 

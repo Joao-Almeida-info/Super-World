@@ -175,7 +175,7 @@ func _list(a: Vector2) -> void:
 	position = Vector3(a.x - w.ox, 0, a.y - w.oz)
 	now = []
 	var c := Vector2i(int(floor(a.x / CELL)), int(floor(a.y / CELL)))
-	far = [1500.0, 2300.0, 2900.0, 2600.0][main.gfx]
+	far = [1500.0, 2300.0, 2450.0, 2600.0][main.gfx]
 	for dz in range(-2, 3):
 		for dx in range(-2, 3):
 			for o in at_cell(c + Vector2i(dx, dz)):
@@ -229,7 +229,7 @@ func _list(a: Vector2) -> void:
 	for q in falls.size():
 		fall.multimesh.set_instance_transform(q, falls[q])
 	fog.sort_custom(func(x, y): return (x[0] as Vector3).length() < (y[0] as Vector3).length())
-	var n: int = mini(fog.size(), [0, 8, 22, 14][main.gfx])
+	var n: int = mini(fog.size(), [0, 8, 10, 14][main.gfx])
 	haze.multimesh.instance_count = n
 	for q in n:
 		var o: Array = fog[q]

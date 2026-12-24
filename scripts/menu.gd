@@ -151,7 +151,10 @@ func _settings() -> void:
 			s.drag_ended.connect(func(_x): main.fx.sound("hit") if r[1] == "efeitos" else main.fx.voice("voz_golpe3", main.player.tone))
 		row.add_child(s)
 		body.add_child(row)
-	_choice("Gráficos", ["Baixo", "Médio", "Alto", "Anime"], main.gfx, func(i): main.set_gfx(i))
+	_choice("Gráficos", ["Baixo", "Médio", "Alto", "Anime"], main.escolhido, func(i): main.set_gfx(i))
+	_choice("Gráfico adaptável", ["Desligado", "Ligado"], int(a.v["adapta"]), func(i):
+		_opt("adapta", i)
+		main.set_gfx(main.escolhido))
 	_choice("Legenda nas cenas", ["Não", "Sim"], int(maxf(a.v["legenda_cena"], 0.0)), func(i): _opt("legenda_cena", i))
 	_choice("Nome nos botões", ["Não", "Sim"], int(a.v["legendas"]), func(i): _opt("legendas", i))
 	if a.can_buzz():

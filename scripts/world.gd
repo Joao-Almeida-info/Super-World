@@ -157,11 +157,11 @@ func _ready() -> void:
 
 func set_quality(q: int) -> void:
 	quality = q
-	radius = [2, 3, 4, 3][q]
+	radius = [2, 3, 3, 3][q]
 	grass = q > 0
 	sun.shadow_enabled = q > 0
-	get_viewport().scaling_3d_scale = [0.65, 0.78, 0.92, 0.82][q]
-	campo.size([22, 38, 52, 60][q])
+	get_viewport().scaling_3d_scale = [0.62, 0.68, 0.72, 0.82][q]
+	campo.size([22, 34, 44, 60][q])
 	for m in [ground_mat, prop_mat, tree_mat, tuft_mat, sea_mat, far_mat, mid_mat]:
 		m.set_shader_parameter("fancy", 1.0 if q > 0 else 0.0)
 	# brilho estourado só no modo Anime
@@ -980,10 +980,10 @@ func _commit(r: Dictionary) -> void:
 			var hi := MultiMeshInstance3D.new()
 			hi.multimesh = hm
 			hi.material_override = tree_mat
-			hi.visibility_range_end = [80.0, 80.0, 105.0, 74.0][quality]
+			hi.visibility_range_end = [60.0, 66.0, 70.0, 74.0][quality]
 			hi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.add_child(hi)
-			mmi.visibility_range_begin = [80.0, 80.0, 105.0, 74.0][quality]
+			mmi.visibility_range_begin = [60.0, 66.0, 70.0, 74.0][quality]
 		if t == 2:
 			mmi.visibility_range_end = 150.0
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

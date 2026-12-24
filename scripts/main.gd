@@ -141,10 +141,13 @@ func _ready() -> void:
 	add_child(ajustes)
 	if FileAccess.file_exists("user://graficos.txt"):
 		gfx = clampi(FileAccess.get_file_as_string("user://graficos.txt").to_int(), 0, 3)
+	escolhido = gfx
 	progress.load_file()
 	world = World.new()
 	add_child(world)
 	world.set_quality(gfx)
+	_reinicia_degrau()
+	_modo(gfx, 1.0, gfx == 3)
 	world.load_planet(clampi(int(progress.rest.get("planeta", progress.chapter)), 0, 4))
 	fx = Fx.new()
 	fx.world = world
@@ -325,30 +328,67 @@ func _warm() -> void:
 		x.queue_free()
 
 
+# a pessoa escolhe o gráfico; com o adaptável ligado, é daqui que ele parte
+var escolhido := 1
 func set_gfx(q: int) -> void:
-	gfx = q
-	nitidez = 1.0
-	teto = 1.0
-	teste = []
-	cansou = 0.0
-	world.set_quality(q)
+	escolhido = q
 	var f := FileAccess.open("user://graficos.txt", FileAccess.WRITE)
 	if f:
 		f.store_string(str(q))
+	_reinicia_degrau()
+	_modo(q, 1.0, q == 3)
 
 
-# o jogo procura o próprio passo sem mexer no gráfico que a pessoa escolheu:
-# 1) a física acompanha os quadros (antes, a 20 quadros, ela rodava três vezes em cada um e puxava tudo para baixo);
-# 2) a nitidez da cena sobe e desce até caber em 60. Se baixar a nitidez não ajuda, o peso é do processador: ela volta.
-const NITIDEZ := [0.65, 0.78, 0.92, 0.82]
+func _modo(q: int, fina: float, serrilha: bool) -> void:
+	nitidez = fina
+	if gfx != q or not pronto_gfx:
+		gfx = q
+		world.set_quality(q)
+	pronto_gfx = true
+	get_viewport().msaa_3d = Viewport.MSAA_2X if serrilha else Viewport.MSAA_DISABLED
+	_aplica_nitidez()
+
+
+# GRÁFICO ADAPTÁVEL: uma escada. O jogo mede a si mesmo; engasgou, desce um degrau; sobrou força, sobe.
+# Se descer não ajudou, o peso não é do desenho: volta e espera. Se subir engasgou, volta e demora mais a tentar de novo.
+# [modo, nitidez da cena, contorno sem serrilha]
+const NITIDEZ := [0.62, 0.68, 0.72, 0.82]
+const ESCADA := [[0, 0.50, false], [0, 0.62, false], [1, 0.60, false], [1, 0.68, false], [2, 0.66, false], [2, 0.74, false], [3, 0.72, false], [3, 0.78, true], [3, 0.90, true], [3, 1.0, true]]
+const PARTIDA := [1, 3, 5, 7]
+var pronto_gfx := false
 var ritmo_t := 0.0
 var ritmo_n := 0
 var ritmo_ms := 0
 var lab
 var nitidez := 1.0            # fração da nitidez do modo escolhido
-var teto := 1.0
-var teste := []               # [nitidez antes, quadros por segundo antes]
+var degrau := -1
+var veio := -1                # degrau de onde acabou de sair
+var antes_fps := 0.0
+var folga := 0.0              # segundos seguidos com o jogo liso
+var aperto := 0               # medidas seguidas abaixo da meta
 var cansou := 0.0
+var espera := {}              # degrau -> segundos até poder tentar de novo
+var castigo := {}
+func _reinicia_degrau() -> void:
+	degrau = PARTIDA[escolhido]
+	veio = -1
+	folga = 0.0
+	aperto = 0
+	cansou = 0.0
+	espera.clear()
+	castigo.clear()
+
+
+func _pisa(d: int, fps: float) -> void:
+	veio = degrau
+	antes_fps = fps
+	degrau = d
+	folga = 0.0
+	aperto = 0
+	var e: Array = ESCADA[d]
+	_modo(e[0], e[1] / NITIDEZ[e[0]], e[2])
+
+
 func _ritmo(_delta: float) -> void:
 	ritmo_n += 1
 	var now := Time.get_ticks_msec()
@@ -362,23 +402,40 @@ func _ritmo(_delta: float) -> void:
 	var fps := ritmo_n / s
 	ritmo_ms = now
 	ritmo_n = 0
+	# a física acompanha os quadros: a 20 quadros ela rodava três vezes em cada um e puxava tudo para baixo
 	Engine.physics_ticks_per_second = clampi(ceili(fps * 1.04), 26, 60)
-	cansou -= s
-	if not teste.is_empty():
-		if fps < teste[1] * 1.045 and nitidez < teste[0]:
-			nitidez = teste[0]       # não adiantou: devolve a nitidez e só tenta de novo daqui a um tempo
-			cansou = 45.0
-			_aplica_nitidez()
-		teste = []
+	_escada(fps, s)
+
+
+func _escada(fps: float, s: float) -> void:
+	if ajustes.v["adapta"] < 0.5 or degrau < 0:
 		return
-	if fps < 53.0 and nitidez > 0.56 and cansou <= 0.0:
-		teste = [nitidez, fps]
-		teto = nitidez
-		nitidez = maxf(0.56, nitidez - 0.13)
-		_aplica_nitidez()
-	elif fps > 58.5 and nitidez < minf(teto, 1.0) - 0.04 and cansou <= 0.0:
-		nitidez = minf(teto - 0.04, nitidez + 0.05)
-		_aplica_nitidez()
+	cansou -= s
+	for k in espera:
+		espera[k] -= s
+	if veio >= 0:
+		# acabou de mudar: valeu a pena?
+		var de := veio
+		veio = -1
+		if degrau < de and fps < antes_fps * 1.04 and antes_fps < 53.0:
+			cansou = 40.0
+			_pisa(de, fps)
+			veio = -1
+			return
+		if degrau > de and fps < 55.0:
+			castigo[degrau] = minf(castigo.get(degrau, 20.0) * 2.0, 600.0)
+			espera[degrau] = castigo[degrau]
+			_pisa(de, fps)
+			veio = -1
+			return
+	folga = folga + s if fps > 57.5 else 0.0
+	aperto = aperto + 1 if fps < 53.5 else 0
+	# trocar de modo refaz o mapa em volta: no meio da luta ou da cena, só a nitidez mexe
+	var calmo: bool = not is_instance_valid(enemy) and not talking and corte.kind == ""
+	if aperto >= 2 and degrau > maxi(0, PARTIDA[escolhido] - 5) and cansou <= 0.0 and (calmo or ESCADA[degrau - 1][0] == gfx):
+		_pisa(degrau - 1, fps)
+	elif folga > 6.0 and degrau < ESCADA.size() - 1 and espera.get(degrau + 1, 0.0) <= 0.0 and (calmo or ESCADA[degrau + 1][0] == gfx):
+		_pisa(degrau + 1, fps)
 
 
 func _aplica_nitidez() -> void:
@@ -416,8 +473,7 @@ func change_planet(i: int) -> void:
 	places.clear()
 	goal_key = ""
 	world.load_planet(i)
-	teto = 1.0
-	cansou = 0.0
+	_reinicia_degrau()
 	bigmap.target = Vector2(INF, INF)
 	_to_spawn()
 

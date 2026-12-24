@@ -227,7 +227,7 @@ func raio_x() -> void:
 		return
 	rodando = true
 	var w = main.world
-	volta = {"p": w.to_abs(main.player.global_position), "g": main.gfx, "f": main.player.flying}
+	volta = {"p": w.to_abs(main.player.global_position), "g": main.escolhido, "f": main.player.flying}
 	main.locked = true
 	main.joy_vec = Vector2.ZERO
 	if painel == null:
@@ -289,6 +289,15 @@ func raio_x() -> void:
 		pp["fis"] = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 		pp["passos"] = Engine.physics_ticks_per_second
 		r["prof"] = pp
+		# a mesma cena no Alto: é nele que a meta é 60
+		painel.text = "RAIO-X: %s no gráfico Alto" % q[1]
+		main.set_gfx(2)
+		await get_tree().create_timer(1.2, true, false, true).timeout
+		r["alto"] = await _mede()
+		parte("nitidez", false, 0.0)
+		r["alto_meia"] = await _mede()
+		parte("nitidez", true, 1.0)
+		main.set_gfx(3)
 		tudo[cena] = r
 		manda("raiox", {"cena": cena, "modelo": tudo["modelo"], "build": tudo["build"], "tela": tudo["tela"], "r": r})
 		resumo += "%s: %.0f FPS. " % [cena.capitalize(), 1000.0 / maxf(r["base"]["ms"], 1.0)]
