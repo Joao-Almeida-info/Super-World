@@ -167,7 +167,13 @@ func second_color() -> Color:
 
 var gesto := ""
 
+# depois deste, vem este: ninguém aparece sentado, primeiro abaixa
+var depois := ""
 func gesture(a: String) -> void:
+	depois = ""
+	if a in ["p/senta", "p/deita", "p/medita", "p/fonte"]:
+		depois = a
+		a = "p/baixa"
 	gesto = a
 	idle_t = 0.0
 	rest_pick = ""
@@ -176,7 +182,7 @@ func gesture(a: String) -> void:
 	if a in ["p/vitoria", "p/provoca"]:
 		main.fx.voice("voz_golpe3", tone, -4.0)
 	# vira de frente para a câmera, menos quando é para alguém
-	if a in ["p/vitoria", "p/ri", "Dance_Loop", "p/medita", "p/senta"]:
+	if a in ["p/vitoria", "p/ri", "Dance_Loop"] or depois in ["p/medita", "p/senta"]:
 		var d: Vector3 = main.camera.global_position - global_position
 		d.y = 0.0
 		if d.length() > 0.5:
@@ -1164,6 +1170,13 @@ func _passo_f(delta: float) -> void:
 				play("p/hover", 1.0, false, 0.6)
 			elif with != null and is_instance_valid(with) and with is CharacterBody3D:
 				talk_body(delta, with, -9999.0 if main.in_room else main.world.ground(global_position.x, global_position.z))
+			elif gesto != "" and grounded:
+				# conversa com uma coisa: o corpo termina o que começou
+				if anim.assigned_animation == gesto and not anim.is_playing():
+					gesto = depois
+					depois = ""
+				if gesto != "":
+					play(gesto, 1.0, false, 0.30)
 			else:
 				play("p/calm", 1.0, false, 0.6)
 			main.fx.charging(global_position, 0.0, aura_color, delta)
@@ -1329,7 +1342,10 @@ func _passo_f(delta: float) -> void:
 			velocity.x = 0.0
 			velocity.z = 0.0
 			if anim.assigned_animation == gesto and not anim.is_playing():
-				gesto = ""
+				gesto = depois
+				depois = ""
+				if gesto != "":
+					play(gesto, 1.0, false, 0.30)
 			else:
 				play(gesto, 1.0, false, 0.35)
 			if gesto == "p/medita":
@@ -1492,7 +1508,7 @@ func _passo_f(delta: float) -> void:
 	if yell_t > 0.3:
 		size = 1.35
 	set_aura(size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or boost or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry", "coil"] or action == "leap" and t > 0.4), aura_color, size)
-	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/vitoria": "happy", "p/wave": "happy", "p/provoca": "focus", "p/medita": "gone", "p/deita": "gone"}.get(gesto, "") if gesto != "" else ("wow" if anim.assigned_animation == "p/drop" and cai == 7 or anim.assigned_animation == "p/q_entra" else Atos.cara(CAIR[cai][0], ato_t)) if falling and free else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
+	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/vitoria": "happy", "p/wave": "happy", "p/provoca": "focus", "p/medita": "gone", "p/deita": "gone"}.get(gesto, Atos.cara(gesto, ato_t)) if gesto != "" else ("wow" if anim.assigned_animation == "p/drop" and cai == 7 or anim.assigned_animation == "p/q_entra" else Atos.cara(CAIR[cai][0], ato_t)) if falling and free else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
 	main.fx.loop_sound("charge", charging and charge_time > 0.2)
 	main.fx.loop_sound("wind", fast or action == "dash" or (falling and velocity.y < -14.0))
 	# no voo o corpo deita para dentro da curva

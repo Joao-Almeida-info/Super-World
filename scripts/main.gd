@@ -2509,14 +2509,78 @@ func _heal() -> void:
 		return
 	progress.flasks -= 1
 	player.hp = minf(player.max_hp, player.hp + player.max_hp * 0.45)
+	_come()
+
+
+# a vida volta na hora, mas quem olha vê o motivo: tira da bolsa, morde, mastiga, e aí o corpo acende
+var bolinho: MeshInstance3D
+func _come() -> void:
+	player.faz("come")
+	if not is_instance_valid(bolinho):
+		bolinho = MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.036
+		sm.height = 0.066
+		sm.radial_segments = 12
+		sm.rings = 6
+		var mt := StandardMaterial3D.new()
+		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mt.albedo_color = Color(0.97, 0.86, 0.66)
+		bolinho.mesh = sm
+		bolinho.material_override = mt
+		var pr := BoneAttachment3D.new()
+		player.skeleton.add_child(pr)
+		pr.bone_name = "hand_r"
+		pr.set_meta("fixed", true)
+		pr.add_child(bolinho)
+		bolinho.position = Vector3(0, 0.105, 0.035)
+	bolinho.visible = false
+	bolinho.scale = Vector3.ONE
+	await get_tree().create_timer(0.30, false).timeout
+	if player.extra != "come":
+		_sentiu()
+		return
+	bolinho.visible = true
+	fx.sound("folhas", 1.6, -12.0)
+	await get_tree().create_timer(0.45, false).timeout
+	bolinho.scale = Vector3.ONE * 0.6          # metade foi na primeira mordida
+	fx.sound("splat", 1.7, -12.0)
+	await get_tree().create_timer(0.35, false).timeout
+	bolinho.visible = false
+	_sentiu()
+
+
+func _sentiu() -> void:
+	if is_instance_valid(bolinho):
+		bolinho.visible = false
 	fx.sound("rest", 1.3, -4.0)
 	fx.ring(player.global_position + Vector3(0, 0.3, 0), Color(0.5, 1.0, 0.6, 0.9), 2.4)
 	fx.flash(player.global_position + Vector3(0, 1.1, 0), Color(0.5, 1.0, 0.6), 1.6)
+	ajustes.buzz(30)
+
+
+# o corpo faz a ação e só no contato a coisa responde
+var agindo := false
+func _agir(u: Dictionary, a: String, contato: float) -> void:
+	if not player.grounded or player.flying or player.busy():
+		return
+	if u.has("node") and is_instance_valid(u["node"]):
+		var d: Vector3 = u["node"].global_position - player.global_position
+		d.y = 0.0
+		if d.length() > 0.25:
+			player.face(d)
+	player.gesture(a)
+	agindo = true
+	await get_tree().create_timer(contato, false).timeout
+	agindo = false
+
+
+const RECANTO := {"poco": ["p/bebe", 0.9], "sucata": ["p/espia", 1.0], "moinho": ["p/espia", 1.0], "horta": ["p/pega", 0.8], "catavento": ["p/toca", 0.7], "nave": ["p/toca", 0.7], "pesca": ["p/espia", 0.9], "correntes": ["p/toca", 0.7], "forja": ["p/aquece", 0.6], "fogueira": ["p/aquece", 0.6], "caldeirao": ["p/bebe", 0.9]}
 
 
 func _use() -> void:
 	var u := use_now
-	if u.is_empty() or talking:
+	if u.is_empty() or talking or agindo:
 		return
 	buttons["use"].visible = false
 	match u["kind"]:
@@ -2548,8 +2612,11 @@ func _use() -> void:
 		"dragao":
 			ceu.mount()
 		"mural":
+			await _agir(u, "p/le", 1.2)
 			livro.open_it(0)
 		"recanto":
+			var ac: Array = RECANTO.get(u["tipo"], ["p/espia", 0.9])
+			await _agir(u, ac[0], ac[1])
 			_msg(u["txt"], 1.6 + String(u["txt"]).length() * 0.052)
 			fx.sound({"poco": "agua", "sucata": "bipe", "moinho": "vento", "horta": "splat", "catavento": "moeda", "nave": "bipe", "pesca": "agua", "correntes": "crack", "forja": "block"}.get(u["tipo"], "folhas"), 1.0, -6.0)
 			if not progress.n.has("rc_" + str(u["id"])):
@@ -2562,6 +2629,9 @@ func _use() -> void:
 			await aventura.arena(places.inside(player.global_position, 60.0))
 		"sino":
 			var nd: Node3D = u["node"]
+			await _agir(u, "p/sino", 0.5)
+			if not is_instance_valid(nd):
+				return
 			fx.sound("sino", 1.0, 4.0)
 			fx.shake(0.7)
 			ajustes.buzz(140)
@@ -2572,7 +2642,11 @@ func _use() -> void:
 			_msg(["Lá longe, alguém gritou: 'JÁ SÃO SEIS?!'", "Um passarinho caiu do galho. Levantou. Fingiu que foi de propósito.", "Dá para sentir no dente."][randi() % 3], 4.0)
 		"bau":
 			progress.cleared[u["id"]] = true
+			await _agir(u, "p/abre", 1.08)
 			aventura.add("baus")
+			if u.has("node") and is_instance_valid(u["node"]):
+				fx.flash(u["node"].global_position + Vector3(0, 0.7, 0), Color(1.0, 0.86, 0.45), 2.6)
+				fx.ring(u["node"].global_position + Vector3(0, 0.3, 0), Color(1.0, 0.86, 0.45, 0.9), 3.0)
 			_gain(90 + 40 * world.planet)
 			_msg("Baú: +%d de experiência" % (90 + 40 * world.planet), 2.5)
 			fx.sound("quest")
@@ -2619,8 +2693,12 @@ func _ending(who: String) -> void:
 
 
 func _shrine() -> void:
-	talking = true
 	_free_touch()
+	await _agir(use_now, "p/bebe", 1.9)
+	if player.dead or is_instance_valid(enemy):
+		return
+	talking = true
+	player.depois = "p/fonte"
 	# fonte de ki: cura, enche os bolinhos, vira ponto de retorno
 	player.hp = player.max_hp
 	player.ki = player.max_ki

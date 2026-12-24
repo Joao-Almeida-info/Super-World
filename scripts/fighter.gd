@@ -2595,6 +2595,15 @@ static func _arc(a: Vector3, b: Vector3) -> Quaternion:
 var ato := ""
 var ato_w := 0.0
 var ato_t := 0.0
+# ação só de braços, por cima de qualquer movimento
+var extra := ""
+var extra_t := 0.0
+func faz(n: String) -> void:
+	extra = n
+	extra_t = 0.0
+	ato_w = minf(ato_w, 0.3)
+
+
 func _dedos(sd: String, d: Array, bate := 0.0, peso := 1.0) -> void:
 	var n := 0
 	for f in ["index", "middle", "ring", "pinky", "thumb"]:
@@ -2635,12 +2644,19 @@ func _alvo_mao(sd: String, k: Array) -> Array:
 
 
 func _atua(delta: float) -> void:
-	var a := String(anim.assigned_animation) if an != null else ""
+	var a := String(anim.assigned_animation)
+	if a == "p/calm" and get("gesto") == null:
+		a = ""          # na rua, os dedos de quem só está parado já vêm da pose
+	if extra != "":
+		extra_t += delta
+		a = extra
+		if extra_t > float(Atos.pega(extra).get("tempo", 1.0)):
+			extra = ""
 	var d := Atos.pega(a)
 	if not d.is_empty() and (a == ato or ato_w <= 0.0):
 		ato = a
-		ato_t = anim.current_animation_position if anim.current_animation == a else ato_t
-		ato_w = move_toward(ato_w, 1.0, delta * 2.6)
+		ato_t = extra_t if extra != "" else (anim.current_animation_position if anim.current_animation == a else ato_t)
+		ato_w = move_toward(ato_w, 1.0, delta * (2.6 if extra == "" else 7.0))
 	else:
 		ato_w = move_toward(ato_w, 0.0, delta * 5.0)
 	if ato_w <= 0.0:
