@@ -584,11 +584,9 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	# chama com a mão: "vem"
 	var come := p(g, {"spine": Vector3(-2, 10, 0), "head": Vector3(-10, 12, 6), "fist": 0.15, "al": [Vector3(0.35, -0.10, 0.93), Vector3(0.05, 0.15, 0.99)], "ar": reach(-1.0, Vector3(-0.21, 1.045, -0.03), Vector3(-1.0, 0.0, -0.45))})
 	var call_ := p(come, {"fist": 0.9, "al": [Vector3(0.35, -0.10, 0.93), Vector3(-0.05, 0.62, 0.78)]})
-	_add(sk, "provoca", [[0.0, g], [0.35, come, "io"], [0.55, call_, "out"], [0.75, come, "io"], [0.95, call_, "out"], [1.45, call_], [2.0, g, "io"]])
 	# braço no alto
 	var win0 := p(stand, {"y": 0.0, "spine": Vector3(18, 12, 0), "head": Vector3(14, 0, 0), "fist": 1.0, "ar": [Vector3(-0.35, -0.80, 0.30), Vector3(0.30, 0.30, 0.90)], "ll": [Vector3(0.30, -0.80, 0.50), Vector3(0.10, -0.88, -0.46)], "lr": [Vector3(-0.32, -0.80, 0.48), Vector3(-0.10, -0.88, -0.46)]})
 	var win := p(stand, {"spine": Vector3(-12, -10, 4), "head": Vector3(-20, 4, 0), "fist": 1.0, "ar": [Vector3(-0.16, 0.98, 0.10), Vector3(0.02, 1.0, 0.04)], "al": reach(1.0, Vector3(0.215, 1.045, -0.03), Vector3(1.0, 0.0, -0.45)), "ll": [Vector3(0.24, -0.96, 0.10), Vector3(0.10, -0.99, -0.05)], "lr": [Vector3(-0.28, -0.95, 0.0), Vector3(-0.12, -0.98, -0.12)]})
-	_add(sk, "vitoria", [[0.0, stand], [0.32, win0, "io"], [0.52, win, "out"], [1.4, p(win, {"spine": Vector3(-15, -10, 4)})], [2.4, win, "io"], [3.0, stand, "io"]])
 	# rindo de segurar a barriga
 	var lk: Array = [[0.0, stand]]
 	var la := p(stand, {"spine": Vector3(-14, 0, 0), "head": Vector3(-24, 0, 0), "fist": 0.3, "al": reach(1.0, Vector3(0.02, 1.14, 0.17), Vector3(1, -0.3, 0)), "ar": reach(-1.0, Vector3(-0.03, 1.19, 0.18), Vector3(-1, -0.3, 0))})
@@ -1138,6 +1136,22 @@ static func _acoes(sk: Skeleton3D) -> void:
 	var le := p(stand, {"spine": Vector3(5, 0, 0), "head": Vector3(-4, -8, 0), "ar": [Vector3(-0.34, -0.16, 0.92), Vector3(-0.02, 0.44, 0.90)]})
 	var le2 := p(le, {"head": Vector3(-4, 12, 0), "ar": [Vector3(0.10, -0.16, 0.97), Vector3(0.24, 0.44, 0.86)]})
 	_add(sk, "le", [[0.0, stand], [0.4, le, "io"], [1.1, le2, "io"], [1.4, p(le, {"head": Vector3(2, -8, 0)}), "io"], [2.1, p(le2, {"head": Vector3(2, 12, 0)}), "io"], [2.7, stand, "io"]])
+	# PROVOCAR: abre a base, oferece a mão, chama com os quatro dedos duas vezes, inclina a cabeça e limpa o nariz com o polegar
+	var pv := p(stand, {"hip": Vector3(3, -24, 0), "spine": Vector3(2, -8, 0), "head": Vector3(6, 26, -7), "al": [Vector3(0.36, -0.86, -0.20), Vector3(0.05, -0.62, 0.70)], "ar": [Vector3(-0.20, -0.62, 0.74), Vector3(0.05, 0.10, 0.99)],
+		"ll": [Vector3(0.20, -0.95, 0.22), Vector3(0.06, -0.98, -0.16)], "lr": [Vector3(-0.24, -0.95, -0.14), Vector3(-0.10, -0.96, -0.24)]})
+	_add(sk, "provoca", [[0.0, stand], [0.45, pv, "io"], [0.80, p(pv, {"spine": Vector3(5, -10, 0), "head": Vector3(2, 26, -10)}), "io"], [1.15, p(pv, {"spine": Vector3(0, -6, 0), "head": Vector3(8, 26, -6)}), "io"], [1.55, p(pv, {"spine": Vector3(-5, -4, 0), "head": Vector3(-8, 24, -12)}), "io"],
+		[2.05, p(pv, {"spine": Vector3(-3, 10, 0), "head": Vector3(-2, 14, 6), "ar": [Vector3(-0.40, -0.70, 0.58), Vector3(0.45, 0.72, 0.52)]}), "io"], [2.45, p(pv, {"spine": Vector3(0, 0, 0), "head": Vector3(2, 24, -8), "ar": [Vector3(-0.44, -0.60, 0.66), Vector3(0.10, 0.62, 0.77)]}), "io"], [3.1, stand, "io"]])
+	# VITÓRIA: encolhe, salta com o punho no alto, cai amassando o joelho, puxa o punho no "é isso!", e ri sem graça com a mão na nuca
+	var enc := p(stand, {"hip": Vector3(24, 0, 0), "spine": Vector3(20, 6, 0), "head": Vector3(-6, 0, 0), "fist": 0.9, "al": [Vector3(0.34, -0.82, -0.46), Vector3(0.10, -0.80, -0.20)], "ar": [Vector3(-0.34, -0.82, -0.46), Vector3(-0.05, -0.60, 0.60)],
+		"ll": [Vector3(0.22, -0.72, 0.66), Vector3(0.06, -0.82, -0.56)], "lr": [Vector3(-0.22, -0.72, 0.66), Vector3(-0.06, -0.82, -0.56)]})
+	var alto := p(stand, {"lift": 0.30, "hip": Vector3(-6, 8, 0), "spine": Vector3(-14, -8, 5), "head": Vector3(-18, 0, 0), "fist": 1.0, "ar": [Vector3(-0.16, 0.98, 0.10), Vector3(0.02, 0.99, 0.08)], "al": [Vector3(0.52, -0.72, -0.10), Vector3(-0.20, 0.30, 0.92)],
+		"ll": [Vector3(0.10, -0.99, -0.06), Vector3(0.03, -0.92, -0.38)], "lr": [Vector3(-0.12, -0.60, 0.78), Vector3(-0.04, -0.86, -0.50)], "fl": 34.0, "fr": 26.0})
+	var cai_ := p(enc, {"hip": Vector3(16, 0, 0), "spine": Vector3(12, -10, 0), "ar": [Vector3(-0.30, 0.30, 0.90), Vector3(0.10, 0.86, 0.50)], "al": [Vector3(0.50, -0.72, 0.20), Vector3(0.10, 0.10, 0.98)]})
+	var puxa := p(stand, {"hip": Vector3(8, -10, 0), "spine": Vector3(12, -14, 0), "head": Vector3(6, 14, 0), "fist": 1.0, "ar": [Vector3(-0.30, -0.80, -0.52), Vector3(-0.05, 0.10, 0.99)], "al": [Vector3(0.42, -0.74, 0.46), Vector3(-0.20, 0.52, 0.82)],
+		"ll": [Vector3(0.18, -0.90, 0.40), Vector3(0.06, -0.94, -0.34)], "lr": [Vector3(-0.20, -0.94, -0.20), Vector3(-0.08, -0.88, -0.46)]})
+	var semg := p(stand, {"spine": Vector3(-4, 4, 3), "head": Vector3(4, 12, 9), "fist": 0.3, "ar": [Vector3(-0.80, 0.40, 0.24), Vector3(0.60, 0.72, -0.30)], "al": [Vector3(0.28, -0.95, 0.02), Vector3(0.05, -0.90, 0.40)]})
+	_add(sk, "vitoria", [[0.0, stand], [0.30, enc, "io"], [0.40, p(enc, {"hip": Vector3(26, 0, 0)}), "io"], [0.60, alto, "out"], [0.74, p(alto, {"lift": 0.32})], [0.94, cai_, "io"], [1.24, p(alto, {"lift": 0.0, "hip": Vector3(-2, 6, 0), "ll": stand["ll"], "lr": stand["lr"], "fl": 0.0, "fr": 0.0}), "io"], [1.50, puxa, "out"], [1.80, p(puxa, {"spine": Vector3(9, -12, 0)}), "io"],
+		[2.45, semg, "io"], [2.75, p(semg, {"spine": Vector3(2, 4, 3), "head": Vector3(10, 10, 8)}), "io"], [3.0, p(semg, {"spine": Vector3(-5, 4, 3)}), "io"], [3.25, p(semg, {"spine": Vector3(1, 4, 3), "head": Vector3(9, 10, 8)}), "io"], [3.9, stand, "io"]])
 	# SENTAR e DEITAR começam antes de encostar no chão: dobra os joelhos e uma mão procura o apoio
 	_add(sk, "baixa", [[0.0, stand], [0.32, p(kn, {"hip": Vector3(22, -8, 0), "ar": [Vector3(-0.50, -0.80, -0.30), Vector3(-0.30, -0.92, -0.20)]}), "io"], [0.62, p(kn, {"hip": Vector3(4, -10, 0), "spine": Vector3(24, 0, 0), "ar": [Vector3(-0.46, -0.70, -0.54), Vector3(-0.22, -0.94, -0.26)], "ll": [Vector3(0.40, 0.10, 0.90), Vector3(-0.10, -0.80, 0.10)], "lr": [Vector3(-0.40, -0.10, 0.90), Vector3(0.10, -0.60, -0.70)]}), "io"]])
 	# LEVANTAR: apoia, junta o corpo e sobe

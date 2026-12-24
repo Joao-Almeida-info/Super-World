@@ -43,6 +43,10 @@ static func _livre(t: float, dedos: Array) -> Array:
 	return [t, "", Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, dedos]
 
 
+static func _chama(t: float, c: float) -> Array:
+	return [t, "spine_03", Vector3(-0.115, -0.035, 0.40), Vector3(0.10, 0.10, 1), Vector3(0.05, -1, 0.10), [c * 0.92, c, c, c * 0.96, 0.22]]
+
+
 static func _monta() -> void:
 	# contatos que se repetem
 	var nuca := [0.0, "Head", Vector3(0.118, 0.010, -0.120), Vector3(-0.72, 0.66, -0.12), Vector3(0.12, 0.1, -1), [0.20, 0.24, 0.28, 0.32, 0.10]]
@@ -112,6 +116,11 @@ static func _monta() -> void:
 	var chao := [0.0, "", Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, SOLTA]
 	tudo.merge({
 		"p/baixa": {"l": [_livre(0.0, SOLTA), _e(_e(agachado, 0), 0.02)], "r": [_livre(0.0, SOLTA), _livre(0.05, ABERTA)], "cara": [[0.0, ""]]},
+		# chama com os dedos: abre, fecha do mindinho para o indicador, abre, fecha
+		"p/provoca": {"r": [_livre(0.0, SOLTA), _chama(0.40, 0.08), _chama(0.72, 0.80), _chama(0.96, 0.08), _chama(1.20, 0.80), _chama(1.42, 0.10),
+			[1.85, "Head", Vector3(-0.050, -0.085, 0.165), Vector3(0.55, 0.75, -0.10), Vector3(-0.35, -0.10, 0.93), [0.92, 0.94, 0.96, 0.98, 0.15]], [2.15, "Head", Vector3(-0.120, -0.070, 0.150), Vector3(0.45, 0.85, -0.05), Vector3(-0.45, -0.05, 0.89), [0.92, 0.94, 0.96, 0.98, 0.15]], _livre(2.45, SOLTA)],
+			"cara": [[0.0, "focus"], [0.7, "smile"], [1.9, "focus"], [2.4, "smile"]]},
+		"p/vitoria": {"r": [_livre(0.0, SOLTA), _livre(0.12, PUNHO), _e(nuca, 2.05), _livre(3.35, SOLTA)], "l": [_livre(0.0, SOLTA), _livre(0.12, PUNHO), _livre(2.05, SOLTA)], "cara": [[0.0, "focus"], [0.42, "yell"], [0.95, "happy"], [2.2, "smile"]]},
 		"p/retoma": {"vento": 0.7, "l": [_livre(0.0, SOLTA), _livre(0.05, ABERTA), _livre(0.95, SOLTA)], "r": [_livre(0.0, SOLTA), _livre(0.05, ABERTA), _livre(0.95, SOLTA)], "cara": [[0.0, "wow"], [0.35, "effort"], [0.8, "happy"], [1.7, "smile"]]},
 		"p/plana": {"vento": 0.7, "l": [_livre(0.0, SOLTA)], "r": [_livre(0.0, SOLTA)], "cara": [[0.0, "smile"]]},
 		"p/pousa_ar": {"vento": 0.2, "l": [_livre(0.0, SOLTA), _livre(0.2, ABERTA), _livre(0.8, SOLTA)], "r": [_livre(0.0, SOLTA), _livre(0.2, ABERTA), _livre(0.8, SOLTA)]},
