@@ -6,7 +6,12 @@ const Look = preload("res://scripts/look.gd")
 const Manpu = preload("res://scripts/manpu.gd")
 var raios := 0.0
 var sub_t := 0.0
+var sub_fala := 0.0
 var branco := 0.0
+var branco_v := 5.0
+var tranco := 0.0
+var anda: Array = []
+var pele: Array = []
 signal fim
 var main
 var on := false
@@ -27,6 +32,10 @@ var anc := {}                # âncoras amaciadas: a lente não treme com a cabe
 var fills: Array = []
 var bits: Array = []
 var hidden: Array = []
+var hora0 := 0.4
+var vento0 := 0.0
+var pular: Label
+var toque := -1.0             # há quanto tempo o dedo está segurando para pular
 var layer: CanvasLayer
 var sub: RichTextLabel              # legenda, só para quem pediu
 
@@ -51,8 +60,56 @@ const CARA := {
 	"morta": [0.62, 0.62, 0.0, -0.10, 0.0, 0.0, 0.80, 0.0, 0.0, 0.0, 0.0, 0.0],
 	"furia": [0.84, 0.80, 0.35, -0.55, 1.10, 0.0, 1.05, -0.55, 0.0, 0.0, 0.0, 0.0],
 	"arco": [0.02, 0.02, 0.30, 1.0, -0.35, 0.0, 1.28, 1.00, 0.45, 0.0, 0.0, 0.0],
+	# drama: nada passa do ponto
+	"dor": [0.62, 0.66, 0.75, 0.10, 0.10, 0.0, 1.16, -0.35, 0.16, 0.0, 0.0, 0.0],
+	"aperta": [0.10, 0.10, 0.90, -0.30, 0.30, 0.0, 1.20, -0.40, 0.14, 0.0, 0.0, 0.0],
+	"forca": [0.80, 0.76, 0.60, -0.40, 0.90, 0.0, 1.22, -0.45, 0.20, 0.0, 0.0, 0.0],
+	"entende": [1.16, 1.16, 0.0, 0.62, -0.55, 0.0, 0.88, -0.22, 0.14, 0.0, 0.0, 0.0],
+	"medo": [1.18, 1.18, 0.0, 0.80, -0.60, 0.0, 1.05, -0.40, 0.10, 0.0, 0.0, 0.0],
+	"chora": [0.46, 0.46, 0.80, 0.52, -0.95, 0.0, 1.14, -0.62, 0.14, 0.0, 0.0, 0.0],
+	"desespero": [0.86, 0.86, 0.45, 0.78, -1.00, 0.0, 1.12, -0.60, 0.18, 0.0, 0.0, 0.0],
+	"raiva": [0.98, 0.94, 0.25, -0.35, 1.05, 0.0, 1.16, -0.45, 0.16, 0.0, 0.0, 0.0],
+	"adeus": [0.94, 0.94, 0.34, 0.55, -0.75, 0.0, 1.22, 0.92, 0.10, 0.0, 0.0, 0.0],
+	"morto": [0.0, 0.0, 0.0, 0.06, -0.10, 0.0, 1.02, 0.20, 0.03, 0.0, 0.0, 0.0],
+	"urro": [0.74, 0.74, 0.60, 0.95, -1.10, 0.0, 1.20, -0.60, 0.95, 0.0, 0.0, 0.0],
 	"cansada": [0.50, 0.50, 0.10, 0.22, -0.20, 0.0, 0.92, -0.32, 0.0, 0.0, 0.0, 0.0],
 }
+
+
+# sem gravação ainda: a boca se vira com as letras da fala
+func _chute(s: String, estica := 1.0) -> Dictionary:
+	var v: Array = []
+	for c in s.to_lower():
+		var q := [0, 50, 0, 0, 0, 0, 0]
+		var n := 4
+		if c in "aáãâà": q = [85, 55, 0, 0, 0, 0, 85]; n = 6
+		elif c in "eéê": q = [52, 78, 0, 0, 0, 0, 75]; n = 5
+		elif c in "ií": q = [28, 95, 0, 0, 0, 0, 65]; n = 5
+		elif c in "oóôõ": q = [60, 18, 0, 0, 0, 0, 75]; n = 6
+		elif c in "uú": q = [32, 5, 0, 0, 0, 0, 65]; n = 5
+		elif c in "mbp": q = [0, 50, 99, 0, 0, 0, 25]
+		elif c in "fv": q = [12, 55, 0, 99, 0, 0, 25]
+		elif c in "ltdnr": q = [24, 55, 0, 0, 80, 0, 35]; n = 3
+		elif c in "szxçj": q = [14, 72, 0, 0, 0, 80, 35]
+		elif c in "!?.\n": q = [0, 50, 0, 0, 0, 0, 0]; n = 16
+		elif c == " ": n = 1
+		if q[0] > 45:
+			n = int(n * estica)
+		for i in n:
+			v.append_array(q)
+	# amacia: a boca desliza de um som para o outro
+	var w := v.duplicate()
+	var m := v.size() / 7
+	for i in m:
+		for q in 7:
+			var a := 0.0
+			for d in range(-3, 4):
+				a += float(v[clampi(i + d, 0, m - 1) * 7 + q])
+			w[i * 7 + q] = a / 7.0
+	return {"fps": 60.0, "v": w, "dur": m / 60.0}
+
+
+const RUGA := {"urro": 1.0, "berro": 0.8, "raiva": 0.85, "furia": 0.7, "forca": 0.8, "aperta": 0.9, "dor": 0.55, "chora": 0.7, "desespero": 0.45}
 
 
 func _ready() -> void:
@@ -61,7 +118,17 @@ func _ready() -> void:
 
 func roda(r: Dictionary, at: Vector3, yaw: float) -> void:
 	R = r
-	bocas = JSON.parse_string(FileAccess.get_file_as_string(r["boca"]))
+	bocas = JSON.parse_string(FileAccess.get_file_as_string(r["boca"])) if FileAccess.file_exists(r["boca"]) else {}
+	for id in r["texto"]:
+		if not bocas.has(id):
+			bocas[id] = _chute(r["texto"][id], r.get("segura", {}).get(id, 1.0))
+	seed(7)
+	if r.has("palco"):
+		# o palco fica por cima do relevo inteiro, nunca atravessado por ele
+		for x in range(-15, 16, 3):
+			for z in range(-7, 20, 3):
+				var q := at + Basis(Vector3.UP, yaw) * Vector3(x, 0, z)
+				at.y = maxf(at.y, main.world.ground(q.x, q.z) + 0.10)
 	global_position = at
 	rotation.y = yaw
 	t = 0.0
@@ -76,10 +143,11 @@ func roda(r: Dictionary, at: Vector3, yaw: float) -> void:
 		var base: Dictionary = Look.DEFAULTS[g[0].get("race", "Humano")].duplicate()
 		base.merge(g[0], true)
 		a.apply_look(base)
-		a.grounded = true
+		a.grounded = not r.get("palco", false)
 		a.position = g[1]
 		a.rotation.y = g[2]
 		a.play("g/calm", 0.62, true, 0.0)
+		a.still_head = 0.88
 		a.anim.seek(g[3], true)
 		A[k] = a
 		st[k] = {"cara": CARA["neutro"].duplicate(), "quer": CARA["neutro"], "vel": 6.0, "cab": Vector3.ZERO, "cabq": Vector3.ZERO, "olha": "", "voz": AudioStreamPlayer.new(), "env": 0.0, "bate": 0.0, "iris": 1.0, "vida": 1.0, "pavor": 0.0, "corado": 0.0, "arco": 0.0, "alvo": {"iris": 1.0, "vida": 1.0, "pavor": 0.0, "corado": 0.0, "arco": 0.0}, "sinal": Manpu.new(), "estalo": 9.0}
@@ -100,8 +168,11 @@ func roda(r: Dictionary, at: Vector3, yaw: float) -> void:
 	tela.extra_cull_margin = 16000.0
 	tela.position.z = -1.0
 	cam.add_child(tela)
+	hora0 = main.world.clock
+	vento0 = main.fx.loops["suga"].volume_db
+	lente.set_shader_parameter("amostras", [8, 12, 26][clampi(main.gfx, 0, 2)])
 	layer = CanvasLayer.new()
-	layer.layer = 90
+	layer.layer = 45
 	add_child(layer)
 	for i in 2:
 		var b := ColorRect.new()
@@ -120,6 +191,15 @@ func roda(r: Dictionary, at: Vector3, yaw: float) -> void:
 	sub.offset_top = -118
 	sub.offset_bottom = -30
 	layer.add_child(sub)
+	pular = Label.new()
+	pular.text = "Segure para pular"
+	pular.add_theme_font_size_override("font_size", 20)
+	pular.add_theme_color_override("font_outline_color", Color.BLACK)
+	pular.add_theme_constant_override("outline_size", 6)
+	pular.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	pular.position += Vector2(-230, 14)
+	pular.modulate.a = 0.0
+	layer.add_child(pular)
 	for i in 2:
 		var l := OmniLight3D.new()
 		l.omni_range = 5.5
@@ -130,11 +210,25 @@ func roda(r: Dictionary, at: Vector3, yaw: float) -> void:
 		if c.visible:
 			hidden.append(c)
 			c.visible = false
+	if r.has("monta"):
+		r["monta"].call(self)
 	on = true
+
+
+func _input(ev: InputEvent) -> void:
+	if not on:
+		return
+	if ev is InputEventScreenTouch or ev is InputEventMouseButton or ev is InputEventJoypadButton:
+		toque = 0.0 if ev.pressed else -1.0
+	get_viewport().set_input_as_handled()
 
 
 func acaba() -> void:
 	on = false
+	main.fx.loop_sound("suga", false)
+	main.fx.loops["suga"].volume_db = vento0
+	main.world.clock = hora0
+	main.comic = ""
 	for c in get_children():
 		c.queue_free()
 	for c in hidden:
@@ -153,7 +247,10 @@ func head(k: String) -> Vector3:
 func point(n: String) -> Vector3:
 	if A.has(n):
 		return anc.get(n, head(n))
-	if n in ["cj", "ci"]:
+	if n.length() == 2 and A.has(n[0]) and n[1] in "ud":
+		# mão esquerda (u) ou direita (d) de alguém
+		return to_local(A[n[0]].bone_at("hand_l" if n[1] == "u" else "hand_r"))
+	if n.length() == 2 and n[0] == "c" and A.has(n[1]):
 		var a = A[n.substr(1)]
 		return to_local(a.carry.global_position) if is_instance_valid(a.carry) else head(n.substr(1)) + Vector3(0, -0.5, 0.0)
 	return Vector3.ZERO
@@ -164,6 +261,17 @@ func _process(delta: float) -> void:
 		return
 	t += delta
 	sub_t -= delta
+	if R.has("hora"):
+		main.world.clock = R["hora"]
+	if toque >= 0.0:
+		toque += delta
+		pular.modulate.a = minf(1.0, toque * 5.0)
+		pular.text = "Segure para pular" + ".".repeat(int(toque * 3.0))
+		if toque > 1.3:
+			acaba()
+			return
+	else:
+		pular.modulate.a = maxf(0.0, pular.modulate.a - delta * 1.2)
 	if sub_t <= 0.0 and sub:
 		sub.text = ""
 	_luz()
@@ -173,6 +281,24 @@ func _process(delta: float) -> void:
 		if t >= e[0] and not done.has(i):
 			done[i] = true
 			_fato(e)
+	for m in anda.duplicate():
+		# [ator, de, até, começo, duração]
+		var u := clampf((t - m[3]) / m[4], 0.0, 1.0)
+		if m[5]:
+			u = u * u * (3.0 - 2.0 * u)
+		if m[2] is Vector3:
+			A[m[0]].position = (m[1] as Vector3).lerp(m[2], u)
+		else:
+			A[m[0]].rotation.y = lerp_angle(m[1], m[2], u)
+		if u >= 1.0:
+			anda.erase(m)
+	for m in pele.duplicate():
+		var u := clampf((t - m[4]) / m[5], 0.0, 1.0)
+		A[m[0]].face_mat.set_shader_parameter(m[1], lerpf(m[2], m[3], u))
+		if u >= 1.0:
+			pele.erase(m)
+	if R.has("quadro"):
+		R["quadro"].call(self, delta)
 	for k in A:
 		_pessoa(k, delta)
 	_camera(delta)
@@ -185,23 +311,51 @@ func _fato(e: Array) -> void:
 	match e[2]:
 		"fala":
 			var s: Dictionary = st[e[1]]
-			s["voz"].stream = load("res://filmes/%s.ogg" % e[3])
-			s["voz"].volume_db = e[4] if e.size() > 4 else 0.0
-			s["voz"].play()
+			if ResourceLoader.exists("res://filmes/%s.ogg" % e[3]):
+				s["voz"].stream = load("res://filmes/%s.ogg" % e[3])
+				s["voz"].volume_db = e[4] if e.size() > 4 else 0.0
+				s["voz"].play()
 			s["id"] = e[3]
 			s["ini"] = e[0]
-			if main.ajustes.v["legenda_cena"] > 0.5:
+			if main.ajustes.v["legenda_cena"] > 0.5 and R["texto"].has(e[3]):
 				# como em cinema de jogo: nome em cor, fala em branco, embaixo e sem caixa
 				var nm: Array = R["nomes"][e[1]]
 				sub.text = "[center][color=#%s]%s[/color]   %s[/center]" % [(nm[1] as Color).to_html(false), nm[0], R.get("texto", {}).get(e[3], "")]
 				sub_t = float(bocas[e[3]]["dur"]) + 0.35
+				sub_fala = float(bocas[e[3]]["dur"])
 		"corpo":
 			a.play(e[3], (e[4] if e.size() > 4 else 1.0) * (0.62 if e[3] == "g/calm" else 1.0), true, e[5] if e.size() > 5 else 0.45)
+			a.still_head = 0.88 if (e[3] as String).begins_with("g/") else 0.0
+		"vai":
+			for m in anda.duplicate():
+				if m[0] == e[1] and m[2] is Vector3:
+					anda.erase(m)
+			anda.append([e[1], a.position, e[3], e[0], e[4], e.size() > 5 and e[5]])
+		"vira":
+			anda.append([e[1], a.rotation.y, e[3], e[0], e[4], true])
+		"poe":
+			for m in anda.duplicate():
+				if m[0] == e[1]:
+					anda.erase(m)
+			a.position = e[3]
+			a.rotation.y = e[4]
+			a.visible = true
+			a.reach.clear()
+		"ritmo":
+			a.anim.speed_scale = e[3]
+		"pele":
+			# lágrima e sangue: [nome, de, até, quanto demora]
+			pele.append([e[1], e[3], e[4], e[5], e[0], e[6]])
 		"cara":
 			st[e[1]]["quer"] = CARA[e[3]]
+			st[e[1]]["nome"] = e[3]
 			st[e[1]]["vel"] = e[4] if e.size() > 4 else 7.0
 		"sinal":
 			st[e[1]]["sinal"].faz(e[3], e[4] if e.size() > 4 else 1.0)
+			# cada sinal tem a sua voz; o som entra junto do estalo do desenho
+			var sm: Array = {"gota": ["an_gota", -4.0], "gotona": ["an_gota", -2.0], "veia": ["an_veia", -2.0], "brilho": ["an_brilho", -5.0], "flores": ["an_flor", -4.0], "contas": ["an_conta", -7.0], "suspiro": ["vapor", -14.0]}.get(e[3], [])
+			if not sm.is_empty():
+				main.fx.sound(sm[0], 1.0, sm[1])
 		"efeito":
 			# {iris, vida, pavor, corado, arco}: o que não vier volta ao normal
 			var d := {"iris": 1.0, "vida": 1.0, "pavor": 0.0, "corado": 0.0, "arco": 0.0}
@@ -271,6 +425,9 @@ func _pessoa(k: String, delta: float) -> void:
 	a.body_mat.set_shader_parameter("pavor", s["pavor"])
 	a.body_mat.set_shader_parameter("corado", s["corado"])
 	a.face_mat.set_shader_parameter("arco", s["arco"])
+	# força, dor e grito enrugam a cara inteira, não só a boca
+	s["ruga"] = lerpf(s.get("ruga", 0.0), RUGA.get(s.get("nome", ""), 0.0), 1.0 - exp(-7.0 * delta))
+	a.face_mat.set_shader_parameter("esforco", s["ruga"])
 	# estalo: a cabeça achata e estica num piscar, como desenho
 	s["estalo"] += delta
 	var sq: float = 0.10 * exp(-s["estalo"] * 9.0) * cos(s["estalo"] * 34.0) if s["estalo"] < 1.0 else 0.0
@@ -296,6 +453,10 @@ func _pessoa(k: String, delta: float) -> void:
 			for q in 7:
 				r.append(lerpf(b["v"][i * 7 + q], b["v"][i * 7 + 7 + q], f) / 99.0)
 			a.lip = Vector2(minf(r[0] * 1.45, 1.25), r[1])
+			if R.get("berro", {}).has(s["id"]):
+				# grito de verdade: a boca rasga mais do que na fala
+				var g: Array = R["berro"][s["id"]]
+				a.lip = Vector2(r[0] * g[0], lerpf(r[1], g[1], minf(r[0] * 1.5, 1.0)))
 			a.press_now = r[2]
 			a.bite_now = r[3]
 			a.tongue_now = r[4]
@@ -307,7 +468,8 @@ func _pessoa(k: String, delta: float) -> void:
 	var tt := t + float(k.hash() % 50)
 	a.head_add = s["cab"] + Vector3(0.050 * (s["env"] - 0.45) * minf(1.0, s["env"] * 4.0), 0.012 * sin(tt * 0.9) * (0.15 + s["env"]), 0.012 * sin(tt * 0.6 + 1.0) * (0.15 + s["env"]))
 	# olhar
-	match s["olha"]:
+	match s["olha"] if s["olha"] is String else "ponto":
+		"ponto": a.gaze = to_global(s["olha"])
 		"": a.gaze = Vector3.INF
 		"longe": a.gaze = a.global_position + global_transform.basis * Vector3(1.0 if k == "j" else -1.0, 1.9, 2.2)
 		"alto": a.gaze = a.global_position + global_transform.basis * Vector3(1.6 if k == "j" else -1.6, 2.7, 0.9)
@@ -316,7 +478,7 @@ func _pessoa(k: String, delta: float) -> void:
 	# âncora macia
 	var h := head(k)
 	anc[k] = (anc[k] as Vector3).lerp(h, 1.0 - exp(-3.0 * delta)) if anc.has(k) else h
-	if k == "j":
+	if k == A.keys()[0]:
 		for b in bits:
 			if b[3] < 3:
 				b[1].y -= 9.8 * delta
@@ -334,6 +496,11 @@ func _pessoa(k: String, delta: float) -> void:
 # contraluz de fim de tarde: o sol pega por trás, um rebatedor levanta o rosto do lado da câmera
 func _luz() -> void:
 	var w = main.world
+	if R.has("sol"):
+		w.sun.global_transform.basis = global_transform.basis * Basis.looking_at((R["sol"][0] as Vector3).normalized(), Vector3.UP)
+		w.sun.light_color = R["sol"][1]
+		w.sun.light_energy = R["sol"][2]
+		return
 	w.sun.global_transform.basis = global_transform.basis * Basis.looking_at(Vector3(0.12, -0.55, 0.90).normalized(), Vector3.UP)
 	w.sun.light_color = Color(1.0, 0.87, 0.72)
 	w.sun.light_energy = 0.98
@@ -348,6 +515,8 @@ func _camera(delta: float) -> void:
 	var cut := i != shot
 	if cut:
 		shot = i
+		if sub_t < 0.45:
+			sub_t = 0.0      # a legenda não passa para o rosto de quem está calado
 		for k in A:
 			anc[k] = head(k)
 		if p.has("luz"):
@@ -365,6 +534,9 @@ func _camera(delta: float) -> void:
 		la = la.lerp(point(p["alvo2"]) + p.get("fora2", Vector3.ZERO), k)
 	# mão no ombro: respiro da câmera
 	var hd: float = p.get("mao", 0.0011)
+	tranco = maxf(0.0, tranco - delta * 1.6)
+	hd += 0.010 * tranco * tranco + 0.0
+	pos += Vector3(sin(t * 31.0), sin(t * 37.0 + 1.0), 0.0) * 0.022 * tranco * tranco
 	pos += Vector3(sin(t * 1.13) + 0.5 * sin(t * 2.7 + 1.0), sin(t * 0.97 + 2.0) + 0.5 * sin(t * 2.3), 0.0) * hd
 	cam.global_position = to_global(pos)
 	cam.look_at(to_global(la), Vector3.UP)
@@ -378,7 +550,10 @@ func _camera(delta: float) -> void:
 	foco = fd if cut else lerpf(foco, fd, 1.0 - exp(-10.0 * delta))
 	lente.set_shader_parameter("foco", foco)
 	lente.set_shader_parameter("abre", p.get("abre", 1.0))
-	branco = maxf(0.0, branco - delta * 5.0)
+	lente.set_shader_parameter("cor", lerpf(p.get("cor", 0.90), p.get("cor2", p.get("cor", 0.90)), u))
+	lente.set_shader_parameter("exposicao", p.get("expo", 0.87))
+	lente.set_shader_parameter("contraste", p.get("contraste", 1.0))
+	branco = maxf(0.0, branco - delta * branco_v)
 	lente.set_shader_parameter("branco", branco)
 	lente.set_shader_parameter("raios", raios)
 	lente.set_shader_parameter("escuro", maxf(1.0 - smoothstep(0.0, 0.9, t), smoothstep(R["dura"] - 0.9, R["dura"] - 0.1, t)))

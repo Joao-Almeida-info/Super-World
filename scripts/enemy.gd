@@ -64,6 +64,9 @@ var taken_t := 0.0
 var plan := ""               # defesa já decidida: guarda, lado ou sumir
 var plan_t := 0.0
 var evade_dir := Vector3.ZERO
+var partido_t := 0.0         # postura quebrada: aberto para o golpe de misericórdia
+var brilho := false          # já avisou que o golpe vai sair
+var finta := 0.0             # segurou o golpe para pegar quem defende cedo
 
 
 func _ready() -> void:
@@ -94,7 +97,64 @@ func _ready() -> void:
 
 func anim_set() -> Array:
 	return ["idle", "jab", "cross", "hook", "upper", "body", "kick", "knee", "palm", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "run", "rush", "fold",
-		"hurt_head", "hurt_l", "hurt_r", "hurt_gut", "hurt_up", "hurt_down", "hurt_back", "block", "dodge_l", "dodge_r", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
+		"hurt_head", "hurt_l", "hurt_r", "hurt_gut", "hurt_up", "hurt_down", "hurt_back", "tired", "block", "dodge_l", "dodge_r", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
+
+
+# quanto de pancada a postura aguenta antes de quebrar
+func postura_max() -> float:
+	return (200.0 + 40.0 * phase if not boss.is_empty() else (92.0 if not sty.has("armor") else 120.0)) * (1.0 + 0.10 * get_parent().world.planet)
+
+
+func postura(k: float) -> void:
+	poise += k * (1.0 + 0.10 * get_parent().world.planet)
+	if poise >= postura_max() and not dead and partido_t <= 0.0:
+		_quebra()
+
+
+func partido() -> bool:
+	return partido_t > 0.0 and not dead
+
+
+func segura_partido() -> void:
+	partido_t = 0.0
+	_set_state("stagger")
+	t = -1.0
+
+
+func _quebra() -> void:
+	var main = get_parent()
+	poise = 0.0
+	partido_t = 2.4
+	plan = ""
+	move = ""
+	flash(Color(1.0, 0.85, 0.3, 0.35))
+	if is_instance_valid(beam):
+		beam.queue_free()
+	_set_state("stagger")
+	t = -1.7
+	velocity = Vector3.ZERO
+	play("p/tired", 0.9, true, 0.12)
+	main.fx.sound("rasga", 0.7, 2.0)
+	main.fx.sound("an_impacto", 0.8, 0.0)
+	main.fx.ring(global_position + Vector3(0, 1.0, 0), Color(1.0, 0.85, 0.35, 0.95), 6.0, 0.5)
+	main.fx.slowmo(0.35, 0.4)
+	main.ajustes.buzz(80)
+	main._msg("POSTURA QUEBRADA!\nATACAR!", 1.8)
+
+
+# o herói sumiu de volta: às vezes ele acompanha, às vezes fica vendido
+func responde_sumico(n: int) -> void:
+	var main = get_parent()
+	if randf() < [0.0, 0.62, 0.48, 0.34, 0.15][mini(n, 4)] + (0.12 if not boss.is_empty() else 0.0):
+		plan = "sumir"
+		plan_t = 0.16
+		_set_state("chase")
+	else:
+		main._msg("ACHOU!", 0.9)
+		main.player.some_n = 0
+		postura(30.0)
+		if not partido():
+			open_up()
 
 
 func altitude() -> float:
@@ -134,9 +194,14 @@ func _start(m: String, speed := 1.0) -> void:
 	_set_state("windup")
 	var d: Dictionary = MOVES[m]
 	chain = 0
+	brilho = false
+	finta = 0.0
+	if (phase >= 2 or sty.has("near")) and m in ["sequencia", "chute", "gancho", "giro", "martelo"] and randf() < 0.10 + 0.07 * phase:
+		finta = randf_range(0.18, 0.34)     # segura um pouco mais do que parecia
 	windup = d["windup"] / speed / [1.0, 1.0, 1.18, 1.32][phase] * float(sty.get("wind", 1.0))
 	if sty.has("rage") and hp < max_hp * 0.4:
 		windup *= 0.85
+	windup += finta
 	_timing(d["anims"][0])
 	flash(d["color"])
 	var fx = get_parent().fx
@@ -222,7 +287,13 @@ func _physics_process(delta: float) -> void:
 	song_t += delta
 	cooldown -= delta
 	beam_cd -= delta
-	poise = maxf(0.0, poise - delta * 8.0)
+	# a postura só descansa quando ninguém bate há um tempo
+	if taken_t <= 0.0:
+		poise = maxf(0.0, poise - delta * 14.0)
+	if partido_t > 0.0:
+		partido_t -= delta
+		if partido_t <= 0.0:
+			flash(Color(0, 0, 0, 0))
 	var want := Vector3.ZERO
 	lunge = false
 	taken_t -= delta
@@ -284,6 +355,12 @@ func _physics_process(delta: float) -> void:
 				dive = p.global_position
 				dive.y = main.world.ground(dive.x, dive.z)
 				main.fx.ring(dive + Vector3(0, 0.25, 0), Color(1.0, 0.2, 0.15, 0.95), 9.0, windup * 0.38 + 0.25)
+			if not brilho and t >= windup + (hit_t if move not in ["investida", "cadeia", "mergulho", "onda"] else 0.12) - 0.30:
+				# faísca no punho: daqui a um piscar o golpe chega. É a hora de aparar
+				brilho = true
+				if move not in ["onda", "mergulho", "estouro"]:
+					main.fx.flash(bone_at("hand_r"), Color(1.0, 0.98, 0.8), 0.55)
+					main.fx.sound("an_brilho", 1.9, -9.0)
 			if t >= windup:
 				_set_state("swing")
 				foe_hit = p if move not in ["onda", "rajada", "estouro", "investida", "salva", "cadeia", "mergulho"] else null
@@ -383,7 +460,7 @@ func _physics_process(delta: float) -> void:
 			if t > 0.2:
 				play("p/hover" if air else "p/idle", 1.0, false, 0.3)
 			if t >= d.get("recover", 0.5):
-				cooldown = randf_range(0.3, 1.1)
+				cooldown = randf_range(0.25, 0.85)
 				_set_state("chase")
 		"stagger":
 			want = slide
@@ -500,8 +577,14 @@ func _defend() -> void:
 			main.fx.ink(global_position, AURA_COLOR)
 			main.fx.sound("teleport", 0.85)
 			_set_state("evade")
-			t = 0.12
+			t = 0.02
 			evade_dir = Vector3.ZERO
+			main.player.some_t = [0.44, 0.38, 0.32, 0.27][mini(main.player.some_n, 3)]
+			main.fx.slowmo(0.5, 0.16)
+			main.fx.flash(main.player.bone_at("Head") + Vector3(0, 0.35, 0), Color(1.0, 0.4, 0.3), 0.7)
+			if not main.player.warned.has("some"):
+				main.player.warned["some"] = true
+				main._msg("ATRÁS DE VOCÊ! Esquiva ou Teleporte agora!", 1.4)
 			play("p/idle", 1.0, true, 0.0)
 
 
@@ -572,13 +655,16 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 			main.player.freeze(0.07)
 			return
 	taken += 1
-	taken_t = 1.3
+	taken_t = 1.6
+	var misericordia: bool = main.player.fim_k > 1.0 and main.player.action == "atk"
 	if state == "recover":
 		amount *= 1.5  # punir na recuperação dá mais dano
 	if not boss.is_empty():
 		# adiantado em relação à música, ele aguenta mais; no ritmo, o golpe entra inteiro
 		var least := clampf(1.0 - song_t / maxf(beat, 0.1), 0.0, 1.0)
-		amount *= clampf((hp / max_hp - least) / 0.10, 0.10, 1.0)
+		var cheio := amount
+		amount *= clampf((hp / max_hp - least) / 0.10, 0.38, 1.0)
+		poise += (cheio - amount) * 0.6      # o que a vida não sente, a postura sente
 		if least > 0.0:
 			amount = minf(amount, maxf(hp - 1.0, 0.0))
 	hp -= amount
@@ -589,7 +675,10 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 		blow["power"] = minf(float(blow["power"]) * 1.35, 1.8)
 	main.fx.impact(blow["at"], smash or counter, blow["dir"])
 	knock(blow)
-	main.fx.sound("heavy" if smash else ("hit" if randf() < 0.5 else "hit2"))
+	# a sequência sobe de tom: o ouvido sente que está crescendo
+	main.fx.sound("heavy" if smash else ("hit" if randf() < 0.5 else "hit2"), 1.0 if smash else 1.0 + 0.028 * minf(main.golpes_n, 12.0))
+	if smash:
+		main.fx.sound("an_impacto", 1.1, -6.0)
 	if randf() < 0.3:
 		main.fx.voice("voz_dor1", tone * 0.85, -5.0)
 	# o chefe muda de ritmo com a música: segunda parte e refrão final
@@ -603,7 +692,13 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 	var stop: float = 0.18 if smash else (0.035 if main.player.action == "flurry" else lerpf(0.055, 0.115, clampf((float(blow["power"]) - 0.5) / 1.1, 0.0, 1.0)))
 	if counter:
 		stop *= 1.5
+	if misericordia:
+		stop = 0.34
+		main.fx.explosion(blow["at"], main.player.aura_color, 1.1)
+		main.fx.smash_ground(global_position, 3.2)
 	freeze(stop, 0.055 if smash else 0.03, blow["dir"])
+	main.ajustes.buzz(60 if misericordia else 42 if smash else 16)
+	main.soco_fov(9.0 if misericordia else 5.0 if smash else 1.4)
 	if blow["n"] != "":
 		main.player.freeze(stop)
 	var away: Vector3 = global_position - main.player.global_position
@@ -624,11 +719,20 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 		return       # muralha: só pancada pesada interrompe
 	if not boss.is_empty():
 		# chefe só cambaleia quando a postura quebra
-		if poise < 95.0 or armored:
+		if misericordia:
+			partido_t = 0.0
+			flash(Color(0, 0, 0, 0))
+		elif poise >= postura_max():
+			_quebra()
 			return
-		smash = false
-		state = "chase"
-		main._msg("POSTURA QUEBRADA!", 1.2)
+		else:
+			return
+	elif partido_t > 0.0 and misericordia:
+		partido_t = 0.0
+		flash(Color(0, 0, 0, 0))
+	elif not smash and poise >= postura_max():
+		_quebra()
+		return
 	if smash:
 		move = ""
 		flash(Color(0, 0, 0, 0))
@@ -647,8 +751,9 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 				velocity = away * 19.0 + Vector3(0, 4.0, 0)
 		face(-velocity)
 		play("Hit_Knockback", 0.8, true, 0.04)
+	elif partido_t > 0.0:
+		play_hurt(blow)
 	elif not armored and state != "launched" and (poise > 30.0 or state in ["chase", "stagger", "recover"]):
-		poise = 0.0
 		move = ""
 		flash(Color(0, 0, 0, 0))
 		_set_state("stagger")

@@ -40,6 +40,7 @@ var pull_b := Vector3.DOWN  # segunda mola, mais lenta, para as mechas não anda
 var pull_bv := Vector3.ZERO
 var on_solid := false
 var wind := 0.0
+var jato := 0.0            # 0 a 1: voo rápido, tudo que é mole vira bandeira
 var gust := 0.0
 var last_pos := Vector3.INF
 var last_vel := Vector3.ZERO
@@ -1013,6 +1014,7 @@ func _inner(delta: float) -> void:
 		e.set_shader_parameter("iris", face_mat.get_shader_parameter("iris" if i == 1 else "iris2"))
 
 
+var still_head := 0.0         # quanto da cabeça gravada é ignorada
 var iris_k := 1.0             # tamanho da íris
 var eye_life := 1.0           # 0 morto, 1 normal, 2 marejado
 var expr: Array = []          # expressão mandada por uma cena; vazia: a do humor
@@ -1439,7 +1441,26 @@ func _secondary() -> void:
 		line_mat.set_shader_parameter("hb", hb)
 
 
+const COLUNA := ["spine_01", "spine_02", "spine_03", "neck_01", "Head"]
+var osso_limpo := {}
+var osso_nosso := {}
+
+
+# há gravações que não mexem na coluna: sem isto, a curva somada num quadro somaria de novo no outro
+func _limpa() -> void:
+	for b in COLUNA:
+		var i := skeleton.find_bone(b)
+		var q := skeleton.get_bone_pose_rotation(i)
+		if osso_nosso.has(b) and q.is_equal_approx(osso_nosso[b]):
+			skeleton.set_bone_pose_rotation(i, osso_limpo[b])
+		else:
+			osso_limpo[b] = q
+
+
 func _body_layers() -> void:
+	var soma := stoop > 0.0 or head_add != Vector3.ZERO or still_head > 0.0
+	if soma:
+		_limpa()
 	_ease(get_process_delta_time())
 	if stoop > 0.0 and not in_air():
 		# costas de quem carregou muita panela
@@ -1450,6 +1471,11 @@ func _body_layers() -> void:
 		_rot("Head", Vector3(-0.30 * stoop, 0, 0))
 	if talking_now:
 		_speak(get_process_delta_time())
+	if still_head > 0.0:
+		# a gravação vira a cabeça para onde o ator olhava no estúdio: aqui quem manda é o olhar da cena
+		for b in ["neck_01", "Head"]:
+			var bi := skeleton.find_bone(b)
+			skeleton.set_bone_pose_rotation(bi, skeleton.get_bone_pose_rotation(bi).slerp(skeleton.get_bone_rest(bi).basis.get_rotation_quaternion(), still_head))
 	if head_add != Vector3.ZERO:
 		_rot("neck_01", head_add * 0.35)
 		_rot("Head", head_add * 0.65)
@@ -1459,6 +1485,9 @@ func _body_layers() -> void:
 	_feet(get_process_delta_time())
 	_hands(get_process_delta_time())
 	_contact()
+	if soma:
+		for b in COLUNA:
+			osso_nosso[b] = skeleton.get_bone_pose_rotation(skeleton.find_bone(b))
 	_soft(get_process_delta_time())
 	# braços guardados depois do contato das mãos: a próxima pose sai de onde a mão está de verdade
 	if not shown.is_empty():
@@ -1931,8 +1960,12 @@ func _wrist(sd: String, most: float) -> void:
 
 
 # fecha ou abre os dedos de uma mão só
-func _fingers(sd: String, curl: float) -> void:
+# mão de gente nunca fecha igual: o mindinho puxa a fila e o indicador fica para trás
+const DEDO := {"index": 0.70, "middle": 0.90, "ring": 1.08, "pinky": 1.24, "thumb": 1.0}
+
+func _fingers(sd: String, curl_all: float) -> void:
 	for f in ["index", "middle", "ring", "pinky", "thumb"]:
+		var curl: float = curl_all * lerpf(DEDO[f], 1.0, smoothstep(0.7, 1.0, curl_all)) + (0.05 if curl_all < 0.3 and f != "thumb" else 0.0)
 		for j in 3:
 			var i := skeleton.find_bone("%s_0%d_%s" % [f, j + 1, sd])
 			if i < 0:
@@ -2158,11 +2191,16 @@ func _soft(delta: float) -> void:
 	var sp := last_vel.length()
 	wind = lerpf(wind, clampf(sp / 13.0, 0.0, 1.8) + aura_size * 0.55, 1.0 - exp(-6.0 * delta))
 	# fase acumulada: se fosse tempo x vento, cada mudança de velocidade dava um tranco no pano
-	gust = fmod(gust + minf(delta, 0.05) * (2.2 + 5.5 * minf(wind, 1.6)), TAU * 100.0)
+	var voando := in_air() and not grounded
+	jato = lerpf(jato, smoothstep(12.0, 70.0, sp) if voando else 0.0, 1.0 - exp(-4.0 * delta))
+	gust = fmod(gust + minf(delta, 0.05) * (2.2 + 5.5 * minf(wind, 1.6) + 7.0 * jato), TAU * 100.0)
 	var goal := Vector3.DOWN / (1.0 + sp * 0.03) - last_vel.limit_length(26.0) * 0.05 - acc * 0.011
 	# o ki empurra tudo para cima
 	goal += Vector3.UP * aura_size * (1.75 if sp < 4.0 else 0.4)
 	goal += Vector3.UP * rise
+	if jato > 0.01:
+		# o ar não é liso: rajadas de tamanhos diferentes puxam o cabelo para os lados
+		goal += Vector3(sin(gust * 0.37) + 0.6 * sin(gust * 0.83 + 2.0), sin(gust * 0.51 + 1.0) + 0.5 * sin(gust * 1.07), cos(gust * 0.43 + 0.5)) * 0.16 * jato
 	goal = goal.limit_length(1.9 + rise * 0.4)
 	var dt := minf(delta, 0.033)
 	pull_v += ((goal - pull) * 95.0 - pull_v * 8.5) * dt
@@ -2191,7 +2229,7 @@ func _soft(delta: float) -> void:
 				continue
 			x.set_shader_parameter("flow", head * pull - Vector3.DOWN)
 			x.set_shader_parameter("flow2", head * pull_b - Vector3.DOWN)
-			x.set_shader_parameter("air", wind)
+			x.set_shader_parameter("air", wind + 2.6 * jato)
 			x.set_shader_parameter("surge", surge_now)
 			x.set_shader_parameter("gust", gust)
 	if panos.is_empty() and tails.is_empty():
@@ -2214,7 +2252,7 @@ func _soft(delta: float) -> void:
 	if floor_y > -1.0:
 		floor_y += 0.03
 	# o ar que chega no pano cresce com a velocidade, mas satura: disparar não vira prancha
-	var air := -last_vel.normalized() * 6.5 * (1.0 - exp(-sp / 9.0)) if sp > 0.05 else Vector3.ZERO
+	var air := -last_vel.normalized() * (6.5 * (1.0 - exp(-sp / 9.0)) + 7.0 * jato) if sp > 0.05 else Vector3.ZERO
 	air += Vector3(0.35 * sin(gust * 0.31), 0.0, 0.3 * cos(gust * 0.23)) + Vector3.UP * aura_size * (3.4 if sp < 1.5 else 0.3)
 	var push := (-acc * 0.07).limit_length(3.0)
 	if grounded:            # subir e descer morro não sopra o pano

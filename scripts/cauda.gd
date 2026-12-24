@@ -15,6 +15,8 @@ var seg := PackedFloat32Array()
 var fresh := true
 var dt := 0.0167
 var phase := randf() * 9.0
+var corrente := 0.0          # 0 parada, 1 fita no vento
+var leva := Vector3.ZERO     # rumo do ar, com atraso
 var mat := ShaderMaterial.new()
 var line := ShaderMaterial.new()
 
@@ -101,10 +103,20 @@ func step(delta: float, legs: Array, air: Vector3, push: Vector3, gn: Vector3, f
 	var basis_f: Basis = f.global_transform.basis
 	var xf: Transform3D = Transform3D(basis_f, Vector3.ZERO) * f.model.transform * f.skeleton.transform * f.skeleton.get_bone_global_pose(bone)
 	var sc: float = f.model.scale.x
-	phase += minf(delta, 0.05) * (1.5 + air.length() * 0.5)
+	# correnteza: parado ela tem forma própria; quanto mais rápido, mais vira fita no vento
+	var ar := air.length()
+	corrente = lerpf(corrente, smoothstep(2.4, 6.0, ar) * (1.0 if floor_y < -5.0 else 0.35), 1.0 - exp(-5.0 * delta))
+	var rumo := air / ar if ar > 0.05 else Vector3.ZERO
+	# o rumo chega atrasado: na curva a ponta ainda vai para onde ele estava indo
+	leva = leva.lerp(rumo, 1.0 - exp(-7.0 * delta))
+	phase += minf(delta, 0.05) * (1.5 + ar * 0.5 + 4.5 * corrente)
 	var was := dt
 	dt = clampf(delta, 0.004, 0.03)
 	var side: Vector3 = basis_f.x
+	var trav := leva.cross(side).normalized() if leva.length() > 0.2 and absf(leva.normalized().dot(side)) < 0.95 else Vector3.UP
+	var lado := trav.cross(leva).normalized() if leva.length() > 0.2 else side
+	var tronco: Vector3 = (xf * rest[1] - xf * rest[0]).normalized()
+	var fio: Vector3 = xf * rest[1]
 	for i in N:
 		var t := float(i) / (N - 1)
 		var home: Vector3 = xf * rest[i]
@@ -114,11 +126,17 @@ func step(delta: float, legs: Array, air: Vector3, push: Vector3, gn: Vector3, f
 			continue
 		# balanço vivo: uma onda que desce da base à ponta
 		home += side * sin(phase - t * 2.6) * 0.13 * t * t + Vector3.UP * cos(phase * 0.8 - t * 2.0) * 0.05 * t
+		if corrente > 0.01:
+			# sai na direção do quadril e dobra até seguir o ar; a onda nasce na base e chicoteia na ponta
+			var dir := tronco.lerp(leva, smoothstep(0.05, 0.45, t)).normalized()
+			fio += dir * seg[i] * sc
+			var onda := (lado * sin(phase - t * 6.4) * 0.30 + trav * sin(phase * 0.71 - t * 5.2 + 1.3) * 0.26 + trav * sin(phase * 1.9 - t * 9.0) * 0.07) * t * (0.35 + 0.65 * t)
+			home = home.lerp(fio + onda * sc, corrente)
 		var v := (q[i] - old[i]) / was
-		var stiffness := lerpf(150.0, 46.0, t)
+		var stiffness := lerpf(150.0, 46.0, t) * (1.0 + 4.0 * corrente * t)
 		var acc := (home - q[i]) * stiffness - v * lerpf(16.0, 9.0, t) + air * 1.1 * t + push * 1.6 * t
 		old[i] = q[i]
-		q[i] += (v + acc * dt).limit_length(9.0) * dt
+		q[i] += (v + acc * dt).limit_length(9.0 + 9.0 * corrente) * dt
 	fresh = false
 	for it in 2:
 		for i in range(2, N):

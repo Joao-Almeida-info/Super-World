@@ -8,3 +8,9 @@ Jogo de luta 3D original para Android, em Godot 4.3. Projeto pessoal.
 ## Atualizações
 O app baixa os dados novos ao abrir. Para publicar uma versão: aumente `config/build` e `config/version` em `project.godot` e envie para `main`.
 Só aumente `config/apk_min` (junto com `version/code`) quando a mudança exigir um APK novo: motor, permissões, ícone ou `boot.gd`.
+
+## Movimentos e vozes
+
+- Gestos das cenas: parte veio do CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), criado com apoio da NSF EIA-0196217, de uso livre. Os clipes foram adaptados ao esqueleto do jogo.
+- Vozes das cenas filmadas: geradas com ElevenLabs.
+- Efeitos `an_*.wav`: sintetizados para o jogo (`tools/sons_anime.py`).

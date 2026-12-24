@@ -35,6 +35,7 @@ uniform float boca_l = 0.0;    // língua no céu da boca
 uniform float boca_s = 0.0;    // dente com dente
 uniform float arco = 0.0;      // olho fechado em ^
 uniform float age = 0.0;        // rugas
+uniform float esforco = 0.0;    // grito, força, choro: a cara inteira enruga
 #include "res://shaders/bulk.gdshaderinc"
 void vertex() { vec3 rq = vec3(UV, VERTEX.z); VERTEX += NORMAL * shape_off(rq, 1.0) + face_move(rq, 1.0); }
 
@@ -220,6 +221,16 @@ void fragment() {
 	if (fang > 0.5 && open_k < 0.5) put(c, a, vec3(0.97), inside(0.0024 - abs(m.x - mw * 0.5) * 1.9 + line * 0.75, px) * step(line, -0.0002) * step(-0.0036, line));
 	// canto da boca: covinha de sombra
 	put(c, a, skin * vec3(0.62, 0.46, 0.45), smoothstep(0.0022, 0.0004, length(vec2(abs(m.x) - mw * 1.03, line))) * (0.45 + 0.4 * max(mouth.y, 0.0)));
+	if (esforco > 0.02) {
+		// sulco do nariz até a boca, vincos entre as sobrancelhas, bolsa apertada do olho
+		vec3 wr = skin * vec3(0.70, 0.50, 0.48);
+		float nx = abs(q.x) - 0.0195 - (1.652 - q.y) * 0.60;
+		float w2 = smoothstep(0.0013, 0.0002, abs(nx)) * smoothstep(1.612, 1.624, q.y) * smoothstep(1.654, 1.644, q.y);
+		w2 = max(w2, smoothstep(0.0011, 0.0002, abs(abs(q.x) - 0.0068 - (q.y - 1.700) * 0.16)) * smoothstep(1.690, 1.697, q.y) * smoothstep(1.716, 1.706, q.y) * 0.8);
+		vec2 bg = vec2(abs(q.x) - 0.0335, q.y - 1.6725);
+		w2 = max(w2, smoothstep(0.0010, 0.0002, abs(bg.y - bg.x * bg.x * 12.0)) * smoothstep(0.016, 0.009, abs(bg.x)) * 0.55);
+		put(c, a, wr, w2 * esforco * 0.85);
+	}
 	if (age > 0.0) {
 		vec3 wr = skin * vec3(0.78, 0.64, 0.61);
 		float w1 = 0.0;
@@ -239,10 +250,10 @@ void fragment() {
 		float wob = sin(e.y * 210.0) * 0.0007;
 		for (int k = 0; k < 2; k++) {
 			float tx = e.x - (k == 0 ? 0.0035 : -0.0085) - td * (k == 0 ? 0.10 : -0.16) - wob;
-			float ln = tl * (k == 0 ? 1.0 : 0.72);
+			float ln = tl * (k == 0 ? 1.0 : clamp((tears - 0.55) * 1.9, 0.0, 0.8));
 			float tw = 0.0012 + 0.0010 * smoothstep(ln * 0.7, ln, td);
 			float on = inside(tw - abs(tx), px) * step(0.0, td) * step(td, ln);
-			put(c, a, vec3(0.80, 0.93, 1.0), on * 0.92);
+			put(c, a, vec3(0.80, 0.93, 1.0), on * 0.70);
 			put(c, a, vec3(1.0), inside(tw * 0.35 - abs(tx + 0.0003), px) * step(0.0, td) * step(td, ln));
 		}
 		put(c, a, vec3(0.86, 0.95, 1.0), inside(0.0012 - abs(e.y - bot - 0.0008), px) * step(abs(u), 0.72) * min(tears * 3.0, 1.0));

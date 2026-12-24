@@ -13,6 +13,7 @@ uniform float escuro = 0.0;       // corte para o preto
 uniform float raios = 0.0;        // riscos de velocidade nas bordas
 uniform float branco = 0.0;
 uniform float exposicao = 0.87;
+uniform int amostras = 26;        // menos pontos na lente em celular fraco
 void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
 // (o sampler de profundidade só existe dentro do fragment no modo leve)
 #define DIST(U) lin(texture(fundo, U).r, U, INV_PROJECTION_MATRIX)
@@ -29,8 +30,8 @@ void fragment() {
 	vec3 s = texture(tela, uv).rgb;
 	float w = 1.0;
 	float an = fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5) * 6.283;
-	for (int i = 1; i <= 26; i++) {
-		float r = sqrt(float(i) / 26.0);
+	for (int i = 1; i <= amostras; i++) {
+		float r = sqrt(float(i) / float(amostras));
 		float a = float(i) * 2.39996 + an;
 		vec2 o = vec2(cos(a), sin(a)) * r;
 		float R = 0.017;

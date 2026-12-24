@@ -11,6 +11,7 @@ var making := {}      # vila sendo montada em segundo plano: chave -> [tarefa, d
 var glow_mat := StandardMaterial3D.new()
 var fire_mat := ShaderMaterial.new()
 var marcos = preload("res://scripts/marcos.gd").new()
+const Recantos = preload("res://scripts/recantos.gd")
 
 
 func _ready() -> void:
@@ -47,8 +48,10 @@ func update(delta: float) -> void:
 				want[pl["id"]] = pl
 	for m in marcos.wanted(w, a, [1100.0, 1500.0, 1900.0, 1700.0][main.gfx]):
 		want[m["id"]] = m
+	for m in Recantos.perto(w, a, [300.0, 420.0, 560.0, 480.0][main.gfx]):
+		want[m["id"]] = m
 	for k in live.keys():
-		if not want.has(k) and live[k].get_meta("pos").distance_to(a) > float(live[k].get_meta("far", 760.0)):
+		if not want.has(k) and live[k].get_meta("pos").distance_to(a) > float(live[k].get_meta("far", 760.0)) * (0.82 if k.begins_with("r") else 1.0):
 			live[k].queue_free()
 			live.erase(k)
 	for k in want:
@@ -107,7 +110,7 @@ func near(p: Vector3) -> Dictionary:
 # lugar onde o jogador está (até um raio)
 func inside(p: Vector3, r: float) -> Dictionary:
 	for k in live:
-		if live[k].global_position.distance_to(p) < r:
+		if not k.begins_with("r") and live[k].global_position.distance_to(p) < r:
 			return live[k].get_meta("data")
 	return {}
 
@@ -146,6 +149,8 @@ func _end_mesh(n: Node3D, body: StaticBody3D) -> void:
 func _build(pl: Dictionary) -> Node3D:
 	if pl["kind"] == "marco":
 		return marcos.build(pl)
+	if pl["kind"] == "recanto":
+		return _recanto(pl)
 	var w = main.world
 	var n := Node3D.new()
 	n.position = Vector3(pl["pos"].x - w.ox, pl["h"], pl["pos"].y - w.oz)
@@ -232,6 +237,59 @@ func _build(pl: Dictionary) -> Node3D:
 			_use(n, Vector3.ZERO, {"kind": "arena", "label": "Arena sem fim", "id": pl["id"], "r": 4.0})
 		"ruina":
 			_use(n, Vector3(0, 0, -6), {"kind": "bau", "label": "Abrir baú", "id": pl["id"]})
+	return n
+
+
+# recanto: malha guardada por tipo; cada um virado para um lado
+func _recanto(pl: Dictionary) -> Node3D:
+	var w = main.world
+	var v: int = int(pl["seed"] / 13) % 3
+	var key := "rec_%s%d" % [pl["tipo"], v]
+	if not meshes.has(key):
+		meshes[key] = Recantos.new().faz(pl["tipo"], w.planet, v, w.data["rock"])
+	var m: Dictionary = meshes[key]
+	var n := Node3D.new()
+	n.position = Vector3(pl["pos"].x - w.ox, pl["h"], pl["pos"].y - w.oz)
+	n.rotation.y = float(pl["seed"] % 628) * 0.01
+	n.set_meta("pos", pl["pos"])
+	n.set_meta("data", pl)
+	n.set_meta("use", [])
+	main.add_child(n)
+	for q in [["st", w.prop_mat, 0.0], ["dt", w.prop_mat, [80.0, 120.0, 170.0, 140.0][main.gfx]], ["gl", glow_mat, 0.0]]:
+		if m[q[0]] == null or m[q[0]].get_surface_count() == 0:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = m[q[0]]
+		mi.material_override = q[1]
+		if q[2] > 0.0:
+			mi.visibility_range_end = q[2]
+		if q[0] != "st" and main.gfx < 2:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(mi)
+	for f in m["fires"]:
+		_fire(n, f)
+	for i in m["trees"].size():
+		var kind: int = w.mata.WHERE[w.planet][0]
+		if w.trees[kind][0] != null:
+			var tr := MeshInstance3D.new()
+			tr.mesh = w.trees[kind][0]
+			tr.material_override = w.tree_mat
+			tr.position = m["trees"][i]
+			tr.scale = Vector3.ONE * 1.15
+			n.add_child(tr)
+	if not m["boxes"].is_empty():
+		var body := StaticBody3D.new()
+		n.add_child(body)
+		for b in m["boxes"]:
+			var cs := CollisionShape3D.new()
+			var sh := BoxShape3D.new()
+			sh.size = b[1]
+			cs.shape = sh
+			cs.position = b[0]
+			cs.rotation.y = b[2]
+			body.add_child(cs)
+	var ver: Array = Recantos.VER[pl["tipo"]]
+	_use(n, Vector3(0, 0, 0.8), {"kind": "recanto", "label": ver[0], "id": pl["id"], "txt": ver[1][int(pl["seed"] / 7) % ver[1].size()], "tipo": pl["tipo"], "r": 1.4})
 	return n
 
 

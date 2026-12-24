@@ -143,7 +143,9 @@ func _solve(xf: Transform3D, caps: Array, air: Vector3, push: Vector3, gust: flo
 		for k in total:
 			span.append(0.0 if k < gw else span[k - gw] + len_v[k])
 	var speed := air.length()
-	var weight := Vector3.DOWN * (15.0 - 3.0 * light) + push
+	# acima de um vento forte o peso perde e o pano bate como bandeira
+	var bate := smoothstep(6.0, 12.0, speed)
+	var weight := Vector3.DOWN * (15.0 - 3.0 * light) * (1.0 - 0.55 * bate) + push
 	var catch := 1.3 + 1.0 * light         # quanto o pano pega de vento
 	var top := maxf(float(gh - fix), 1.0)
 	# velocidade média de cada fileira: o pano balança inteiro, sem torcer como fita
@@ -172,8 +174,11 @@ func _solve(xf: Transform3D, caps: Array, air: Vector3, push: Vector3, gust: flo
 		var acc := weight + nn * rel.dot(nn) * catch + rel * 0.35 - v * 0.9
 		# ondas compridas que descem pelo pano, maiores na ponta e com mais vento
 		acc += nn * sin(gust - j * 0.95 + i * 0.35) * (0.25 + speed * 0.42) * low * (0.5 + light)
+		if bate > 0.0:
+			# chicotada: ondas curtas correndo da gola para a barra, cada lado num tempo
+			acc += nn * (sin(gust * 2.1 - j * 1.55 + i * 0.9) * 30.0 + sin(gust * 3.3 - j * 2.3 - i * 1.4) * 14.0) * bate * low
 		old[k] = p
-		v = (v + acc * dt).limit_length(9.0)
+		v = (v + acc * dt).limit_length(9.0 + 5.0 * bate)
 		# memória da costura: mais firme perto de onde está presa
 		q[k] = (p + v * dt).lerp(home, stiff / float(j))
 	fresh = false
@@ -230,7 +235,8 @@ func _solve(xf: Transform3D, caps: Array, air: Vector3, push: Vector3, gust: flo
 			lc.z = minf(lc.z, -wall if row < fix + 2 else -0.07) if side < 0.0 else maxf(lc.z, wall)
 			lc.y = minf(lc.y, roof - 0.045 * row)
 			var hx := (back_inv * (xf * rest[k])).x
-			lc.x = clampf(lc.x, hx - 0.05 - 0.035 * row, hx + 0.05 + 0.035 * row)
+			var solta := (0.05 + 0.035 * row) * (1.0 + 0.9 * bate)
+			lc.x = clampf(lc.x, hx - solta, hx + solta)
 			p = back_xf * lc
 		# nunca mais longe de onde está preso do que o próprio comprimento
 		var root := q[k % gw]

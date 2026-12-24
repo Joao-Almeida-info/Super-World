@@ -14,6 +14,10 @@ const HITS := {
 	"palm": ["p/palm", 14.0, 0, 3.8, 4.4, 0.0], "hammer": ["p/hammer", 15.0, 0, 4.2, 3.2, 1.4],
 	"spin": ["p/spin", 15.0, 0, 3.8, 2.6, 0.15],
 }
+# quantas vezes mais rápido o corpo arma: golpe leve sai no reflexo, pesado ainda se vê chegando
+const ARMA := {"jab": 2.2, "cross": 2.2, "hook": 2.1, "body": 2.1, "upper": 2.0, "knee": 2.1, "kick": 1.9, "palm": 1.65, "hammer": 1.6, "spin": 1.8}
+const VOLTA := 1.25          # e quanto a volta à guarda é mais curta
+const FIM_DIR := {"frente": "palm", "tras": "upper", "lado": "spin", "baixo": "hammer"}
 const FLURRY_T := 1.72
 const FLURRY_GAP := 0.22
 # sequências que se alternam; o último golpe arremessa
@@ -64,6 +68,14 @@ var t := 0.0
 var dur := 0.0
 var combo := 0
 var queued := false
+var buf := ""               # botão apertado cedo demais: sai assim que o corpo puder
+var buf_t := 0.0
+var blk_t := 9.0            # há quanto tempo a defesa foi apertada
+var blk_gap := 9.0          # e há quanto tempo foi a vez anterior (apertar sem parar não apara nada)
+var blk_was := false
+var some_t := 0.0           # janela para responder a um sumiço
+var some_n := 0
+var fim_k := 1.0            # golpe de misericórdia: multiplica o dano
 var stored := ""            # esquiva pedida no meio do golpe: sai assim que o corpo solta
 var falling := false
 var cast_shot := true
@@ -201,21 +213,29 @@ func _start_hit(i: int) -> void:
 		var mine: Array = SETS[int(look.get("luta", 0))]
 		chain_i = (chain_i + 1) % mine.size()
 		chain = mine[chain_i]
+	fim_k = 1.0
+	if i >= 2:
+		# do terceiro golpe em diante, o direcional escolhe como termina
+		var fim := _fim_dir()
+		if fim != "":
+			chain = chain.slice(0, i) + [fim]
 	combo = i
 	var c: Array = HITS[chain[i]]
 	stamina = maxf(0.0, stamina - float(c[1]))
 	stored = ""
 	var tm: Array = Poses.times[c[0].trim_prefix("p/")]   # armado, contato, fim do contato, fim
-	hit_at = tm[1] - 0.015
-	chain_at = tm[2] + 0.03
+	var arma: float = ARMA[chain[i]]
+	hit_at = (tm[1] - 0.015) / arma
+	arm_at = tm[0] / arma
+	chain_at = hit_at + (tm[2] - tm[1]) / VOLTA + 0.02
 	get_parent().treino.did("hit")
-	arm_at = tm[0]
-	start_action("atk", tm[3] - 0.12)
+	start_action("atk", hit_at + (tm[3] - tm[1]) / VOLTA - 0.10)
+	solto = false
 	var e := _target(6.0)
 	foe_hit = e
 	if e:
 		face(e.global_position - global_position)
-	play(c[0], 1.0, true, 0.1)
+	play(c[0], arma, true, 0.05)
 	if e:
 		e.read_strike(hit_at, i == chain.size() - 1)
 	var fx = get_parent().fx
@@ -224,6 +244,84 @@ func _start_hit(i: int) -> void:
 		fx.voice("voz_golpe3", tone)
 	elif randf() < 0.45:
 		fx.voice("voz_golpe%d" % randi_range(1, 2), tone, -3.0)
+
+
+var solto := false            # o golpe já encostou e o corpo voltou ao tempo normal
+
+# lado do direcional visto por quem luta: para o inimigo, para longe ou de lado
+func _fim_dir() -> String:
+	var main = get_parent()
+	if main.joy_vec.length() < 0.55:
+		return ""
+	var h: Vector3 = main.move_dir()
+	var e := _target(8.0)
+	if e == null or h.length() < 0.2:
+		return ""
+	var to: Vector3 = e.global_position - global_position
+	to.y = 0.0
+	var k := h.normalized().dot(to.normalized())
+	if k > 0.6:
+		return FIM_DIR["frente"]
+	if k < -0.6:
+		return FIM_DIR["baixo"] if flying else FIM_DIR["tras"]
+	return FIM_DIR["lado"]
+
+
+# guarda o botão por um instante em vez de jogar fora
+func _guarda_botao(key: String) -> void:
+	buf = key
+	buf_t = 0.30
+
+
+# responde ao sumiço do outro: some de volta. Cada troca é mais rápida que a anterior
+func _troca_sumico() -> bool:
+	var main = get_parent()
+	var foe = main.enemy
+	if some_t <= 0.0 or not is_instance_valid(foe) or foe.dead or ki < 5.0:
+		return false
+	ki -= 5.0
+	some_t = 0.0
+	some_n += 1
+	invul = 0.6
+	main.fx.ghost(self, aura_color, 0.35)
+	main.fx.ink(global_position, aura_color)
+	global_position = foe.global_position + foe.global_transform.basis.z * 1.45
+	global_position.y = maxf(global_position.y, main.world.ground(global_position.x, global_position.z))
+	face(foe.global_position - global_position)
+	main.fx.ink(global_position, aura_color)
+	main.fx.sound("teleport", 1.0 + 0.14 * some_n)
+	main.ajustes.buzz(25)
+	start_action("appear", 0.12)
+	play("p/appear", 1.0, true, 0.0)
+	main._msg("SUMIÇO x%d" % some_n, 0.8)
+	foe.responde_sumico(some_n)
+	return true
+
+
+# aparar: defesa apertada na hora exata
+func _apara(from: Vector3, blow: Dictionary) -> void:
+	var main = get_parent()
+	var foe = main.enemy
+	var at: Vector3 = blow["at"] if blow.has("at") else global_position + Vector3(0, 1.3, 0) - global_transform.basis.z * 0.5
+	invul = 0.55
+	ki = minf(max_ki, ki + 16.0)
+	stamina = minf(max_stamina, stamina + 22.0)
+	main.fx.flash(at, Color(1.0, 1.0, 1.0), 2.4)
+	main.fx.impact(at, true, global_position.direction_to(from))
+	main.fx.ring_facing(at, global_position.direction_to(from), Color(0.75, 0.92, 1.0, 0.95), 3.2)
+	main.fx.sound("block", 1.7, 5.0)
+	main.fx.sound("an_brilho", 1.25, -2.0)
+	main.fx.shake(0.22)
+	main.fx.slowmo(0.28, 0.32)
+	main.ajustes.buzz(45)
+	main.soco_fov(5.0)
+	play("p/block", 1.6, true, 0.02)
+	main._msg("APAROU!", 0.8)
+	if is_instance_valid(foe):
+		foe.postura(46.0)
+		if not foe.partido():
+			foe.open_up()
+	buf = ""
 
 
 var ki_show := 0.0
@@ -400,9 +498,22 @@ func on_button(key: String) -> void:
 	if gym != "":
 		main.treino.did(key)
 		return
+	if key in ["dodge", "tp"] and _troca_sumico():
+		return
+	if key in ["atk", "blast", "beam"] and action == "atk" and did_hit and t < hit_at + 0.45:
+		# depois que o golpe encostou, o corpo está livre para emendar em ki
+		if key == "blast" and ki >= 8.0 or key == "beam" and ki >= 35.0 and combo >= 1:
+			action = ""
+	elif action in ["hurt", "appear", "vanish", "dodge", "brake", "land"] or action == "atk" and key in ["blast", "beam"]:
+		if key in ["atk", "dodge", "tp", "beam", "blast"] and not (action == "dodge" and key == "dodge"):
+			_guarda_botao(key)
 	match key:
 		"atk":
 			hold_t = 0.0
+			var alvo := _target(7.0)
+			if alvo and alvo.partido() and action in ["", "atk", "appear", "dodge"]:
+				_misericordia(alvo)
+				return
 			var fly_foe := _target(45.0)
 			if fly_foe and fly_foe.state == "launched" and fly_foe.t < 1.3 and action in ["", "atk", "pursue"] and (action != "pursue" or did_hit) and pursuits < 3 and ki >= 8.0:
 				# perseguição: some e aparece na frente de quem você arremessou
@@ -459,6 +570,27 @@ func on_button(key: String) -> void:
 			_teleport()
 		"dodge":
 			_dodge()
+
+
+# postura quebrada: um golpe só, com a câmera e o tempo do lado dele
+func _misericordia(e) -> void:
+	var main = get_parent()
+	buf = ""
+	queued = false
+	global_position = e.global_position + (global_position - e.global_position).normalized() * 1.25
+	face(e.global_position - global_position)
+	chain = [["palm", "upper", "hammer", "spin"][randi() % 4] if _fim_dir() == "" else _fim_dir()]
+	_start_hit(0)
+	chain = [chain[0]] if chain.size() == 1 else [chain[-1]]
+	combo = 0
+	fim_k = 3.4
+	invul = 1.2
+	e.segura_partido()
+	main.ko_t = 1.15
+	main.ko_e = e
+	main.fx.slowmo(0.45, 0.35)
+	main.fx.sound("kistart", 0.7, 0.0)
+	main.fx.voice("voz_impeto", tone, 2.0)
 
 
 # esquiva: lado do direcional; no meio dela nenhum golpe acerta
@@ -544,10 +676,15 @@ func take_hit(amount: float, from: Vector3, unblockable: bool, blow := {}) -> vo
 		return
 	if dead or invul > 0.0 or main.clash:
 		return
-	amount *= armor
 	var to := from - global_position
 	to.y = 0.0
 	to = to.normalized()
+	if main.btn["blk"] and blk_t < (0.20 if blk_gap > 0.45 else 0.07) and not busy() and (-global_transform.basis.z).dot(to) > -0.2 and to.length() > 0.1:
+		_apara(from, blow)
+		return
+	amount *= armor
+	some_n = 0
+	main.golpes_zera()
 	if main.btn["blk"] and not busy() and stamina > 0.0 and (-global_transform.basis.z).dot(to) > 0.0:
 		stamina = maxf(0.0, stamina - amount * 1.6)
 		hp -= amount * (0.6 if unblockable else 0.12)
@@ -635,13 +772,17 @@ func _do_hit() -> void:
 		var n: String = String(HITS[chain[combo]][0]).trim_prefix("p/")
 		# só vale se o membro chega na pele
 		if absf(to.y) < 1.6 and reaches(target, n) and (-global_transform.basis.z).dot(Vector3(to.x, 0, to.z).normalized()) > 0.2:
-			target.take_damage(dmg * HITS[chain[combo]][3] * power(), combo == chain.size() - 1, "", blow_on(target, n, clampf(float(HITS[chain[combo]][3]) / 2.4, 0.55, 1.6)))
+			main.golpe_conta(combo == chain.size() - 1, fim_k > 1.0)
+			target.take_damage(dmg * HITS[chain[combo]][3] * power() * fim_k, combo == chain.size() - 1, "", blow_on(target, n, clampf(float(HITS[chain[combo]][3]) / 2.4, 0.55, 1.6)))
 			pursuits = 0
 			if form > 0:
 				main.fx.fury(blow_on(target, n, 1.0)["at"], aura_color, form, combo == chain.size() - 1, grounded, global_position)
 			if combo == chain.size() - 1 and not warned.has("pers"):
 				warned["pers"] = true
 				main._msg("Atacar de novo: PERSEGUIR!", 1.6)
+			elif combo == 1 and not warned.has("fim") and main.wins > 1:
+				warned["fim"] = true
+				main._msg("Segure o direcional no 3º golpe:\nfrente empurra, trás joga para o alto, lado gira", 3.2)
 
 
 func _update_action(delta: float) -> void:
@@ -682,10 +823,17 @@ func _update_action(delta: float) -> void:
 				if String(LIMB[chain[combo]][0]).begins_with("foot"):
 					main.fx.slash(global_transform.translated(Vector3(0, 1.15, 0)), aura_color.lightened(0.45), 1.25, c[5])
 				_do_hit()
+			if did_hit and not solto and hold <= 0.0:
+				solto = true
+				anim.play(anim.assigned_animation, -1, VOLTA)
+			if did_hit and main.btn["blk"] and t > hit_at + 0.05 and fim_k == 1.0:
+				# defender corta a volta do golpe
+				action = ""
+				return
 			if stored == "dodge" and did_hit:
 				_dodge()
 				return
-			if queued and t >= chain_at + 0.06 and combo < chain.size() - 1 and stamina >= 6.0:
+			if queued and t >= chain_at and combo < chain.size() - 1 and stamina >= 6.0:
 				_start_hit(combo + 1)
 		"flurry":
 			var e := _target(9.0)
@@ -704,6 +852,7 @@ func _update_action(delta: float) -> void:
 				main.fx.sound("whoosh", 1.35, -6.0)
 				main.fx.fist(global_transform * Vector3(0.16 * sd, 1.25 + randf_range(-0.22, 0.28), -0.75), -global_transform.basis.z, aura_color)
 				if e and global_position.distance_to(e.global_position) < 2.8:
+					main.golpe_conta(false, false)
 					e.take_damage(dmg * 0.72 * power(), false, "", blow_on(e, "jab" if sd > 0.0 else "cross", 0.5))
 			if t >= FLURRY_T:
 				# fecha com um golpe só, pesado
@@ -746,6 +895,7 @@ func _update_action(delta: float) -> void:
 				did_hit = true
 				main.fx.slash(global_transform.translated(Vector3(0, 1.15, 0)), aura_color.lightened(0.45), 1.7, 1.5)
 				var last := pursuits >= 3
+				main.golpe_conta(true, last)
 				if pursuits % 2 == 1:
 					e.launch(Vector3(0, 15.0, 0) - global_transform.basis.z * 5.0, dmg * 1.3 * power(), blow_on(e, "upper", 1.4))
 				else:
@@ -916,6 +1066,20 @@ func _physics_process(delta: float) -> void:
 		main.on_player_defeated()
 		return
 
+	some_t = maxf(0.0, some_t - delta)
+	if main.btn["blk"] and not blk_was:
+		blk_gap = blk_t
+		blk_t = 0.0
+	blk_was = main.btn["blk"]
+	blk_t += delta
+	buf_t -= delta
+	if buf != "":
+		if buf_t <= 0.0:
+			buf = ""
+		elif action == "":
+			var b := buf
+			buf = ""
+			on_button(b)
 	_jet(main, delta)
 	invul = maxf(0.0, invul - delta)
 	tp_cd = maxf(0.0, tp_cd - delta)

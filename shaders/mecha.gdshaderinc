@@ -16,7 +16,7 @@ void bend(inout vec3 vert, inout vec3 nor, vec4 root, float t, float rnd) {
 	if (root.w <= 0.001 || t <= 0.0) return;
 	vec3 f = mix(flow, flow2, rnd * 0.45); // vizinhas andam quase juntas
 	float tw = (TIME * 1.2 + gust * 1.3) + root.x * 9.0 + root.z * 7.0 + rnd * 0.9;
-	f += vec3(sin(tw - t * 3.0), cos(tw * 0.8 - t * 2.5) * 0.6, sin(tw * 1.27 - t * 3.0)) * (0.02 + 0.055 * min(air, 2.0));
+	f += vec3(sin(tw - t * 3.0), cos(tw * 0.8 - t * 2.5) * 0.6, sin(tw * 1.27 - t * 3.0)) * (0.02 + 0.055 * min(air, 4.2));
 	vec3 r = vert - root.xyz;
 	float l = length(r);
 	if (l < 0.0005) return;

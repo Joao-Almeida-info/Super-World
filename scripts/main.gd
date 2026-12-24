@@ -468,6 +468,15 @@ func _build_ui() -> void:
 	enemy_bar = _make_bar(Color(0.7, 0.3, 0.9))
 	enemy_bar.custom_minimum_size = Vector2(400, 18)
 	hud.add_child(enemy_bar)
+	postura_b = _make_bar(Color(1.0, 0.80, 0.30))
+	postura_b.custom_minimum_size = Vector2(400, 8)
+	hud.add_child(postura_b)
+	golpes_l = Label.new()
+	golpes_l.add_theme_font_size_override("font_size", 40)
+	golpes_l.add_theme_color_override("font_outline_color", Color(0.12, 0.05, 0.02))
+	golpes_l.add_theme_constant_override("outline_size", 12)
+	golpes_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(golpes_l)
 	clash_bar = _make_bar(Color(1.0, 0.55, 0.12))
 	clash_bar.custom_minimum_size = Vector2(560, 30)
 	var cb := StyleBoxFlat.new()
@@ -624,6 +633,9 @@ func _layout() -> void:
 	msg_label.position = Vector2(0, 122)
 	msg_label.size = Vector2(s.x, 40)
 	enemy_bar.position = Vector2(s.x * 0.5 - 200, 16)
+	postura_b.position = Vector2(s.x * 0.5 - 200, 38)
+	postura_b.size = Vector2(400, 8)
+	golpes_l.position = Vector2(s.x * 0.60, s.y * 0.22)
 	boss_label.position = Vector2(s.x * 0.5 - 300, 58)
 	boss_label.size = Vector2(600, 30)
 	buttons["heal"].position = Vector2(s.x - 470, s.y - 215)
@@ -930,8 +942,9 @@ func watch(k: int, part: String) -> void:
 		await get_tree().process_frame
 	create_tween().tween_property(curtain, "modulate:a", 0.0, 0.5)
 	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	await _say(who, lines)
+	await _cena(who, k if sx.is_empty() else -1, part, lines)
 	curtain.mouse_filter = Control.MOUSE_FILTER_STOP
+	curtain.visible = true
 	curtain.modulate.a = 1.0
 	pounce = false
 	use_now = {}
@@ -1284,6 +1297,7 @@ func _physics_process(delta: float) -> void:
 	camera.fov = lerpf(camera.fov, (74.0 if espaco.on else 65.0) + 9.0 * voo.rush + 11.0 * player.boost_k * player.turbo + 13.0 * maxf(player.turbo, clampf((-player.velocity.y - 14.0) / 45.0, 0.0, 1.0) if player.falling else 0.0), 1.0 - exp(-4.0 * delta))
 	world.update(player.global_position)
 	var sh: float = fx.shake_amount
+	camera.fov -= fov_soco * 0.35
 	camera.h_offset = randf_range(-sh, sh) * 0.5
 	camera.v_offset = randf_range(-sh, sh) * 0.5
 	marker.visible = on
@@ -1438,6 +1452,7 @@ func _process(delta: float) -> void:
 	hud.visible = started and not testing and not talking and not map_open
 	if started and player:
 		_hud_state()
+	_golpes(delta)
 	enemy_bar.visible = is_instance_valid(enemy)
 	if is_instance_valid(enemy):
 		enemy_bar.max_value = enemy.max_hp
@@ -1815,7 +1830,7 @@ func _spawn_enemy(boss := {}) -> void:
 	enemy.set_script(load("res://scripts/enemy.gd"))
 	var lvl: float = world.planet
 	enemy.boss = boss
-	enemy.max_hp = 125.0 * (1.0 + 0.38 * lvl)
+	enemy.max_hp = 165.0 * (1.0 + 0.38 * lvl)
 	enemy.dmg = 8.0 * (1.0 + 0.24 * lvl)
 	enemy.max_hp *= 1.0 + 0.045 * (progress.level - 1)
 	enemy.dmg *= 1.0 + 0.022 * (progress.level - 1)
@@ -2124,6 +2139,58 @@ func punch_gag() -> void:
 	lift(0.7)
 
 
+# cenas que já foram filmadas passam no lugar da conversa
+func _cena(who: String, k: int, part: String, lines: Array) -> void:
+	if k == 0 and part == "intro":
+		# a primeira cena do jogo é filmada; a conversa continua de onde ela para
+		await filme(load("res://scripts/filme_abertura.gd").roteiro(player.look, Story.CH[0]["mlook"]), Vector3(world.spawn.x - world.ox, 0, world.spawn.y - world.oz), 0.0, who)
+		lines = lines.slice(lines.find("<abre>@Ah, tá! Então dá tempo!") + 1)
+	elif k == 4 and part == "end":
+		await filme(load("res://scripts/filme_porta.gd").roteiro(self), Vector3(world.spawn.x - world.ox, 0, world.spawn.y - world.oz) + PORTA_EM, 0.0, "", true)
+		return
+	await _say(who, lines)
+
+
+const PORTA_EM := Vector3(150, 0, -75)      # longe da vila, em campo aberto
+
+
+# roda uma cena filmada: escurece, some com quem está em volta, volta ao jogo no fim
+func filme(roteiro: Dictionary, at: Vector3, yaw: float, who := "", preto := false) -> void:
+	talking = true
+	_free_touch()
+	_curtain()
+	curtain.color = Color.BLACK
+	curtain.visible = true
+	curtain.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(curtain, "modulate:a", 1.0, 0.5)
+	await tw.finished
+	var F = load("res://scripts/filme.gd").new()
+	F.main = self
+	add_child(F)
+	at.y = world.ground(at.x, at.z)
+	var sumiu: Array = []
+	for c in places.get_children():
+		if c is Node3D and c.visible and "who" in c and (c.who == who or c.global_position.distance_to(at) < 4.0):
+			sumiu.append(c)
+			c.visible = false
+	F.roda(roteiro, at, yaw)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	F.t = 0.0
+	curtain.visible = false
+	await F.fim
+	curtain.visible = true
+	curtain.modulate.a = 1.0
+	F.queue_free()
+	for c in sumiu:
+		if is_instance_valid(c):
+			c.visible = true
+	talking = false
+	if not preto:
+		lift(0.8)
+
+
 func _say(who: String, lines: Array) -> void:
 	talking = true
 	_free_touch()
@@ -2278,6 +2345,15 @@ func _use() -> void:
 			ceu.mount()
 		"mural":
 			livro.open_it(0)
+		"recanto":
+			_msg(u["txt"], 1.6 + String(u["txt"]).length() * 0.052)
+			fx.sound({"poco": "agua", "sucata": "bipe", "moinho": "vento", "horta": "splat", "catavento": "moeda", "nave": "bipe", "pesca": "agua", "correntes": "crack", "forja": "block"}.get(u["tipo"], "folhas"), 1.0, -6.0)
+			if not progress.n.has("rc_" + str(u["id"])):
+				progress.n["rc_" + str(u["id"])] = 1
+				progress.n["recantos"] = int(progress.n.get("recantos", 0)) + 1
+				_gain(8 + 3 * world.planet)
+			if u["tipo"] in ["fogueira", "horta", "caldeirao"]:
+				player.hp = minf(player.max_hp, player.hp + player.max_hp * 0.25)
 		"arena":
 			await aventura.arena(places.inside(player.global_position, 60.0))
 		"sino":
@@ -2312,10 +2388,10 @@ func _mentor(who: String) -> void:
 		return
 	match progress.step:
 		0:
-			await _say(who, ch["intro"])
+			await _cena(who, world.planet, "intro", ch["intro"])
 			_next_step()
 		4:
-			await _say(who, ch["end"])
+			await _cena(who, world.planet, "end", ch["end"])
 			if progress.chapter == 4:
 				await _ending(who)
 			else:
@@ -2444,8 +2520,54 @@ func spawn_blast(origin: Vector3, dir: Vector3, damage: float, from_player: bool
 	b.global_position = origin
 
 
+# ---- sensação da pancada: contador, tranco da lente e fim de luta
+var golpes_n := 0
+var golpes_t := 0.0
+var golpes_l: Label
+var postura_b: ProgressBar
+var fov_soco := 0.0
+
+
+func soco_fov(k: float) -> void:
+	fov_soco = maxf(fov_soco, k)
+
+
+func golpes_zera() -> void:
+	golpes_n = 0
+	golpes_t = 0.0
+
+
+func golpe_conta(pesado: bool, fim: bool) -> void:
+	golpes_n += 1
+	golpes_t = 1.9
+	golpes_l.text = "%d" % golpes_n + ("  golpes" if golpes_n > 1 else "  golpe") + ("!" if golpes_n >= 10 else "")
+	golpes_l.pivot_offset = golpes_l.size * 0.5
+	golpes_l.scale = Vector2.ONE * (1.55 if fim else 1.35 if pesado else 1.18)
+	golpes_l.modulate = Color(1, 1, 1).lerp(Color(1.0, 0.62, 0.15), minf(golpes_n / 14.0, 1.0))
+
+
+func _golpes(delta: float) -> void:
+	golpes_t -= delta
+	if golpes_t <= 0.0:
+		golpes_n = 0
+	golpes_l.visible = golpes_n >= 2 and not talking
+	golpes_l.scale = golpes_l.scale.lerp(Vector2.ONE, 1.0 - exp(-14.0 * delta))
+	fov_soco = lerpf(fov_soco, 0.0, 1.0 - exp(-11.0 * delta))
+	var on: bool = is_instance_valid(enemy) and not enemy.dead
+	postura_b.visible = on
+	if on:
+		postura_b.max_value = enemy.postura_max()
+		postura_b.value = postura_b.max_value if enemy.partido() else enemy.poise
+
+
 func on_enemy_defeated(dead_enemy: Node3D) -> void:
 	wins += 1
+	if dead_enemy.boss.is_empty() and not testing:
+		# capanga também merece um fim: meio segundo mais lento e o corpo voa
+		fx.slowmo(0.32, 0.34)
+		fx.shake(0.4)
+		soco_fov(7.0)
+		ajustes.buzz(90)
 	if not dead_enemy.boss.is_empty() and not testing:
 		# último golpe: o tempo para e a câmera desce
 		ko_t = 1.5

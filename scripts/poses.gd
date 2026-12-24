@@ -6,7 +6,7 @@ const FINGERS := ["index", "middle", "ring", "pinky"]
 
 static var cache: AnimationLibrary
 # poses que não tocam o chão
-const AIR := ["hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin", "sky", "drop", "flexao", "leap", "senta", "medita", "deita", "carona", "nada", "boia", "monta", "flutua", "fly_1", "fly_fast_1", "fly_2", "fly_fast_2", "fly_3", "fly_fast_3"]
+const AIR := ["hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin", "sky", "drop", "flexao", "leap", "senta", "caido", "bandeira", "no_colo", "colo", "colo_grito", "medita", "deita", "carona", "nada", "boia", "monta", "flutua", "fly_1", "fly_fast_1", "fly_2", "fly_fast_2", "fly_3", "fly_fast_3"]
 # golpes: o pé de apoio fica cravado e o quadril passa por cima dele
 const PIN := ["jab", "cross", "hook", "kick", "knee", "upper", "palm", "spin", "hammer", "body", "slam", "settle_l", "settle_r", "rest_l", "rest_r"]
 # atraso de cada junta em segundos: o quadril puxa, a mão chega por último
@@ -502,6 +502,46 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 		"ll": [Vector3(0.12, -0.60, 0.79), Vector3(0.05, -0.62, -0.78)], "lr": [Vector3(-0.08, -1.0, 0.04), Vector3(-0.04, -1.0, 0.02)]}
 	var lie2 := p(lie, {"spine": Vector3(1, 0, 0), "lr": [Vector3(-0.10, -0.98, 0.10), Vector3(-0.04, -1.0, -0.03)]})
 	_add(sk, "deita", [[0.0, lie], [2.0, lie2, "io"], [4.0, lie, "io"]], true)
+	# ---- o final
+	# sentado contra a parede, sem ninguém dentro: não respira, uma perna caiu para o lado
+	var f_gone := {"air": true, "y": -0.84, "fist": 0.22, "hip": Vector3(-14, 0, 2), "spine": Vector3(13, 0, 5), "head": Vector3(17, 14, 12),
+		"al": [Vector3(0.30, -0.93, 0.10), Vector3(0.20, -0.72, 0.62)], "ar": [Vector3(-0.36, -0.90, 0.02), Vector3(-0.30, -0.80, 0.46)],
+		"ll": [Vector3(0.24, -0.24, 0.95), Vector3(0.16, -0.27, 0.95)], "lr": [Vector3(-0.42, 0.30, 0.85), Vector3(-0.20, -0.92, 0.10)]}
+	_add(sk, "caido", [[0.0, f_gone], [2.0, f_gone]], true)
+	# deitado, a cabeça no colo dela, um braço largado no chão
+	var f_lap := {"air": true, "y": -0.85, "fist": 0.2, "hip": Vector3(-88, 0, 0), "spine": Vector3(9, 0, 2), "head": Vector3(12, 16, 6),
+		"al": [Vector3(0.55, -0.80, -0.16), Vector3(0.50, -0.86, -0.05)], "ar": [Vector3(-0.22, -0.92, 0.30), Vector3(0.62, -0.62, 0.45)],
+		"ll": [Vector3(0.14, -0.99, 0.08), Vector3(0.10, -0.99, -0.02)], "lr": [Vector3(-0.16, -0.90, 0.38), Vector3(-0.14, -0.92, -0.34)]}
+	_add(sk, "no_colo", [[0.0, f_lap], [2.0, f_lap]], true)
+	# ajoelhada sobre os calcanhares, curvada sobre ele; o corpo sacode com o choro
+	var f_kn := {"air": true, "y": -0.70, "fist": 0.12, "hip": Vector3(0, 0, 0), "spine": Vector3(13, 0, 0), "head": Vector3(20, 0, 0),
+		"al": [Vector3(0.22, -0.86, 0.45), Vector3(-0.10, -0.42, 0.90)], "ar": [Vector3(-0.22, -0.86, 0.45), Vector3(0.10, -0.42, 0.90)],
+		"ll": [Vector3(0.16, -0.24, 0.96), Vector3(0.02, -0.10, -0.99)], "lr": [Vector3(-0.16, -0.24, 0.96), Vector3(-0.02, -0.10, -0.99)]}
+	var f_kn2 := p(f_kn, {"spine": Vector3(18, 0, 2), "head": Vector3(26, 3, 0)})
+	var f_kn3 := p(f_kn, {"spine": Vector3(10, 0, -1), "head": Vector3(17, -3, 0)})
+	_add(sk, "colo", [[0.0, f_kn], [0.30, f_kn2, "out"], [0.62, f_kn, "io"], [0.86, f_kn2, "out"], [1.12, f_kn3, "io"], [1.9, f_kn, "io"], [2.15, f_kn2, "out"], [2.9, f_kn, "io"]], true)
+	# o grito: a cabeça vai para trás, o peito abre
+	var cry_n := p(f_kn, {"spine": Vector3(34, 0, 0), "head": Vector3(34, 0, 0)})
+	var cry_y := p(f_kn, {"hip": Vector3(-4, 0, 0), "spine": Vector3(-9, 0, 0), "head": Vector3(-19, 0, 0)})
+	var cry_z := p(cry_y, {"spine": Vector3(-7, 0, 3), "head": Vector3(-16, 4, 0)})
+	_add(sk, "colo_grito", [[0.0, f_kn], [0.55, cry_n, "io"], [0.85, cry_y, "out"], [1.3, cry_z, "io"], [1.7, cry_y, "io"], [2.4, cry_z, "io"], [3.4, f_kn, "io"], [3.7, f_kn2, "out"], [4.3, f_kn, "io"]])
+	# grudada nas costas dele, joelhos dobrados, puxando para trás
+	var f_hug := p(stand, {"y": -0.10, "fist": 0.7, "hip": Vector3(14, 0, 0), "spine": Vector3(12, 0, 0), "head": Vector3(-8, 38, 8),
+		"ll": [Vector3(0.12, -0.92, 0.38), Vector3(0.06, -0.86, -0.50)], "lr": [Vector3(-0.14, -0.97, -0.08), Vector3(-0.08, -0.86, -0.52)]})
+	_add(sk, "gruda", [[0.0, f_hug], [0.5, p(f_hug, {"spine": Vector3(16, 0, 2)}), "io"], [1.0, p(f_hug, {"spine": Vector3(9, 0, -2)}), "io"], [1.5, f_hug, "io"]], true)
+	# segurando a porta: pernas abertas, o corpo treme de força
+	var f_hold := p(stand, {"y": -0.09, "fist": 0.55, "hip": Vector3(10, 0, 0), "spine": Vector3(8, 0, 0), "head": Vector3(4, 0, 0),
+		"ll": [Vector3(0.34, -0.90, 0.28), Vector3(0.14, -0.94, -0.30)], "lr": [Vector3(-0.36, -0.92, -0.14), Vector3(-0.14, -0.90, -0.42)]})
+	_add(sk, "segura", [[0.0, f_hold], [0.35, p(f_hold, {"spine": Vector3(11, 2, 0), "head": Vector3(9, 0, 0)}), "io"], [0.8, p(f_hold, {"spine": Vector3(6, -2, 0)}), "io"], [1.2, f_hold, "io"]], true)
+	# no ar, puxada pelos pés: o corpo inteiro é uma bandeira e só as mãos seguram
+	var f_flag := {"air": true, "y": 0.0, "fist": 0.5, "hip": Vector3(84, 0, 0), "spine": Vector3(-8, 0, 0), "head": Vector3(-46, 0, 0),
+		"al": [Vector3(0.16, 0.98, 0.10), Vector3(-0.10, 0.98, 0.14)], "ar": [Vector3(-0.16, 0.98, 0.10), Vector3(0.10, 0.98, 0.14)],
+		"ll": [Vector3(0.10, -0.99, 0.06), Vector3(0.06, -0.98, -0.16)], "lr": [Vector3(-0.12, -0.98, -0.10), Vector3(-0.08, -0.96, -0.26)]}
+	_add(sk, "bandeira", [[0.0, f_flag], [0.18, p(f_flag, {"hip": Vector3(80, 4, 4), "ll": [Vector3(0.12, -0.99, 0.14), Vector3(0.06, -0.92, -0.38)]}), "io"], [0.36, p(f_flag, {"hip": Vector3(88, -4, -3), "lr": [Vector3(-0.12, -0.98, 0.12), Vector3(-0.08, -0.90, -0.42)]}), "io"], [0.54, f_flag, "io"]], true)
+	# protegendo o rosto do vento que puxa
+	var f_gale := p(stand, {"y": -0.06, "fist": 0.2, "hip": Vector3(-10, 14, 0), "spine": Vector3(-6, 8, 0), "head": Vector3(12, -6, 0), "al": reach(1.0, Vector3(0.10, 1.50, 0.34), Vector3(1, -0.4, 0)),
+		"ll": [Vector3(0.20, -0.90, 0.42), Vector3(0.10, -0.95, -0.22)], "lr": [Vector3(-0.20, -0.95, -0.12), Vector3(-0.10, -0.88, -0.44)]})
+	_add(sk, "vendaval", [[0.0, f_gale], [0.4, p(f_gale, {"spine": Vector3(-2, 10, 0)}), "io"], [0.9, p(f_gale, {"spine": Vector3(-9, 6, 2)}), "io"], [1.4, f_gale, "io"]], true)
 	# reverência
 	var bow := p(stand, {"hip": Vector3(24, 0, 0), "spine": Vector3(26, 0, 0), "head": Vector3(14, 0, 0), "fist": 0.1,
 		"al": [Vector3(0.20, -0.97, 0.12), Vector3(0.05, -0.98, 0.18)], "ar": [Vector3(-0.20, -0.97, 0.12), Vector3(-0.05, -0.98, 0.18)], "ll": [Vector3(0.10, -0.90, 0.50), Vector3(0.04, -0.93, 0.36)], "lr": [Vector3(-0.10, -0.90, 0.50), Vector3(-0.04, -0.93, 0.36)]})
