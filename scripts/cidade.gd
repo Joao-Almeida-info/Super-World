@@ -647,5 +647,7 @@ func make(planet: int, v: int, rock_: Color) -> Dictionary:
 		_roof(b * Vector3(0, 4.8, 47.0), 2.0, 0.8, 8.6, roofs[q % 4], a + PI * 0.5, walls[0], 2)
 	var out: Array = []
 	for q in parts:
+		q[0].index()
+		q[1].index()
 		out.append([q[0].commit(), q[1].commit()])
 	return {"mesh": out, "glow": gl.commit(), "boxes": boxes, "rocks": rocks, "fires": fires, "trees": trees}

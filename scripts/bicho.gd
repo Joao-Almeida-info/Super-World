@@ -60,6 +60,7 @@ func _bake(id: String) -> void:
 		var k := id + str(n)
 		n += 1
 		if not meshes.has(k):
+			(parts[p] as SurfaceTool).index()
 			meshes[k] = (parts[p] as SurfaceTool).commit()
 		var mi := MeshInstance3D.new()
 		mi.mesh = meshes[k]

@@ -18,11 +18,14 @@ uniform float sombra_olho = 0.0;
 uniform vec3 sombra_cor : source_color = vec3(0.4, 0.2, 0.5);
 uniform float rosto = 0.0;
 uniform float pavor = 0.0;
+uniform float corado = 0.0;
+uniform float esforco = 0.0;
 uniform vec4 couro : source_color = vec4(0.0);     // raiz do cabelo pintada na cabeça
 uniform float gola = 0.0;
 uniform vec3 gola_cor : source_color = vec3(1.0);
 uniform float descalco = 0.0;
 uniform float manga_x = 0.0;     // braço coberto até aqui: a pele não fura a manga
+uniform float sola = -1.0;      // daí para baixo é calçado
 uniform float decote = 0.0;      // tamanho do V: fora dele a pele fica embaixo do pano
 uniform float musc = 0.0;        // desenho dos músculos no peito nu
 uniform float barra_t = 0.99;     // até onde a roupa de baixo cobre
@@ -43,7 +46,12 @@ void fragment() {
 	c = mix(c, c * vec3(1.05, 0.86, 0.82), dk * 0.8);
 	if (rosto > 0.5 && rp.z > -0.01) {
 		vec2 p = rp.xy; float ax = abs(p.x);
-		c = mix(c, vec3(1.0, 0.42, 0.40), blush * 0.45 * sino(ax, 0.046, 0.017) * sino(p.y, 1.619, 0.011));
+		float cor_k = max(blush, corado);
+		c = mix(c, vec3(1.0, 0.42, 0.40), cor_k * 0.55 * sino(ax, 0.046, 0.019) * sino(p.y, 1.619, 0.012));
+		// risquinhos do rosto corado, como no desenho
+		c = mix(c, vec3(0.86, 0.22, 0.24), step(0.35, cor_k) * 0.7 * smoothstep(0.14, 0.08, abs(fract((ax + (p.y - 1.619) * 0.45) * 150.0) - 0.5)) * step(abs(ax - 0.046), 0.011) * step(abs(p.y - 1.619), 0.0045));
+		// força e dor: vinco entre as sobrancelhas e ao lado do nariz
+		if (esforco > 0.05) c *= 1.0 - 0.55 * esforco * min(seg(vec2(ax, p.y), vec2(0.0055, 1.692), vec2(0.0080, 1.676), 0.0013) + seg(vec2(ax, p.y), vec2(0.018, 1.626), vec2(0.029, 1.606), 0.0013) + 0.7 * seg(vec2(ax, p.y), vec2(0.0060, 1.6650), vec2(0.0115, 1.6590), 0.0011), 1.0);
 		c = mix(c, sombra_cor * 0.8, sombra_olho * 0.7 * sino(ax, 0.034, 0.020) * smoothstep(1.652, 1.664, p.y) * smoothstep(1.686, 1.670, p.y));
 		c = mix(c, batom, batom_k * smoothstep(0.019, 0.012, ax) * sino(p.y, 1.5905, 0.0042));
 		if (age > 0.01) {
@@ -85,7 +93,12 @@ void fragment() {
 			c = mix(c, vec3(0.86, 0.95, 1.0), clamp(l, 0.0, 1.0) * 0.85);
 		}
 		if (blood > 0.0) c = mix(c, vec3(0.55, 0.02, 0.04), smoothstep(0.0020, 0.0010, abs(p.x - 0.017 - 0.001 * sin(p.y * 400.0))) * step(1.590 - 0.030 * blood, p.y) * step(p.y, 1.591));
-		c = mix(c, c * vec3(0.40, 0.50, 0.86), pavor * smoothstep(1.64, 1.73, p.y) * 0.8);
+		if (pavor > 0.0) {
+			c = mix(c, c * vec3(0.40, 0.50, 0.86), pavor * smoothstep(1.625 + 0.05 * (1.0 - pavor), 1.735, p.y) * 0.85);
+			float id = floor(p.x * 105.0);
+			float fim = 1.695 + 0.030 * fract(sin(id * 12.9) * 43758.5) + 0.05 * (1.0 - pavor);
+			c = mix(c, vec3(0.06, 0.08, 0.28), step(abs(fract(p.x * 105.0) - 0.5), 0.13) * step(fim, p.y) * step(0.25, pavor) * 0.85);
+		}
 	}
 	if (musc > 0.0 && rosto < 0.5 && rp.y > 0.95) {
 		float ax = abs(rp.x), y = rp.y, fr = smoothstep(-0.02, 0.04, rp.z) * (1.0 - smoothstep(0.17, 0.20, ax));
@@ -118,6 +131,7 @@ void fragment() {
 	}
 	if (rosto < 0.5 && rp.y > barra && rp.y < barra_t && abs(rp.x) < 0.30) discard;
 	if (gola > 0.5 && rosto < 0.5 && rp.y < 1.462 && rp.y > pano_y && abs(rp.x) < 0.145) { if (gola < 1.5 || rp.y < (rp.z > -0.03 ? 1.452 : 1.395)) discard; }
+	if (rosto < 0.5 && rp.y < sola) discard;
 	if (decote > 0.0 && rosto < 0.5 && rp.y > pano_y && rp.y < 1.47 && abs(rp.x) < 0.150 && (rp.z < -0.03 || abs(rp.x) > (rp.y - (1.52 - decote)) * 0.30 + 0.014)) discard;
 	if (rosto < 0.5 && rp.y > 1.20 && abs(rp.x) > 0.145 && abs(rp.x) < manga_x) discard;
 	if (gola > 1.5 && rosto < 0.5 && rp.y < 1.492 + 0.02 * smoothstep(0.0, -0.08, rp.z) && rp.y > 1.0 && abs(rp.x) < 0.2) c = gola_cor;

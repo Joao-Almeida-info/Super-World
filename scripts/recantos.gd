@@ -52,11 +52,12 @@ var leaves := Color(0.36, 0.58, 0.28, 0.3)
 
 
 # ---- onde cada um fica
+static var tem_solto: Array = TEM.duplicate(true)      # lida por várias linhas: constante não serve
 static func na_cela(w, c: Vector2i) -> Dictionary:
 	var h := hash(Vector3i(c.x * 3 + 1, c.y * 5 + 2, w.planet * 11 + 9))
 	if h % 100 >= 84:
 		return {}
-	var lista: Array = TEM[w.planet]
+	var lista: Array = tem_solto[w.planet]
 	for q in 3:
 		var r := hash(Vector3i(h, q, 7))
 		var p := Vector2((c.x + 0.14 + 0.72 * float(r % 997) / 997.0) * CELA, (c.y + 0.14 + 0.72 * float((r / 997) % 991) / 991.0) * CELA)
@@ -130,6 +131,8 @@ func faz(tipo: String, planet: int, v: int, rock_: Color) -> Dictionary:
 	begin(planet, v + 40, rock_)
 	rng.seed = hash(tipo) + v * 31
 	call("_" + tipo, v)
+	for q in parts[0].slice(0, 2):
+		q.index()
 	return {"st": parts[0][0].commit(), "dt": parts[0][1].commit(), "gl": gl.commit(), "boxes": boxes, "fires": fires, "trees": trees}
 
 

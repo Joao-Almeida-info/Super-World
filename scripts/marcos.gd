@@ -473,6 +473,7 @@ func _disc(r: float) -> ArrayMesh:
 			s.set_uv(q * 0.5 + Vector2(0.5, 0.5))
 			s.set_normal(Vector3.UP)
 			s.add_vertex(Vector3(q.x * r, 0, q.y * r))
+	s.index()
 	return s.commit()
 
 
@@ -491,4 +492,5 @@ func _fall(r: float, h: float, wide: float) -> ArrayMesh:
 					s.set_normal(Vector3(cos(a), 0, sin(a)))
 					var rr := r + t * (1.0 - t) * 5.0 + t * 1.5
 					s.add_vertex(Vector3(cos(a) * rr, h * (1.0 - t), sin(a) * rr))
+	s.index()
 	return s.commit()

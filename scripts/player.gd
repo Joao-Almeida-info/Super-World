@@ -353,6 +353,8 @@ func pose_preview(k: String) -> void:
 		n = STAND[int(look.get("parado", 0))]
 	elif k == "voo":
 		n = air_name(true)
+	elif k == "queda":
+		n = CAIR[mini(int(look.get("queda", 0)), CAIR.size() - 1)][0]
 	elif k == "festa":
 		n = CHEER[int(look.get("festa", 0))]
 	if k in ["aura", "aura2", "aurat"]:
@@ -530,6 +532,42 @@ func _pisa(_lado: String, at: Vector3) -> void:
 		get_parent().fx.dust(at, 1, 0.45 + sp * 0.03, Color(0.72, 0.64, 0.5, 0.26) if get_parent().world.planet != 2 else Color(0.95, 0.97, 1.0, 0.4))
 
 
+# ---------------------------------------------------------------- queda livre
+# [pose, velocidade em que o vento segura o corpo, quanto dá para guiar, cara]
+const CAIR := [["p/sky", 58.0, 1.6, ""], ["p/q_cruza", 74.0, 1.0, "focus"], ["p/q_relaxa", 44.0, 1.0, "smile"], ["p/q_mergulho", 125.0, 3.2, "effort"], ["p/q_senta", 40.0, 1.0, "gone"], ["p/q_estrela", 48.0, 0.8, "happy"], ["p/q_mortal", 70.0, 1.2, "happy"], ["p/q_soneca", 46.0, 0.5, "gone"], ["p/q_trono", 52.0, 1.0, ""], ["p/q_piao", 90.0, 1.4, "effort"]]
+var cai := 0                 # jeito de cair desta vez
+var cai_t := 0.0             # há quanto tempo está caindo
+func _sorteia_queda() -> void:
+	var k := int(look.get("queda", 0))
+	cai = k if k < CAIR.size() else randi() % CAIR.size()
+	cai_t = 0.0
+
+
+# coragem paga: quanto mais perto do chão ele retoma o voo, mais ki ganha
+func _rasante() -> void:
+	var a := altitude()
+	if not falling or cai_t < 2.5 or a > 60.0 or velocity.y > -30.0:
+		return
+	var main = get_parent()
+	ki = minf(max_ki, ki + max_ki * lerpf(0.60, 0.15, clampf(a / 60.0, 0.0, 1.0)))
+	main._msg("RASANTE! Voo aberto a %d m do chão" % maxi(1, int(a)), 2.0)
+	main.fx.shake(0.4)
+
+
+func queda_livre() -> void:
+	if dead or action in ["hurt", "beam", "leap"]:
+		return
+	var main = get_parent()
+	if not falling:
+		toggle_fly()
+		if not falling:
+			return
+	else:
+		cai = (cai + 1) % CAIR.size()
+		main.fx.sound("dodge", 1.2, -9.0)
+	main._msg(Look.QUEDAS[cai], 1.1)
+
+
 func toggle_fly() -> void:
 	if dead or action in ["hurt", "beam", "leap"]:
 		return
@@ -539,10 +577,12 @@ func toggle_fly() -> void:
 		turbo = 0.0
 		if altitude() > 3.0:
 			falling = true
+			_sorteia_queda()
 			velocity.y = minf(velocity.y, -7.0)
 			get_parent().fx.sound("dodge", 0.6, -3.0)
 	elif falling or altitude() > 3.0:
 		# no meio da queda: retoma o voo freando no ar
+		_rasante()
 		falling = false
 		flying = true
 		play("p/fly_brake", 1.0, true, 0.1)
@@ -1235,8 +1275,9 @@ func _physics_process(delta: float) -> void:
 		else:
 			# no ar o corpo só corrige um pouco o rumo
 			var ka := k if grounded else 1.0 - exp(-(0.9 if falling else 2.6) * delta)
-			velocity.x = lerpf(velocity.x, h.x * speed * (1.6 if falling else 1.0), ka)
-			velocity.z = lerpf(velocity.z, h.z * speed * (1.6 if falling else 1.0), ka)
+			var guia: float = CAIR[cai][2] if falling else 1.0
+			velocity.x = lerpf(velocity.x, h.x * speed * guia, ka)
+			velocity.z = lerpf(velocity.z, h.z * speed * guia, ka)
 		# correndo o corpo aponta para onde vai e só a cabeça segue o inimigo
 		var strafe: bool = foe != null and (stick < 0.62 or blocking)
 		if strafe:
@@ -1257,13 +1298,15 @@ func _physics_process(delta: float) -> void:
 			play("p/block")
 		elif not grounded:
 			var high := altitude()
-			if velocity.y < -15.0 and high > 6.0:
+			if velocity.y < -15.0 and high > 6.0 and not falling:
 				falling = true
+				_sorteia_queda()
 			if falling:
+				cai_t += delta
 				if high < maxf(-velocity.y * 0.34, 3.5):
 					play("p/drop", 1.0, false, 0.16)
 				else:
-					play("p/sky", 1.0, false, 0.28)
+					play(CAIR[cai][0], 1.0, false, 0.28)
 				if velocity.y < -20.0 and Engine.get_physics_frames() % 3 == 0:
 					main.fx.streak(global_position, velocity)
 			elif anim.assigned_animation == "Jump_Start" and anim.is_playing():
@@ -1337,7 +1380,12 @@ func _physics_process(delta: float) -> void:
 				g *= 0.62
 			elif velocity.y < 0.0:
 				g *= 1.45
-		velocity.y = maxf(velocity.y - g * delta, -70.0)
+		if falling:
+			# o corpo aberto segura o vento; de cabeça, corta
+			var lim: float = -CAIR[cai][1]
+			velocity.y = velocity.y - g * delta if velocity.y > lim else lerpf(velocity.y, lim, 1.0 - exp(-1.6 * delta))
+		else:
+			velocity.y = maxf(velocity.y - g * delta, -70.0)
 
 	_cast(delta)
 	push = push.lerp(Vector3.ZERO, 1.0 - exp(-7.0 * delta))
@@ -1434,7 +1482,7 @@ func _physics_process(delta: float) -> void:
 	if yell_t > 0.3:
 		size = 1.35
 	set_aura(size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or boost or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry", "coil"] or action == "leap" and t > 0.4), aura_color, size)
-	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/vitoria": "happy", "p/wave": "happy", "p/provoca": "focus", "p/medita": "gone", "p/deita": "gone"}.get(gesto, "") if gesto != "" else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
+	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/vitoria": "happy", "p/wave": "happy", "p/provoca": "focus", "p/medita": "gone", "p/deita": "gone"}.get(gesto, "") if gesto != "" else ("wow" if anim.assigned_animation == "p/drop" and cai == 7 else CAIR[cai][3]) if falling and free else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
 	main.fx.loop_sound("charge", charging and charge_time > 0.2)
 	main.fx.loop_sound("wind", fast or action == "dash" or (falling and velocity.y < -14.0))
 	# no voo o corpo deita para dentro da curva

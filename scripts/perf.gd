@@ -16,7 +16,36 @@ var tick := 0.0
 var recent: Array = []
 
 
+# três tempos de verdade, na média: contas (o jogo pensando), envio (mandar desenhar) e placa (o que sobra: ela trabalhando)
+class Inicio extends Node:
+	var us := 0
+	func _init() -> void:
+		process_priority = -9999
+		process_physics_priority = -9999
+	func _physics_process(_d: float) -> void:
+		if us == 0:
+			us = Time.get_ticks_usec()
+	func _process(_d: float) -> void:
+		if us == 0:
+			us = Time.get_ticks_usec()
+var ini := Inicio.new()
+var pre := 0
+var soma := [0, 0, 0, 0]      # contas, envio, quadro inteiro, quantos
+func _antes() -> void:
+	pre = Time.get_ticks_usec()
+	if ini.us > 0:
+		soma[0] += pre - ini.us
+		main.lab.soma[0] += pre - ini.us
+	ini.us = 0
+func _depois() -> void:
+	soma[1] += Time.get_ticks_usec() - pre
+	main.lab.soma[1] += Time.get_ticks_usec() - pre
+
+
 func _ready() -> void:
+	add_child(ini)
+	RenderingServer.frame_pre_draw.connect(_antes)
+	RenderingServer.frame_post_draw.connect(_depois)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	label = Label.new()
@@ -26,9 +55,9 @@ func _ready() -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(label)
 	label.set_anchors_preset(PRESET_CENTER_TOP)
-	label.offset_top = 40
-	label.offset_left = -400
-	label.offset_right = 400
+	label.offset_top = 176
+	label.offset_left = -620
+	label.offset_right = 620
 	panel = PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.05, 0.06, 0.13, 0.95)
@@ -67,17 +96,19 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	var dt := (now - clock_us) / 1000000.0 if clock_us > 0 else 0.016
 	clock_us = now
+	soma[2] += int(dt * 1000000.0)
+	soma[3] += 1
 	recent.append(dt)
 	if recent.size() > 60:
 		recent.pop_front()
 	tick += dt
 	if tick > 0.5:
 		tick = 0.0
-		# jogo: contas do processador; desenho: entrega à placa de vídeo. O que sobrar do quadro é a placa trabalhando
-		var rv := get_viewport().get_viewport_rid()
-		RenderingServer.viewport_set_measure_render_time(rv, label.visible)
-		var conta := (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
-		label.text = "%d FPS  |  pior %.0f ms  |  jogo %.0f  desenho %.0f ms  |  nitidez %d%%  |  %d MB" % [roundi(1.0 / real), recent.max() * 1000.0, conta, RenderingServer.viewport_get_measured_render_time_cpu(rv) + RenderingServer.get_frame_setup_time_cpu(), roundi(main.nitidez * 100.0), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0]
+		var n := maxf(soma[3], 1.0) * 1000.0
+		var c: float = soma[0] / n
+		var e: float = soma[1] / n
+		label.text = "%d FPS  |  pior %.0f ms  |  contas %.0f  envio %.0f  placa %.0f ms  |  nitidez %d%%  |  %d desenhos  %d mil  |  %d MB" % [roundi(1.0 / real), recent.max() * 1000.0, c, e, maxf(soma[2] / n - c - e, 0.0), roundi(main.nitidez * 100.0), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0]
+		soma = [0, 0, 0, 0]
 	if not running:
 		return
 	t += dt

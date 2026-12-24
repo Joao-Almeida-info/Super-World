@@ -207,6 +207,7 @@ func _dragon_far(c: Array) -> ArrayMesh:
 		var a := q * 0.7 + 0.35
 		var d := Vector3(sin(a), cos(a), 0)
 		_lock([d, d * 2.6, d * 2.7 + Vector3(0, 0, -4), d * 1.8 + Vector3(0, 0, -8)], d.cross(Vector3.BACK), 1.1, c[2], 0.0, d)
+	st.index()
 	return st.commit()
 
 
@@ -324,6 +325,7 @@ func _dragon(c: Array) -> ArrayMesh:
 			var puff := rng.randf_range(0.55, 1.15)
 			var o := Vector3(0, 0.12, z)
 			_lock([d * 1.22 + o, d * (1.30 + puff) + o + Vector3(0, 0, -l * 0.10), d * (1.25 + puff) + x * rng.randf_range(-0.3, 0.3) + o + Vector3(0, 0, -l * 0.62), d * (1.45 + puff * 0.35) + x * rng.randf_range(-0.5, 0.5) + o + Vector3(0, -0.15, -l)], x, rng.randf_range(0.22, 0.34), mane.darkened(rng.randf() * 0.22), 0.0, d)
+	st.index()
 	return st.commit()
 
 

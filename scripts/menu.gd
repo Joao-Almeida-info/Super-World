@@ -156,9 +156,13 @@ func _settings() -> void:
 	_choice("Nome nos botões", ["Não", "Sim"], int(a.v["legendas"]), func(i): _opt("legendas", i))
 	if a.can_buzz():
 		_choice("Vibração", ["Não", "Sim"], int(a.v["vibrar"]), func(i): _opt("vibrar", i))
+	_choice("Laboratório", ["Desligado", "Ligado"], int(a.v["lab"]), func(i): _opt("lab", i))
 	_choice("Mostrar FPS", ["Não", "Sim"], int(a.v["fps"]), func(i): _opt("fps", i))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
+	row.add_child(C.btn("Raio-X (1 minuto)", Vector2(250, 58), func():
+		main._begin(false)
+		main.lab.raio_x()))
 	row.add_child(C.btn("Teste de desempenho", Vector2(270, 58), func(): main._begin(true)))
 	var b := C.btn("Recomeçar história", Vector2(270, 58), func(): pass)
 	b.pressed.connect(func():

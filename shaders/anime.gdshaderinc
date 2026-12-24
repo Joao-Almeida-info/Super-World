@@ -19,7 +19,7 @@ float engorda(vec3 r) {
 }
 uniform float bufa = 0.0;             // calça larga: estufa e fecha no tornozelo
 uniform float bainha = 0.2;
-float estufa(vec3 r) { return bufa * smoothstep(bainha - 0.01, bainha + 0.13, r.y) * smoothstep(1.02, 0.80, r.y) * (0.80 + 0.35 * sino(r.y, bainha + 0.20, 0.14)); }
+float estufa(vec3 r) { return bufa * smoothstep(bainha - 0.01, bainha + 0.13, r.y) * smoothstep(0.90, 0.66, r.y) * (0.80 + 0.35 * sino(r.y, bainha + 0.20, 0.14)); }
 // molde: cada rosto com o seu olho, nariz, boca, queixo e orelha
 uniform vec4 m_olho = vec4(1.0, 1.0, 0.0, 0.0);   // largura, altura, inclinação, distância
 uniform vec4 m_face = vec4(0.0);                   // bochecha, maxilar, queixo (desce), largura do queixo

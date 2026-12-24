@@ -344,6 +344,7 @@ const NITIDEZ := [0.65, 0.78, 0.92, 0.82]
 var ritmo_t := 0.0
 var ritmo_n := 0
 var ritmo_ms := 0
+var lab
 var nitidez := 1.0            # fração da nitidez do modo escolhido
 var teto := 1.0
 var teste := []               # [nitidez antes, quadros por segundo antes]
@@ -370,10 +371,10 @@ func _ritmo(_delta: float) -> void:
 			_aplica_nitidez()
 		teste = []
 		return
-	if fps < 53.0 and nitidez > 0.62 and cansou <= 0.0:
+	if fps < 53.0 and nitidez > 0.56 and cansou <= 0.0:
 		teste = [nitidez, fps]
 		teto = nitidez
-		nitidez = maxf(0.62, nitidez - 0.10)
+		nitidez = maxf(0.56, nitidez - 0.13)
 		_aplica_nitidez()
 	elif fps > 58.5 and nitidez < minf(teto, 1.0) - 0.04 and cansou <= 0.0:
 		nitidez = minf(teto - 0.04, nitidez + 0.05)
@@ -387,7 +388,7 @@ func _aplica_nitidez() -> void:
 # sol na lente (some atrás de morro) e proteção: se o modo Anime pesar, volta para o Médio
 func _cinema(delta: float) -> void:
 	lens.visible = gfx >= 2 and lens_k > 0.015
-	if started and not testing:
+	if not testing and not lab.rodando:
 		_ritmo(delta)
 	if gfx < 2:
 		return
@@ -597,12 +598,17 @@ func _build_ui() -> void:
 		h.color = b[1]
 		h.icon = load("res://icons/%s.svg" % b[0])
 		buttons[b[0]] = h
+	HudButton._monta(buttons.values().map(func(b): return b.icon))
 	for b in buttons.values():
 		hud.add_child(b)
+	hud.add_child(HudButton.Legendas.new(buttons.values()))
 	buttons["use"].visible = false
 	buttons["caca"].visible = false
 
 	_build_map()
+	lab = load("res://scripts/lab.gd").new()
+	lab.main = self
+	add_child(lab)
 	perf = Perf.new()
 	perf.main = self
 	creator = Creator.new()
@@ -2727,5 +2733,7 @@ func _hud_state() -> void:
 	buttons["dodge"].set_ready(player.stamina / player.dodge_cost)
 	buttons["ki"].set_ready(player.ki / player.max_ki)
 	buttons["lock"].set_ready(1.0 if locked else 0.0)
+	# no alto, o botão de gestos vira queda livre
+	buttons["gesto"].set_caption("Queda" if player.falling or player.flying and player.altitude() > 18.0 and not is_instance_valid(enemy) and not espaco.on else "")
 	if not testing:
 		ajustes.music("" if comic == "silencio" else "triste" if comic == "ninar" else "abertura" if comic == "abertura" else ("graca" if (comic == "graca" or corte.kind != "") and ResourceLoader.exists("res://music/graca.ogg") else _song()), 2.0 if comic == "ninar" else 0.35 if corte.kind == "nox" else 0.08 if comic != "" or corte.kind != "" else 1.2, -13.0 if comic == "ninar" else -5.0)

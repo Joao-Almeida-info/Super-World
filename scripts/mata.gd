@@ -108,6 +108,7 @@ func make(kind: int, leaf: Color, near: bool) -> ArrayMesh:
 				var tip := b * 2.6 + Vector3(0, h, 0)
 				_limb([b - Vector3(0, 0.3, 0), b * 1.15 + Vector3(0, h * 0.4, 0), b * 1.6 + Vector3(0, h * 0.75, 0), tip], [0.075, 0.07, 0.055, 0.02], Color(0.52, 0.62, 0.30), 6 if near else 4)
 				_crown(tip - Vector3(0, h * 0.18, 0), Vector3(0.75, h * 0.24, 0.75), 9 if near else 5, 1.25 if near else 2.0, 0, leaf.lightened(0.10).lerp(Color(0.52, 0.66, 0.26), 0.5))
+	st.index()
 	return st.commit()
 
 
@@ -125,4 +126,5 @@ func tuft(w: float, h: float) -> ArrayMesh:
 			st.set_uv(Vector2(0.005 + (q[0] + 1) * 0.245, 0.995 - q[1] * 0.49))
 			st.set_uv2(Vector2(0, q[1]))
 			st.add_vertex(o + u * q[0] + Vector3(0, h * q[1], 0))
+	st.index()
 	return st.commit()

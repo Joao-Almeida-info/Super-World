@@ -41,7 +41,7 @@ const OLHO := [[1.0, 1.0, 0.0, 0.0], [1.08, 0.80, 0.16, 0.10], [1.04, 0.92, 0.10
 const FACE := [[0.0, 0.0, 0.0, 0.0], [0.006, 0.005, -0.004, 0.003], [0.001, 0.010, 0.010, 0.010], [-0.005, -0.004, 0.004, -0.002], [-0.005, 0.003, 0.005, 0.003], [0.010, 0.007, -0.003, 0.004], [-0.003, -0.004, 0.005, -0.004], [0.004, 0.006, 0.001, 0.004]]
 const NARIZ := [[1.0, 1.0, 0.0], [0.9, 1.1, 0.002], [1.7, 1.0, 0.001], [1.1, 1.2, 0.005], [1.4, 1.1, 0.003]]
 const BOCA := [[1.0, 0.0], [1.02, 0.0015], [0.78, 0.0], [1.26, 0.0]]
-const PES := [["sapato", "r_sapato"], ["sapatilha", "r_sapatilha"], ["tenis", "r_tenis"], ["", ""]]
+const PES := [["sapato", "r_sapato"], ["sapatilha", "r_tenis"], ["tenis", "r_tenis"], ["", ""]]
 static var peles := {}
 var f                          # o lutador
 var sx := "f"
@@ -251,9 +251,15 @@ func veste(d: Dictionary) -> void:
 			m.set_shader_parameter("m_nariz", mn)
 			m.set_shader_parameter("m_boca", mb)
 			m.set_shader_parameter("m_orelha", float(d.get("orelha", 0)) * 0.5)
+	olho_m = mo
+	boca_m = mb
+	visto.clear()
 	if fios.size() > 0:
 		fios[-1].set_shader_parameter("por_cima", 1.0)
-		fios[-1].set_shader_parameter("sobe", Vector3([0.0, 1.0, -0.4, 0.1, 0.3, 0.5, 1.8][d["brows"]] + 0.8 * fi.call("s_g"), 0.006 * fi.call("s_a"), [0.0, 0.0, 0.05, 0.12, -0.10, 0.0, -0.15][d["brows"]] + 0.25 * fi.call("s_i")))
+		if sx == "m":
+			fios[-1].set_shader_parameter("grossura", 1.6)
+		sobra_m = Vector3([0.8 if sx == "f" else 2.4, 1.0, -0.4, 0.1, 0.3, 0.5, 1.8][d["brows"]] + 0.8 * fi.call("s_g"), 0.006 * fi.call("s_a"), [0.0, 0.0, 0.05, 0.12, -0.10, 0.0, -0.15][d["brows"]] + 0.25 * fi.call("s_i"))
+		fios[-1].set_shader_parameter("sobe", sobra_m)
 	# ---- corpo e roupa
 	var padrao: float = {"Rochoso": 1.0, "Autômato": 2.0, "Abissal": 3.0}.get(d["race"], 0.0)
 	pele_r.set_shader_parameter("pattern", padrao)
@@ -272,12 +278,13 @@ func veste(d: Dictionary) -> void:
 		partes.append("braco")
 	if top[0] in ["", "corpo"] or (top[3] as Vector4).x > 1.0 or (top[3] as Vector4).w > 0.0:
 		partes.append("tronco")
-	if top[0] == "blusa" and not "tronco" in partes:
+	# sem manga dá para ver dentro da cava: precisa ter corpo lá
+	if (top[0] == "blusa" or manga < 0.3) and not "tronco" in partes:
 		partes.append("tronco")
 	if (bai[3] as Vector4).x > 0.05 or bai[0] == "saia":
 		partes.append("perna")
-	if pes[0] == "" or pes[0] == "sapatilha":
-		partes.append("pe")
+	# o tornozelo aparece sempre; o pé some dentro do calçado
+	partes.append("pe")
 	var mp := _mat(S_PELE)
 	mp.set_shader_parameter("tex", _tex("corpo_" + sx))
 	mp.set_shader_parameter("pattern", padrao)
@@ -287,17 +294,20 @@ func veste(d: Dictionary) -> void:
 	mp.set_shader_parameter("gola", gl)
 	mp.set_shader_parameter("gola_cor", Look.cor(d, "c1").darkened(0.12))
 	mp.next_pass.set_shader_parameter("gola", minf(gl, 1.0))
-	var bar: float = 0.62 if bai[0] == "saia" else (9.0 if bai[0] == "corpo" else maxf((bai[3] as Vector4).x, 0.0) + 0.05)
+	var bar: float = (0.60 if (bai[3] as Vector4).x > 0.1 else 0.42) if bai[0] == "saia" else (9.0 if bai[0] == "corpo" else maxf((bai[3] as Vector4).x, 0.0) + 0.05)
 	mp.set_shader_parameter("barra", bar)
 	mp.next_pass.set_shader_parameter("barra", bar)
-	mp.set_shader_parameter("manga_x", manga - 0.035 if top[0] in ["camisa", "moletom", "blusa"] and manga < 0.6 and ci != 7 and (top[3] as Vector4).w < 0.15 else 0.0)
+	mp.set_shader_parameter("manga_x", manga - 0.035 if top[0] in ["camisa", "moletom", "blusa"] and manga < 0.6 and manga > 0.3 and ci != 7 and (top[3] as Vector4).w < 0.15 else 0.0)
 	mp.next_pass.set_shader_parameter("manga_x", mp.get_shader_parameter("manga_x"))
 	mp.next_pass.set_shader_parameter("decote", (top[3] as Vector4).w if top[0] != "vestido" else 0.0)
 	mp.set_shader_parameter("decote", (top[3] as Vector4).w if top[0] != "vestido" else 0.0)
 	for x in [mp, mp.next_pass]:
 		x.set_shader_parameter("pano_y", (1.205 if ci == 10 else 1.165) if top[0] == "blusa" else 1.0)
 		x.set_shader_parameter("barra_t", 1.115 if bai[0] == "saia" else 0.99)
-	mp.set_shader_parameter("descalco", 1.0 if pes[0] == "" or pes[0] == "sapatilha" else 0.0)
+	var sola: float = {"sapato": 0.050, "tenis": 0.098, "sapatilha": 0.052}.get(pes[0], -1.0)
+	for x in [mp, mp.next_pass]:
+		x.set_shader_parameter("sola", sola)
+	mp.set_shader_parameter("descalco", 1.0)
 	mp.set_shader_parameter("musc", [0.0, 0.45, 0.85, 1.0][d["build"]] * clampf(1.0 - forma.x * 0.5 - forma.y - forma.z, 0.0, 1.0) * (0.35 if sx == "f" else 1.0))
 	_peca("corpo_" + sx, partes, func(_n): return mp)
 	var careca: bool = Look.HAIRS[d["hair"]] == "Careca"
@@ -314,7 +324,7 @@ func veste(d: Dictionary) -> void:
 		_roupa(top, c[0], c[1], c[2], float(d.get("est", 0)), porte, 0.6 if top[0] == "vestido" else 0.0)
 	_roupa(bai, b1, b2, c[2], float(d.get("est2", 0)), Vector4(porte.x, porte.y, porte.z * 0.45, porte.w), 1.0 if bai[0] == "saia" else 0.0)
 	if pes[0] != "":
-		_roupa([pes[0], pes[1], 5, Vector4(-9, 9, 9, 0), 0.0], s1, s1.lightened(0.6), c[2], 0.0, Vector4.ZERO, 0.0)
+		_roupa([pes[0], pes[1], 5, Vector4(-9, 0.060 if pes[0] == "sapatilha" else 9.0, 9, 0), (0.007 if sx == "m" else 0.002) if pes[0] != "sapato" else 0.0], s1, s1.lightened(0.6), c[2], 0.0, Vector4.ZERO, 0.0)
 	var pc: int = int(d.get("pescoco", 0))
 	if pc in [1, 2]:
 		_roupa([["laco", "gravata"][pc - 1], ["r_laco", "r_gravata"][pc - 1], 6, Vector4(-9, 9, 9, 0), 0.004], c[2], c[2], c[2], 0.0, porte, 0.0)
@@ -331,8 +341,9 @@ func veste(d: Dictionary) -> void:
 			_roupa(["corpo", "", 7, Vector4(-9, 9, [9.0, 0.735 + dv, 0.0, 0.0, 9.0][lv - 1], 0), 0.0022], clv, clv, clv, 0.0, porte, 0.0, ["mao", "braco"], [0.66, 0.66, 0.0, 0.0, 0.50][lv - 1] + dv)
 		if lv in [3, 4]:
 			_roupa(["corpo", "", 7, Vector4(-9, 9, [0.66, 0.67][lv - 3] + dv, 0), [0.012, 0.004][lv - 3]], clv, clv.lightened(0.25), c[1], [16.0, 4.0][lv - 3], porte, 0.0, ["braco", "mao"], [0.52, 0.47][lv - 3] + dv)
-	if int(d.get("cinto", 0)) > 0:
-		_cinto(int(d["cinto"]), c, porte, 0.026 if int(d.get("baixo", 0)) in [7, 8] else 0.0)
+	# blusa comprida cobre a cintura: cinto por baixo só furava o pano
+	if int(d.get("cinto", 0)) > 0 and not ci in [2, 3, 4, 7, 9, 11, 12, 13, 14, 15]:
+		_cinto(int(d["cinto"]), c, porte, 0.026 if int(d.get("baixo", 0)) in [7, 8] and not ci in [11, 12, 14, 15] else 0.0)
 	# ---- cabelo
 	var st: String = Look.HAIRS[d["hair"]]
 	if CABELOS.has(st):
@@ -453,7 +464,10 @@ func cores() -> void:
 # de longe: sem contorno; mais longe ainda, sem boca, cílio e brilho de olho
 var perto := -1
 var trk := {}
+static var sem_traco := false      # laboratório: mede o jogo sem contorno
 func longe(nivel: int) -> void:
+	if sem_traco:
+		nivel = maxi(nivel, 1)
 	if nivel == perto:
 		return
 	perto = nivel
@@ -489,26 +503,48 @@ func _bs(n: String, v: float) -> void:
 		rosto.set_blend_shape_value(bs[n], clampf(v, 0.0, 1.0))
 
 
-# traduz a expressão do jogo (pálpebra E e D, aperto, sobrancelha x3, boca x4, dentes, corado) para a malha
+# molde de repouso, para a expressão puxar a partir dele
+var olho_m := Vector4(1, 1, 0, 0)
+var boca_m := Vector4(1, 0, 0, 0)
+var sobra_m := Vector3.ZERO
+var visto := {}
+func _se(n: String, v, lista: Array) -> void:
+	# só conversa com a placa de vídeo quando muda de verdade
+	if visto.has(n) and (absf(visto[n] - v) < 0.004 if v is float else (visto[n] - v).length() < 0.004):
+		return
+	visto[n] = v
+	for m in lista:
+		m.set_shader_parameter(n, v)
+		if m.next_pass:
+			m.next_pass.set_shader_parameter(n, v)
+
+
+# traduz a expressão do jogo (pálpebra E e D, aperto, sobrancelha x3, boca x4, dentes, corado) para a malha.
+# É cara de anime: arregala, afina a íris, levanta e inclina a sobrancelha, abre a boca; não é careta de gente
 func expressao(n: Array, pisca: float, olhar: Vector2, junto: float, presa: float) -> void:
 	if rosto == null or not is_instance_valid(rosto):
 		return
 	var ab: float = maxf(n[8], 0.0)
-	var feliz: float = clampf((n[7] - 0.75) * 2.2, 0.0, 1.0) * clampf((n[2] - 0.55) * 3.0, 0.0, 1.0)
+	var lid: float = (n[0] + n[1]) * 0.5
 	var larga: float = clampf((n[6] - 1.0) * 1.9, -1.0, 1.0)
-	var susto: float = clampf((n[3] - 0.65) * 2.5, 0.0, 1.0) * clampf(ab * 1.6, 0.0, 1.0) * (1.0 - feliz)
+	var susto: float = clampf((lid - 1.02) / 0.28, 0.0, 1.0) * pisca
+	var bravo: float = clampf(n[4], 0.0, 1.0)
+	var triste: float = clampf(-n[4], 0.0, 1.0)
+	var ar = f.face_mat.get_shader_parameter("arco")
+	# olho sorrindo em arco: sorriso grande com o olho apertado ou quase fechado
+	var feliz: float = clampf((n[7] - 0.65) * 4.0, 0.0, 1.0) * clampf(maxf((n[2] - 0.42) * 6.0, (0.35 - lid) * 6.0), 0.0, 1.0)
+	feliz = maxf(feliz, float(ar) if ar != null else 0.0)
 	for q in [["L", 0], ["R", 1]]:
-		var o: float = clampf(n[q[1]] / 0.86, 0.0, 1.0)
-		o = lerpf(o, 1.0, susto)
+		var o: float = clampf(n[q[1]] / 0.90, 0.0, 1.0)
 		var fe: float = 1.0 - o * pisca
 		_bs("EYE_Joy_" + q[0], feliz * pisca)
 		_bs("EYE_Close_" + q[0], maxf(fe * (1.0 - feliz * pisca), 0.0))
-	_bs("EYE_Surprised", susto * pisca)
-	_bs("EYE_Angry", clampf(n[4], 0.0, 1.0) * 0.75 * pisca * (1.0 - feliz))
-	_bs("EYE_Sorrow", clampf(-n[4], 0.0, 1.0) * 0.8 * pisca * (1.0 - feliz))
-	_bs("BRW_Angry", clampf(n[4] * 0.95, 0.0, 1.0))
-	_bs("BRW_Sorrow", clampf(-n[4], 0.0, 1.0))
-	_bs("BRW_Surprised", clampf(n[3], 0.0, 1.0) * (1.0 - 0.6 * clampf(n[4], 0.0, 1.0)))
+	_bs("EYE_Surprised", susto * 0.6)
+	_bs("EYE_Angry", bravo * 0.95 * pisca * (1.0 - feliz) * (1.0 - susto * 0.5))
+	_bs("EYE_Sorrow", triste * 0.35 * pisca * (1.0 - feliz) * (1.0 - susto))
+	_bs("BRW_Angry", bravo * 1.0)
+	_bs("BRW_Sorrow", triste)
+	_bs("BRW_Surprised", clampf(n[3], 0.0, 1.0) * (1.0 - 0.6 * bravo))
 	_bs("BRW_Joy", feliz * 0.8)
 	var fala: float = clampf(ab, 0.0, 1.25) * (1.0 - junto)
 	var o_: float = fala * clampf(-larga, 0.0, 1.0)
@@ -520,13 +556,23 @@ func expressao(n: Array, pisca: float, olhar: Vector2, junto: float, presa: floa
 	_bs("MTH_A", clampf(fala - o_ - e_, 0.0, 1.0) + grito * 0.3)
 	_bs("MTH_Angry", clampf(n[10], 0.0, 1.0) * (0.9 if n[7] <= 0.2 else 0.3))
 	_bs("MTH_I", clampf(n[10], 0.0, 1.0) * 0.35)
-	_bs("MTH_Fun", clampf(n[7], 0.0, 1.0) * (0.85 if ab < 0.3 else 0.35))
-	_bs("MTH_Joy", clampf(n[7] - 0.6, 0.0, 1.0) * clampf(ab * 1.2, 0.0, 0.7))
-	_bs("MTH_Down", clampf(-n[7], 0.0, 1.0) * (0.9 if ab < 0.3 else 0.5))
-	_bs("MTH_Sorrow", clampf(-n[7] - 0.4, 0.0, 1.0) * clampf(ab * 1.4, 0.0, 0.7))
+	_bs("MTH_Fun", clampf(n[7] * 1.3, 0.0, 1.0) * (0.95 if ab < 0.3 else 0.35))
+	_bs("MTH_Joy", clampf(n[7] - 0.55, 0.0, 1.0) * clampf(ab * 2.2, 0.0, 1.0) * 1.4)
+	_bs("MTH_Down", clampf(-n[7] * 1.7, 0.0, 1.0) * (1.0 if ab < 0.3 else 0.5))
+	_bs("MTH_Sorrow", clampf(-n[7] - 0.3, 0.0, 1.0) * clampf(ab * 2.4, 0.0, 1.0))
 	_bs("HA_Fung1", clampf(presa, 0.0, 1.0))
-	pele_r.set_shader_parameter("blush", n[11])
-	for m in olhos:
-		m.set_shader_parameter("look", olhar)
-		m.set_shader_parameter("tam", f.iris_k * (0.80 if susto > 0.4 else 1.0))
-		m.set_shader_parameter("vida", f.eye_life)
+	# o desenho vai além da malha: olho cresce, sobrancelha sobe e inclina, boca alarga
+	var forca: float = clampf(maxf(susto, maxf(bravo, triste) * 0.6) + absf(n[7]) * 0.3, 0.0, 1.0)
+	_se("m_olho", Vector4(olho_m.x * (1.0 + 0.06 * susto), olho_m.y * (1.0 + 0.36 * susto - 0.10 * bravo * (1.0 - susto)), olho_m.z + 0.10 * bravo - 0.08 * triste, olho_m.w), mats)
+	_se("m_boca", Vector4(boca_m.x * (1.0 + 0.22 * forca), boca_m.y, boca_m.z, 0.0), mats)
+	if fios.size() > 0:
+		_se("sobe", sobra_m + Vector3(0.7 * bravo + 0.3 * triste, 0.0065 * clampf(n[3], -0.8, 1.0) - 0.0030 * bravo + 0.003 * susto, 0.24 * bravo - 0.26 * triste), [fios[-1]])
+	_se("blush", float(n[11]), [pele_r])
+	# lágrima, sangue, pavor, corado e força: o cinema manda no material antigo e o rosto novo acompanha
+	for q in [["tears", f.face_mat, "tears"], ["blood", f.face_mat, "blood"], ["esforco", f.face_mat, "esforco"], ["pavor", f.body_mat, "pavor"], ["corado", f.body_mat, "corado"]]:
+		var v = q[1].get_shader_parameter(q[2])
+		if v != null:
+			_se(q[0], float(v), [pele_r])
+	_se("tam", f.iris_k * lerpf(1.0, 0.66, susto), olhos)
+	_se("look", olhar, olhos)
+	_se("vida", f.eye_life, olhos)

@@ -1,7 +1,7 @@
 extends Node
 # Ajustes do jogador e trilha sonora.
 const FILE := "user://ajustes.json"
-var v := {"musica": 0.7, "efeitos": 0.9, "voz": 0.9, "camera": 1.0, "botoes": 1.0, "vibrar": 1.0, "fps": 0.0, "legendas": 0.0, "legenda_cena": -1.0, "caca": 0.0}   # legendas: nome nos botões; legenda_cena: -1 ainda não escolheu
+var v := {"musica": 0.7, "efeitos": 0.9, "voz": 0.9, "camera": 1.0, "botoes": 1.0, "vibrar": 1.0, "fps": 0.0, "legendas": 0.0, "legenda_cena": -1.0, "caca": 0.0, "lab": 0.0}   # legendas: nome nos botões; legenda_cena: -1 ainda não escolheu
 var players: Array = []
 var now := ""
 

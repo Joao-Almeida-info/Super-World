@@ -303,7 +303,15 @@ static func mesh(style: String) -> ArrayMesh:
 	return cache[style]
 
 
+static var obra := Mutex.new()
 static func _build(style: String) -> ArrayMesh:
+	obra.lock()
+	var m := _faz(style)
+	obra.unlock()
+	return m
+
+
+static func _faz(style: String) -> ArrayMesh:
 	var o := {"v": PackedVector3Array(), "n": PackedVector3Array(), "u": PackedVector2Array(), "c": PackedColorArray(), "r": PackedFloat32Array(), "i": PackedInt32Array()}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = style.hash()

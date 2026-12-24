@@ -49,4 +49,8 @@ func _hands(delta: float) -> void:
 		# sem direção pedida, a mão continua a linha do antebraço
 		_wrist(sd, lerpf(48.0, 62.0 if hand != null else 14.0, q[1]))
 		if q.size() > 4 and q[4] >= 0.0:
-			_fingers(sd, q[4])
+			_fingers(sd, q[4], q.size() > 5 and q[5])
+
+
+func _aura_filme(cor: Color, tam: float) -> void:
+	set_aura(tam > 0.0, cor, tam)

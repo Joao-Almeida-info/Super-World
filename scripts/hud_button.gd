@@ -11,6 +11,7 @@ var press_k := 0.0
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _process(d: float) -> void:
@@ -34,23 +35,76 @@ func set_ready(k: float) -> void:
 func set_caption(t: String) -> void:
 	if t != caption:
 		caption = t
-		queue_redraw()
+		if legendas:
+			legendas.queue_redraw()
+
+
+# disco, aro e ícones moram numa folha só: a placa de vídeo desenha todos os botões de uma vez
+const CEL := 160
+static var folha: ImageTexture
+static var casa := {}          # ícone -> lugar na folha
+static func _monta(icones: Array) -> void:
+	var im := Image.create(CEL * 6, CEL * 4, false, Image.FORMAT_RGBA8)
+	for k in 2:
+		for y in CEL:
+			for x in CEL:
+				var d := Vector2(x - CEL * 0.5 + 0.5, y - CEL * 0.5 + 0.5).length()
+				var a := clampf(CEL * 0.5 - 1.5 - d, 0.0, 1.0)
+				if k == 1:
+					a *= clampf(d - CEL * 0.5 + 9.5, 0.0, 1.0)
+				im.set_pixel(k * CEL + x, y, Color(1, 1, 1, a))
+	var n := 2
+	for t in icones:
+		var q: Image = (t as Texture2D).get_image()
+		if q.is_compressed():
+			q.decompress()
+		q.convert(Image.FORMAT_RGBA8)
+		q.resize(CEL - 8, CEL - 8, Image.INTERPOLATE_LANCZOS)
+		var o := Vector2i(n % 6, n / 6) * CEL
+		im.blit_rect(q, Rect2i(0, 0, CEL - 8, CEL - 8), o + Vector2i(4, 4))
+		casa[t] = Rect2(o + Vector2i(4, 4), Vector2(CEL - 8, CEL - 8))
+		n += 1
+	im.generate_mipmaps()
+	folha = ImageTexture.create_from_image(im)
+
+
+# as legendas de todos, num desenho só
+class Legendas extends Control:
+	var lista: Array = []
+	func _init(b: Array) -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+		lista = b
+		for x in lista:
+			x.legendas = self
+			x.item_rect_changed.connect(queue_redraw)
+			x.visibility_changed.connect(queue_redraw)
+	func _draw() -> void:
+		var f := get_theme_default_font()
+		for passo in 2:
+			for b in lista:
+				if b.caption == "" or not b.visible:
+					continue
+				var w := f.get_string_size(b.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+				var p: Vector2 = b.position + Vector2(b.size.x * 0.5 - w * 0.5, b.size.y + 14)
+				if passo == 0:
+					draw_string_outline(f, p, b.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 7, Color(0.03, 0.04, 0.09))
+				else:
+					draw_string(f, p, b.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17)
+var legendas: Control
 
 
 func _draw() -> void:
 	var r := size.x * 0.5 * (1.0 - 0.09 * press_k)
 	var c := size * 0.5
 	var on := ready_k >= 1.0
-	draw_circle(c + Vector2(0, 3), r, Color(0, 0, 0, 0.25))
-	draw_circle(c, r, Color(0.06, 0.08, 0.16, 0.62).lerp(Color(color, 0.8), press_k))
-	draw_arc(c, r - 2.5, 0, TAU, 40, Color(color, 0.35), 4.0, true)
-	draw_arc(c, r - 2.5, -PI * 0.5, -PI * 0.5 + TAU * clampf(ready_k, 0.0, 1.0), 40, color if on else color.darkened(0.35), 4.0, true)
-	if icon:
+	var q := Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
+	var disco := Rect2(0, 0, CEL, CEL)
+	var aro := Rect2(CEL, 0, CEL, CEL)
+	draw_texture_rect_region(folha, Rect2(q.position + Vector2(0, 3), q.size), disco, Color(0, 0, 0, 0.25))
+	draw_texture_rect_region(folha, q, disco, Color(0.06, 0.08, 0.16, 0.62).lerp(Color(color, 0.8), press_k))
+	draw_texture_rect_region(folha, q, aro, color if on else Color(color, 0.35))
+	if icon and casa.has(icon):
 		var s := r * 1.16
-		draw_texture_rect(icon, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(1, 1, 1, 0.96 if on else 0.38))
-	if caption != "":
-		var f := get_theme_default_font()
-		var w := f.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-		var p := Vector2(c.x - w * 0.5, size.y + 14)
-		draw_string_outline(f, p, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 7, Color(0.03, 0.04, 0.09))
-		draw_string(f, p, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17)
+		draw_texture_rect_region(folha, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), casa[icon], Color(1, 1, 1, 0.96 if on else 0.38))
+	if not on and ready_k > 0.02:
+		draw_arc(c, r - 3.5, -PI * 0.5, -PI * 0.5 + TAU * clampf(ready_k, 0.0, 1.0), 40, color.darkened(0.35), 4.0, true)

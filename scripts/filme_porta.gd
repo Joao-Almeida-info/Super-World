@@ -20,10 +20,14 @@ var set_n: Node3D
 const PISA := [78.4, 79.9, 81.3, 82.6, 83.9, 85.2, 88.2]      # batem o pé e esperam ele responder
 
 
+const VAO := 1.08            # a abertura que os braços dele aguentam: mão espalmada nas duas folhas
+const KI := Color(1.0, 0.80, 0.30)
 const CORTE := 11.6         # aqui entra o que a porta faz com quem está perto, e empurra o resto
 const MAIS := 6.6
 const CORTE2 := 15.7        # e aqui a discussão: por que só ele
 const MAIS2 := 10.4
+const CORTE3 := 42.9        # e aqui a queda do Tavo: quem volta por ele é quem menos se espera
+const MAIS3 := 11.6
 
 
 static func roteiro(main) -> Dictionary:
@@ -32,7 +36,7 @@ static func roteiro(main) -> Dictionary:
 	var d: Dictionary = main.player.look.duplicate()
 	var F := Color(1.0, 0.82, 0.36)
 	var R := {
-		"dono": s, "palco": true, "boca": "res://filmes/porta.json", "dura": 92.0 + MAIS + MAIS2, "hora": 0.735,
+		"dono": s, "palco": true, "boca": "res://filmes/porta.json", "dura": 93.5 + MAIS + MAIS2 + MAIS3, "hora": 0.735,
 		"monta": s.monta, "quadro": s.quadro,
 		"sol": [Vector3(0.80, -0.46, -0.30), Color(1.0, 0.76, 0.58), 0.72],
 		"nomes": {"j": [d.get("name", "Você"), F], "i": ["Ione", Color(0.80, 0.72, 1.0)], "n": ["Nox", Color(1.0, 0.55, 0.62)], "m": ["Mirel", Color(0.55, 0.90, 1.0)], "t": ["Tavo", Color(0.72, 0.92, 0.55)]},
@@ -57,10 +61,12 @@ static func roteiro(main) -> Dictionary:
 			[12.65, "j", "corpo", "p/segura", 1.0, 0.12], [12.7, "x", "som", "heavy", 0.6, 3.0], [12.7, "x", "som", "block", 0.6, 0.0],
 			[12.7, "j", "olha", Vector3(0, 1.5, -6)],
 			[30.3, "j", "fala", "pjg", -2.0], [36.9, "n", "fala", "pn2", 0.0], [44.3, "j", "fala", "pjb", 0.0], [69.7, "i", "fala", "pir", 0.0],
+			# --- o desenho entra quando a força é maior que a pessoa
+			[11.7, "x", "raios", 0.55], [12.7, "x", "tinta"], [12.75, "x", "raios", 0.0], [12.7, "j", "aura", KI, 0.55], [31.6, "j", "aura", KI, 0.25], [33.1, "j", "aura", KI, 0.75], [34.1, "x", "raios", 0.40], [35.6, "x", "raios", 0.0], [42.9, "j", "aura", KI, 0.40], [54.3, "j", "aura", KI, 0.0],
 			# --- quem fala
 			[15.8, "m", "poe", Vector3(-1.75, 0, 3.0), 0.0], [15.8, "m", "corpo", "g/calm", 1.0, 0.0], [15.8, "m", "cara", "medo", 99.0], [15.8, "m", "olha", "j"], [16.5, "m", "pisca"], [15.95, "m", "fala", "pm1", 2.0], [17.6, "m", "cara", "desespero", 4.0],
 			# Oskar acordado, e calado
-			[18.7, "o", "cara", "arco", 99.0], [18.7, "o", "cabeca", Vector3(0.1, 0, 0)], [18.6, "o", "corpo", "g/calm", 1.0, 0.0], [18.7, "o", "olha", "j"], [19.25, "o", "cara", "medo", 6.0], [19.25, "o", "cabeca", Vector3(0, 0, 0)],
+			[18.6, "o", "cara", "morto", 99.0], [18.7, "o", "cabeca", Vector3(0.1, 0, 0)], [18.6, "o", "corpo", "g/calm", 1.0, 0.0], [18.7, "o", "olha", "j"], [19.25, "o", "cara", "susto", 16.0], [19.9, "o", "cara", "medo", 3.0], [19.25, "o", "cabeca", Vector3(0, 0, 0)],
 			# --- a Nox
 			[20.6, "n", "poe", Vector3(-1.3, 0, 4.3), 0.28], [20.6, "n", "corpo", "Sprint_Loop", 1.0, 0.0], [20.6, "n", "cara", "desespero", 99.0], [20.6, "n", "vai", Vector3(-0.20, 0, 0.09), 1.0], [21.5, "n", "vira", 0.0, 0.15],
 			[21.6, "n", "corpo", "p/gruda", 1.0, 0.12], [21.6, "x", "som", "tapa", 0.6, -4.0], [21.6, "x", "som", "pano", 0.8, 0.0],
@@ -71,19 +77,19 @@ static func roteiro(main) -> Dictionary:
 			[30.2, "j", "cara", "dor", 99.0], [31.45, "j", "cara", "aperta", 12.0], [31.6, "x", "som", "tosse", 1.0, 3.0], [31.65, "j", "cabeca", Vector3(0.28, 0, 0)], [31.62, "j", "pele", "blood", 0.0, 0.7, 0.5], [32.3, "x", "som", "tosse2", 1.0, 2.0], [32.35, "j", "cabeca", Vector3(0.34, 0, 0.05)], [32.4, "j", "pele", "blood", 0.7, 1.0, 0.8], [33.1, "j", "cara", "forca", 5.0], [33.1, "j", "cabeca", Vector3(0.05, 0, 0)],
 			[33.85, "j", "vira", 0.62, 0.35], [33.85, "j", "olha", Vector3(-1.5, 1.45, 0.9)], [33.9, "j", "cabeca", Vector3(0.0, 0.45, 0)], [34.0, "j", "cara", "raiva", 14.0], [34.15, "j", "fala", "pj1", 4.0], [35.9, "j", "cara", "desespero", 3.0], [35.6, "j", "pele", "tears", 0.0, 0.8, 1.6],
 			# --- as mãos se soltam
-			[36.5, "n", "cara", "chora", 8.0], [36.7, "n", "corpo", "p/back", 0.8, 0.3], [36.7, "n", "vai", Vector3(0.34, 0, 0.56), 2.3, true], [36.7, "t", "corpo", "p/back", 0.8, 0.3], [36.7, "t", "vai", Vector3(0.95, 0, 1.75), 2.3, true], [37.0, "j", "vira", 0.2, 0.8], [36.9, "j", "cabeca", Vector3(0, 0.2, 0)],
+			[36.5, "n", "cara", "chora", 8.0], [37.6, "n", "cara", "desespero", 9.0], [37.6, "n", "olha", "j"], [38.4, "n", "cara", "chora", 4.0], [36.7, "n", "corpo", "p/back", 0.8, 0.3], [36.7, "n", "vai", Vector3(0.34, 0, 0.56), 2.3, true], [36.7, "t", "corpo", "p/back", 0.8, 0.3], [36.7, "t", "vai", Vector3(0.95, 0, 1.75), 2.3, true], [37.0, "j", "vira", 0.2, 0.8], [36.9, "j", "cabeca", Vector3(0, 0.2, 0)],
 			# --- câmera lenta: eles saem, ela olha para trás
-			[39.0, "m", "poe", Vector3(3.1, 0, 4.9), PI], [39.0, "o", "poe", Vector3(2.0, 0, 5.6), PI], [39.0, "t", "poe", Vector3(-1.25, 0, 4.9), PI], [39.0, "n", "poe", Vector3(-0.15, 0, 4.0), PI - 0.1], [39.0, "i", "poe", Vector3(0.95, 0, 3.2), PI], [39.0, "v", "poe", Vector3(-2.0, 0, 6.9), PI], [39.0, "l", "poe", Vector3(1.55, 0, 3.75), PI],
-			[39.0, "m", "corpo", "Jog_Fwd_Loop", 0.36, 0.0], [39.0, "o", "corpo", "Jog_Fwd_Loop", 0.33, 0.0], [39.0, "t", "corpo", "p/tired", 0.4, 0.0], [39.0, "l", "corpo", "Jog_Fwd_Loop", 0.30, 0.0], [39.0, "l", "vai", Vector3(1.6, 0, 5.95), 4.6, true], [39.0, "l", "olha", ""], [39.0, "l", "cara", "chora", 99.0], [39.0, "l", "pele", "tears", 0.8, 0.9, 1.0], [39.0, "n", "corpo", "Jog_Fwd_Loop", 0.34, 0.0], [39.0, "i", "corpo", "Jog_Fwd_Loop", 0.30, 0.0], [39.0, "v", "corpo", "Jog_Fwd_Loop", 0.34, 0.0],
-			[39.0, "m", "vai", Vector3(4.1, 0, 9.2), 5.0], [39.0, "o", "vai", Vector3(2.9, 0, 9.8), 5.0], [39.0, "t", "cara", "dor", 99.0], [39.0, "n", "vai", Vector3(-0.6, 0, 8.0), 5.0], [39.0, "i", "vai", Vector3(1.0, 0, 5.4), 4.6, true], [39.0, "v", "vai", Vector3(-2.05, 0, 7.3), 0.8], [39.7, "v", "vira", 0.55, 0.8], [39.7, "v", "olha", "t"], [39.8, "v", "cara", "dor", 4.0], [39.9, "v", "vai", Vector3(-1.75, 0, 5.25), 1.3, true], [41.2, "v", "vira", PI, 0.6], [41.2, "v", "corpo", "Walk_Loop", 0.5, 0.4], [41.2, "t", "corpo", "Walk_Loop", 0.5, 0.4], [41.6, "t", "vai", Vector3(-1.45, 0, 7.6), 2.4], [41.6, "v", "vai", Vector3(-2.0, 0, 7.6), 2.4], [41.6, "v", "cara", "chora", 3.0],
-			[39.0, "n", "olha", ""], [39.0, "n", "cara", "chora", 99.0], [39.0, "t", "olha", ""], [39.0, "m", "olha", ""], [39.0, "m", "cara", "chora", 99.0], [39.0, "o", "olha", ""], [39.0, "i", "olha", ""], [39.0, "i", "cara", "desespero", 99.0], 
-			[40.6, "i", "vira", PI * 0.42, 2.4], [40.6, "i", "olha", "j"], [40.6, "i", "cabeca", Vector3(0, -0.30, 0)], [42.6, "i", "corpo", "p/calm", 0.35, 1.2],
+			[39.0, "m", "poe", Vector3(3.1, 0, 4.9), PI], [39.0, "o", "poe", Vector3(2.0, 0, 5.6), PI], [39.0, "t", "poe", Vector3(-0.95, 0, 2.5), PI], [39.0, "n", "poe", Vector3(-0.15, 0, 4.0), PI - 0.1], [39.0, "i", "poe", Vector3(0.95, 0, 3.2), PI], [39.0, "v", "poe", Vector3(-1.9, 0, 5.2), PI], [39.0, "l", "poe", Vector3(1.55, 0, 3.75), PI],
+			[39.0, "m", "corpo", "Jog_Fwd_Loop", 0.36, 0.0], [39.0, "o", "corpo", "Jog_Fwd_Loop", 0.33, 0.0], [39.0, "t", "corpo", "Jog_Fwd_Loop", 0.33, 0.0], [39.0, "t", "vai", Vector3(-0.95, 0, 3.6), 4.6], [39.0, "l", "corpo", "Jog_Fwd_Loop", 0.30, 0.0], [39.0, "l", "vai", Vector3(1.6, 0, 5.95), 4.6, true], [39.0, "l", "olha", ""], [39.0, "l", "cara", "chora", 99.0], [39.0, "l", "pele", "tears", 0.8, 0.9, 1.0], [39.0, "n", "corpo", "Jog_Fwd_Loop", 0.34, 0.0], [39.0, "i", "corpo", "Jog_Fwd_Loop", 0.30, 0.0], [39.0, "v", "corpo", "Jog_Fwd_Loop", 0.34, 0.0],
+			[39.0, "m", "vai", Vector3(4.1, 0, 9.2), 5.0], [39.0, "o", "vai", Vector3(2.9, 0, 9.8), 5.0], [39.0, "t", "cara", "medo", 99.0], [39.0, "n", "vai", Vector3(-0.6, 0, 8.0), 5.0], [39.0, "i", "vai", Vector3(1.0, 0, 5.4), 5.0], 
+			[39.0, "v", "vai", Vector3(-1.95, 0, 7.6), 5.0], [39.0, "v", "olha", ""], [39.0, "v", "cara", "seca", 99.0], [39.0, "n", "olha", ""], [39.0, "n", "cara", "chora", 99.0], [39.0, "t", "olha", ""], [39.0, "m", "olha", ""], [39.0, "m", "cara", "chora", 99.0], [39.0, "o", "olha", ""], [39.0, "i", "olha", ""], [39.0, "i", "cara", "desespero", 99.0], 
+			
 			[44.0, "m", "vai", Vector3(5.2, 0, 17.0), 7.0], [44.0, "o", "vai", Vector3(4.0, 0, 17.0), 7.0], [44.0, "t", "vai", Vector3(-2.0, 0, 16.0), 7.0], [44.0, "n", "vai", Vector3(-1.2, 0, 15.5), 7.0], [44.0, "v", "vai", Vector3(-2.55, 0, 16.0), 7.0], [48.9, "l", "some"], [51.5, "n", "some"], [51.5, "t", "some"], [51.5, "m", "some"], [51.5, "o", "some"], [51.5, "v", "some"],
 			# --- ele sorri na brecha
-			[42.9, "j", "corpo", "p/segura", 0.35, 0.3], [42.9, "j", "poe", Vector3(0.06, 0, -0.98), 2.45], [42.9, "j", "olha", "i"], [42.9, "j", "cabeca", Vector3(0.04, 0.12, 0.05)], [42.9, "j", "cara", "dor", 99.0], [43.0, "x", "musica", "ninar"], [44.4, "j", "pisca"], [44.7, "j", "cara", "adeus", 2.2],
+			[42.9, "j", "corpo", "p/segura", 0.35, 0.3], [42.9, "j", "poe", Vector3(0.0, 0, -0.86), PI], [42.9, "j", "olha", "i"], [42.9, "j", "cabeca", Vector3(0.04, 0.12, 0.05)], [42.9, "j", "cara", "dor", 99.0], [43.0, "x", "musica", "ninar"], [44.4, "j", "pisca"], [44.7, "j", "cara", "adeus", 2.2],
 			[48.55, "x", "som", "porta_fecha", 0.9, 3.0],
 			# --- ela
-			[49.0, "i", "poe", Vector3(1.0, 0, 5.4), 0.1], [49.0, "i", "corpo", "g/calm", 0.6, 0.0], [49.0, "i", "olha", Vector3(0, 1.75, 0)], [49.0, "i", "cabeca", Vector3.ZERO], [49.0, "i", "cara", "medo", 99.0], [49.0, "i", "pele", "tears", 0.0, 0.5, 2.6], [50.6, "i", "cara", "desespero", 2.5],
+			[49.0, "i", "poe", Vector3(0.9, 0, 5.4), PI], [49.0, "i", "corpo", "g/calm", 0.6, 0.0], [49.0, "i", "olha", ""], [49.0, "i", "cabeca", Vector3.ZERO], [49.0, "i", "cara", "medo", 99.0], [49.0, "i", "pele", "tears", 0.0, 0.5, 2.6], [50.3, "i", "cara", "desespero", 2.5], [51.0, "i", "cabeca", Vector3(0.20, 0, 0)], [51.1, "i", "cara", "aperta", 3.0],
 			# --- a última batida
 			[52.6, "x", "musica", "silencio"], [54.2, "x", "clarao", 1.0],
 			[54.2, "x", "som", "boom", 0.55, 6.0], [54.25, "x", "som", "trovao", 0.7, 3.0], [54.9, "x", "som", "an_zumbido", 1.0, -2.0], [59.6, "x", "som", "an_zumbido", 0.98, -12.0], [58.0, "x", "som", "vento", 0.7, -14.0],
@@ -96,7 +102,7 @@ static func roteiro(main) -> Dictionary:
 			[65.4, "j", "poe", Vector3(3.22, 0, 2.08), -PI * 0.5], [65.4, "j", "corpo", "p/no_colo", 1.0, 0.0], [67.5, "i", "cara", "desespero", 1.6], [69.6, "i", "cara", "chora", 2.0],
 			[71.4, "i", "corpo", "p/colo_grito", 1.0, 0.3], [71.6, "i", "cara", "aperta", 6.0], [72.2, "i", "olha", ""], [72.25, "i", "cara", "urro", 16.0], [72.15, "i", "fala", "pi1", 4.0], [75.0, "i", "fala", "pic", 1.0], [78.9, "i", "fala", "pic", -5.0], [83.0, "i", "fala", "pic", -12.0], [74.7, "i", "cara", "chora", 3.0], [75.6, "i", "corpo", "p/colo", 1.0, 0.6],
 			[74.4, "x", "musica", "ninar"],
-			[74.6, "n", "poe", Vector3(-1.2, 0, 7.0), 0.5 - PI * 0.4], [74.6, "n", "corpo", "g/a_triste", 0.8, 0.0], [74.6, "l", "poe", Vector3(-0.2, 0, 8.2), -0.35], [74.6, "l", "corpo", "g/a_triste", 0.7, 0.0], [74.6, "n", "cara", "chora", 99.0], [74.6, "t", "poe", Vector3(-2.2, 0, 7.8), -0.5], [74.6, "t", "corpo", "p/tired", 0.4, 0.0], [74.6, "m", "poe", Vector3(-3.6, 0, 7.1), -0.7], [74.6, "m", "corpo", "g/a_triste", 0.7, 0.0], [74.6, "o", "poe", Vector3(0.6, 0, 9.4), -0.2], [74.6, "o", "corpo", "p/calm", 0.4, 0.0], [74.6, "v", "poe", Vector3(-2.9, 0, 8.3), -0.6], [74.6, "v", "corpo", "g/calm", 0.5, 0.0],
+			[74.6, "n", "poe", Vector3(-1.2, 0, 7.0), 0.5 - PI * 0.4], [74.6, "n", "corpo", "g/a_triste", 0.8, 0.0], [74.6, "l", "poe", Vector3(-0.2, 0, 8.2), -0.35], [74.6, "l", "corpo", "g/a_triste", 0.7, 0.0], [74.6, "n", "cara", "chora", 99.0], [74.6, "t", "poe", Vector3(-2.2, 0, 7.8), -0.5], [74.6, "t", "corpo", "p/tired", 0.4, 0.0], [74.6, "m", "poe", Vector3(-3.6, 0, 7.1), -0.7], [74.6, "m", "corpo", "g/a_triste", 0.7, 0.0], [74.6, "o", "poe", Vector3(1.9, 0, 9.0), -0.1], [74.6, "o", "corpo", "p/calm", 0.4, 0.0], [74.6, "v", "poe", Vector3(-2.9, 0, 8.3), -0.6], [74.6, "v", "corpo", "g/calm", 0.5, 0.0],
 		],
 		"planos": [
 			# aberto e parado: eles são pequenos, a porta é enorme
@@ -126,12 +132,12 @@ static func roteiro(main) -> Dictionary:
 			{"t": 33.8, "de": "j", "cam": Vector3(-0.95, 0.03, 0.50), "cam2": Vector3(-0.68, 0.03, 0.36), "alvo": "j", "fora": Vector3(-0.02, -0.03, 0), "fov": 36.0, "mao": 0.007, "rebate": 0.04, "frio": 0.1, "expo": 0.74, "cor": 0.80},
 			# as mãos
 			{"t": 36.6, "cam": Vector3(-1.5, 1.30, 1.7), "cam2": Vector3(-1.2, 1.35, 2.3), "alvo": "n", "fora": Vector3(0.0, -0.12, -0.25), "fov": 40.0, "mao": 0.004, "rebate": 0.34},
-			{"t": 37.6, "de": "nu", "cam": Vector3(0.10, 0.52, -0.66), "cam2": Vector3(0.10, 0.42, -0.56), "alvo": "nu", "fora": Vector3(0.0, 0.0, 0.0), "fov": 38.0, "mao": 0.003, "abre": 0.8, "rebate": 0.1, "expo": 0.78},
+			{"t": 37.6, "de": "n", "cam": Vector3(0.28, 0.0, -0.50), "cam2": Vector3(0.33, 0.0, -0.62), "alvo": "n", "fora": Vector3(0, -0.03, 0), "fov": 40.0, "mao": 0.004, "abre": 0.8, "rebate": 0.2, "expo": 0.80},
 			# câmera lenta
 			{"t": 39.0, "cam": Vector3(0.35, 1.05, 9.6), "cam2": Vector3(0.55, 1.30, 8.4), "alvo": "i", "fora": Vector3(-0.15, -0.15, 0), "fov": 34.0, "abre": 0.9, "rebate": 0.34},
 			# a brecha
 			{"t": 42.9, "cam": Vector3(0.22, 1.62, 4.2), "cam2": Vector3(0.0, 1.74, 1.7), "alvo": "j", "fora": Vector3(0, -0.06, 0), "fov": 24.0, "fov2": 9.5, "abre": 0.8, "rebate": 0.30, "cor": 0.95, "contraste": 0.9},
-			{"t": 49.0, "de": "i", "cam": Vector3(-0.25, 0.0, -0.95), "cam2": Vector3(-0.18, 0.0, -0.66), "alvo": "i", "fora": Vector3(0, -0.02, 0), "fov": 32.0, "rebate": 0.34, "cor": 0.8},
+			{"t": 49.0, "de": "i", "cam": Vector3(0.36, 0.0, 1.05), "cam2": Vector3(0.26, 0.0, 0.76), "alvo": "i", "fora": Vector3(0, -0.02, 0), "fov": 32.0, "rebate": 0.34, "cor": 0.8},
 			# a porta fechada, e mais nada
 			{"t": 51.7, "cam": Vector3(0.0, 1.2, 9.8), "alvo": "", "fora": Vector3(0, 2.2, 0), "fov": 40.0, "abre": 0.3, "mao": 0.0, "cor": 0.6},
 			# a poeira baixa e ele está lá
@@ -140,8 +146,8 @@ static func roteiro(main) -> Dictionary:
 			# no colo
 			{"t": 65.4, "cam": Vector3(1.2, 1.55, 4.3), "cam2": Vector3(1.5, 1.35, 3.9), "alvo": "", "fora": Vector3(2.65, 0.50, 1.9), "fov": 28.0, "cor": 0.38, "abre": 0.7},
 			{"t": 69.2, "de": "i", "cam": Vector3(0.30, -0.30, 0.80), "cam2": Vector3(0.16, -0.04, 0.66), "alvo": "i", "fora": Vector3(0, -0.02, 0), "fov": 36.0, "cor": 0.38, "rebate": 0.34},
-			# o céu
-			{"t": 73.4, "cam": Vector3(2.6, 3.6, 4.4), "cam2": Vector3(2.0, 46.0, 21.0), "alvo": "", "fora": Vector3(2.5, 0.3, 1.9), "fov": 42.0, "fov2": 38.0, "abre": 0.1, "cor": 0.38, "cor2": 0.92, "expo": 1.0, "mao": 0.0},
+			# o que sobrou dele sobe, e a câmera vai junto
+			{"t": 73.4, "cam": Vector3(-0.9, 0.95, 12.6), "cam2": Vector3(-0.6, 15.0, 17.0), "alvo": "", "fora": Vector3(1.3, 1.1, 1.9), "alvo2": "", "fora2": Vector3(2.0, 21.0, -40.0), "vira": [7.0, 16.0], "fov": 40.0, "fov2": 50.0, "abre": 0.1, "cor": 0.42, "cor2": 1.18, "expo": 0.98, "mao": 0.0008},
 		],
 	}
 	return _empurra(R)
@@ -151,10 +157,10 @@ static func roteiro(main) -> Dictionary:
 static func _empurra(R: Dictionary) -> Dictionary:
 	for e in R["fatos"]:
 		if e[0] >= CORTE:
-			e[0] += MAIS + (MAIS2 if e[0] >= CORTE2 else 0.0)
+			e[0] += MAIS + (MAIS2 if e[0] >= CORTE2 else 0.0) + (MAIS3 if e[0] >= CORTE3 else 0.0)
 	for p in R["planos"]:
 		if p["t"] >= CORTE:
-			p["t"] += MAIS + (MAIS2 if p["t"] >= CORTE2 else 0.0)
+			p["t"] += MAIS + (MAIS2 if p["t"] >= CORTE2 else 0.0) + (MAIS3 if p["t"] >= CORTE3 else 0.0)
 	# a porta engole o que alcança. A mais leve vai primeiro; a mais forte tenta, e não basta
 	R["fatos"] += [
 		[11.7, "x", "som", "pedrao", 0.8, 3.0], [12.75, "x", "som", "splat", 0.5, 0.0], [12.8, "x", "som", "an_impacto", 0.7, 0.0], [11.6, "m", "cara", "medo", 6.0], [11.6, "t", "cara", "medo", 6.0], [11.6, "n", "cara", "medo", 6.0], [12.9, "j", "cara", "medo", 9.0],
@@ -185,8 +191,39 @@ static func _empurra(R: Dictionary) -> Dictionary:
 	]
 	R["planos"] += [
 		{"t": 23.65, "de": "t", "cam": Vector3(-0.62, -0.02, -1.05), "cam2": Vector3(-0.50, 0.0, -0.90), "alvo": "t", "fora": Vector3(0, -0.06, 0), "fov": 38.0, "mao": 0.006, "rebate": 0.2},
-		{"t": 26.26, "de": "j", "cam": Vector3(0.92, 0.03, 0.50), "cam2": Vector3(0.66, 0.02, 0.36), "alvo": "j", "fora": Vector3(0.02, -0.03, 0), "fov": 36.0, "mao": 0.010, "rebate": 0.05, "expo": 0.78, "cor": 0.85},
+		{"t": 26.26, "de": "j", "cam": Vector3(0.50, 0.05, 0.98), "cam2": Vector3(0.40, 0.04, 0.72), "alvo": "j", "fora": Vector3(0.02, -0.03, 0), "fov": 36.0, "mao": 0.010, "rebate": 0.05, "expo": 0.78, "cor": 0.85},
 		{"t": 31.15, "de": "n", "cam": Vector3(0.40, 0.02, -0.86), "cam2": Vector3(0.28, 0.02, -0.66), "alvo": "n", "fora": Vector3(0, -0.02, 0), "fov": 33.0, "mao": 0.002, "rebate": 0.15, "expo": 0.78},
+	]
+	# a queda. Ele era o último da fila porque voltou para buscar a Nox
+	var S := CORTE3 + MAIS + MAIS2
+	var X := -0.75
+	R["fatos"] += [
+		[13.3, "x", "raios", 0.35], [14.6, "x", "raios", 0.0], [16.9, "x", "tinta"], [20.2, "x", "raios", 0.45], [21.9, "x", "raios", 0.0], [26.34, "x", "tinta"], [26.5, "x", "raios", 0.55], [27.7, "x", "raios", 0.0],
+		[S, "t", "poe", Vector3(X, 0, 1.6), PI], [S, "t", "corpo", "Sprint_Loop", 0.85, 0.0], [S, "t", "vai", Vector3(X, 0, 2.7), 0.62], [S, "t", "olha", ""], [S, "t", "cara", "medo", 99.0],
+		[S + 0.55, "x", "som", "crack", 0.7, 5.0], [S + 0.60, "t", "corpo", "p/bandeira", 0.45, 0.16], [S + 0.62, "t", "vai", Vector3(X, -0.80, 3.1), 0.26], [S + 0.70, "t", "cara", "susto", 20.0], [S + 0.88, "x", "som", "splat", 0.6, 4.0], [S + 0.88, "x", "som", "pano", 0.6, 2.0], [S + 0.9, "t", "cara", "dor", 14.0], [S + 0.9, "t", "cabeca", Vector3(0.25, 0, 0)],
+		# a porta puxa ele de volta, devagar
+		[S + 1.25, "t", "vai", Vector3(X, -0.80, 2.2), 1.25], [S + 1.25, "x", "som", "pano", 0.45, 4.0], [S + 1.4, "t", "cabeca", Vector3(-0.15, 0, 0)], [S + 1.4, "t", "cara", "medo", 9.0],
+		# acha uma fresta na pedra: segura
+		[S + 2.50, "t", "vai", Vector3(X, -0.80, 2.18), 0.05], [S + 2.50, "x", "som", "block", 0.5, 4.0], [S + 2.5, "t", "cara", "forca", 14.0], [S + 3.05, "x", "som", "crack", 1.3, 0.0], [S + 3.45, "x", "som", "crack", 0.7, 6.0], [S + 3.5, "t", "vai", Vector3(X, -0.80, 1.45), 2.2],
+		# olha para a frente: só vê as costas de todo mundo. E para de lutar
+		[S + 3.7, "x", "som", "an_batida", 0.8, 5.0], [S + 3.75, "t", "cara", "medo", 12.0], [S + 3.9, "t", "olha", Vector3(1.2, 1.0, 9.0)], [S + 4.55, "t", "cara", "chora", 4.0], [S + 4.4, "t", "pele", "tears", 0.2, 1.0, 1.0], [S + 4.9, "x", "som", "an_batida", 0.72, 5.0], [S + 5.15, "t", "cara", "aperta", 5.0], [S + 5.15, "t", "cabeca", Vector3(0.22, 0, 0)], [S + 5.2, "t", "olha", ""],
+		# a mão
+		[S + 5.15, "v", "poe", Vector3(X - 0.03, -0.10, 2.60), 0.0], [S + 5.15, "v", "corpo", "p/reverencia", 1.0, 0.0], [S + 5.15, "v", "olha", "t"], [S + 5.15, "v", "cara", "forca", 99.0], [S + 6.0, "v", "ritmo", 0.03],
+		[S + 5.78, "x", "tinta"], [S + 5.78, "x", "som", "an_impacto", 0.7, 5.0], [S + 5.78, "x", "som", "tapa", 0.5, 5.0], [S + 5.80, "t", "vai", Vector3(X, -0.80, 1.50), 0.06], [S + 5.9, "t", "cara", "susto", 20.0],
+		[S + 6.55, "x", "raios", 0.35], [S + 7.3, "x", "raios", 0.0], [S + 7.2, "v", "cara", "dor", 4.0],
+		[S + 6.8, "t", "olha", "v"], [S + 6.8, "t", "cabeca", Vector3(-0.30, 0, 0)], [S + 7.75, "t", "cara", "susto", 99.0], [S + 8.15, "t", "pisca"], [S + 8.25, "t", "cara", "entende", 5.0],
+		# levanta. Antes de ir, o Vorath olha para quem ficou, e abaixa a cabeça
+		[S + 8.75, "t", "poe", Vector3(-1.25, 0, 2.7), PI], [S + 8.75, "v", "poe", Vector3(-1.80, 0, 2.7), PI], [S + 8.75, "n", "poe", Vector3(-0.8, 0, 11.0), PI], [S + 8.75, "i", "poe", Vector3(1.0, 0, 11.0), PI], [S + 8.75, "l", "poe", Vector3(1.7, 0, 11.5), PI], [S + 8.75, "m", "poe", Vector3(3.6, 0, 12.0), PI], [S + 8.75, "o", "poe", Vector3(2.8, 0, 12.0), PI], [S + 8.75, "v", "corpo", "g/calm", 0.6, 0.0], [S + 8.75, "t", "corpo", "p/ergue", 1.0, 0.0], [S + 8.75, "t", "cabeca", Vector3(0.15, 0, 0)], [S + 8.75, "t", "olha", ""], [S + 8.75, "t", "cara", "dor", 99.0], [S + 8.75, "v", "olha", "j"], [S + 8.75, "v", "cabeca", Vector3(0, 0.75, 0)], [S + 8.75, "v", "cara", "seca", 99.0], [S + 9.35, "v", "cabeca", Vector3(0.38, 0.70, 0)], [S + 9.35, "v", "cara", "aperta", 4.0],
+		[S + 8.75, "v", "ritmo", 1.0], [S + 11.0, "v", "cabeca", Vector3.ZERO], [S + 11.0, "v", "olha", ""], [S + 11.0, "v", "corpo", "Walk_Loop", 0.6, 0.3], [S + 11.0, "t", "corpo", "Walk_Loop", 0.6, 0.3], [S + 11.0, "v", "vai", Vector3(-1.80, 0, 3.9), 1.6], [S + 11.0, "t", "vai", Vector3(-1.25, 0, 3.9), 1.6],
+	]
+	R["planos"] += [
+		{"t": S, "cam": Vector3(X + 0.55, 0.20, 5.7), "cam2": Vector3(X + 0.45, 0.20, 5.2), "alvo": "", "fora": Vector3(X + 0.05, 0.75, 1.0), "foco": "t", "fov": 34.0, "mao": 0.010, "abre": 0.5, "rebate": 0.2},
+		{"t": S + 2.05, "de": "tu", "cam": Vector3(0.42, 0.16, 0.46), "cam2": Vector3(0.36, 0.14, 0.40), "alvo": "tu", "fora": Vector3(0.0, -0.02, -0.05), "fov": 34.0, "mao": 0.008, "abre": 0.8, "rebate": 0.2},
+		{"t": S + 3.62, "de": "t", "cam": Vector3(0.20, 0.03, 0.98), "cam2": Vector3(0.14, 0.05, 0.74), "alvo": "t", "fora": Vector3(0, -0.02, 0), "fov": 36.0, "mao": 0.003, "abre": 0.8, "rebate": 0.34, "cor": 0.6},
+		{"t": S + 5.62, "cam": Vector3(X + 1.35, 1.10, 1.55), "cam2": Vector3(X + 1.22, 1.06, 1.60), "alvo": "tu", "fora": Vector3(0, 0.06, 0.04), "fov": 36.0, "mao": 0.004, "abre": 0.6, "rebate": 0.3},
+		{"t": S + 6.5, "de": "v", "cam": Vector3(0.16, -0.80, -0.62), "cam2": Vector3(0.12, -0.66, -0.52), "alvo": "v", "fora": Vector3(0, 0.0, 0), "fov": 40.0, "mao": 0.006, "abre": 0.6, "rebate": 0.34},
+		{"t": S + 7.7, "de": "t", "cam": Vector3(-0.68, 0.05, 0.30), "cam2": Vector3(-0.60, 0.07, 0.28), "alvo": "t", "fora": Vector3(0, 0, 0), "fov": 34.0, "mao": 0.003, "rebate": 0.34},
+		{"t": S + 8.75, "cam": Vector3(0.15, 1.45, 7.9), "cam2": Vector3(0.05, 1.50, 7.2), "alvo": "", "fora": Vector3(-0.85, 1.32, 1.6), "foco": "v", "fov": 34.0, "mao": 0.003, "abre": 0.4, "rebate": 0.30},
 	]
 	R["planos"].sort_custom(func(a, b): return a["t"] < b["t"])
 	return R
@@ -308,6 +345,8 @@ func quadro(F, delta: float) -> void:
 	var t: float = F.t if F.t < CORTE else maxf(CORTE, F.t - MAIS)
 	if t > CORTE2:
 		t = maxf(CORTE2, F.t - MAIS - MAIS2)
+	if t > CORTE3:
+		t = maxf(CORTE3, t - MAIS3)
 	agora = t
 	var j = F.A["j"]
 	var fx = F.main.fx
@@ -329,11 +368,11 @@ func quadro(F, delta: float) -> void:
 	elif t < 12.65:
 		gap = lerpf(gap, 2.7, 1.0 - exp(-4.5 * delta))
 	elif t < 31.4:
-		gap = lerpf(gap, 1.72, 1.0 - exp(-8.0 * delta))
+		gap = lerpf(gap, VAO, 1.0 - exp(-8.0 * delta))
 	elif t < 42.9:
-		gap = lerpf(gap, 1.72 + (0.30 if t > 31.5 and t < 33.0 else 0.0), 1.0 - exp(-7.0 * delta))
+		gap = lerpf(gap, VAO + (0.16 if t > 31.5 and t < 33.0 else 0.0), 1.0 - exp(-7.0 * delta))
 	else:
-		gap = lerpf(1.35, 0.0, smoothstep(43.4, 48.6, t))
+		gap = lerpf(VAO, 0.0, smoothstep(43.4, 48.6, t))
 	var sug := t > 10.9 and t < 48.6
 	var some := t >= 54.2
 	for i in 2:
@@ -396,14 +435,18 @@ func quadro(F, delta: float) -> void:
 	# as mãos dele nas folhas
 	if t > 12.6 and t < 49.0:
 		var k := smoothstep(12.6, 12.8, t)
-		var y: float = 1.24 * j.model.scale.y
-		var e := maxf(gap * 0.5, 0.25) + 0.02
-		var zz := -0.50 if t < 42.9 else -0.76
-		j.reach = {"l": [F.to_global(Vector3(-e, y, zz)), k, F.global_transform.basis * Vector3(-0.3, 0.75, 0.5), F.global_transform.basis * Vector3(0.9, 0, -0.3), 0.6], "r": [F.to_global(Vector3(e, y, zz)), k, F.global_transform.basis * Vector3(0.3, 0.75, 0.5), F.global_transform.basis * Vector3(-0.9, 0, -0.3), 0.6]}
-		if t > 42.9:
-			j.reach = {"l": j.reach["r"], "r": j.reach["l"]}
+		# palma aberta contra a quina das folhas, dedos para cima, cotovelo dobrado: é o corpo que trava a porta
+		var y: float = 1.30 * j.model.scale.y
+		var e := maxf(gap * 0.5, 0.13) - 0.035
+		var frente := t <= CORTE3      # de costas para o pátio; na brecha ele já virou
+		var zz := -0.47 if frente else -0.60
+		var B0: Basis = F.global_transform.basis
+		k *= 1.0 - smoothstep(48.0, 48.5, t)
+		var mao := func(sd: float) -> Array:
+			return [F.to_global(Vector3(sd * e, y, zz)), k, B0 * Vector3(sd * 0.28, 1.0, -0.12 if frente else 0.12), B0 * Vector3(-sd, 0.28, 0), 0.14, true]
+		j.reach = {"l": mao.call(-1.0 if frente else 1.0), "r": mao.call(1.0 if frente else -1.0)}
 	elif t < 12.6 and t > 3.5 and t < 11.6:
-		j.reach = {"r": [j.bone_at("spine_03") + j.global_transform.basis * Vector3(0.05, 0.08, 0.17), smoothstep(3.5, 4.0, t)]}
+		j.reach = {"r": [j.bone_at("spine_03") + j.global_transform.basis * Vector3(0.03, -0.05, 0.145), smoothstep(3.5, 4.0, t), null, null, 1.0, true]}
 	elif t >= 54.4:
 		j.reach.clear()
 	# a Luma no puxador
@@ -435,8 +478,11 @@ func quadro(F, delta: float) -> void:
 		F.tranco = 1.0
 	# trinta anos depois, o Vorath volta
 	var vo = F.A["v"]
-	if t > 41.0 and t < 51.5:
-		vo.reach = {"l": [F.A["t"].bone_at("spine_02"), smoothstep(41.0, 41.5, t), null, null, 0.4]}
+	var S := CORTE3 + MAIS + MAIS2
+	if F.t > S + 5.55 and F.t < S + 8.75:
+		vo.reach = {"r": [F.A["t"].bone_at("lowerarm_l").lerp(F.A["t"].bone_at("hand_l"), 0.8), smoothstep(S + 5.62, S + 5.78, F.t), null, null, 0.85, true]}
+	elif F.t >= S + 8.75 and t < 51.5:
+		vo.reach = {"l": [F.A["t"].bone_at("lowerarm_r").lerp(F.A["t"].bone_at("spine_02"), smoothstep(S + 9.7, S + 10.5, F.t)), 1.0, null, null, 0.6]}
 	else:
 		vo.reach.clear()
 	# a Nox agarrada: os braços fecham no peito dele, depois escorregam
@@ -444,7 +490,7 @@ func quadro(F, delta: float) -> void:
 	if t > 21.45 and t < 39.0:
 		var c: Vector3 = j.bone_at("spine_02")
 		var B: Basis = F.global_transform.basis
-		var k := smoothstep(21.45, 21.65, t) * (1.0 - smoothstep(38.75, 39.0, t))
+		var k := smoothstep(21.45, 21.65, t) * (1.0 - smoothstep(37.35, 37.6, t))      # soltou: a mão cai, não fica no ar
 		var slip := smoothstep(36.7, 37.5, t)
 		var a := c + B * Vector3(-0.10, 0.02, -0.20)
 		var b := c + B * Vector3(0.10, -0.03, -0.20)
@@ -452,14 +498,36 @@ func quadro(F, delta: float) -> void:
 		n.reach = {"l": [a.lerp(hand + B * Vector3(0, 0.03, 0.02), slip), k, null, null, 0.42], "r": [b.lerp(hand + B * Vector3(0.07, -0.03, 0.05), slip), k, null, null, 0.42]}
 	else:
 		n.reach.clear()
+	if t > 37.35 and t < 39.0:
+		# uma mão fecha no peito, a outra cai: ela não alcança mais
+		var bn: Basis = n.global_transform.basis
+		var kk := smoothstep(37.35, 37.6, t)
+		n.reach = {"r": [n.bone_at("spine_03") + bn * Vector3(-0.02, -0.02, 0.15), kk, null, null, 1.0, true], "l": [n.bone_at("pelvis") + bn * Vector3(0.24, -0.02, 0.02), kk, null, null, 0.5]}
 	# o Tavo puxa pelo braço dela
 	var ta = F.A["t"]
-	if t > 41.2 and t < 51.5:
-		ta.reach = {"r": [vo.bone_at("upperarm_l") + Vector3(0, 0.10, 0), smoothstep(41.2, 41.7, t)]}
+	if F.t > S + 5.2 and F.t < S + 8.75:
+		# a mão largada, um pouco no alto, é a que o outro alcança
+		ta.reach = {"l": [ta.global_position + F.global_transform.basis * Vector3(0.14, 1.56, 0.58), smoothstep(S + 5.2, S + 5.5, F.t), null, null, 0.3], "r": [ta.global_position + F.global_transform.basis * Vector3(-0.24, 0.86, 0.92), 1.0, null, null, 0.35, true]}
+	elif F.t > S + 0.95 and F.t <= S + 5.2:
+		# as duas mãos ficam no chão: arranham, acham a fresta e escorregam de novo
+		var pr: float = smoothstep(S + 2.45, S + 2.52, F.t) * (1.0 - smoothstep(S + 3.45, S + 3.6, F.t))
+		ta.reach = {"r": [ta.global_position + F.global_transform.basis * Vector3(-0.24, 0.86, 0.94), smoothstep(S + 0.95, S + 1.15, F.t), null, null, 0.35, true], "l": [ta.global_position + F.global_transform.basis * Vector3(0.18, 0.87, lerpf(0.92, 1.02, pr)), smoothstep(S + 0.95, S + 1.15, F.t), null, null, lerpf(0.35, 0.8, pr), true]}
+	elif F.t >= S + 8.75 and t < 51.5:
+		# sobe agarrado no braço dele; de pé, passa a mão para o ombro
+		ta.reach = {"r": [vo.bone_at("lowerarm_l").lerp(vo.bone_at("upperarm_l") + Vector3(0, 0.10, 0), smoothstep(S + 9.7, S + 10.5, F.t)), 1.0, null, null, 0.6]}
 	elif t > 27.4 and t < 39.0:
 		ta.reach = {"l": [n.bone_at("upperarm_r").lerp(n.bone_at("lowerarm_r"), 0.5), smoothstep(27.4, 27.8, t)]}
 	else:
 		ta.reach.clear()
+	for q in [S + 0.88, S + 2.5, S + 5.78]:
+		if F.t >= q and not once.has("q%d" % int(q * 100)):
+			once["q%d" % int(q * 100)] = true
+			F.tranco = 0.9
+			F.main.ajustes.buzz(80)
+			fx.dust(ta.global_position + Vector3(0, 0.85, 0), 5, 1.2, Color(0.62, 0.56, 0.56, 0.5))
+	if F.t > S + 1.25 and F.t < S + 5.7 and int(F.t * 6.0) != int((F.t - delta) * 6.0):
+		fx.dust(ta.global_position + Vector3(0, 0.85, 0), 1, 0.6, Color(0.62, 0.56, 0.56, 0.4))
+	_brasas(F, t, delta, j)
 	# sangue
 	for q in [31.62, 32.32]:
 		if _vez("s%d" % int(q * 100), q):
@@ -488,7 +556,7 @@ func quadro(F, delta: float) -> void:
 		fx.dust(F.to_global(Vector3(randf_range(-2.5, 3.0), 0.2, randf_range(-1.0, 1.5))), 3, 2.6, c)
 	# amanhece: "aí a gente resolve de manhã"
 	if t > 65.4:
-		F.R["hora"] = lerpf(0.218, 0.295, smoothstep(72.0, 92.0, t))
+		F.R["hora"] = lerpf(0.218, 0.272, smoothstep(72.0, 90.0, t))
 		var d := smoothstep(74.0, 90.0, t)
 		F.R["sol"] = [Vector3(-0.55, -0.62, -0.42).lerp(Vector3(-0.90, -0.30, -0.25), d), Color(0.80, 0.86, 1.0).lerp(Color(1.0, 0.78, 0.56), d), lerpf(0.50, 1.8, d)]
 	# na luta a torcida completava a batida que faltava. Agora ninguém completa a deles
@@ -506,6 +574,25 @@ func quadro(F, delta: float) -> void:
 		var g := 1.0 - 0.75 * smoothstep(72.0, 72.4, t) * (1.0 - smoothstep(74.6, 75.4, t))
 		var af := 0.035 * sin(t * 1.7)
 		io.reach = {"l": [j.bone_at("Head") + B * Vector3(0.02 + af, 0.12, 0.10), 1.0], "r": [j.bone_at("spine_03") + B * Vector3(-0.02, 0.15, -0.02), g]}
+
+
+# o ki dele não some: solta do peito em brasas, a primeira para um instante no rosto da Ione, e todas sobem
+var brasas: Array = []
+func _brasas(F, t: float, delta: float, j) -> void:
+	if t > 74.8 and t < 90.0 and brasas.size() < 130 and int(t * 9.0) != int((t - delta) * 9.0):
+		var s0 := randf_range(0.03, 0.085)
+		var b := _cx(set_n, F.to_local(j.bone_at("spine_03")) + Vector3(randf_range(-0.25, 0.25), 0.12, randf_range(-0.12, 0.12)), Vector3.ONE * s0, KI.lightened(randf() * 0.4), true)
+		brasas.append([b, randf_range(0.55, 1.05), randf() * TAU, 0.0, brasas.is_empty()])
+	for q in brasas:
+		var b: MeshInstance3D = q[0]
+		q[3] += delta
+		var x: float = q[3]
+		b.rotation += Vector3(1.3, 2.1, 0.7) * delta
+		if q[4] and x < 4.2:
+			var rosto: Vector3 = F.head("i") + Vector3(-0.17, 0.0, 0.02)
+			b.position = b.position.lerp(rosto, 1.0 - exp(-1.8 * delta))
+			continue
+		b.position += Vector3(sin(x * 1.3 + q[2]) * 0.22 - 0.05, q[1] * (0.35 + 0.30 * minf(x, 4.0)), cos(x * 1.1 + q[2]) * 0.20) * delta
 
 
 func _ruina(F) -> void:

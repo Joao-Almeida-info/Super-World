@@ -30,6 +30,10 @@ func _ready() -> void:
 
 func open_it() -> void:
 	var p = main.player
+	# no ar o mesmo botão vira queda livre; de novo, troca o jeito de cair
+	if not is_instance_valid(main.enemy) and not main.espaco.on and (p.falling or p.flying and p.altitude() > 18.0):
+		p.queda_livre()
+		return
 	if not p.grounded or p.flying or p.busy() or is_instance_valid(main.enemy) or p.gym != "":
 		main._msg("Só com os pés no chão e sem briga", 1.5)
 		return

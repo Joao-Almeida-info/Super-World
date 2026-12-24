@@ -91,11 +91,21 @@ func _city_ready(pl: Dictionary, a: Vector2) -> bool:
 	var rock: Color = w.data["rock"]
 	var planet: int = w.planet
 	if a.distance_to(pl["pos"]) < 160.0:
-		meshes[key] = Cidade.new().make(planet, v, rock)
+		var agora := {}
+		_monta_cidade(agora, planet, v, rock)
+		meshes[key] = agora["r"]
 		return true
 	var box := {}
-	making[key] = [WorkerThreadPool.add_task(func(): box["r"] = Cidade.new().make(planet, v, rock)), box, planet]
+	making[key] = [WorkerThreadPool.add_task(_monta_cidade.bind(box, planet, v, rock)), box, planet]
 	return false
+
+
+# uma de cada vez: as listas constantes da vila não aguentam duas leituras juntas
+static var obra := Mutex.new()
+static func _monta_cidade(box: Dictionary, planet: int, v: int, rock: Color) -> void:
+	obra.lock()
+	box["r"] = Cidade.new().make(planet, v, rock)
+	obra.unlock()
 
 
 func _exit_tree() -> void:
@@ -137,6 +147,7 @@ func _begin_mesh() -> void:
 
 func _end_mesh(n: Node3D, body: StaticBody3D) -> void:
 	var mi := MeshInstance3D.new()
+	st.index()
 	mi.mesh = st.commit()
 	mi.material_override = main.world.prop_mat
 	n.add_child(mi)
@@ -604,6 +615,7 @@ func _make(kind: String, v: int) -> Dictionary:
 	st.generate_tangents() if false else null
 	var rocks: Array = main.world.rec
 	main.world.rec = null
+	st.index()
 	return {"rocks": rocks, "mesh": st.commit(), "glow": gl.commit() if gl_used else null, "boxes": boxes, "fires": fires}
 
 

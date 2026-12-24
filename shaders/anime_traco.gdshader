@@ -9,6 +9,7 @@ uniform float rosto = 0.0;
 uniform float gola = 0.0;
 uniform float barra_t = 0.99;     // até onde a roupa de baixo cobre
 uniform float pano_y = 1.0;      // onde acaba a blusa: daí para baixo a cintura aparece
+uniform float sola = -1.0;      // daí para baixo é calçado
 uniform float decote = 0.0;
 uniform float manga_x = 0.0;
 uniform float barra = 9.0;
@@ -21,7 +22,7 @@ void vertex() {
 		bend(VERTEX, NORMAL, vec4(rp.x * 0.72, min(1.70, rp.y + 0.35), rp.z * 0.72 - 0.006, 1.0), UV2.x, fract(rp.x * 37.0) * 0.4);
 		VERTEX.z -= coat * 0.07 * smoothstep(1.56, 1.42, rp.y) * smoothstep(0.03, -0.06, rp.z);
 	} else if (rosto > 0.5) VERTEX += molda(rp);
-	else VERTEX += NORMAL * (engorda(rp) + folga + estufa(rp));
+	else VERTEX += NORMAL * (engorda(rp) + folga * (bainha > 0.1 ? smoothstep(0.94, 0.82, rp.y) : 1.0) + estufa(rp));
 	float d = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	VERTEX += NORMAL * 0.0021 * clamp(d * 0.24, 0.45, 2.6) * (1.0 - 0.7 * cabelo * UV2.x);
 }
@@ -30,6 +31,7 @@ void fragment() {
 	if (corte.w > 0.0 && rp.z > -0.02 && rp.y > 1.0 && abs(rp.x) < (rp.y - (1.52 - corte.w)) * 0.30) discard;
 	if (rp.y > barra && rp.y < barra_t && abs(rp.x) < 0.30) discard;
 	if (gola > 0.5 && rp.y < 1.462 && rp.y > pano_y && abs(rp.x) < 0.145) discard;
+	if (rosto < 0.5 && rp.y < sola) discard;
 	if (decote > 0.0 && rosto < 0.5 && rp.y > pano_y && rp.y < 1.47 && abs(rp.x) < 0.150 && (rp.z < -0.03 || abs(rp.x) > (rp.y - (1.52 - decote)) * 0.30 + 0.014)) discard;
 	if (rosto < 0.5 && rp.y > 1.20 && abs(rp.x) > 0.145 && abs(rp.x) < manga_x) discard;
 	ALBEDO = ink;

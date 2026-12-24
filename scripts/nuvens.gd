@@ -97,7 +97,7 @@ func size(g: int) -> void:
 var cor_t := 0.0
 func tick(delta: float) -> void:
 	var w = main.world
-	on = main.started and not main.espaco.on and not main.in_room and main.corte.kind == "" and main.epilogo.kind == ""
+	on = main.started and not main.espaco.on and not main.in_room and main.corte.kind == "" and main.epilogo.kind == "" and not main.lab.fora.has("nuvem")
 	visible = on
 	if not on:
 		inside = 0.0

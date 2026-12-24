@@ -139,7 +139,7 @@ func _basis(o: Array) -> Basis:
 
 func tick(delta: float) -> void:
 	var w = main.world
-	var on: bool = main.started and not main.testing and not w.empty and not main.espaco.on and main.corte.kind == "" and main.epilogo.kind == ""
+	var on: bool = main.started and not main.testing and not w.empty and not main.espaco.on and main.corte.kind == "" and main.epilogo.kind == "" and not main.lab.fora.has("serra")
 	visible = on and not main.in_room
 	if not on:
 		return
@@ -415,6 +415,7 @@ func _pillar(i: int, rock: Color, leaf: Color) -> ArrayMesh:
 		_tri(a + up, b + up, db, grass.darkened(0.10), o)
 		_tri(a + up, db, da, grass.darkened(0.10), o)
 	st.generate_normals()     # quina macia: o relevo miúdo quem faz é o shader
+	st.index()
 	return st.commit()
 
 
@@ -484,6 +485,7 @@ func _temple() -> ArrayMesh:
 	_block(Vector3(0, y + 1.6, 0), Vector3(0.5, 5.0, 0.5), Color(0.96, 0.76, 0.30, 1.0))
 	for q in 3:
 		_block(Vector3(0, y + 1.0 + q * 1.1, 0), Vector3(1.5 - q * 0.3, 0.3, 1.5 - q * 0.3), Color(0.96, 0.76, 0.30, 1.0), 0.78)
+	st.index()
 	return st.commit()
 
 
@@ -580,6 +582,7 @@ func castle(floors := 6) -> ArrayMesh:
 		_block(Vector3(sg * 1.5, y - 0.4, 0), Vector3(1.0, 1.4, 0.7), gold)
 		_block(Vector3(sg * 1.9, y + 0.8, 0), Vector3(0.7, 1.5, 0.6), gold)
 		_block(Vector3(sg * 1.4, y + 1.9, 0), Vector3(1.5, 0.7, 0.4), gold)
+	st.index()
 	return st.commit()
 
 
@@ -606,6 +609,7 @@ func _gate() -> ArrayMesh:
 		var up := pow(absf(x) / 8.8, 2.0) * 1.7
 		_block(Vector3(x, 13.2 + up, 0), Vector3(2.35, 1.0, 1.5), red)
 		_block(Vector3(x, 14.1 + up, 0), Vector3(2.45, 0.8, 2.3), dark)
+	st.index()
 	return st.commit()
 
 
@@ -619,6 +623,7 @@ func _ribbon() -> ArrayMesh:
 			s.set_normal(Vector3.BACK)
 			var wide := 0.34 + 0.40 * t * t
 			s.add_vertex(Vector3((q[0] - 0.5) * wide * 2.0, 1.0 - t, 1.05 + 0.22 * sin(t * 1.9)))
+	s.index()
 	return s.commit()
 
 

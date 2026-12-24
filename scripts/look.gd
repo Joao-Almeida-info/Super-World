@@ -81,6 +81,7 @@ const ACESS := ["Nada", "Óculos de piloto", "Colar de contas", "Óculos escuros
 const FIGHTS := ["Equilibrado", "Só punhos", "Só pernas", "Pesado"]
 const STANDS := ["Solto", "Braços cruzados", "Mão na cintura", "Em guarda", "Flutuando"]
 const FLIGHTS := ["Clássico", "Punho na frente", "Braços cruzados", "Deitado de costas"]
+const QUEDAS := ["Paraquedista", "Braços cruzados", "Relaxando", "Mergulho", "Pernas cruzadas", "Largado", "Cambalhota", "Soneca", "Trono", "Pião", "Sorteio"]
 const CHEERS := ["Nada", "Braço no alto", "Reverência", "Braços cruzados", "Dança", "Risada", "Medita", "Provoca"]
 const BEARDS := ["Sem barba", "Por fazer", "Cavanhaque", "Cheia", "Bigode"]
 const HEIGHTS := ["Baixo", "Médio", "Alto"]
@@ -117,7 +118,7 @@ const HEROES := [
 ]
 const AJUSTE := ["o_l", "o_a", "o_g", "o_d", "o_y", "r_b", "r_m", "r_q", "r_l", "n_l", "n_c", "n_p", "b_l", "b_a", "s_g", "s_a", "s_i"]      # 0 a 10, 5 no meio
 const BATOM := [Color(0.80, 0.40, 0.40), Color(0.85, 0.20, 0.26), Color(0.90, 0.42, 0.55), Color(0.55, 0.10, 0.22), Color(0.72, 0.36, 0.26), Color(0.45, 0.16, 0.50), Color(0.12, 0.10, 0.16), Color(0.20, 0.45, 0.80), Color(0.95, 0.70, 0.30)]
-const SIZES := {"corpo": 6, "alt": 211, "peso": 181, "luta": 4, "parado": 5, "voo": 4, "festa": 8, "acess": 28, "aura2": 19, "aurat": 3, "iris2": 21, "sex": 2, "face": 8, "build": 4, "height": 3, "hair": 41, "tipc": 31, "hairc": 30, "skin": 22, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 20, "marks": 15, "beard": 5, "extra": 15, "cut": 8, "c1": 40, "c2": 40, "c3": 40, "tail": 7, "acc": 14, "aura": 18, "voice": 3, "base": 2, "rosto": 6, "cabeca": 4, "faixa": 2, "aba": 3, "luva": 6, "luvac": 41, "cinto": 4, "orelha": 3, "o_l": 11, "o_a": 11, "o_g": 11, "o_d": 11, "o_y": 11, "r_b": 11, "r_m": 11, "r_q": 11, "r_l": 11, "n_l": 11, "n_c": 11, "n_p": 11, "b_l": 11, "b_a": 11, "s_g": 11, "s_a": 11, "s_i": 11, "cima": 18, "baixo": 9, "pes": 4, "pescoco": 3, "est": 18, "est2": 18, "b1": 41, "b2": 41, "s1": 41, "sobcor": 31, "mechas": 31, "pupila": 8, "batom": 9, "sombra": 9}
+const SIZES := {"corpo": 6, "alt": 211, "peso": 181, "luta": 4, "parado": 5, "voo": 4, "queda": 11, "festa": 8, "acess": 28, "aura2": 19, "aurat": 3, "iris2": 21, "sex": 2, "face": 8, "build": 4, "height": 3, "hair": 41, "tipc": 31, "hairc": 30, "skin": 22, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 20, "marks": 15, "beard": 5, "extra": 15, "cut": 8, "c1": 40, "c2": 40, "c3": 40, "tail": 7, "acc": 14, "aura": 18, "voice": 3, "base": 2, "rosto": 6, "cabeca": 4, "faixa": 2, "aba": 3, "luva": 6, "luvac": 41, "cinto": 4, "orelha": 3, "o_l": 11, "o_a": 11, "o_g": 11, "o_d": 11, "o_y": 11, "r_b": 11, "r_m": 11, "r_q": 11, "r_l": 11, "n_l": 11, "n_c": 11, "n_p": 11, "b_l": 11, "b_a": 11, "s_g": 11, "s_a": 11, "s_i": 11, "cima": 18, "baixo": 9, "pes": 4, "pescoco": 3, "est": 18, "est2": 18, "b1": 41, "b2": 41, "s1": 41, "sobcor": 31, "mechas": 31, "pupila": 8, "batom": 9, "sombra": 9}
 
 
 # nomes das peças do criador
@@ -153,17 +154,17 @@ const CONJUNTOS := [
 	{"n": "Lutador livre", "cima": 0, "est": 0, "baixo": 7, "est2": 0, "pes": 3, "cinto": 2, "luva": 4, "c1": 15, "c2": 21, "c3": 24, "b1": 38, "b2": 16, "luvac": 25},
 	{"n": "Festa da vila", "cima": 2, "est": 14, "baixo": 1, "pes": 1, "pescoco": 1, "c1": 26, "c2": 36, "c3": 21, "b1": 27, "s1": 27},
 	{"n": "Casaco longo", "cima": 11, "est": 1, "baixo": 0, "pes": 0, "aba": 2, "cinto": 1, "luva": 1, "c1": 25, "c2": 29, "c3": 21, "b1": 38, "s1": 38, "luvac": 38},
-	{"n": "Marinheiro", "cima": 13, "est": 4, "baixo": 4, "pes": 1, "pescoco": 1, "c1": 24, "c2": 2, "c3": 1, "b1": 3, "s1": 40},
+	{"n": "Marinheiro", "cima": 13, "est": 4, "baixo": 4, "pes": 1, "pescoco": 1, "c1": 24, "c2": 2, "c3": 1, "b1": 3, "s1": 3},
 	{"n": "Oficina", "cima": 14, "est": 0, "baixo": 0, "pes": 0, "cinto": 3, "luva": 5, "c1": 23, "c2": 25, "c3": 31, "b1": 26, "s1": 39, "luvac": 40},
 	{"n": "Inverno", "cima": 4, "est": 13, "baixo": 0, "pes": 0, "luva": 1, "acc": 2, "c1": 26, "c2": 24, "c3": 24, "b1": 26, "s1": 39, "luvac": 25},
-	{"n": "Verão", "cima": 15, "est": 14, "baixo": 2, "pes": 1, "c1": 32, "c2": 34, "c3": 21, "b1": 25, "s1": 40},
+	{"n": "Verão", "cima": 15, "est": 14, "baixo": 2, "pes": 1, "c1": 32, "c2": 34, "c3": 21, "b1": 25, "s1": 39},
 	{"n": "Dançarina", "cima": 17, "est": 0, "baixo": 1, "est2": 7, "pes": 3, "luva": 5, "c1": 30, "c2": 36, "c3": 21, "b1": 31, "b2": 37, "luvac": 31},
 	{"n": "Nobre", "cima": 11, "est": 11, "baixo": 0, "pes": 0, "aba": 2, "cinto": 2, "acc": 5, "c1": 26, "c2": 24, "c3": 21, "b1": 25, "s1": 38},
-	{"n": "Areia", "cima": 6, "est": 0, "baixo": 4, "pes": 1, "cinto": 2, "luva": 4, "acc": 2, "c1": 28, "c2": 22, "c3": 22, "b1": 34, "s1": 40, "luvac": 29},
-	{"n": "Onda do mar", "cima": 11, "est": 12, "baixo": 4, "pes": 1, "cinto": 2, "c1": 32, "c2": 34, "c3": 24, "b1": 33, "s1": 25},
+	{"n": "Areia", "cima": 6, "est": 0, "baixo": 4, "pes": 1, "cinto": 2, "luva": 4, "acc": 2, "c1": 28, "c2": 22, "c3": 22, "b1": 34, "s1": 39, "luvac": 29},
+	{"n": "Onda do mar", "cima": 11, "est": 12, "baixo": 4, "pes": 1, "cinto": 2, "c1": 32, "c2": 34, "c3": 24, "b1": 33, "s1": 39},
 ]
 # combinação de cor que conversa: principal, segunda, detalhe, de baixo, sapato
-const PALETAS := [[24, 27, 21, 38, 39], [28, 22, 31, 39, 40], [35, 24, 20, 34, 39], [29, 24, 22, 26, 38], [26, 28, 21, 39, 38], [27, 33, 21, 26, 39], [23, 24, 26, 3, 39], [30, 36, 24, 26, 39], [33, 38, 22, 40, 39], [32, 28, 21, 26, 38], [21, 38, 24, 3, 39], [22, 24, 32, 26, 39], [36, 24, 30, 31, 40], [34, 2, 22, 3, 26], [20, 28, 22, 40, 39], [25, 21, 24, 38, 38], [39, 35, 24, 33, 38], [2, 24, 1, 26, 39]]
+const PALETAS := [[24, 27, 21, 38, 39], [28, 22, 31, 39, 39], [35, 24, 20, 34, 39], [29, 24, 22, 26, 38], [26, 28, 21, 39, 38], [27, 33, 21, 26, 39], [23, 24, 26, 3, 39], [30, 36, 24, 26, 39], [33, 38, 22, 40, 39], [32, 28, 21, 26, 38], [21, 38, 24, 3, 39], [22, 24, 32, 26, 39], [36, 24, 30, 31, 39], [34, 2, 22, 3, 26], [20, 28, 22, 40, 39], [25, 21, 24, 38, 38], [39, 35, 24, 33, 38], [2, 24, 1, 26, 39]]
 static func pinta(d: Dictionary, h: int) -> void:
 	var p: Array = PALETAS[absi(h) % PALETAS.size()]
 	d["c1"] = p[0]
@@ -176,7 +177,7 @@ static func pinta(d: Dictionary, h: int) -> void:
 
 static func conjunto(d: Dictionary, i: int) -> void:
 	var c: Dictionary = CONJUNTOS[posmod(i, CONJUNTOS.size())]
-	for k in ["cima", "baixo", "pes", "est", "est2", "aba", "cinto", "luva", "luvac", "pescoco", "b1", "b2", "s1", "c1", "c2", "c3"]:
+	for k in ["cima", "baixo", "pes", "est", "est2", "aba", "cinto", "luva", "luvac", "pescoco", "faixa", "b1", "b2", "s1", "c1", "c2", "c3"]:
 		d[k] = int(c.get(k, 0))
 		d.erase(k + "_x")
 	if c.has("acc"):
@@ -455,7 +456,7 @@ static func full(d: Dictionary) -> Dictionary:
 		d["auto"] = 1
 	var by_race: Dictionary = {"Humano": [0, 1, 0, 0], "Áureo": [1, 3, 0, 1], "Cristalino": [2, 1, 2, 4], "Ferino": [1, 0, 3, 5], "Rochoso": [6, 2, 3, 2], "Abissal": [3, 0, 1, 0], "Astral": [2, 1, 2, 4], "Autômato": [4, 0, 2, 4]}
 	var v: Array = by_race.get(d.get("race", "Humano"), [0, 1, 0, 0])
-	for k in ["acess", "aura2", "aurat", "iris2", "luta", "parado", "voo", "festa", "corpo", "alt", "peso", "base", "rosto", "cima", "baixo", "pes", "pescoco", "est", "est2", "b1", "b2", "s1", "sobcor", "mechas", "pupila", "batom", "sombra", "faixa", "aba", "luva", "luvac", "cinto", "orelha"]:
+	for k in ["acess", "aura2", "aurat", "iris2", "luta", "parado", "voo", "queda", "festa", "corpo", "alt", "peso", "base", "rosto", "cima", "baixo", "pes", "pescoco", "est", "est2", "b1", "b2", "s1", "sobcor", "mechas", "pupila", "batom", "sombra", "faixa", "aba", "luva", "luvac", "cinto", "orelha"]:
 		if not d.has(k):
 			d[k] = 0
 	for k in AJUSTE:

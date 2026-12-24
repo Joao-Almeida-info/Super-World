@@ -65,6 +65,7 @@ var cache := {}
 var clock := 0.32      # hora do dia, de 0 a 1
 var night := 0.0
 const POI := 900.0     # um lugar a cada quadrado de 900 m
+var tipos: Array = KINDS.duplicate()      # a constante não pode ser lida por duas linhas ao mesmo tempo
 const KINDS := ["vila", "acampamento", "acampamento", "santuario", "ruina", "arena"]
 
 
@@ -173,7 +174,8 @@ func load_planet(i: int) -> void:
 	epoch += 1
 	deep_at = Vector2(INF, INF)
 	planet = i
-	data = Planets.LIST[i]
+	# cópia solta: lista constante guarda a última leitura num lugar só, e duas linhas lendo juntas estragam a memória
+	data = Planets.LIST[i].duplicate(true)
 	cache.clear()
 	for k in chunks:
 		chunks[k].queue_free()
@@ -302,7 +304,27 @@ func trilhas(a: Vector2, raio: float) -> Array:
 				if not q.is_empty():
 					out.append([spawn + Vector2(v) * 44.0, q["pos"]])
 					break
-	return out.filter(func(e): return Geometry2D.get_closest_point_to_segment(a, e[0], e[1]).distance_to(a) < raio)
+	# sem função anônima aqui: esta conta roda também em outras linhas, e o motor corrompe a memória quando
+	# uma função anônima nasce numa linha e morre em outra (era o que fechava o jogo nas viagens)
+	var fica: Array = []
+	for e in out:
+		if Geometry2D.get_closest_point_to_segment(a, e[0], e[1]).distance_to(a) < raio:
+			fica.append(e)
+	return fica
+
+
+static func _ocupa(livres: Array, x: float, z: float, r: float) -> bool:
+	for q in livres:
+		if absf(q.x - x) < r and absf(q.y - z) < r:
+			return true
+	return false
+
+
+static func _na_estrada(estr: Array, p: Vector2, r: float) -> bool:
+	for e in estr:
+		if na_trilha(p, e) < r:
+			return true
+	return false
 
 
 # distância até o meio da estrada; a mesma conta está no shader do chão
@@ -361,7 +383,7 @@ func place(c: Vector2i) -> Dictionary:
 	if base <= 5.0 or base >= 170.0:
 		return {}
 	var r := hash(Vector3i(c.y, planet * 5 + 1, c.x))
-	return {"kind": KINDS[r % KINDS.size()], "pos": p, "h": base, "id": "%d:%d:%d" % [planet, c.x, c.y], "seed": r}
+	return {"kind": tipos[r % tipos.size()], "pos": p, "h": base, "id": "%d:%d:%d" % [planet, c.x, c.y], "seed": r}
 
 
 # procura em anéis o lugar mais próximo de um tipo
@@ -583,17 +605,7 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 			var rc: Dictionary = Recantos.na_cela(self, Vector2i(cx, cz))
 			if not rc.is_empty():
 				livres.append(rc["pos"] - Vector2(x0, z0))
-	var ocupa := func(x: float, z: float, r: float) -> bool:
-		for q in livres:
-			if absf(q.x - x) < r and absf(q.y - z) < r:
-				return true
-		return false
 	var estr := trilhas(Vector2(x0 + CHUNK * 0.5, z0 + CHUNK * 0.5), CHUNK)
-	var estrada := func(x: float, z: float, r: float) -> bool:
-		for e in estr:
-			if na_trilha(Vector2(x0 + x, z0 + z), e) < r:
-				return true
-		return false
 	var density := int(8.0 + 10.0 * clampf(n_biome.get_noise_2d(x0, z0) * 2.0 + 0.4, 0.0, 1.0) + 34.0 * grove)
 	for q in density:
 		var px := rng.randf() * CHUNK
@@ -610,7 +622,7 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 		var pc := Vector2i(int(floor((x0 + px) / POI)), int(floor((z0 + pz) / POI)))
 		if _poi_pos(pc).distance_to(Vector2(x0 + px, z0 + pz)) < 44.0:
 			continue
-		if ocupa.call(px, pz, 8.5) or estrada.call(px, pz, 3.6):
+		if _ocupa(livres, px, pz, 8.5) or _na_estrada(estr, Vector2(x0 + px, z0 + pz), 3.6):
 			continue
 		var s := rng.randf_range(0.8, 1.7)
 		# altura exata do chão naquele ponto, enterrando um pouco mais na ladeira
@@ -631,7 +643,7 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 			var fz := pz / CELL - j
 			var o := (j + 1) * w + i + 1
 			var h := hs[o] + (hs[o + 1] - hs[o]) * fx + (hs[o + w] - hs[o]) * fz if fx + fz <= 1.0 else hs[o + w + 1] + (hs[o + w] - hs[o + w + 1]) * (1.0 - fx) + (hs[o + 1] - hs[o + w + 1]) * (1.0 - fz)
-			if h > 4.0 and h < 150.0 and not ocupa.call(px, pz, 3.4) and not estrada.call(px, pz, 2.0):
+			if h > 4.0 and h < 150.0 and not _ocupa(livres, px, pz, 3.4) and not _na_estrada(estr, Vector2(x0 + px, z0 + pz), 2.0):
 				var s := rng.randf_range(0.7, 1.5)
 				tint.append(Color(color_at(x0 + px, z0 + pz, h, 1.0), 0.0))
 				props[2].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(px, h - 0.03, pz)))
@@ -916,10 +928,10 @@ func _commit(r: Dictionary) -> void:
 			var hi := MultiMeshInstance3D.new()
 			hi.multimesh = hm
 			hi.material_override = tree_mat
-			hi.visibility_range_end = 105.0 if quality >= 2 else 80.0
+			hi.visibility_range_end = [80.0, 80.0, 105.0, 74.0][quality]
 			hi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.add_child(hi)
-			mmi.visibility_range_begin = 105.0 if quality >= 2 else 80.0
+			mmi.visibility_range_begin = [80.0, 80.0, 105.0, 74.0][quality]
 		if t == 2:
 			mmi.visibility_range_end = 150.0
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1168,6 +1180,9 @@ func _make_props() -> void:
 	for i in 5:
 		trees.append([mata.make(i, leaf, true), mata.make(i, leaf, false)] if i in mata.WHERE[planet] else [null, null])
 	var tm: ArrayMesh = mata.tuft(1.5, 0.85)
+	# vértice repetido vira um só: a mesma imagem com bem menos conta na placa de vídeo
+	for q in [st, rock, bone, ring, tower]:
+		q.index()
 	prop_mesh = [st.commit(), rock.commit(), tm, bone.commit(), ring.commit(), tower.commit()]
 
 
@@ -1249,6 +1264,7 @@ func _sea_mesh() -> ArrayMesh:
 			var d := b + seg
 			for v in ([a, c, b, b, c, d] if i % 2 == 0 else [a, d, b, a, c, d]):
 				s.add_index(v)
+	s.index()
 	return s.commit()
 
 

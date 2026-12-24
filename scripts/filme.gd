@@ -8,6 +8,7 @@ var raios := 0.0
 var sub_t := 0.0
 var sub_fala := 0.0
 var branco := 0.0
+var tinta_t := 0.0
 var branco_v := 5.0
 var tranco := 0.0
 var anda: Array = []
@@ -325,6 +326,8 @@ func _fato(e: Array) -> void:
 				sub_fala = float(bocas[e[3]]["dur"])
 		"corpo":
 			a.play(e[3], (e[4] if e.size() > 4 else 1.0) * (0.62 if e[3] == "g/calm" else 1.0), true, e[5] if e.size() > 5 else 0.45)
+			if e.size() > 5 and e[5] < 0.05:
+				a.anim.advance(0.0)      # corte seco: a pose nova já no primeiro quadro
 			a.still_head = 0.88 if (e[3] as String).begins_with("g/") else 0.0
 		"vai":
 			for m in anda.duplicate():
@@ -365,6 +368,10 @@ func _fato(e: Array) -> void:
 			st[e[1]]["estalo"] = 0.0
 		"raios":
 			raios = e[3]
+		"tinta":
+			tinta_t = 0.17
+		"aura":
+			a._aura_filme(e[3], e[4])
 		"clarao":
 			branco = e[3]
 		"olha":
@@ -555,6 +562,8 @@ func _camera(delta: float) -> void:
 	lente.set_shader_parameter("contraste", p.get("contraste", 1.0))
 	branco = maxf(0.0, branco - delta * branco_v)
 	lente.set_shader_parameter("branco", branco)
+	tinta_t = maxf(0.0, tinta_t - delta)
+	lente.set_shader_parameter("tinta", 1.0 if tinta_t > 0.085 else (-1.0 if tinta_t > 0.0 else 0.0))
 	lente.set_shader_parameter("raios", raios)
 	lente.set_shader_parameter("escuro", maxf(1.0 - smoothstep(0.0, 0.9, t), smoothstep(R["dura"] - 0.9, R["dura"] - 0.1, t)))
 	# rebatedor quente do lado da câmera e céu frio do outro

@@ -12,6 +12,7 @@ uniform float cor = 0.90;
 uniform float escuro = 0.0;       // corte para o preto
 uniform float raios = 0.0;        // riscos de velocidade nas bordas
 uniform float branco = 0.0;
+uniform float tinta = 0.0;        // quadro de impacto: 1 tinta preta no papel, -1 o contrário
 uniform float exposicao = 0.87;
 uniform int amostras = 26;        // menos pontos na lente em celular fraco
 void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
@@ -75,6 +76,17 @@ void fragment() {
 		float edge = smoothstep(0.42 + 0.45 * n, 1.05, length(z) * 1.25);
 		float ray = step(abs(fract(a) - 0.5), 0.46 * edge * n);
 		c = mix(c, vec3(1.0, 0.99, 0.96), ray * raios);
+	}
+	if (abs(tinta) > 0.5) {
+		vec2 z = (uv - 0.5) * vec2(asp, 1.0);
+		float a = atan(z.y, z.x) * 24.0;
+		float n = fract(sin(floor(a) * 57.3) * 4375.5);
+		float corta = step(abs(fract(a) - 0.5), 0.40 * n * smoothstep(0.30, 0.95, length(z)));
+		float lk = dot(texture(tela, uv).rgb, vec3(0.30, 0.55, 0.15));
+		float b = smoothstep(0.24, 0.30, lk);
+		b = max(b, corta);
+		if (tinta < 0.0) b = 1.0 - b;
+		c = mix(vec3(0.05, 0.01, 0.08), vec3(1.0, 0.97, 0.90), b);
 	}
 	c = mix(c, vec3(1.0), branco);
 	ALBEDO = pow(max(c, 0.0), vec3(1.0)) * (1.0 - escuro);
