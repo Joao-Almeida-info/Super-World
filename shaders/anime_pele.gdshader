@@ -22,7 +22,11 @@ uniform vec4 couro : source_color = vec4(0.0);     // raiz do cabelo pintada na 
 uniform float gola = 0.0;
 uniform vec3 gola_cor : source_color = vec3(1.0);
 uniform float descalco = 0.0;
+uniform float manga_x = 0.0;     // braço coberto até aqui: a pele não fura a manga
+uniform float decote = 0.0;      // tamanho do V: fora dele a pele fica embaixo do pano
 uniform float musc = 0.0;        // desenho dos músculos no peito nu
+uniform float barra_t = 0.99;     // até onde a roupa de baixo cobre
+uniform float pano_y = 1.0;      // onde acaba a blusa: daí para baixo a cintura aparece
 uniform float barra = 9.0;       // perna coberta daqui para cima
 void vertex() {
 	rp = CUSTOM0.xyz;
@@ -112,8 +116,10 @@ void fragment() {
 		float on = rosto > 0.5 ? smoothstep(0.055, 0.075, abs(rp.x)) : 1.0;
 		c *= 1.0 - 0.16 * s * on;
 	}
-	if (rosto < 0.5 && rp.y > barra && rp.y < 0.99 && abs(rp.x) < 0.30) discard;
-	if (gola > 0.5 && rosto < 0.5 && rp.y < 1.462 && rp.y > 1.0 && abs(rp.x) < 0.145) { if (gola < 1.5 || rp.y < 1.395) discard; }
+	if (rosto < 0.5 && rp.y > barra && rp.y < barra_t && abs(rp.x) < 0.30) discard;
+	if (gola > 0.5 && rosto < 0.5 && rp.y < 1.462 && rp.y > pano_y && abs(rp.x) < 0.145) { if (gola < 1.5 || rp.y < (rp.z > -0.03 ? 1.452 : 1.395)) discard; }
+	if (decote > 0.0 && rosto < 0.5 && rp.y > pano_y && rp.y < 1.47 && abs(rp.x) < 0.150 && (rp.z < -0.03 || abs(rp.x) > (rp.y - (1.52 - decote)) * 0.30 + 0.014)) discard;
+	if (rosto < 0.5 && rp.y > 1.20 && abs(rp.x) > 0.145 && abs(rp.x) < manga_x) discard;
 	if (gola > 1.5 && rosto < 0.5 && rp.y < 1.492 + 0.02 * smoothstep(0.0, -0.08, rp.z) && rp.y > 1.0 && abs(rp.x) < 0.2) c = gola_cor;
 	if (couro.a > 0.0 && rp.y > 1.57) {
 		float ax = abs(rp.x), z = rp.z;

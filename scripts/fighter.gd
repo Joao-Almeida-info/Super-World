@@ -2096,18 +2096,20 @@ func _feet(delta: float) -> void:
 	for sd in ["l", "r"]:
 		var fi := skeleton.find_bone("foot_" + sd)
 		var A: Vector3 = S * skeleton.get_bone_global_pose(fi).origin
+		# altura do pé medida no corpo, não no mundo: na curva ele deita, e o pé de fora parecia estar no ar
+		var alto_p: float = (Si * A).y * S.basis.y.length()
 		var toe: Vector3 = S * skeleton.get_bone_global_pose(skeleton.find_bone("ball_" + sd)).origin
 		var puxa := rumo * ((A - global_position).dot(rumo) * (passada_v - 1.0))
 		# sola no chão não anda: fica onde encostou até a perna esticar; no ar ela alcança o clipe de novo
 		var cr: Array = crava[sd]
-		var baixo: bool = andando and A.y - global_position.y < 0.125 * model.scale.y and rumo != Vector3.ZERO
+		var baixo: bool = andando and alto_p < 0.125 * model.scale.y and rumo != Vector3.ZERO
 		if baixo and not pisou[sd] and not cr[0]:
 			cr[0] = true
 			cr[1] = A + puxa + cr[2]
 		if cr[0]:
 			var falta: Vector3 = cr[1] - A - puxa
 			falta.y = 0.0
-			if not andando or (cr[1] - global_position).dot(rumo) < -0.46 * model.scale.y or A.y - global_position.y > 0.17 * model.scale.y or falta.length() > 1.1:
+			if not andando or (cr[1] - global_position).dot(rumo) < -0.46 * model.scale.y or alto_p > 0.17 * model.scale.y or falta.length() > 1.1:
 				cr[0] = false
 			else:
 				cr[2] = falta
@@ -2133,7 +2135,7 @@ func _feet(delta: float) -> void:
 		foot_y[sd] = lerpf(foot_y[sd], want, 1.0 - exp(-(38.0 if not on_solid else 16.0) * delta))
 		plan.append([sd, fi, A, foot_y[sd], n, A.y - global_position.y, puxa])
 		# o instante em que a sola encosta
-		var alto: float = A.y - global_position.y
+		var alto: float = alto_p
 		if alto < 0.125 * model.scale.y and not pisou[sd]:
 			pisou[sd] = true
 			if velocity.length() > 0.7:

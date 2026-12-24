@@ -520,6 +520,8 @@ func _step(k: String, by: int) -> void:
 		d[k] = posmod(int(d[k]) + by, _total(k))
 		while k == "hair" and int(d["base"]) == 1 and Look.HAIRS[d[k]] in Look.SO_ANTIGO:
 			d[k] = posmod(int(d[k]) + by, _total(k))
+		if k == "cima" and d["cima"] == 0 and d["sex"] == 1:
+			d["cima"] = 17 if by < 0 else 1
 		if k in ["cima", "baixo", "est", "est2", "pes", "aba", "cinto", "luva", "pescoco"]:
 			conj_i = -1
 		# o que é prêmio de procurado só aparece depois de ganho

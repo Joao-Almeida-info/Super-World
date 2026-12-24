@@ -41,3 +41,9 @@ void bend(inout vec3 vert, inout vec3 nor, vec4 root, float t, float rnd) {
 	float ql = length(q);
 	if (ql < 1.0 && empurra > 0.5) vert = HC + q / ql * HR;
 }
+
+// franja que caía em cima do olho para na altura da sobrancelha: o olho tem que aparecer, ainda mais de cabeça baixa
+float franja(vec3 r) {
+	float k = smoothstep(0.035, 0.055, r.z) * smoothstep(0.066, 0.052, abs(r.x)) * mix(0.45, 1.0, smoothstep(0.004, 0.014, abs(r.x)));
+	return max(1.676 - r.y, 0.0) * 0.66 * k * smoothstep(1.55, 1.60, r.y);
+}

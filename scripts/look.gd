@@ -181,6 +181,8 @@ static func conjunto(d: Dictionary, i: int) -> void:
 		d.erase(k + "_x")
 	if c.has("acc"):
 		d["acc"] = c["acc"]
+	if int(d.get("sex", 0)) == 1 and d["cima"] == 0:
+		d["cima"] = 17
 
 
 # cor livre: a pessoa mistura a sua, e ela vale mais que a da lista

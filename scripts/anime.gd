@@ -257,7 +257,13 @@ func veste(d: Dictionary) -> void:
 	# ---- corpo e roupa
 	var padrao: float = {"Rochoso": 1.0, "Autômato": 2.0, "Abissal": 3.0}.get(d["race"], 0.0)
 	pele_r.set_shader_parameter("pattern", padrao)
-	var top: Array = CIMA[int(d.get("cima", 1)) % CIMA.size()]
+	# mulher e criança nunca ficam sem nada em cima
+	var ci: int = int(d.get("cima", 1)) % CIMA.size()
+	if ci == 0 and sx == "f":
+		ci = 17
+	elif ci in [0, 17] and d.has("kid"):
+		ci = 13
+	var top: Array = CIMA[ci]
 	var bai: Array = BAIXO[int(d.get("baixo", 0)) % BAIXO.size()]
 	var pes: Array = PES[int(d.get("pes", 0)) % PES.size()]
 	var partes := ["colo", "mao"]
@@ -265,6 +271,8 @@ func veste(d: Dictionary) -> void:
 	if top[0] in ["", "corpo"] or manga < 0.6 or top[0] == "colete":
 		partes.append("braco")
 	if top[0] in ["", "corpo"] or (top[3] as Vector4).x > 1.0 or (top[3] as Vector4).w > 0.0:
+		partes.append("tronco")
+	if top[0] == "blusa" and not "tronco" in partes:
 		partes.append("tronco")
 	if (bai[3] as Vector4).x > 0.05 or bai[0] == "saia":
 		partes.append("perna")
@@ -275,13 +283,20 @@ func veste(d: Dictionary) -> void:
 	mp.set_shader_parameter("pattern", padrao)
 	mp.set_shader_parameter("porte", porte)
 	mp.next_pass.set_shader_parameter("porte", porte)
-	var gl: float = 0.0 if top[0] in ["", "corpo"] or (top[3] as Vector4).w > 0.0 else (2.0 if top[0] in ["camisa", "moletom"] else 1.0)
+	var gl: float = 1.0 if ci == 7 else 0.0 if top[0] in ["", "corpo"] or (top[3] as Vector4).w > 0.0 else (2.0 if top[0] in ["camisa", "moletom"] else 1.0)
 	mp.set_shader_parameter("gola", gl)
 	mp.set_shader_parameter("gola_cor", Look.cor(d, "c1").darkened(0.12))
 	mp.next_pass.set_shader_parameter("gola", minf(gl, 1.0))
 	var bar: float = 0.62 if bai[0] == "saia" else (9.0 if bai[0] == "corpo" else maxf((bai[3] as Vector4).x, 0.0) + 0.05)
 	mp.set_shader_parameter("barra", bar)
 	mp.next_pass.set_shader_parameter("barra", bar)
+	mp.set_shader_parameter("manga_x", manga - 0.035 if top[0] in ["camisa", "moletom", "blusa"] and manga < 0.6 and ci != 7 and (top[3] as Vector4).w < 0.15 else 0.0)
+	mp.next_pass.set_shader_parameter("manga_x", mp.get_shader_parameter("manga_x"))
+	mp.next_pass.set_shader_parameter("decote", (top[3] as Vector4).w if top[0] != "vestido" else 0.0)
+	mp.set_shader_parameter("decote", (top[3] as Vector4).w if top[0] != "vestido" else 0.0)
+	for x in [mp, mp.next_pass]:
+		x.set_shader_parameter("pano_y", (1.205 if ci == 10 else 1.165) if top[0] == "blusa" else 1.0)
+		x.set_shader_parameter("barra_t", 1.115 if bai[0] == "saia" else 0.99)
 	mp.set_shader_parameter("descalco", 1.0 if pes[0] == "" or pes[0] == "sapatilha" else 0.0)
 	mp.set_shader_parameter("musc", [0.0, 0.45, 0.85, 1.0][d["build"]] * clampf(1.0 - forma.x * 0.5 - forma.y - forma.z, 0.0, 1.0) * (0.35 if sx == "f" else 1.0))
 	_peca("corpo_" + sx, partes, func(_n): return mp)

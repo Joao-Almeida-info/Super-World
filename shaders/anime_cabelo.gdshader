@@ -11,6 +11,7 @@ void vertex() {
 	rp = CUSTOM0.xyz;
 	float s = UV2.x;
 	vec4 root = vec4(rp.x * 0.72, min(1.70, rp.y + 0.35), rp.z * 0.72 - 0.006, 1.0);
+	VERTEX.y += franja(rp);
 	bend(VERTEX, NORMAL, root, s, fract(rp.x * 37.0) * 0.4);
 	VERTEX.z -= coat * 0.07 * smoothstep(1.56, 1.42, rp.y) * smoothstep(0.03, -0.06, rp.z);
 }
