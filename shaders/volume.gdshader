@@ -1,0 +1,129 @@
+shader_type canvas_item;
+// Nuvem de verdade: cada ponto do céu anda por dentro do volume e soma o vapor que encontra. Não há desenho de nuvem.
+// Tipos na mesma conta: cúmulo, cúmulo-nimbo com bigorna, estrato-cúmulo, altocúmulo, cirro e cirro-cúmulo.
+// Saída (já multiplicada pela opacidade): R sol que chegou, G distância, B luz do céu, A opacidade
+render_mode blend_disabled, unshaded;
+uniform highp sampler3D ruido : filter_linear, repeat_enable;
+uniform highp sampler2D tempo : filter_linear, repeat_enable;
+uniform vec3 eye;             // y contado da base das nuvens
+uniform vec2 off;             // canto do mapa, já com o vento
+uniform mat3 cam;
+uniform vec2 lens;            // metade da tela em tangente
+uniform vec3 sun = vec3(0.3, 0.6, 0.4);
+uniform vec4 clima = vec4(0.0);
+uniform float cirro = 1.0;
+uniform float passo = 14.0;
+uniform int voltas = 44;
+uniform vec4 trail[8];
+uniform int trail_n = 0;
+uniform vec4 trail_c;         // esfera que envolve o rasgo todo
+uniform float quadro = 0.0;
+uniform float idade = 0.0;     // segundos: cada nuvem nasce rala lá embaixo, sobe, engorda, ferve e se desfaz
+const float FUNDO = -165.0;
+const float SPAN = 5200.0;
+const float TOPO = 585.0;
+const float LONGE = 5200.0;
+
+float campo(vec3 p, vec4 w, float lump, float vida) {
+	float h = p.y;
+	// cúmulo: base reta, cabeça de couve-flor. A nova ainda está embaixo e não tem base nem cabeça: é um tufo
+	float novo = 1.0 - smoothstep(0.02, 0.42, vida);
+	float velho = smoothstep(0.70, 1.0, vida);
+	float hc = h + 150.0 * novo;
+	float r = w.r * 1.2 * smoothstep(0.0, 0.46, vida) * (1.0 - 0.85 * velho);
+	float e = min(r - max(hc, 0.0) / 235.0 + lump * 0.62 * smoothstep(0.02, 0.25, r) - velho * 0.18, (hc + 5.0 + lump * mix(16.0, 60.0, max(novo, velho))) / 26.0);
+	float chao = (h + 5.0 + lump * 16.0) / 26.0;
+	// tempestade: torre que abre em bigorna lá em cima
+	float k = h / 560.0;
+	float need = mix(mix(0.34, 0.60, smoothstep(0.0, 0.62, k)), 0.10, smoothstep(0.70, 0.86, k));
+	e = max(e, min(min((w.g - need) * 2.2 + lump * 0.75, (1.0 - k) * 7.0 + lump), chao));
+	// lençol em gomos
+	e = max(e, (w.b - 0.42) * 1.3 + lump * 0.95 - abs(h - 176.0) / 44.0);
+	return e;
+}
+
+float denso(vec3 p, bool fino) {
+	vec4 w = textureLod(tempo, (p.xz + off) / SPAN, 0.0) + clima;
+	float alto = abs(p.y - 352.0);
+	if (p.y < -5.0 && w.r < 0.02) return 0.0;
+	if (max(max(w.r, w.g), max(w.b - 0.2, alto < 22.0 ? w.a : 0.0)) < 0.02) return 0.0;
+	vec3 q = p + vec3(off.x, 0.0, off.y);
+	// o miolo ferve para cima, a beirada fica
+	vec2 n = textureLod(ruido, (q - vec3(0.0, idade * 1.6, 0.0)) / 235.0, 0.0).rg;
+	float vida = w.r > 0.02 ? fract(idade / 300.0 + textureLod(ruido, vec3(q.x / SPAN, 0.37, q.z / SPAN), 0.0).r * 1.6) : 0.5;
+	float e = campo(p, w, n.r - 0.5, vida);
+	if (alto < 22.0 && w.a > 0.25) {
+		// carneirinhos em fileira
+		vec2 r = vec2(q.x * 0.8 + q.z * 0.6, q.z * 0.8 - q.x * 0.6) / vec2(58.0, 44.0);
+		vec2 c = textureLod(ruido, vec3(q.xz / 330.0, 0.3), 0.0).rg - 0.5;
+		vec2 f = fract(r + c * 1.7) - 0.5;
+		e = max(e, (w.a - 0.66) * 1.5 + 0.34 + c.x * 0.7 - length(f) * 1.1 - alto / 30.0 + (n.g - 0.5) * 0.5);
+	}
+	if (e <= 0.0) return 0.0;
+	if (fino) {
+		float d = textureLod(ruido, q / 61.0 + vec3(0.0, -off.x * 0.0006, 0.0), 0.0).g;
+		e -= (1.0 - d) * 0.24 * (1.0 - clamp(e * 1.4, 0.0, 1.0));
+	}
+	if (trail_n > 0 && distance(p, trail_c.xyz) < trail_c.w) {
+		for (int i = 0; i < trail_n; i++) e -= 0.9 * (1.0 - smoothstep(trail[i].w * 0.4, trail[i].w * 1.15, distance(p, trail[i].xyz) + (n.g - 0.5) * trail[i].w * 0.6));
+	}
+	return smoothstep(0.0, 0.62, e);
+}
+
+// fiapo de gelo a 960 m: fina demais para ter dentro
+vec2 gelo(vec3 d) {
+	float a = (660.0 - eye.y) / d.y;
+	if (a < 0.0 || a > 14000.0) return vec2(0.0);
+	vec2 p = eye.xz + off + d.xz * a;
+	vec2 r = vec2(p.x * 0.83 + p.y * 0.55, p.y * 0.83 - p.x * 0.55);
+	float onde = textureLod(ruido, vec3(r / 5200.0, 0.62), 0.0).r;
+	float dobra = textureLod(ruido, vec3(r / 1900.0, 0.17), 0.0).r;
+	float fio = textureLod(ruido, vec3(r.x / 2600.0, r.y / 340.0 + dobra * 0.9, 0.41), 0.0).r * 0.62 + textureLod(ruido, vec3(r.x / 900.0, r.y / 105.0 + dobra * 2.0, 0.83), 0.0).g * 0.38;
+	float c = smoothstep(0.46, 0.92, fio) * smoothstep(0.40, 0.75, onde) * 0.62;
+	// cirro-cúmulo: ondinhas miúdas onde o fiapo falta
+	float mi = textureLod(ruido, vec3(r / 610.0 + vec2(dobra, onde) * 2.3, 0.5 + onde), 0.0).g * 0.6 + textureLod(ruido, vec3(r.yx / 1370.0 + dobra, 0.2), 0.0).g * 0.4;
+	c = max(c, smoothstep(0.48, 0.85, mi) * smoothstep(0.42, 0.15, onde) * smoothstep(0.55, 0.80, dobra) * 0.26);
+	return vec2(c * (1.0 - smoothstep(5000.0, 14000.0, a)) * cirro, a);
+}
+
+void fragment() {
+	vec2 s = (UV * 2.0 - 1.0) * vec2(1.0, -1.0) * lens;
+	vec3 d = normalize(cam * vec3(s, -1.0));
+	float dy = abs(d.y) < 0.0004 ? 0.0004 : d.y;
+	float ta = (FUNDO - eye.y) / dy, tb = (TOPO - eye.y) / dy;
+	float t0 = max(min(ta, tb), 0.0), t1 = min(max(ta, tb), LONGE);
+	float gr = fract(52.9829189 * fract(dot(FRAGCOORD.xy + quadro * 5.588, vec2(0.06711056, 0.00583715))));
+	vec4 o = vec4(0.0);
+	vec2 g = gelo(vec3(d.x, dy, d.z));
+	bool por_cima = eye.y > 660.0;
+	float tr = 1.0;
+	if (por_cima && g.x > 0.0) { o += vec4(0.80, sqrt(g.y / 14000.0), 1.0, 1.0) * g.x; tr -= g.x; }
+	if (t1 > t0) {
+		float t = t0 + gr * max(passo, t0 * 0.03);
+		float pula = 1.0;
+		for (int i = 0; i < voltas; i++) {
+			if (t > t1 || tr < 0.02) break;
+			float dt = max(passo, t * 0.055);
+			vec3 p = eye + d * t;
+			float den = denso(p, t < 1700.0);
+			if (den > 0.0) {
+				// quanto do sol atravessa até aqui
+				float som = denso(p + sun * 20.0, false) * 26.0 + denso(p + sun * 62.0, false) * 62.0;
+				float od = som * 0.020;
+				float sol = max(exp(-od), exp(-od * 0.25) * 0.42) * mix(0.72, 1.0, den);
+				float ceu = mix(0.74, 1.0, smoothstep(-30.0, 130.0, p.y)) * mix(1.0, 0.92, den);
+				float ab = 1.0 - exp(-den * 0.030 * dt);
+				ab *= 1.0 - smoothstep(LONGE * 0.62, LONGE, t);
+				float en = ab * tr;
+				o += vec4(sol, sqrt(t / 14000.0), ceu, 1.0) * en;
+				tr -= en;
+				pula = 1.0;
+			} else {
+				pula = min(pula + 0.35, 2.0);
+			}
+			t += dt * pula;
+		}
+	}
+	if (!por_cima && g.x > 0.0) o += vec4(0.92, sqrt(g.y / 14000.0), 1.0, 1.0) * g.x * tr;
+	COLOR = clamp(o + (gr - 0.5) / 255.0 * step(0.004, o.a), 0.0, 1.0);
+}

@@ -1214,7 +1214,10 @@ func paint_sky() -> void:
 	sky_sh.set_shader_parameter("top", sky_mat.sky_top_color)
 	sky_sh.set_shader_parameter("hor", sky_mat.sky_horizon_color)
 	sky_sh.set_shader_parameter("low", sky_mat.ground_bottom_color.lerp(sky_mat.sky_horizon_color, 0.5))
-	sky_sh.set_shader_parameter("cover", sky_mat.sky_cover_modulate)
+	# com a nuvem de vapor ligada, a pintada do fundo sai
+	var cv: Color = sky_mat.sky_cover_modulate
+	cv.a *= 0.0 if get_parent().nuvens != null and get_parent().nuvens.on else 1.0
+	sky_sh.set_shader_parameter("cover", cv)
 	sky_sh.set_shader_parameter("sun_dir", sun_dir)
 	sky_sh.set_shader_parameter("sun_color", sun.light_color)
 	sky_sh.set_shader_parameter("disc", clampf(sky_mat.sun_angle_max / 6.0, 0.0, 1.0) * (1.0 - night))

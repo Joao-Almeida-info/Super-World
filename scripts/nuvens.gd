@@ -1,142 +1,135 @@
-extends MultiMeshInstance3D
-# Camada de nuvens de verdade, para voar no meio. Os novelos ficam presos ao mapa e dão a volta em torno do jogador.
+extends Node3D
+# Nuvens de vapor: um volume calculado a cada quadro, em resolução baixa, e posto na cena com profundidade.
+# Dá para voar no meio. Quem passa abre um buraco, que o vento vai fechando.
+# Tipos, cada um na sua altura (metros acima da vila; o céu do jogo é comprimido: o espaço começa perto de 1200):
+#  300 cúmulo | 300 a 860 cúmulo-nimbo com bigorna | 475 lençol em gomos | 650 carneirinhos | 960 fiapo de gelo e cirro-cúmulo
 var main
-var pts: Array = []       # [posição no mapa, altura, tamanho, semente]
-var mat := ShaderMaterial.new()
-const SPAN := 2600.0
+const BASE := 300.0
+const SPAN := 5200.0
+# por planeta: quanto soma ao cúmulo, à tempestade, ao lençol e aos carneirinhos; e a força do fiapo de gelo
+const CLIMA := [[Vector4(0.0, 0.0, -0.06, 0.0), 1.0], [Vector4(-0.10, -0.6, -0.6, -0.12), 1.4], [Vector4(-0.06, -0.10, 0.16, -0.1), 0.8], [Vector4(0.03, -0.25, -0.12, 0.10), 1.2], [Vector4(0.0, 0.14, 0.05, -0.4), 0.5]]
+static var ruido: ImageTexture3D
+static var ruido_i: Image
+static var tempo_i: Image
+var vista: SubViewport
+var conta := ShaderMaterial.new()      # quem anda dentro do volume
+var mat := ShaderMaterial.new()        # quem põe na tela
+var tela: MeshInstance3D
 var inside := 0.0
 var wind := 0.0
+var idade := randf() * 300.0
 var turn := 0
-var last_o := Vector2.ZERO
-var where: Array = []
+var gfx := -1
+var on := false
 
 
 func setup(m) -> void:
 	main = m
+	if ruido == null:
+		var at: Image = (load("res://sky/ruido3d.png") as Texture2D).get_image()
+		if at.is_compressed():
+			at.decompress()
+		at.convert(Image.FORMAT_RG8)
+		ruido_i = at
+		var l: Array[Image] = []
+		for z in 64:
+			l.append(at.get_region(Rect2i((z % 8) * 64, z / 8 * 64, 64, 64)))
+		ruido = ImageTexture3D.new()
+		ruido.create(Image.FORMAT_RG8, 64, 64, 64, false, l)
+		tempo_i = (load("res://sky/tempo.png") as Texture2D).get_image()
+		if tempo_i.is_compressed():
+			tempo_i.decompress()
+	conta.shader = load("res://shaders/volume.gdshader")
+	conta.set_shader_parameter("ruido", ruido)
+	conta.set_shader_parameter("tempo", load("res://sky/tempo.png"))
+	conta.set_shader_parameter("trail", hole())
+	vista = SubViewport.new()
+	vista.disable_3d = true
+	vista.transparent_bg = true
+	vista.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(vista)
+	var r := ColorRect.new()
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.material = conta
+	vista.add_child(r)
 	mat.shader = load("res://shaders/nuvem.gdshader")
-	mat.set_shader_parameter("novelos", load("res://sky/novelos.png"))
-	mat.set_shader_parameter("trail", hole())
-	mat.set_shader_parameter("reach", SPAN * 0.5)
-	mat.render_priority = 2
+	mat.set_shader_parameter("volume", vista.get_texture())
+	mat.render_priority = -15       # depois do mar e do sol, antes de aura, rastro e poeira
 	var q := QuadMesh.new()
 	q.size = Vector2(2, 2)
-	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_custom_data = true
-	multimesh.mesh = q
-	material_override = mat
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	extra_cull_margin = 16000.0
-	custom_aabb = AABB(Vector3(-2000, -500, -2000), Vector3(4000, 2000, 4000))
+	tela = MeshInstance3D.new()
+	tela.mesh = q
+	tela.material_override = mat
+	tela.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tela.extra_cull_margin = 16000.0
+	tela.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0)
+	add_child(tela)
 	size(main.gfx)
 	_rest()
 
 
-# Tipos de nuvem, cada um na sua altura (metros acima da vila; o céu do jogo é comprimido: o espaço começa perto de 1200):
-#  300  cúmulo: base reta, todas na MESMA altura (é onde o vapor vira gota), topo de couve-flor
-#  300 a 860  cúmulo-nimbo: torre com base escura e bigorna espalhada em cima
-#  470  estrato-cúmulo: lençol achatado, em gomos
-#  650  altocúmulo: carneirinhos pequenos em fileira
-#  960  cirro: fiapo de gelo esticado pelo vento
-# pts: [lugar, altura, tamanho, semente, base (em tamanhos abaixo do centro, 9 = sem corte), tipo, achatado]
-const BASE := 300.0
-func size(gfx: int) -> void:
-	pts.clear()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var puff := func(c: Vector2, h: float, s: float, base: float, tipo: float, flat: float) -> void:
-		pts.append([c, h, s, rng.randf(), (h - base) / s if base > 0.0 else 9.0, tipo, flat])
-	var q: float = [0.45, 0.75, 1.0, 1.0][gfx]
-	# cúmulos: juntos em ruas de vento, com clareiras entre elas
-	var street := 0.55
-	for g in int(15 * q):
-		var row := floorf(g / 5.0)
-		var c := Vector2(rng.randf() * SPAN, (row + 0.5 + rng.randf_range(-0.22, 0.22)) * SPAN / 3.0).rotated(street)
-		var big := pow(rng.randf(), 1.6)            # muita miúda, pouca grande
-		var r := lerpf(46.0, 128.0, big)
-		puff.call(c, BASE + r * 0.40, r, BASE, 0.0, 1.0)
-		for i in int(1 + big * 4.0):
-			var a := rng.randf() * TAU
-			var up := rng.randf() * big
-			puff.call(c + Vector2(cos(a), sin(a)) * r * rng.randf_range(0.5, 0.95) * (1.0 - up * 0.6), BASE + r * (0.25 + up * 1.15), r * rng.randf_range(0.45, 0.72), BASE, 0.0, 1.0)
-	# uma tempestade no pedaço
-	var cb := Vector2(0.72, 0.30) * SPAN
-	for i in int(9 * q) + 2:
-		var t := float(i) / (int(9 * q) + 1)
-		var a := i * 2.4
-		puff.call(cb + Vector2(cos(a), sin(a)) * lerpf(85.0, 36.0, t), BASE + 40.0 + t * 470.0, lerpf(150.0, 112.0, t), BASE, 1.0, 1.0)
-	for i in 4:
-		var a := TAU * i / 4.0 + 0.4
-		puff.call(cb + Vector2(cos(a), sin(a)) * 150.0 + Vector2(90, 20), 838.0 + 8.0 * i, 215.0, -1.0, 2.0, 0.30)
-	# lençol
-	var sc := Vector2(0.20, 0.72) * SPAN
-	for i in int(9 * q):
-		puff.call(sc + Vector2((i % 3 - 1) * 185.0 + rng.randf_range(-40, 40), (i / 3 - 1) * 165.0 + rng.randf_range(-40, 40)), 470.0 + rng.randf_range(-6, 6), rng.randf_range(105.0, 135.0), -1.0, 2.0, 0.34)
-	# carneirinhos
-	for f in 2:
-		var ac := Vector2([0.45, 0.88][f], [0.52, 0.80][f]) * SPAN
-		for i in int(16 * q):
-			puff.call(ac + Vector2(i % 4 * 78.0 + rng.randf_range(-14, 14), i / 4 * 62.0 + (i % 4) * 16.0), 650.0 + rng.randf_range(-5, 5), rng.randf_range(26.0, 40.0), -1.0, 0.0, 0.62)
-	# cirros
-	for i in int(7 * q) + 2:
-		puff.call(Vector2(rng.randf(), rng.randf()) * SPAN, 960.0 + rng.randf_range(-30, 60), rng.randf_range(260.0, 420.0), -1.0, 3.0, 0.30)
-	multimesh.instance_count = pts.size()
-	for i in pts.size():
-		multimesh.set_instance_custom_data(i, Color(pts[i][3], pts[i][4], pts[i][5], pts[i][6]))
+# resolução e passos por qualidade: no Baixo o volume é refeito um quadro sim, dois não
+func size(g: int) -> void:
+	gfx = g
+	vista.size = [Vector2i(256, 116), Vector2i(320, 144), Vector2i(448, 202), Vector2i(384, 172)][g]
+	conta.set_shader_parameter("passo", [20.0, 16.0, 12.0, 14.0][g])
+	conta.set_shader_parameter("voltas", [30, 38, 54, 46][g])
+	mat.set_shader_parameter("pixel", Vector2.ONE / Vector2(vista.size))
 
 
 func tick(delta: float) -> void:
 	var w = main.world
-	var on: bool = main.started and not main.espaco.on and not main.in_room and main.corte.kind == "" and main.epilogo.kind == ""
+	on = main.started and not main.espaco.on and not main.in_room and main.corte.kind == "" and main.epilogo.kind == ""
 	visible = on
 	if not on:
 		inside = 0.0
 		return
-	wind += delta * 3.0
-	var cam: Vector3 = main.camera.global_position
-	var a := Vector2(cam.x + w.ox, cam.z + w.oz)
-	var base: float = maxf(w.spawn_h, 0.0)
-	var deep := 0.0
-	global_position = Vector3.ZERO
-	# elas quase não andam: a posição é refeita de vez em quando, ou quando a origem do mapa muda
-	turn -= 1
-	var o := Vector2(w.ox, w.oz)
-	if turn <= 0 or o != last_o or where.size() != pts.size():
-		turn = 8
-		last_o = o
-		where.resize(pts.size())
-		for i in pts.size():
-			var p: Array = pts[i]
-			var x: float = fposmod(p[0].x + wind - a.x + SPAN * 0.5, SPAN) - SPAN * 0.5 + cam.x
-			var z: float = fposmod(p[0].y - a.y + SPAN * 0.5, SPAN) - SPAN * 0.5 + cam.z
-			where[i] = Vector3(x, base + float(p[1]), z)
-			multimesh.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * float(p[2])), where[i]))
-	for i in pts.size():
-		var dv: Vector3 = cam - where[i]
-		if absf(dv.x) > 130.0 or absf(dv.z) > 130.0:
-			continue
-		dv.y *= 1.7
-		dv.y /= float(pts[i][6])
-		var d: float = dv.length() / float(pts[i][2]) + (9.0 if pts[i][5] == 3.0 else 0.0)
-		if d < 0.62:
-			deep = maxf(deep, 1.0 - d / 0.62)
-	inside = lerpf(inside, clampf(deep * 1.6, 0.0, 1.0), 1.0 - exp(-5.0 * delta))
+	if gfx != main.gfx:
+		size(main.gfx)
+	wind += delta * 5.0
+	idade = fposmod(idade + delta, 44062.5)      # volta ao zero onde as duas contas emendam
+	var c := get_viewport().get_camera_3d()
+	if c == null:
+		return
+	var base: float = maxf(w.spawn_h, 0.0) + BASE
+	var off := Vector2(fposmod(w.ox - wind, SPAN * 47.0), fposmod(w.oz, SPAN * 47.0))
 	var hor: Color = w.sky_mat.sky_horizon_color
 	var day: Color = w.sun.light_color
 	var dark: float = w.night
+	turn -= 1
+	if turn <= 0:
+		turn = [3, 2, 1, 2][gfx]
+		var cb := c.global_transform.basis.orthonormalized()
+		var vs := get_viewport().get_visible_rect().size
+		var th := tan(deg_to_rad(c.fov) * 0.5) * 1.12       # folga na beira para quando a câmera vira
+		var l := Vector2(th * vs.x / maxf(vs.y, 1.0), th)
+		conta.set_shader_parameter("eye", c.global_position - Vector3(0, base, 0))
+		conta.set_shader_parameter("off", off)
+		conta.set_shader_parameter("cam", cb)
+		conta.set_shader_parameter("lens", l)
+		var sd: Vector3 = w.sun_dir
+		conta.set_shader_parameter("sun", Vector3(sd.x, maxf(sd.y, 0.12), sd.z).normalized())
+		conta.set_shader_parameter("clima", CLIMA[w.planet][0])
+		conta.set_shader_parameter("idade", idade)
+		conta.set_shader_parameter("cirro", CLIMA[w.planet][1])
+		conta.set_shader_parameter("quadro", float(Engine.get_frames_drawn() % 8))
+		mat.set_shader_parameter("cam", cb)
+		mat.set_shader_parameter("lens", l)
+		vista.render_target_update_mode = SubViewport.UPDATE_ONCE
 	mat.set_shader_parameter("sun_dir", w.sun_dir)
-	mat.set_shader_parameter("lit", Color(1.0, 1.0, 1.0).lerp(day, 0.62).lerp(Color(0.34, 0.38, 0.58), dark * 0.9))
-	mat.set_shader_parameter("shade", hor.lerp(Color(0.60, 0.66, 0.86), 0.55).lerp(Color(0.10, 0.12, 0.24), dark * 0.9))
+	mat.set_shader_parameter("lit", Color(1.0, 1.0, 1.0).lerp(day, 0.50).lerp(Color(0.34, 0.38, 0.58), dark * 0.9))
+	mat.set_shader_parameter("shade", hor.lerp(Color(0.95, 0.97, 1.0), 0.72).lerp(Color(0.12, 0.14, 0.27), dark * 0.9))
 	mat.set_shader_parameter("back", hor)
-	mat.set_shader_parameter("power", 1.0 if w.planet != 4 else 0.7)
-	_tear(delta)
-	# dentro da nuvem a vista some e volta
+	mat.set_shader_parameter("power", 1.0 if w.planet != 4 else 0.85)
+	inside = lerpf(inside, _inside(c.global_position), 1.0 - exp(-5.0 * delta))
+	_tear(delta, base, off)
+	# dentro da nuvem o chão some no branco e volta
 	if inside > 0.01:
-		w.env.fog_density = maxf(w.env.fog_density, lerpf(0.0003, 0.030, inside * inside))
-		w.env.fog_light_color = w.env.fog_light_color.lerp(Color(1, 1, 1).lerp(day, 0.5).lerp(Color(0.2, 0.22, 0.36), dark), inside * 0.8)
+		w.env.fog_density = maxf(w.env.fog_density, lerpf(0.0003, 0.022, inside * inside))
+		w.env.fog_light_color = w.env.fog_light_color.lerp(Color(1, 1, 1).lerp(day, 0.35).lerp(Color(0.2, 0.22, 0.36), dark), inside * 0.85)
 
 
-# ---------------------------------------------------------------- rasgar, molhar e deixar rastro
+# ---------------------------------------------------------------- abrir caminho, molhar e deixar rastro
 var path: Array = []        # [posição no mapa, idade, abertura]
 var step := 0.0
 var wet := 0.0               # umidade: enche dentro da nuvem, seca do lado de fora
@@ -144,13 +137,15 @@ var lens: ColorRect
 var lens_m := ShaderMaterial.new()
 var ribbons: Array = []
 var rib_m := ShaderMaterial.new()
-var mist: CPUParticles3D
 var was_in := false
+const FURO := 8              # quantas bolas de ar formam o buraco
+const FICA := 3.5            # segundos com o buraco inteiro
+const FECHA := 9.0           # quando o vento terminou de fechar
 
 
 func hole() -> PackedVector4Array:
 	var a := PackedVector4Array()
-	a.resize(12)
+	a.resize(FURO)
 	return a
 
 
@@ -167,13 +162,6 @@ func _rest() -> void:
 		m.top_level = true
 		add_child(m)
 		ribbons.append([m, []])
-	mist = main.agua._parts(26, 1.5, 3.2)
-	mist.gravity = Vector3.ZERO
-	mist.damping_min = 2.0
-	mist.damping_max = 4.0
-	mist.spread = 40.0
-	mist.scale_amount_min = 0.7
-	mist.scale_amount_max = 2.0
 	lens = ColorRect.new()
 	lens.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -182,7 +170,7 @@ func _rest() -> void:
 	lens.visible = false
 
 
-func _tear(delta: float) -> void:
+func _tear(delta: float, base: float, _off: Vector2) -> void:
 	if lens.get_parent() == null:
 		main.hud.get_parent().add_child(lens)
 		main.hud.get_parent().move_child(lens, 0)
@@ -192,24 +180,34 @@ func _tear(delta: float) -> void:
 	var at: Vector3 = p.global_position + Vector3(0, 0.9, 0)
 	var sp: float = p.velocity.length()
 	var body := _inside(at)
-	# caminho aberto na nuvem: quanto mais rápido, mais largo
+	# buraco por onde ele passou: anda com o vento, fica uns segundos e fecha das beiradas para o meio
 	for q in path:
 		q[1] += delta
-	while not path.is_empty() and path[path.size() - 1][1] > 7.0:
+		q[0].x += delta * 5.0
+	while not path.is_empty() and path[path.size() - 1][1] > FECHA:
 		path.pop_back()
-	step += sp * delta
-	if step > 13.0 or path.is_empty():
-		step = 0.0
-		path.push_front([at + off, 0.0, clampf(5.0 + sp * 0.075, 5.0, 19.0)])
-		if path.size() > 12:
-			path.pop_back()
+	if body > 0.02:
+		step += sp * delta
+		var r := clampf(15.0 + sp * 0.14, 15.0, 42.0)
+		if path.is_empty() or step > r * 0.95:
+			step = 0.0
+			path.push_front([at + off, 0.0, r])
+			if path.size() > FURO:
+				path.pop_back()
 	var h := hole()
+	var mid := Vector3.ZERO
 	for i in path.size():
 		var q: Array = path[i]
-		var v: Vector3 = q[0] - off
-		h[i] = Vector4(v.x, v.y, v.z, q[2] * (0.55 + minf(q[1] * 0.9, 0.75)) * (1.0 - smoothstep(4.5, 7.0, q[1])))
-	mat.set_shader_parameter("trail", h)
-	mat.set_shader_parameter("trail_n", path.size())
+		var v: Vector3 = q[0] - off - Vector3(0, base, 0)
+		mid += v / path.size()
+		# abre num sopro, segura, e o vento fecha
+		h[i] = Vector4(v.x, v.y, v.z, q[2] * smoothstep(-0.15, 0.35, q[1]) * (1.0 - smoothstep(FICA, FECHA, q[1])) + 0.01)
+	var raio := 0.0
+	for i in path.size():
+		raio = maxf(raio, Vector3(h[i].x, h[i].y, h[i].z).distance_to(mid) + h[i].w * 1.6)
+	conta.set_shader_parameter("trail", h)
+	conta.set_shader_parameter("trail_n", path.size())
+	conta.set_shader_parameter("trail_c", Vector4(mid.x, mid.y, mid.z, raio))
 	# umidade
 	if body > 0.05:
 		wet = minf(1.0, wet + delta * (0.5 + 1.2 * body))
@@ -222,14 +220,7 @@ func _tear(delta: float) -> void:
 		wet = maxf(0.0, wet - delta * 0.16)
 		if was_in and body <= 0.0:
 			was_in = false
-	mist.emitting = body > 0.08 and sp > 12.0
-	mist.global_position = at + p.velocity * 0.02
-	mist.direction = -p.velocity.normalized() if sp > 1.0 else Vector3.UP
-	mist.initial_velocity_min = 2.0
-	mist.initial_velocity_max = 9.0
-	var hue := Color(1, 1, 1).lerp(w.sun.light_color, 0.45).lerp(Color(0.40, 0.45, 0.66), w.night * 0.85)
-	mist.color = Color(hue, 0.35)
-	rib_m.set_shader_parameter("tint", hue)
+	rib_m.set_shader_parameter("tint", Color(1, 1, 1).lerp(w.sun.light_color, 0.45).lerp(Color(0.40, 0.45, 0.66), w.night * 0.85))
 	# gotas na lente
 	var lw := maxf(wet if body <= 0.05 else wet * 0.7, main.agua.lens)
 	lens.visible = lw > 0.03
@@ -239,25 +230,49 @@ func _tear(delta: float) -> void:
 		lens_m.set_shader_parameter("aspect", lens.size.x / maxf(lens.size.y, 1.0))
 	# rastro: sai das mãos e dos pés enquanto ele está molhado, ou quando corta o ar muito rápido
 	var fast := clampf((sp - 150.0) / 140.0, 0.0, 0.30) if p.flying else 0.0
-	var want := maxf(fast, clampf(wet * 1.3, 0.0, 1.0) if p.flying and sp > 14.0 else 0.0)
+	var want := maxf(fast, clampf(wet * 1.3, 0.0, 1.0) * 0.45 * (1.0 - 0.7 * body) if p.flying and sp > 14.0 else 0.0)
 	var from := [p.bone_at("hand_l"), p.bone_at("hand_r"), p.bone_at("foot_l").lerp(p.bone_at("foot_r"), 0.5)]
 	for i in 3:
 		_ribbon(ribbons[i], from[i] + off, off, want * (1.0 if i < 2 else 0.75), delta, 0.10 if i < 2 else 0.22)
 
 
-# quanto um ponto está dentro de alguma nuvem
+# a mesma conta do shader, num ponto só: quanto vapor tem aqui (0 a 1)
+func _tempo(x: float, z: float) -> Vector4:
+	var u := fposmod(x / SPAN, 1.0) * 256.0 - 0.5
+	var v := fposmod(z / SPAN, 1.0) * 256.0 - 0.5
+	var i := int(floor(u))
+	var j := int(floor(v))
+	var a := tempo_i.get_pixel(posmod(i, 256), posmod(j, 256)).lerp(tempo_i.get_pixel(posmod(i + 1, 256), posmod(j, 256)), u - i)
+	var b := tempo_i.get_pixel(posmod(i, 256), posmod(j + 1, 256)).lerp(tempo_i.get_pixel(posmod(i + 1, 256), posmod(j + 1, 256)), u - i)
+	var c := a.lerp(b, v - j)
+	return Vector4(c.r, c.g, c.b, c.a)
+
+
 func _inside(at: Vector3) -> float:
-	var k := 0.0
-	for i in pts.size():
-		var o: Vector3 = where[i]
-		if absf(o.x - at.x) > 200.0 or absf(o.z - at.z) > 200.0:
-			continue
-		var d := at - o
-		if pts[i][5] == 3.0:
-			continue
-		d.y = (d.y + float(pts[i][2]) * 0.1) * 2.0 / float(pts[i][6])
-		k = maxf(k, 1.0 - d.length() / (float(pts[i][2]) * 0.72))
-	return k
+	var w = main.world
+	var h: float = at.y - maxf(w.spawn_h, 0.0) - BASE
+	if h < -165.0 or h > 585.0:
+		return 0.0
+	var x: float = at.x + w.ox - wind
+	var z: float = at.z + w.oz
+	var t: Vector4 = _tempo(x, z) + CLIMA[w.planet][0]
+	var q := Vector3i(posmod(int(floor(x / 235.0 * 64.0)), 64), posmod(int(floor((h - idade * 1.6) / 235.0 * 64.0)), 64), posmod(int(floor(z / 235.0 * 64.0)), 64))
+	var lump: float = ruido_i.get_pixel((q.z % 8) * 64 + q.x, q.z / 8 * 64 + q.y).r - 0.5
+	var chao := (h + 5.0 + lump * 16.0) / 26.0
+	# a idade desta nuvem: nova embaixo, adulta no alto, velha se desfazendo
+	var qx := posmod(int(floor(x / SPAN * 64.0)), 64)
+	var qz := posmod(int(floor(z / SPAN * 64.0)), 64)
+	var vida := fposmod(idade / 300.0 + ruido_i.get_pixel((qz % 8) * 64 + qx, qz / 8 * 64 + 23).r * 1.6, 1.0)
+	var novo := 1.0 - smoothstep(0.02, 0.42, vida)
+	var velho := smoothstep(0.70, 1.0, vida)
+	var hc := h + 150.0 * novo
+	var r := t.x * 1.2 * smoothstep(0.0, 0.46, vida) * (1.0 - 0.85 * velho)
+	var e := minf(r - maxf(hc, 0.0) / 235.0 + lump * 0.62 * smoothstep(0.02, 0.25, r) - velho * 0.18, (hc + 5.0 + lump * lerpf(16.0, 60.0, maxf(novo, velho))) / 26.0)
+	var k := h / 560.0
+	var need := lerpf(lerpf(0.34, 0.60, smoothstep(0.0, 0.62, k)), 0.10, smoothstep(0.70, 0.86, k))
+	e = maxf(e, minf(minf((t.y - need) * 2.2 + lump * 0.75, (1.0 - k) * 7.0 + lump), chao))
+	e = maxf(e, (t.z - 0.42) * 1.3 + lump * 0.95 - absf(h - 176.0) / 44.0)
+	return smoothstep(0.05, 0.50, e)
 
 
 func _ribbon(rb: Array, at: Vector3, off: Vector3, want: float, delta: float, thin: float) -> void:

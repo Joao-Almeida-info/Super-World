@@ -62,8 +62,10 @@ func setup(m) -> void:
 	haze.multimesh = MultiMesh.new()
 	haze.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	haze.multimesh.use_custom_data = true
-	haze.multimesh.mesh = main.nuvens.multimesh.mesh
-	haze_mat = main.nuvens.mat.duplicate()
+	haze.multimesh.mesh = main.nuvens.tela.mesh
+	haze_mat = ShaderMaterial.new()
+	haze_mat.shader = load("res://shaders/bruma.gdshader")
+	haze_mat.set_shader_parameter("ruido", main.nuvens.ruido)
 	haze.material_override = haze_mat
 	haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	haze.extra_cull_margin = 16000.0
@@ -162,7 +164,7 @@ func tick(delta: float) -> void:
 	mat.set_shader_parameter("mist_k", 0.62)
 	mat.set_shader_parameter("fancy", 1.0 if main.gfx > 0 else 0.0)
 	_push()
-	for k in ["lit", "shade", "back", "sun_dir", "trail"]:
+	for k in ["lit", "shade", "back", "sun_dir"]:
 		haze_mat.set_shader_parameter(k, main.nuvens.mat.get_shader_parameter(k))
 	haze_mat.set_shader_parameter("power", 0.62)
 
