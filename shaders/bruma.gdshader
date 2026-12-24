@@ -40,7 +40,7 @@ void fragment() {
 		float n = texture(ruido, p * vec3(0.42, 0.20, 0.42) + vec3(seed * 7.0 + TIME * 0.006, seed, 0.0)).r;
 		a += smoothstep(0.0, 0.8, 1.0 - dot(p, p) + (n - 0.62) * 1.1);
 	}
-	a = (1.0 - exp(-a / 3.0 * (t1 - t0) * 1.3)) * smoothstep(0.0, 0.62, q * q);      // a beira some antes de acabar
+	a = (1.0 - exp(-a / 3.0 * (t1 - t0) * 1.3)) * smoothstep(0.0, 0.88, q * q);      // a beira some antes de acabar
 	float cam = distance(CAMERA_POSITION_WORLD, ctr);
 	float s = max(dot(normalize(wp - CAMERA_POSITION_WORLD), sun_dir), 0.0);
 	ALBEDO = mix(shade * 0.75 + lit * (0.30 + 0.35 * pow(s, 5.0)), back, smoothstep(300.0, 2200.0, cam) * 0.7);

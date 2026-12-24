@@ -66,7 +66,9 @@ void fragment() {
 	// clareira de terra batida no meio do mato
 	mediump float bare = smoothstep(0.72, 0.90, mac + (t2.g - 0.5) * 0.35) * green * (1.0 - sand) * (1.0 - alta);
 	mediump vec3 c = COLOR.rgb * COLOR.rgb;
-	c = mix(c, relva(c), green * (1.0 - rock) * (1.0 - sand));
+	c = mix(c, relva(c), green * (1.0 - rock) * (1.0 - sand) * smoothstep(-0.06, 0.02, c.g - c.r));
+	// areia: clara e fosca, não amarela; escura e lisa onde a onda acabou de molhar
+	c = mix(c, mix(vec3(dot(c, vec3(0.36, 0.5, 0.14))) * vec3(1.20, 1.0, 0.74), c, 0.15) * 0.78 * mix(0.50, 1.0, smoothstep(0.1, 1.5, wy + (mac - 0.5) * 0.8)), sand * step(0.5, green));
 	c = mix(c, soil * soil * 1.15, bare * 0.72 * (1.0 - rock));
 	// estrada: dois sulcos de roda, capim que insiste no meio e a beirada comida
 	mediump float via = 0.0, sulco = 0.0;
@@ -105,9 +107,10 @@ void fragment() {
 		float wx = smoothstep(-0.05, 0.05, abs(nw.x) - abs(nw.z)) * (1.0 - wt), wz = 1.0 - wt - wx;
 		vec2 a = vec2(wp.y, wy * 0.72 + wp.x * 0.22), b = vec2(wp.x, wy * 0.72 + wp.y * 0.22);
 		r_big = 0.0; r_mid = 0.0;
-		if (wx > 0.0) { r_big += wx * texture(chao, a * 0.0040).b; r_mid += wx * texture(chao, a.yx * 0.0230).b; }
-		if (wz > 0.0) { r_big += wz * texture(chao, b * 0.0040).b; r_mid += wz * texture(chao, b.yx * 0.0230).b; }
-		if (wt > 0.0) { r_big += wt * t3.b; r_mid += wt * texture(chao, wp * 0.0230 + (t3.rg - 0.35) * 0.12).b; }
+		bool perto = cam < 1800.0;      // além disso o médio já virou cinza no mipmap
+		if (wx > 0.0) { r_big += wx * texture(chao, a * 0.0040).b; r_mid += wx * (perto ? texture(chao, a.yx * 0.0230).b : 0.5); }
+		if (wz > 0.0) { r_big += wz * texture(chao, b * 0.0040).b; r_mid += wz * (perto ? texture(chao, b.yx * 0.0230).b : 0.5); }
+		if (wt > 0.0) { r_big += wt * t3.b; r_mid += wt * (perto ? texture(chao, wp * 0.0230 + (t3.rg - 0.35) * 0.12).b : 0.5); }
 #ifndef LONGE
 		if (cam < 150.0) r_fin = mix(texture(chao, (wt > 0.5 ? wp : (wx > 0.5 ? a : b)) * 0.145).b, 0.5, smoothstep(50.0, 150.0, cam));
 #endif
@@ -131,7 +134,7 @@ void fragment() {
 	c *= mix(vec3(0.62, 0.68, 0.78), vec3(1.0), sombra_n);
 	vec3 n = normalize(NORMAL);
 #ifndef LONGE
-	if (fancy > 0.5 && near > 0.0) { n = bump(n, VERTEX, h, 0.16 * near * (1.0 - 0.6 * snow) * (1.0 - rock)); }
+	if (fancy > 0.5 && near > 0.0) { n = bump(n, VERTEX, h, 0.16 * near * (1.0 - 0.6 * snow) * (1.0 - rock) * (1.0 - 0.6 * sand)); }
 #endif
 	// relevo da pedra em metros: de longe quem manda é o paredão, de perto a lasca
 	if (rock > 0.02) {
