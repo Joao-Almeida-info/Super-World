@@ -160,6 +160,8 @@ func tick(delta: float) -> void:
 		q.set_shader_parameter("sky_light", w.sky_mat.sky_horizon_color.lerp(w.sky_mat.sky_top_color, 0.45))
 	mat.set_shader_parameter("mist_top", 46.0 + maxf(w.spawn_h, 0.0))
 	mat.set_shader_parameter("mist_k", 0.62)
+	mat.set_shader_parameter("fancy", 1.0 if main.gfx > 0 else 0.0)
+	_push()
 	for k in ["lit", "shade", "back", "sun_dir", "trail"]:
 		haze_mat.set_shader_parameter(k, main.nuvens.mat.get_shader_parameter(k))
 	haze_mat.set_shader_parameter("power", 0.62)
@@ -232,6 +234,29 @@ func _list(a: Vector2) -> void:
 		var s: float = float(o[1]) * 1.9
 		haze.multimesh.set_instance_transform(q, Transform3D(Basis().scaled(Vector3.ONE * s), o[0] + Vector3(cos(o[2]) * o[1] * 1.1, s * 0.42 + 10.0 + fposmod(o[2] * 9.0, 14.0), sin(o[2]) * o[1] * 1.1)))
 		haze.multimesh.set_instance_custom_data(q, Color(fposmod(o[2], 1.0), 0, 0, 0))
+
+
+# ninguém fica dentro da pedra: se entrou, é empurrado para fora pelo lado mais perto
+func _push() -> void:
+	var p = main.player
+	if not p.flying and p.grounded:
+		return
+	var a: Vector2 = main.world.to_abs(p.global_position)
+	for o in now:
+		var d: Vector2 = a - o[0]
+		if absf(d.x) > o[2] * 1.3 or absf(d.y) > o[2] * 1.3:
+			continue
+		var t: float = (p.global_position.y - o[1]) / o[3]
+		if t < 0.0 or t > 0.955:
+			continue
+		var r: float = o[2] * (lerpf(1.18, 0.80, pow(t, 0.6)) + 0.16 * smoothstep(0.80, 0.95, t)) * 0.80
+		var l := d.length()
+		if l < r and l > 0.01:
+			var out := Vector3(d.x / l, 0, d.y / l)
+			p.global_position += out * (r - l + 0.4)
+			var v: float = p.velocity.dot(out)
+			if v < 0.0:
+				p.velocity -= out * v
 
 
 # corpo sólido só dos que estão perto
@@ -325,7 +350,7 @@ func _pad(at: Vector3, r: float, h: float, col: Color, sy: float) -> void:
 		_tri(p, q, q2, col.darkened(0.12), o)
 		_tri(p, q2, p2, col.darkened(0.12), o)
 		_tri(p2, q2, u, col.lightened(0.10), Vector3.UP)
-		_tri(p, q, at - Vector3(0, h * 0.25 * sy, 0), col.darkened(0.42), Vector3.DOWN)
+		_tri(p, q, at - Vector3(0, h * 0.25 * sy, 0), col.darkened(0.16), Vector3.DOWN)
 
 
 # pilar no tamanho 1: raio 1, altura 1. sy converte medida de raio para altura

@@ -29,7 +29,7 @@ void fragment() {
 	vec4 t1 = texture(chao, wp * 0.3125);
 	vec4 t2 = texture(chao, wp.yx * 0.0625);
 	vec4 t3 = texture(chao, wp * 0.0078125);
-	float mac = t3.a * 0.65 + t2.a * 0.35;
+	float mac = t3.a * 0.40 + t2.a * 0.28 + texture(chao, vec2(wp.x * 0.81 - wp.y * 0.59, wp.x * 0.59 + wp.y * 0.81) * 0.0017).a * 0.32;
 	float rock = 1.0 - smoothstep(0.70, 0.86, slope + (t2.b - 0.5) * 0.10);
 	float sand = 1.0 - smoothstep(2.0, 5.2, wy + (mac - 0.5) * 2.5);
 	// clareira de terra batida no meio do mato

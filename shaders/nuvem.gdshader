@@ -16,17 +16,33 @@ varying float d;
 varying float size;
 varying vec3 rgt;
 varying vec3 upv;
+uniform int trail_n = 0;
+varying float base_y;
+varying float tipo;
+varying float torn;
 void vertex() {
 	ctr = MODEL_MATRIX[3].xyz;
 	seed = INSTANCE_CUSTOM.x;
 	size = length(MODEL_MATRIX[0].xyz);
+	base_y = INSTANCE_CUSTOM.y > 8.0 ? -99999.0 : ctr.y - INSTANCE_CUSTOM.y * size;
+	tipo = INSTANCE_CUSTOM.z;
+	float flat_k = INSTANCE_CUSTOM.w > 0.01 ? INSTANCE_CUSTOM.w : 1.0;
 	vec3 to = CAMERA_POSITION_WORLD - ctr;
 	float l = length(to);
 	to /= max(l, 0.001);
 	// sempre em pé, mesmo quando você voa de cabeça para baixo
 	rgt = normalize(cross(vec3(0.0, 1.0, 0.0), to) + vec3(0.0001, 0.0, 0.0));
 	upv = cross(to, rgt);
-	wp = ctr + (rgt * VERTEX.x + upv * VERTEX.y) * size;
+	if (tipo > 2.5) {
+		// cirro: cartão deitado no céu, comprido no rumo do vento
+		wp = ctr + vec3(0.83 * VERTEX.x - 0.55 * VERTEX.y * 0.32, 0.02 * VERTEX.x, 0.55 * VERTEX.x + 0.83 * VERTEX.y * 0.32) * size;
+	} else {
+		// achatada de lado, mas inteira quando vista de cima
+		float side_k = mix(flat_k, 1.0, abs(to.y));
+		wp = ctr + (rgt * VERTEX.x + upv * VERTEX.y * side_k) * size;
+	}
+	torn = 0.0;
+	for (int i = 0; i < trail_n; i++) torn = max(torn, step(distance(trail[i].xyz, ctr), size * 1.2));
 	d = l / size;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
 }
@@ -52,11 +68,32 @@ void fragment() {
 	float cam = length(CAMERA_POSITION_WORLD - ctr);
 	c = mix(c, back, smoothstep(reach * 0.25, reach, cam) * 0.62);
 	float a = t.a;
+	if (tipo > 2.5) {
+		// fibras de gelo
+		vec2 f = UV * vec2(2.0, 13.0) + seed * 17.0;
+		f.y += sin(UV.x * 5.0 + seed * 30.0) * 1.3;
+		float fb = 0.0, am = 0.5;
+		for (int i = 0; i < 3; i++) {
+			vec2 ip = floor(f), fp = fract(f); fp = fp * fp * (3.0 - 2.0 * fp);
+			float h0 = fract(sin(dot(ip, vec2(127.1, 311.7))) * 43758.5), h1 = fract(sin(dot(ip + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5);
+			float h2 = fract(sin(dot(ip + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5), h3 = fract(sin(dot(ip + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5);
+			fb += am * mix(mix(h0, h1, fp.x), mix(h2, h3, fp.x), fp.y); f *= vec2(1.9, 2.1); am *= 0.5;
+		}
+		vec2 q = abs(UV * 2.0 - 1.0);
+		a = smoothstep(0.38, 0.80, fb) * (1.0 - smoothstep(0.35, 1.0, q.x)) * (1.0 - smoothstep(0.2, 1.0, q.y)) * 0.62;
+		c = mix(lit, back, 0.25);
+	}
+	// base reta e escura: o vapor só vira gota dali para cima
+	if (base_y > -9999.0) {
+		a *= smoothstep(base_y - 5.0, base_y + 9.0, wp.y + (t.b - 0.5) * 16.0);
+		float low = 1.0 - smoothstep(0.0, tipo > 0.5 ? 210.0 : 60.0, wp.y - base_y);
+		c = mix(c, shade * (tipo > 0.5 ? 0.42 : 0.70), low * (tipo > 0.5 ? 0.80 : 0.55));
+	}
 	// o rasgo
-	if (cam < 420.0) {
+	if (cam < 420.0 && torn > 0.5) {
 		vec3 ro = CAMERA_POSITION_WORLD;
 		vec3 rd = normalize(wp - ro);
-		for (int i = 0; i < 12; i++) {
+		for (int i = 0; i < trail_n; i++) {
 			if (trail[i].w <= 0.0) { continue; }
 			vec3 q = trail[i].xyz - ro;
 			float along = dot(q, rd);

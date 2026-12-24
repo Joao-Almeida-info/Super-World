@@ -8,8 +8,14 @@ uniform float bulk = 0.0;
 void drape(inout vec3 vert, inout vec3 nor, vec3 q, float ease, float edge, float outer) {
 	nor *= outer > 0.5 ? 1.0 : -1.0; // o avesso da barra anda junto com o lado de fora
 	float so = shape_off(q, 0.0);
-	if (so < 0.0) so *= q.y > 1.2 && abs(q.x) > 0.17 ? 0.15 : 0.86;   // a manga não pode virar do avesso
-	vert += nor * (bulk * bulk_mask(q, 0.0) + so);
+	float ax = abs(q.x);
+	float arm = smoothstep(0.165, 0.215, ax) * smoothstep(1.17, 1.24, q.y);
+	if (so < 0.0) so *= mix(0.90, 0.62, arm);   // a manga não pode virar do avesso
+	vert += nor * bulk * bulk_mask(q, 0.0);
+	// no tronco o pano anda reto para fora ou para dentro: seguir a dobra amassava a barriga e soltava a gola
+	vec3 rad = normalize(vec3(q.x, 0.0, (q.z + 0.02) * 1.35) + vec3(0.0, 0.0, 0.0001));
+	float tor = (1.0 - smoothstep(0.15, 0.19, ax)) * smoothstep(0.93, 1.0, q.y) * smoothstep(1.47, 1.40, q.y);
+	vert += normalize(mix(nor, rad, tor)) * so;
 	float len = max(length(pull), 0.001);
 	vec3 dir = pull / len;
 	float along = dot(nor, dir);

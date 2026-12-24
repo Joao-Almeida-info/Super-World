@@ -6,6 +6,7 @@ uniform sampler2D chao : filter_linear_mipmap_anisotropic, repeat_enable;
 #include "res://shaders/luz.gdshaderinc"
 uniform vec3 mist : source_color = vec3(0.8, 0.9, 1.0);
 uniform vec3 moss : source_color = vec3(0.26, 0.40, 0.16);
+uniform float fancy = 1.0;
 uniform float mist_top = 60.0;
 uniform float mist_k = 0.8;
 varying vec3 wp;
@@ -46,7 +47,7 @@ void fragment() {
 		c = mix(c * vec3(1.05, 0.96, 0.86), c * vec3(0.86, 0.92, 1.0), smoothstep(0.40, 0.60, bed)) * (0.80 + 0.45 * bed);
 		c *= 1.75 * (0.55 + 0.50 * clamp(h, 0.0, 1.0));
 		c *= mix(0.74, 1.0, smoothstep(0.38, 0.50, tex(vec2((wp.x + wp.z) * 0.05 + seed, wp.y * 0.0022))));   // escorrido
-		n = bump(n, VERTEX, h, 0.55 * near);
+		n = bump(n, VERTEX, h, fancy * 0.26 * near * smoothstep(1.5, 14.0, cam));
 		vec3 w2 = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 		float m = smoothstep(0.30, 0.62, w2.y + (fine - 0.5) * 0.7 + (lump - 0.5) * 0.6);
 		c = mix(c, moss * moss * (0.7 + 0.9 * fine), m);

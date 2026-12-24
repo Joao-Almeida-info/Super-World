@@ -10,6 +10,8 @@ vec3 turn_by(vec3 v, vec3 ax, float a) {
 	float c = cos(a);
 	return v * c + cross(ax, v) * sin(a) + ax * dot(ax, v) * (1.0 - c);
 }
+uniform float coat = 0.0;   // tem capa: o cabelo cai por fora dela
+void over_coat(inout vec3 v) { v.z -= coat * 0.085 * smoothstep(1.62, 1.46, v.y) * smoothstep(0.03, -0.06, v.z); }
 void bend(inout vec3 vert, inout vec3 nor, vec4 root, float t, float rnd) {
 	if (root.w <= 0.001 || t <= 0.0) return;
 	vec3 f = mix(flow, flow2, rnd * 0.45); // vizinhas andam quase juntas

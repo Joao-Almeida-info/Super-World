@@ -47,16 +47,16 @@ const EYE_SHAPE := [
 ]
 const BROWS := ["Natural", "Grossa", "Fina", "Arqueada", "Reta", "Curta", "Pesada"]
 # grossura, arco, distância do olho, comprimento
-const BROW_SHAPE := [Vector4(0.0038, 0.35, 0.0255, 1.0), Vector4(0.0060, 0.25, 0.0262, 1.02), Vector4(0.0023, 0.7, 0.0268, 1.0), Vector4(0.0036, 1.7, 0.0272, 1.05), Vector4(0.0046, -0.25, 0.0240, 1.05), Vector4(0.0056, 0.2, 0.0262, 0.6), Vector4(0.0070, 0.0, 0.0232, 1.12)]
+const BROW_SHAPE := [Vector4(0.0038, 0.35, 0.0255, 1.0), Vector4(0.0060, 0.25, 0.0262, 1.02), Vector4(0.0023, 0.7, 0.0268, 1.0), Vector4(0.0034, 0.85, 0.0262, 0.98), Vector4(0.0046, -0.25, 0.0240, 1.05), Vector4(0.0056, 0.2, 0.0262, 0.6), Vector4(0.0070, 0.0, 0.0232, 1.12)]
 const NOSES := ["Sutil", "Reto", "Largo", "Anguloso", "Quebrado"]
 const MOUTHS := ["Natural", "Lábio cheio", "Pequena", "Larga"]
 const SEXES := ["Masculino", "Feminino"]
 const BODIES := ["Musculoso", "Esguio", "Miúdo", "Barrigudo", "Cheio", "Idoso"]
 # fino, barriga, cheio, idade; tamanho
 const BODY_SHAPE := [[Vector4(0, 0, 0, 0), 1.0], [Vector4(0.75, 0, 0, 0), 1.0], [Vector4(1.0, 0, 0, 0), 0.91], [Vector4(0.15, 1.0, 0.45, 0), 1.0], [Vector4(0, 0.45, 1.0, 0), 0.98], [Vector4(0.85, 0.1, 0, 1.0), 0.91]]
-const FACES := ["Padrão", "Redondo", "Queixudo", "Magro", "Velho", "Bochechudo", "Fino"]
+const FACES := ["Padrão", "Redondo", "Queixudo", "Magro", "Velho", "Bochechudo", "Fino", "Vovó"]
 # bochecha, maxilar, queixo, têmpora (metros) e rugas
-const FACE_MOLD := [[Vector4(0, 0, 0, 0), 0.0], [Vector4(0.013, 0.012, -0.005, 0.004), 0.0], [Vector4(-0.004, 0.014, 0.024, 0.0), 0.0], [Vector4(-0.017, -0.006, 0.005, -0.005), 0.0], [Vector4(-0.013, 0.004, 0.004, -0.003), 1.0], [Vector4(0.023, 0.016, -0.005, 0.0), 0.0], [Vector4(-0.007, -0.014, 0.007, -0.003), 0.0]]
+const FACE_MOLD := [[Vector4(0, 0, 0, 0), 0.0], [Vector4(0.013, 0.012, -0.005, 0.004), 0.0], [Vector4(-0.004, 0.014, 0.024, 0.0), 0.0], [Vector4(-0.017, -0.006, 0.005, -0.005), 0.0], [Vector4(-0.013, 0.004, 0.004, -0.003), 1.0], [Vector4(0.023, 0.016, -0.005, 0.0), 0.0], [Vector4(-0.007, -0.014, 0.007, -0.003), 0.0], [Vector4(0.013, 0.006, -0.004, 0.002), 0.8]]
 const MOODS := ["Sereno", "Confiante", "Bravo", "Alegre", "Frio", "Travesso", "Tímido", "Feroz"]
 # pálpebra, aperto, sobrancelha (altura, raiva, uma só), boca (largura, sorriso, abertura, torta), presa, corado
 const MOOD := [
@@ -107,7 +107,7 @@ const HEROES := [
 	{"name": "Bento", "bio": "Ferreiro aposentado. Voltou por causa da neta.", "race": "Humano", "brows": 1, "nose": 4, "mouth": 0, "mood": 2, "build": 2, "height": 1, "hair": 3, "hairc": 3, "skin": 4, "eyes": 1, "iris": 3, "marks": 1, "beard": 3, "extra": 0, "cut": 3, "c1": 11, "c2": 7, "c3": 1, "tail": 0, "acc": 0, "aura": 0, "voice": 0},
 	{"name": "Iara-7", "bio": "Acordou numa oficina vazia, com uma flor na mão.", "sex": 1, "race": "Autômato", "brows": 5, "nose": 0, "mouth": 2, "mood": 6, "build": 1, "height": 1, "hair": 8, "hairc": 6, "skin": 11, "eyes": 2, "iris": 6, "marks": 1, "beard": 0, "extra": 0, "cut": 4, "c1": 3, "c2": 9, "c3": 6, "tail": 0, "acc": 6, "aura": 1, "voice": 2},
 ]
-const SIZES := {"corpo": 6, "alt": 211, "peso": 181, "luta": 4, "parado": 5, "voo": 4, "festa": 8, "acess": 16, "aura2": 13, "aurat": 3, "iris2": 13, "sex": 2, "face": 7, "build": 4, "height": 3, "hair": 23, "tipc": 19, "hairc": 18, "skin": 12, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 12, "marks": 10, "beard": 5, "extra": 6, "cut": 8, "c1": 20, "c2": 20, "c3": 20, "tail": 7, "acc": 7, "aura": 12, "voice": 3}
+const SIZES := {"corpo": 6, "alt": 211, "peso": 181, "luta": 4, "parado": 5, "voo": 4, "festa": 8, "acess": 16, "aura2": 13, "aurat": 3, "iris2": 13, "sex": 2, "face": 8, "build": 4, "height": 3, "hair": 23, "tipc": 19, "hairc": 18, "skin": 12, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 12, "marks": 10, "beard": 5, "extra": 6, "cut": 8, "c1": 20, "c2": 20, "c3": 20, "tail": 7, "acc": 7, "aura": 12, "voice": 3}
 
 
 # mecha: [raiz, direção, curvatura, largura, comprimento]; coordenadas da cabeça sem escala

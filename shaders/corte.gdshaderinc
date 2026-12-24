@@ -4,6 +4,7 @@ uniform vec3 suit : source_color = vec3(0.1, 0.4, 0.45);
 uniform vec3 detail : source_color = vec3(0.12, 0.13, 0.2);
 uniform vec3 accent : source_color = vec3(0.95, 0.5, 0.15);
 uniform float cut = 0.0;
+uniform float fem_top = 0.0;   // blusa de baixo no decote da túnica
 vec3 cut_color(vec3 p, float head) {
 	float ax = abs(p.x);
 	int k = int(cut + 0.5);
@@ -50,7 +51,7 @@ vec3 cut_color(vec3 p, float head) {
 			if (abs(p.x * 0.8 + (p.y - 1.3)) < 0.022) c = detail;
 		} else if (k == 6) {
 			float lap = p.x - (p.y - 1.2) * 0.42;
-			if (front && p.y > 1.2 && ax < (p.y - 1.2) * 0.30) c = skin;
+			if (front && p.y > 1.2 && ax < (p.y - 1.2) * 0.30) c = fem_top > 0.5 && p.y < 1.435 ? detail : skin;
 			if (front && abs(lap - 0.0) < 0.016) c = accent;
 			if (!front && abs(p.y - 1.42) < 0.02) c = accent;
 			if (p.y < 1.13) c = detail;

@@ -15,6 +15,7 @@ void vertex() {
 	scalp = COLOR.b;
 	loose = step(0.05, CUSTOM0.w);
 	bend(VERTEX, NORMAL, CUSTOM0, UV.x, COLOR.r);
+	over_coat(VERTEX);
 }
 void fragment() {
 	float t = UV.x;

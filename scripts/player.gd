@@ -263,6 +263,8 @@ func pose_preview(k: String) -> void:
 # ---------------------------------------------------------------- voo de caça
 # O corpo aponta para onde a câmera aponta, sem trava: dá para fazer looping, parafuso e voar de cabeça para baixo.
 var jet := false
+var roll_k := 0.0                  # quanto o corpo deita na curva
+var roll_v := 0.0
 var fly_b := Basis.IDENTITY      # nariz em -Z, costas em +Y
 var body_b := Basis.IDENTITY     # o corpo chega um tiquinho depois do nariz
 var jet_yaw := 0.0
@@ -280,6 +282,8 @@ func _jet(main, delta: float) -> void:
 	main.jet_drag = Vector2.ZERO
 	if not jet:
 		jet_w = 0.0
+		roll_k = 0.0
+		roll_v = 0.0
 		# pousou olhando para baixo: a câmera volta para trás dele
 		if was and not flying:
 			settle = 0.7
@@ -296,23 +300,22 @@ func _jet(main, delta: float) -> void:
 	var j: Vector2 = main.joy_vec
 	var sp := velocity.length()
 	var x := signf(j.x) * clampf((absf(j.x) - 0.26) / 0.74, 0.0, 1.0)
-	# nariz: dedo na tela ou analógico direito
+	# nariz: dedo na tela ou analógico direito. O lado gira em volta do céu, não do corpo: o horizonte não entorta
+	var up_k := 1.0 if fly_b.y.y >= 0.0 else -1.0
 	if drag != Vector2.ZERO:
-		fly_b = fly_b * Basis(Vector3.UP, -drag.x) * Basis(Vector3.RIGHT, -drag.y)
-	# asa: direcional para o lado rola o corpo, e corpo inclinado faz a curva sozinho
-	if x != 0.0:
-		fly_b = fly_b * Basis(Vector3.BACK, -x * absf(x) * 2.9 * delta)
-	var tilt: float = fly_b.x.y
-	var up_k := clampf(fly_b.y.y * 3.0, -1.0, 1.0)
-	fly_b = Basis(Vector3.UP, tilt * up_k * 1.15 * clampf(sp / 26.0, 0.0, 1.0) * delta) * fly_b
-	jet_idle = jet_idle + delta if drag.length() < 0.0005 and absf(x) < 0.01 else 0.0
-	var slow := sp < 8.0 and j.length() < 0.15
-	if jet_idle > (0.35 if slow else 0.12) and absf(fly_b.z.y) < 0.93:
-		# de pé ele se endireita aos poucos; de cabeça para baixo fica, até você parar no ar
+		fly_b = Basis(Vector3.UP, -drag.x * up_k) * fly_b * Basis(Vector3.RIGHT, -drag.y)
+	# asa: o direcional faz a curva; quem deita é o corpo, a câmera só acompanha um pouco
+	roll_v = lerpf(roll_v, x * absf(x), 1.0 - exp(-5.0 * delta))
+	if absf(roll_v) > 0.002:
+		fly_b = Basis(Vector3.UP, -roll_v * up_k * lerpf(1.35, 0.85, clampf(sp / 180.0, 0.0, 1.0)) * delta) * fly_b
+	var turn_rate := clampf(drag.x / maxf(delta, 0.001) * 0.22, -1.0, 1.0)
+	roll_k = lerpf(roll_k, clampf(roll_v * 1.05 + turn_rate * 0.7, -1.25, 1.25), 1.0 - exp(-4.0 * delta))
+	jet_idle = jet_idle + delta if absf(drag.y) < 0.0005 else 0.0
+	# passou da vertical (looping) e soltou: ele desvira sozinho, sem tranco
+	if absf(fly_b.z.y) < 0.96 and (fly_b.y.y >= 0.0 or jet_idle > 0.30):
 		var flat_x := Vector3.UP.cross(fly_b.z).normalized()
 		var level := Basis(flat_x, fly_b.z.cross(flat_x), fly_b.z).orthonormalized()
-		if slow or fly_b.y.y > 0.25:
-			fly_b = fly_b.slerp(level, 1.0 - exp(-(3.2 if slow else 1.7) * delta))
+		fly_b = fly_b.slerp(level, 1.0 - exp(-(4.0 if fly_b.y.y >= 0.0 else 2.4) * delta))
 	fly_b = fly_b.orthonormalized()
 	main.cam_yaw = atan2(fly_b.z.x, fly_b.z.z)
 	main.cam_pitch = asin(clampf(fly_b.z.y, -1.0, 1.0))
@@ -326,7 +329,7 @@ func _jet_body(delta: float) -> void:
 	if not jet:
 		return
 	var up := Basis(Vector3.UP, rotation.y)
-	var goal := up.slerp(fly_b, jet_w).orthonormalized()
+	var goal := up.slerp(fly_b * Basis(Vector3.BACK, -roll_k), jet_w).orthonormalized()
 	body_b = body_b.orthonormalized().slerp(goal, 1.0 - exp(-10.0 * delta)).orthonormalized()
 	var s := model.scale
 	model.basis = global_transform.basis.orthonormalized().inverse() * body_b * Basis(Vector3.UP, PI) * Basis.from_euler(Vector3(lean.x, 0, lean.y + spin))

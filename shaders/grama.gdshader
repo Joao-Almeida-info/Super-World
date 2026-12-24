@@ -32,7 +32,7 @@ void vertex() {
 	w.xz += lean * h * up;
 	w.y = root.y + h * s * (1.0 - 0.3 * min(dot(lean, lean), 1.6) * up);
 	glow = smoothstep(0.45, 0.7, wave) * up;
-	float mac = textureLod(chao, abs_p * 0.0078125, 0.0).a * 0.65 + textureLod(chao, abs_p.yx * 0.0625, 0.0).a * 0.35;
+	float mac = textureLod(chao, abs_p * 0.0078125, 0.0).a * 0.40 + textureLod(chao, abs_p.yx * 0.0625, 0.0).a * 0.28 + textureLod(chao, vec2(abs_p.x * 0.81 - abs_p.y * 0.59, abs_p.x * 0.59 + abs_p.y * 0.81) * 0.0017, 0.0).a * 0.32;
 	tint = mix(tint, relva(tint), green) * mix(vec3(0.80, 0.90, 0.86), vec3(1.20, 1.10, 0.92), smoothstep(0.25, 0.75, mac));
 	if (green < 0.5) { tint = mix(vec3(dot(tint, vec3(0.36, 0.5, 0.14))), tint, 0.55); }
 	// onde é terra batida não nasce capim

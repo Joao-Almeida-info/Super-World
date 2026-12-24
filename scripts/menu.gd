@@ -152,6 +152,7 @@ func _settings() -> void:
 		row.add_child(s)
 		body.add_child(row)
 	_choice("Gráficos", ["Baixo", "Médio", "Alto", "Anime"], main.gfx, func(i): main.set_gfx(i))
+	_choice("Legenda nas cenas", ["Não", "Sim"], int(maxf(a.v["legenda_cena"], 0.0)), func(i): _opt("legenda_cena", i))
 	_choice("Nome nos botões", ["Não", "Sim"], int(a.v["legendas"]), func(i): _opt("legendas", i))
 	if a.can_buzz():
 		_choice("Vibração", ["Não", "Sim"], int(a.v["vibrar"]), func(i): _opt("vibrar", i))

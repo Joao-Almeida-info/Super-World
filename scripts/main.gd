@@ -161,6 +161,17 @@ func _ready() -> void:
 	add_child(espaco)
 	_build_ui()
 	_to_spawn()
+	if ajustes.v["legenda_cena"] < 0.0:
+		var e = load("res://scripts/escolha.gd").new()
+		e.main = self
+		hud.visible = false
+		hud.get_parent().add_child(e)
+		e.pronto.connect(_first)
+	else:
+		_first()
+
+
+func _first() -> void:
 	if FileAccess.file_exists("user://viu_abertura_4.txt"):
 		_show_menu()
 	elif FileAccess.file_exists("user://personagem.json"):
@@ -1246,7 +1257,7 @@ func _physics_process(delta: float) -> void:
 		cam_focus = focus
 	var offset := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * cam_dist
 	if player.jet:
-		offset = player.fly_b.z * cam_dist + player.fly_b.y * 0.55
+		offset = player.fly_b.z * cam_dist + player.fly_b.y * 0.95
 	var pos := cam_focus + offset
 	pos.y = maxf(pos.y, world.ground(pos.x, pos.z) + 0.35)
 	# não entra em casas nem muros
@@ -1264,10 +1275,10 @@ func _physics_process(delta: float) -> void:
 		world.update(player.global_position)
 		return
 	camera.global_position = pos
-	var up_to: Vector3 = player.fly_b.y if player.jet else Vector3.UP
+	var up_to: Vector3 = player.fly_b.y.rotated(player.fly_b.z, -player.roll_k * 0.13) if player.jet else Vector3.UP
 	if cam_up.dot(up_to) < -0.9:
 		cam_up += camera.global_transform.basis.x * 0.3
-	cam_up = cam_up.lerp(up_to, 1.0 - exp(-(16.0 if player.jet else 7.0) * delta)).normalized()
+	cam_up = cam_up.lerp(up_to, 1.0 - exp(-(9.0 if player.jet else 7.0) * delta)).normalized()
 	var look_dir := (cam_focus - pos).normalized()
 	camera.look_at(cam_focus, cam_up if absf(cam_up.dot(look_dir)) < 0.98 else camera.global_transform.basis.y)
 	camera.fov = lerpf(camera.fov, (74.0 if espaco.on else 65.0) + 9.0 * voo.rush + 11.0 * player.boost_k * player.turbo + 13.0 * maxf(player.turbo, clampf((-player.velocity.y - 14.0) / 45.0, 0.0, 1.0) if player.falling else 0.0), 1.0 - exp(-4.0 * delta))

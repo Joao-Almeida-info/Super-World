@@ -32,23 +32,57 @@ func setup(m) -> void:
 	_rest()
 
 
-# grupos de novelos: base chata, topo empilhado
+# Tipos de nuvem, cada um na sua altura (metros acima da vila; o céu do jogo é comprimido: o espaço começa perto de 1200):
+#  300  cúmulo: base reta, todas na MESMA altura (é onde o vapor vira gota), topo de couve-flor
+#  300 a 860  cúmulo-nimbo: torre com base escura e bigorna espalhada em cima
+#  470  estrato-cúmulo: lençol achatado, em gomos
+#  650  altocúmulo: carneirinhos pequenos em fileira
+#  960  cirro: fiapo de gelo esticado pelo vento
+# pts: [lugar, altura, tamanho, semente, base (em tamanhos abaixo do centro, 9 = sem corte), tipo, achatado]
+const BASE := 300.0
 func size(gfx: int) -> void:
 	pts.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	for g in [11, 18, 26, 22][gfx]:
-		var c := Vector2(rng.randf(), rng.randf()) * SPAN
-		var h: float = [210.0, 300.0, 420.0][g % 3] + rng.randf_range(-30, 40)
-		var big := rng.randf_range(0.8, 1.5)
-		var n := rng.randi_range(3, 5)
-		for i in n:
+	var puff := func(c: Vector2, h: float, s: float, base: float, tipo: float, flat: float) -> void:
+		pts.append([c, h, s, rng.randf(), (h - base) / s if base > 0.0 else 9.0, tipo, flat])
+	var q: float = [0.45, 0.75, 1.0, 1.0][gfx]
+	# cúmulos: juntos em ruas de vento, com clareiras entre elas
+	var street := 0.55
+	for g in int(15 * q):
+		var row := floorf(g / 5.0)
+		var c := Vector2(rng.randf() * SPAN, (row + 0.5 + rng.randf_range(-0.22, 0.22)) * SPAN / 3.0).rotated(street)
+		var big := pow(rng.randf(), 1.6)            # muita miúda, pouca grande
+		var r := lerpf(46.0, 128.0, big)
+		puff.call(c, BASE + r * 0.40, r, BASE, 0.0, 1.0)
+		for i in int(1 + big * 4.0):
 			var a := rng.randf() * TAU
-			var r := (rng.randf() * 0.7 + 0.2) * 110.0 * big if i > 0 else 0.0
-			pts.append([c + Vector2(cos(a) * r * 1.4, sin(a) * r), h + rng.randf_range(-8.0, 16.0), rng.randf_range(82.0, 128.0) * big * (1.0 if i == 0 else 0.72), rng.randf()])
+			var up := rng.randf() * big
+			puff.call(c + Vector2(cos(a), sin(a)) * r * rng.randf_range(0.5, 0.95) * (1.0 - up * 0.6), BASE + r * (0.25 + up * 1.15), r * rng.randf_range(0.45, 0.72), BASE, 0.0, 1.0)
+	# uma tempestade no pedaço
+	var cb := Vector2(0.72, 0.30) * SPAN
+	for i in int(9 * q) + 2:
+		var t := float(i) / (int(9 * q) + 1)
+		var a := i * 2.4
+		puff.call(cb + Vector2(cos(a), sin(a)) * lerpf(85.0, 36.0, t), BASE + 40.0 + t * 470.0, lerpf(150.0, 112.0, t), BASE, 1.0, 1.0)
+	for i in 4:
+		var a := TAU * i / 4.0 + 0.4
+		puff.call(cb + Vector2(cos(a), sin(a)) * 150.0 + Vector2(90, 20), 838.0 + 8.0 * i, 215.0, -1.0, 2.0, 0.30)
+	# lençol
+	var sc := Vector2(0.20, 0.72) * SPAN
+	for i in int(9 * q):
+		puff.call(sc + Vector2((i % 3 - 1) * 185.0 + rng.randf_range(-40, 40), (i / 3 - 1) * 165.0 + rng.randf_range(-40, 40)), 470.0 + rng.randf_range(-6, 6), rng.randf_range(105.0, 135.0), -1.0, 2.0, 0.34)
+	# carneirinhos
+	for f in 2:
+		var ac := Vector2([0.45, 0.88][f], [0.52, 0.80][f]) * SPAN
+		for i in int(16 * q):
+			puff.call(ac + Vector2(i % 4 * 78.0 + rng.randf_range(-14, 14), i / 4 * 62.0 + (i % 4) * 16.0), 650.0 + rng.randf_range(-5, 5), rng.randf_range(26.0, 40.0), -1.0, 0.0, 0.62)
+	# cirros
+	for i in int(7 * q) + 2:
+		puff.call(Vector2(rng.randf(), rng.randf()) * SPAN, 960.0 + rng.randf_range(-30, 60), rng.randf_range(260.0, 420.0), -1.0, 3.0, 0.30)
 	multimesh.instance_count = pts.size()
 	for i in pts.size():
-		multimesh.set_instance_custom_data(i, Color(pts[i][3], 0, 0, 0))
+		multimesh.set_instance_custom_data(i, Color(pts[i][3], pts[i][4], pts[i][5], pts[i][6]))
 
 
 func tick(delta: float) -> void:
@@ -82,7 +116,8 @@ func tick(delta: float) -> void:
 		if absf(dv.x) > 130.0 or absf(dv.z) > 130.0:
 			continue
 		dv.y *= 1.7
-		var d: float = dv.length() / float(pts[i][2])
+		dv.y /= float(pts[i][6])
+		var d: float = dv.length() / float(pts[i][2]) + (9.0 if pts[i][5] == 3.0 else 0.0)
 		if d < 0.62:
 			deep = maxf(deep, 1.0 - d / 0.62)
 	inside = lerpf(inside, clampf(deep * 1.6, 0.0, 1.0), 1.0 - exp(-5.0 * delta))
@@ -174,6 +209,7 @@ func _tear(delta: float) -> void:
 		var v: Vector3 = q[0] - off
 		h[i] = Vector4(v.x, v.y, v.z, q[2] * (0.55 + minf(q[1] * 0.9, 0.75)) * (1.0 - smoothstep(4.5, 7.0, q[1])))
 	mat.set_shader_parameter("trail", h)
+	mat.set_shader_parameter("trail_n", path.size())
 	# umidade
 	if body > 0.05:
 		wet = minf(1.0, wet + delta * (0.5 + 1.2 * body))
@@ -217,7 +253,9 @@ func _inside(at: Vector3) -> float:
 		if absf(o.x - at.x) > 200.0 or absf(o.z - at.z) > 200.0:
 			continue
 		var d := at - o
-		d.y = (d.y + float(pts[i][2]) * 0.1) * 2.0
+		if pts[i][5] == 3.0:
+			continue
+		d.y = (d.y + float(pts[i][2]) * 0.1) * 2.0 / float(pts[i][6])
 		k = maxf(k, 1.0 - d.length() / (float(pts[i][2]) * 0.72))
 	return k
 

@@ -397,15 +397,15 @@ func _course(i: int) -> Array:
 func air(delta: float) -> void:
 	var pl = main.player
 	var h: float = pl.altitude() if pl.flying or pl.falling else 0.0
-	k_air = lerpf(k_air, smoothstep(320.0, GATE * 0.92, h), 1.0 - exp(-3.0 * delta))
+	k_air = lerpf(k_air, smoothstep(700.0, GATE * 0.98, h), 1.0 - exp(-3.0 * delta))
 	var w = main.world
 	if k_air > 0.004:
 		var black := Color(0.015, 0.018, 0.05)
 		w.sky_mat.sky_top_color = w.sky_mat.sky_top_color.lerp(black, minf(1.0, k_air * 1.25))
-		w.sky_mat.sky_horizon_color = w.sky_mat.sky_horizon_color.lerp(Color(0.10, 0.18, 0.42), k_air * 0.8)
+		w.sky_mat.sky_horizon_color = w.sky_mat.sky_horizon_color.lerp(Color(0.24, 0.42, 0.82), k_air * 0.8)
 		w.sky_mat.ground_horizon_color = w.sky_mat.sky_horizon_color
 		var cv: Color = w.sky_mat.sky_cover_modulate
-		w.sky_mat.sky_cover_modulate = Color(cv.r, cv.g, cv.b, cv.a * (1.0 - k_air))
+		w.sky_mat.sky_cover_modulate = Color(cv.r, cv.g, cv.b, cv.a * (1.0 - smoothstep(0.0, 0.45, maxf(k_air, smoothstep(520.0, 900.0, h) * 0.45))))
 	# de cima, a bruma cobre a beirada do mapa e o grão do chão sossega
 	w.env.fog_density = lerpf(w.env.fog_density, 0.00068, k_air)
 	w.env.fog_height_density *= 1.0 - k_air

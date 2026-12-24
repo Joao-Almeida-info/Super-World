@@ -64,8 +64,8 @@ const STYLES := {
 		{"phi": 74, "a0": 84, "a1": 276, "n": 14, "len": 0.43, "w": 0.042, "lift": 0.1, "droop": 0.85, "flex": 1.0},
 		{"phi": 46, "a0": 58, "a1": 302, "n": 14, "len": 0.48, "w": 0.044, "lift": 0.18, "droop": 0.8, "flex": 0.95},
 		{"phi": 14, "a0": 90, "a1": 270, "n": 7, "len": 0.5, "w": 0.044, "lift": 0.25, "droop": 0.8, "flex": 0.9},
-		{"phi": 40, "a0": 28, "a1": 56, "n": 3, "len": 0.33, "w": 0.026, "lift": 0.5, "droop": 0.8, "dir": Vector3(0.5, 0, 0.25), "flex": 0.95},
-		{"phi": 40, "a0": -56, "a1": -28, "n": 3, "len": 0.33, "w": 0.026, "lift": 0.5, "droop": 0.8, "dir": Vector3(-0.5, 0, 0.25), "flex": 0.95},
+		{"phi": 40, "a0": 40, "a1": 62, "n": 3, "len": 0.33, "w": 0.024, "lift": 0.5, "droop": 0.8, "dir": Vector3(0.95, 0, 0.05), "flex": 0.95},
+		{"phi": 40, "a0": -62, "a1": -40, "n": 3, "len": 0.33, "w": 0.024, "lift": 0.5, "droop": 0.8, "dir": Vector3(-0.95, 0, 0.05), "flex": 0.95},
 		{"phi": 34, "a0": 5, "a1": 24, "n": 2, "len": 0.17, "w": 0.024, "lift": 0.6, "droop": 0.8, "dir": Vector3(0.9, 0, 0.4), "flex": 0.7},
 		{"phi": 34, "a0": -24, "a1": -5, "n": 2, "len": 0.17, "w": 0.024, "lift": 0.6, "droop": 0.8, "dir": Vector3(-0.9, 0, 0.4), "flex": 0.7}],
 	"Franja": [
@@ -232,8 +232,21 @@ static func _pulled(o: Dictionary, tie: Vector3, rng: RandomNumberGenerator, a_m
 		for s in 8:
 			var q := (from.lerp(tie, s / 7.0) - C) / R
 			pts.append(C + q.normalized() * R * (1.03 + 0.05 * sin(s / 7.0 * PI)))
-		pts[7] = pts[7].lerp(tie, 0.6)
+		pts[6] = pts[6].lerp(tie, 0.35)
+		pts[7] = tie
 		_emit(o, pts, 0.021 * rng.randf_range(0.9, 1.15), 0.0, rng.randf(), 0.35, 5.0, 0.8)
+
+
+# elástico em volta do cabelo preso
+static func _band(o: Dictionary, at_p: Vector3, axis: Vector3, r: float) -> void:
+	var x := axis.cross(Vector3.RIGHT).normalized()
+	var y := axis.cross(x).normalized()
+	for h in 2:
+		var pts: Array = []
+		for s in 8:
+			var a := PI * h + s / 7.0 * PI * 1.25
+			pts.append(at_p + axis * 0.012 + (x * cos(a) + y * sin(a)) * r)
+		_emit(o, pts, 0.011, 0.0, 0.1, 0.9, 6.0, 0.9)
 
 
 static func _tuft(o: Dictionary, root: Vector3, dir: Vector3, n: int, length: float, w: float, spread: float, droop: float, flex: float, rng: RandomNumberGenerator, curl := 0.0) -> void:
@@ -299,9 +312,10 @@ static func _build(style: String) -> ArrayMesh:
 			_row(o, row, rng)
 	match style:
 		"Rabo de cavalo":
-			var tie := at(180, 42) + Vector3(0, 0.018, -0.022)
+			var tie := at(180, 42) + Vector3(0, 0.008, -0.010)
 			_pulled(o, tie, rng)
-			_tuft(o, tie, Vector3(0, 0.45, -0.9), 13, 0.42, 0.03, 0.1, 0.62, 0.85, rng, 0.08)
+			_band(o, tie, Vector3(0, 0.55, -0.85).normalized(), 0.017)
+			_tuft(o, tie - Vector3(0, 0.45, -0.9) * 0.012, Vector3(0, 0.45, -0.9), 13, 0.42, 0.03, 0.1, 0.62, 0.85, rng, 0.08)
 			_fringe(o, rng)
 		"Dois rabos":
 			for s in [1.0, -1.0]:
@@ -345,7 +359,9 @@ static func _build(style: String) -> ArrayMesh:
 					var a := a0 + t * 2.6
 					pts.append(tie + Vector3(cos(a) * 0.043 * sin(0.35 + t * 2.4), -0.012 + t * 0.06, sin(a) * 0.043 * sin(0.35 + t * 2.4)))
 				_emit(o, pts, 0.02, 0.0, rng.randf(), 0.8, 3.0, 0.8)
-			_fringe(o, rng)
+			# dois fiapos soltos na têmpora: o rosto fica livre
+			for q in [1.0, -1.0]:
+				_row(o, {"phi": 62, "a0": 50.0 * q, "a1": 66.0 * q, "n": 2, "len": 0.15, "w": 0.010, "lift": 0.35, "droop": 0.9, "dir": Vector3(0.35 * q, 0, 0.1), "flex": 0.8}, rng)
 		"Tranças":
 			for i in 13:
 				var a := lerpf(66.0, 294.0, i / 12.0)

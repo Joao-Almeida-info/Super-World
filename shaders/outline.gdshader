@@ -10,7 +10,9 @@ uniform float cut = -1.0; // só o corpo: roupa que está por cima
 #include "res://shaders/coberto.gdshaderinc"
 void vertex() {
 	if (bulk != 0.0) VERTEX += NORMAL * bulk * bulk_mask(vec3(UV, UV2.x), UV2.y);
-	if (cut > -0.5) VERTEX += NORMAL * shape_off(vec3(UV, UV2.x), UV2.y);
+	if (cut > -0.5) VERTEX += NORMAL * shape_off(vec3(UV, UV2.x), UV2.y) + hb * face_move(vec3(UV, UV2.x), UV2.y);
+	// no sulco do pescoço fino o traço furava a pele
+	if (cut > -0.5 && fem > 0.5) VERTEX -= NORMAL * 0.010 * smoothstep(1.44, 1.49, UV.y) * smoothstep(1.60, 1.575, UV.y) * smoothstep(0.16, 0.10, abs(UV.x));
 	if (cut > -0.5) VERTEX -= NORMAL * 0.05 * covered(vec3(UV, UV2.x), UV2.y, int(cut + 0.5));
 	float k = UV.x * UV.x * sway;
 	VERTEX.x += sin(TIME * 3.2 - UV.x * 4.0) * k;

@@ -3,6 +3,7 @@ extends CharacterBody3D
 
 const BODY = preload("res://models/body.scn")
 const FACE = preload("res://models/face.res")
+const GENTE = preload("res://models/gente.res")   # movimento gravado de gente de verdade
 const ANIMS = preload("res://models/anims.res")
 const Poses = preload("res://scripts/poses.gd")
 const Look = preload("res://scripts/look.gd")
@@ -79,6 +80,7 @@ func build_body() -> void:
 		want = want + ACTS + ["Walk_Loop", "calm", "fold", "hip_l"]
 	anim.add_animation_library("", _subset(ANIMS, want))
 	anim.add_animation_library("p", _subset(full, want))
+	anim.add_animation_library("g", GENTE)
 	anim.play("Idle_Loop")
 	anim.mixer_applied.connect(_secondary)
 	line_mat.shader = S_LINE
@@ -94,6 +96,7 @@ func build_body() -> void:
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(f)
 	holder.get_parent().set_meta("fixed", true)
+	face_node = f
 
 	collision_layer = 8          # lutadores
 	collision_mask = 1 | 2 | 4 | 8   # construções, árvores, pedras e outros lutadores
@@ -183,14 +186,17 @@ const SMOOTH = preload("res://models/corpo_liso.res")
 var body_mi: MeshInstance3D
 var rough: Mesh
 var stoop := 0.0
+var coat := 0.0
 
 func _frame_bones(woman: bool, slim := 0.0) -> void:
+	# cabeça um tiquinho maior em mulher e em gente de idade: o corpo encolhe, a cabeça não
+	skeleton.set_bone_pose_scale(skeleton.find_bone("Head"), Vector3.ONE * (1.0 + (0.035 if woman else 0.0) + 0.045 * stoop))
 	for q in [["clavicle_l", 1.0], ["clavicle_r", 1.0], ["upperarm_l", 0.79], ["upperarm_r", 0.79], ["thigh_l", 1.05], ["thigh_r", 1.05]]:
 		var i := skeleton.find_bone(q[0])
 		if i < 0:
 			continue
 		var o: Vector3 = skeleton.get_bone_rest(i).origin
-		skeleton.set_bone_pose_position(i, o * (float(q[1] if woman else 1.0) * (1.0 - (0.10 if woman else 0.16) * slim if q[0].begins_with("upperarm") else 1.0)))
+		skeleton.set_bone_pose_position(i, o * (float(q[1] if woman else 1.0) * (1.0 - 0.08 * stoop) * (1.0 - (0.10 if woman else 0.16) * slim if q[0].begins_with("upperarm") else 1.0)))
 
 
 # aplica a aparência escolhida no menu
@@ -228,12 +234,19 @@ func apply_look(d: Dictionary) -> void:
 		if x == null:
 			continue
 		x.set_shader_parameter("fem", 1.0 if woman else 0.0)
+		x.set_shader_parameter("fem_top", 1.0 if woman and x == body_mat else 0.0)
 		x.set_shader_parameter("mold", (mold[0] as Vector4) + Vector4(0.015, 0.013, -0.002, 0.001) * minf(Look.shape(d).z, 1.4) + Vector4(-0.009, -0.003, 0.0, -0.002) * maxf(Look.shape(d).x - 0.6, 0.0))
 		x.set_shader_parameter("corpo", Look.shape(d))
 	var skinned: MeshInstance3D = body_mi
 	skinned.mesh = SMOOTH if d["corpo"] > 0 else rough
 	stoop = (Look.BODY_SHAPE[d["corpo"]][0] as Vector4).w
 	face_mat.set_shader_parameter("age", mold[1])
+	for b in inner.get("balls", []):
+		b.queue_free()
+	if inner.has("all"):
+		inner["all"].queue_free()
+	inner = {}
+	inner_t = 0.0
 	_frame_bones(woman, minf(Look.shape(d).x, 1.0))
 	var eb: Vector4 = es[1]
 	face_mat.set_shader_parameter("eye_a", es[0] + (Vector4(0.0003, 0.0011, 0.0004, 0.01) if woman else Vector4.ZERO))
@@ -250,6 +263,7 @@ func apply_look(d: Dictionary) -> void:
 	base_tip = Color(0, 0, 0, 0) if d.get("tipc", 0) == 0 else Look.HAIRC[d["tipc"] - 1]
 	face_mat.set_shader_parameter("brow_a", Look.BROW_SHAPE[d["brows"]] * (Vector4(0.74, 1.0, 1.03, 0.96) if woman else Vector4.ONE))
 	face_mat.set_shader_parameter("nose", float(d["nose"]))
+	body_mat.set_shader_parameter("larga", 1.14 if d["mouth"] == 3 else (0.86 if d["mouth"] == 2 else 1.0))
 	face_mat.set_shader_parameter("lips", 1.0 if woman and d["mouth"] == 0 else float(d["mouth"]))
 	face_now.clear()
 	face_mat.set_shader_parameter("brow", hairc.darkened(0.45))
@@ -283,6 +297,7 @@ func apply_look(d: Dictionary) -> void:
 	thick = [0.024, 0.032, 0.024, 0.017, 0.014, 0.0, 0.032, 0.028][d["cut"]] * 0.9 + 0.012 + maxf(bulk, 0.0)
 	leg_thick = [0.050, 0.062, 0.052, 0.036, 0.024, 0.078, 0.062, 0.050][d["cut"]] * 0.85 + 0.008 + maxf(bulk, 0.0)
 	_hanging(d["cut"], suit)
+	coat = 1.0 if d["acc"] in [1, 5] else 0.0
 	if style != "Careca":
 		var tc: int = d.get("tipc", 0)
 		_hair(style, hairc, Color(0, 0, 0, 0) if tc == 0 else Look.HAIRC[tc - 1])
@@ -653,6 +668,8 @@ func _hair(style: String, color: Color, tip := Color(0, 0, 0, 0)) -> void:
 	l.shader = S_HAIR_LINE
 	m.next_pass = l
 	hair_mats.append(m)
+	for x in [m, l]:
+		x.set_shader_parameter("coat", coat)
 	var mi := _part(h, Hair.mesh(style), m)
 	mi.extra_cull_margin = 0.5
 	hair_node = mi
@@ -943,6 +960,71 @@ var blink_t := 2.0
 var micro_t := 3.0
 var micro := [0.0, 0.0, 0.0, Vector2.ZERO]   # sobrancelha, sorriso de canto, pálpebra, olhar
 
+const Boca3D = preload("res://scripts/boca3d.gd")
+var face_node: MeshInstance3D
+var inner := {}               # dentes, língua e globos: só existe em quem está perto da câmera
+var inner_t := 0.0
+
+# olho e boca de verdade de perto; de longe volta o desenho, que pesa nada
+func _inner(delta: float) -> void:
+	inner_t -= delta
+	if inner_t <= 0.0:
+		inner_t = 0.25
+		var c := get_viewport().get_camera_3d()
+		var near: bool = c != null and c.global_position.distance_to(global_position) * tan(deg_to_rad(c.fov * 0.5)) < 4.2
+		if near and inner.is_empty():
+			inner = Boca3D.build(face_node)
+			for e in inner["eyes"]:
+				for k in ["eye_a", "eye_b", "shine"]:
+					e.set_shader_parameter(k, face_mat.get_shader_parameter(k))
+		if not inner.is_empty():
+			inner["on"] = near
+			for b in inner["balls"]:
+				b.visible = near
+			for m in [face_mat, body_mat]:
+				m.set_shader_parameter("buraco", 1.0 if near else 0.0)
+			body_mat.set_shader_parameter("eye_a", face_mat.get_shader_parameter("eye_a"))
+	if inner.is_empty() or not inner["on"]:
+		if not inner.is_empty():
+			inner["all"].visible = false
+		return
+	var op := bocav.x * (1.0 - bocav.w)
+	inner["all"].visible = op > 0.04
+	inner["mat"].set_shader_parameter("abertura", op)
+	# dobradiça da mandíbula: na frente da orelha
+	var hinge := Vector3(0, 1.655, 0.004)
+	var jb := Basis(Vector3.RIGHT, 0.165 * op)
+	inner["jaw"].transform = Transform3D(jb, hinge - jb * hinge + Vector3(0, 0, -0.001 * op))
+	# língua: encosta atrás dos dentes no l, n, t, d; no resto descansa no assoalho
+	var tn: Node3D = inner["tongue"]
+	tn.position = Vector3(0, 1.6225 - 0.0105 + tongue_now * (0.0050 + 0.0105 * op), 0.0655 + 0.0035 * tongue_now - 0.004 * maxf(-bocav.y, 0.0))
+	tn.rotation.x = -0.38 * tongue_now
+	var o = face_mat.get_shader_parameter("open")
+	var sq = face_mat.get_shader_parameter("squint")
+	body_mat.set_shader_parameter("open", o)
+	body_mat.set_shader_parameter("squint", sq)
+	for i in 2:
+		var e: ShaderMaterial = inner["eyes"][i]
+		e.set_shader_parameter("open", o)
+		e.set_shader_parameter("squint", sq)
+		e.set_shader_parameter("look", look_now)
+		e.set_shader_parameter("iris_k", iris_k)
+		e.set_shader_parameter("vida", eye_life)
+		e.set_shader_parameter("iris", face_mat.get_shader_parameter("iris" if i == 1 else "iris2"))
+
+
+var iris_k := 1.0             # tamanho da íris
+var eye_life := 1.0           # 0 morto, 1 normal, 2 marejado
+var expr: Array = []          # expressão mandada por uma cena; vazia: a do humor
+var head_add := Vector3.ZERO  # cabeça mandada por uma cena
+var bocav := Vector4.ZERO
+var testav := Vector4.ZERO
+var press_now := 0.0          # lábios juntos: m, b, p
+var bite_now := 0.0           # dente no lábio: f, v
+var tongue_now := 0.0         # língua em cima: l, n, t, d
+var hiss_now := 0.0           # dente com dente: s, z, ch
+var head_i := -1
+
 func _face(delta: float) -> void:
 	# pálpebra E e D, aperto, sobrancelha x3, boca x4, dentes, corado
 	var m := mood
@@ -985,13 +1067,18 @@ func _face(delta: float) -> void:
 		"talk":
 			want[3] += 0.4 * maxf(0.0, sin(clock * 1.9))
 			want[5] += 0.35 * maxf(0.0, sin(clock * 1.3))
+	if not expr.is_empty():
+		want = expr.duplicate()
 	if lip.x >= 0.0:
-		# falando: a boca segue a voz (x = abertura, y = largura)
-		want[8] = lip.x * 1.15
-		want[6] = lerpf(0.62, 1.28, lip.y)
-		want[9] = 0.0
+		# falando: a boca segue a voz (x = abertura, y = largura), por cima da expressão
+		want[8] = lip.x
+		want[6] = lerpf(want[6], lerpf(0.62, 1.28, lip.y), 0.75)
+		want[7] = want[7] * 0.6
+		want[9] *= 0.3
 		want[10] = 0.0
-	if fe == "":
+	if not expr.is_empty():
+		micro = [0.0, 0.0, 0.0, Vector2.ZERO]
+	if fe == "" and expr.is_empty():
 		# pequenas reações de quem está pensando em alguma coisa
 		micro_t -= delta
 		if micro_t <= 0.0:
@@ -1037,10 +1124,19 @@ func _face(delta: float) -> void:
 	face_mat.set_shader_parameter("brow_e", Vector3(n[3], n[4], n[5]))
 	face_mat.set_shader_parameter("mouth", Vector4(n[6], n[7], maxf(n[8], 0.0), n[9]))
 	face_mat.set_shader_parameter("teeth", n[10])
+	# o mesmo rosto, agora na malha
+	bocav = Vector4(clampf(n[8] * 0.85, 0.0, 1.25), clampf((n[6] - 1.0) * 2.2, -1.0, 1.0), clampf(n[7] * 0.85, -1.0, 1.0), press_now)
+	testav = Vector4(clampf(n[3], -1.0, 1.0), clampf(n[4], 0.0, 1.5), clampf(n[2] * 0.5 + maxf(n[7], 0.0) * 0.4, 0.0, 1.0), bite_now)
+	face_mat.set_shader_parameter("boca_l", tongue_now)
+	face_mat.set_shader_parameter("boca_s", hiss_now)
+	for x in [face_mat, body_mat, line_mat]:
+		x.set_shader_parameter("boca", bocav)
+		x.set_shader_parameter("testa", testav)
 	face_mat.set_shader_parameter("fang", m[9])
 	face_mat.set_shader_parameter("blush", n[11])
 	look_now = look_now.lerp((micro[3] if feel == "" else (Vector2(0, 0.95) if feel == "rage" else Vector2.ZERO)) + Vector2(clampf(gaze_now.x * 1.1, -1.0, 1.0), clampf(-gaze_now.y, -0.8, 0.8)), 1.0 - exp(-24.0 * delta))
 	face_mat.set_shader_parameter("look", look_now)
+	_inner(delta)
 
 var look_now := Vector2.ZERO
 
@@ -1334,6 +1430,16 @@ func _speak(delta: float) -> void:
 
 
 func _secondary() -> void:
+	_body_layers()
+	if bocav != Vector4.ZERO or testav != Vector4.ZERO:
+		if head_i < 0:
+			head_i = skeleton.find_bone("Head")
+		var hb := skeleton.get_bone_global_pose(head_i).basis * skeleton.get_bone_global_rest(head_i).basis.inverse()
+		body_mat.set_shader_parameter("hb", hb)
+		line_mat.set_shader_parameter("hb", hb)
+
+
+func _body_layers() -> void:
 	_ease(get_process_delta_time())
 	if stoop > 0.0 and not in_air():
 		# costas de quem carregou muita panela
@@ -1344,6 +1450,9 @@ func _secondary() -> void:
 		_rot("Head", Vector3(-0.30 * stoop, 0, 0))
 	if talking_now:
 		_speak(get_process_delta_time())
+	if head_add != Vector3.ZERO:
+		_rot("neck_01", head_add * 0.35)
+		_rot("Head", head_add * 0.65)
 	_air(get_process_delta_time())
 	_look_at_gaze()
 	_flinch(get_process_delta_time())

@@ -1093,6 +1093,8 @@ func advance(delta: float) -> void:
 	sun.rotation_degrees.x = -clampf(high, 21.0, 66.0)
 	sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(1.0, 0.66, 0.30), dusk).lerp(Color(0.62, 0.72, 1.0), night)
 	sun.light_energy = lerpf(0.96, 0.80, night) + 0.34 * dusk
+	if planet == 2:
+		sun.light_color = sun.light_color.lerp(Color(1.0, 0.90, 0.84), dusk * 0.75)
 	var top: Color = data["top"]
 	var hor: Color = data["hor"]
 	top = top.lerp(Color(0.02, 0.03, 0.1), night * 0.92)
