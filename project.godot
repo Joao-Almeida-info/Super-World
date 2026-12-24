@@ -3,8 +3,8 @@ config_version=5
 [application]
 
 config/name="Super World"
-config/version="0.25.0"
-config/build=32
+config/version="0.25.1"
+config/build=33
 config/apk_min=5
 config/icon="res://icon.svg"
 run/main_scene="res://scenes/boot.tscn"

@@ -361,6 +361,7 @@ func pose_preview(k: String) -> void:
 # ---------------------------------------------------------------- voo de caça
 # O corpo aponta para onde a câmera aponta, sem trava: dá para fazer looping, parafuso e voar de cabeça para baixo.
 var jet := false
+var caca := false                 # botão Caça: a câmera rola junto, com parafuso e voo de cabeça para baixo
 var roll_k := 0.0                  # quanto o corpo deita na curva
 var roll_v := 0.0
 var fly_b := Basis.IDENTITY      # nariz em -Z, costas em +Y
@@ -398,6 +399,9 @@ func _jet(main, delta: float) -> void:
 	var j: Vector2 = main.joy_vec
 	var sp := velocity.length()
 	var x := signf(j.x) * clampf((absf(j.x) - 0.26) / 0.74, 0.0, 1.0)
+	if caca:
+		_caca(main, delta, drag, j, x, sp)
+		return
 	# nariz: dedo na tela ou analógico direito. O lado gira em volta do céu, não do corpo: o horizonte não entorta
 	var up_k := 1.0 if fly_b.y.y >= 0.0 else -1.0
 	if drag != Vector2.ZERO:
@@ -414,6 +418,37 @@ func _jet(main, delta: float) -> void:
 		var flat_x := Vector3.UP.cross(fly_b.z).normalized()
 		var level := Basis(flat_x, fly_b.z.cross(flat_x), fly_b.z).orthonormalized()
 		fly_b = fly_b.slerp(level, 1.0 - exp(-(4.0 if fly_b.y.y >= 0.0 else 2.4) * delta))
+	fly_b = fly_b.orthonormalized()
+	main.cam_yaw = atan2(fly_b.z.x, fly_b.z.z)
+	main.cam_pitch = asin(clampf(fly_b.z.y, -1.0, 1.0))
+	jet_yaw = main.cam_yaw
+	jet_pitch = main.cam_pitch
+	jet_w = move_toward(jet_w, smoothstep(4.0, 15.0, -velocity.dot(fly_b.z)), delta * 3.0)
+
+
+# modo caça: o direcional rola o corpo e a câmera, e corpo inclinado faz a curva sozinho
+func _caca(main, delta: float, drag: Vector2, j: Vector2, x: float, sp: float) -> void:
+	# segundo analógico: fino perto do centro, forte na ponta
+	var d2: Vector2 = main.joy2_vec
+	if d2.length() > 0.10:
+		drag += d2 * lerpf(0.35, 1.0, d2.length()) * Vector2(1.5, 1.8) * main.ajustes.v["camera"] * delta
+	roll_v = 0.0
+	roll_k = lerpf(roll_k, 0.0, 1.0 - exp(-6.0 * delta))
+	if drag != Vector2.ZERO:
+		fly_b = fly_b * Basis(Vector3.UP, -drag.x) * Basis(Vector3.RIGHT, -drag.y)
+	if x != 0.0:
+		fly_b = fly_b * Basis(Vector3.BACK, -x * absf(x) * 2.9 * delta)
+	var tilt: float = fly_b.x.y
+	var up_k := clampf(fly_b.y.y * 3.0, -1.0, 1.0)
+	fly_b = Basis(Vector3.UP, tilt * up_k * 1.15 * clampf(sp / 26.0, 0.0, 1.0) * delta) * fly_b
+	jet_idle = jet_idle + delta if drag.length() < 0.0005 and absf(x) < 0.01 else 0.0
+	var slow := sp < 8.0 and j.length() < 0.15
+	if jet_idle > (0.35 if slow else 0.12) and absf(fly_b.z.y) < 0.93:
+		# de pé ele se endireita aos poucos; de cabeça para baixo fica, até você parar no ar
+		var flat_x := Vector3.UP.cross(fly_b.z).normalized()
+		var level := Basis(flat_x, fly_b.z.cross(flat_x), fly_b.z).orthonormalized()
+		if slow or fly_b.y.y > 0.25:
+			fly_b = fly_b.slerp(level, 1.0 - exp(-(3.2 if slow else 1.7) * delta))
 	fly_b = fly_b.orthonormalized()
 	main.cam_yaw = atan2(fly_b.z.x, fly_b.z.z)
 	main.cam_pitch = asin(clampf(fly_b.z.y, -1.0, 1.0))

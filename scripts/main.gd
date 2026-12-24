@@ -25,6 +25,10 @@ var started := false
 var joy_vec := Vector2.ZERO
 var joy_touch := -1
 var joy_origin := Vector2.ZERO
+var joy2_vec := Vector2.ZERO     # segundo analógico, só no voo caça: aponta o nariz
+var joy2_touch := -1
+var joy2_base: Panel
+var joy2_knob: Panel
 var look_touch := -1
 var cam_yaw := 0.0
 var cam_pitch := 0.3
@@ -523,8 +527,20 @@ func _build_ui() -> void:
 	joy_knob.size = Vector2(70, 70)
 	joy_knob.add_theme_stylebox_override("panel", _circle(Color(1, 1, 1, 0.5), 35))
 	hud.add_child(joy_knob)
+	joy2_base = Panel.new()
+	joy2_base.custom_minimum_size = Vector2(200, 200)
+	joy2_base.size = Vector2(200, 200)
+	joy2_base.add_theme_stylebox_override("panel", _circle(Color(1.0, 0.62, 0.42, 0.20), 100))
+	joy2_base.visible = false
+	hud.add_child(joy2_base)
+	joy2_knob = Panel.new()
+	joy2_knob.custom_minimum_size = Vector2(78, 78)
+	joy2_knob.size = Vector2(78, 78)
+	joy2_knob.add_theme_stylebox_override("panel", _circle(Color(1.0, 0.80, 0.66, 0.60), 39))
+	joy2_knob.visible = false
+	hud.add_child(joy2_knob)
 
-	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Color(1.0, 0.8, 0.3)], ["menu", Color(0.8, 0.85, 1.0)]]:
+	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Color(1.0, 0.8, 0.3)], ["menu", Color(0.8, 0.85, 1.0)]]:
 		var h = HudButton.new()
 		h.key = b[0]
 		h.color = b[1]
@@ -533,6 +549,7 @@ func _build_ui() -> void:
 	for b in buttons.values():
 		hud.add_child(b)
 	buttons["use"].visible = false
+	buttons["caca"].visible = false
 
 	_build_map()
 	perf = Perf.new()
@@ -641,6 +658,7 @@ func _layout() -> void:
 	buttons["heal"].position = Vector2(s.x - 470, s.y - 215)
 	buttons["use"].position = Vector2(s.x * 0.5 - 64, s.y - 170)
 	joy_base.position = Vector2(40, s.y - 220)
+	joy2_base.position = Vector2(s.x - 150.0 * ajustes.v["botoes"], s.y - 146.0 * ajustes.v["botoes"]) - Vector2(100, 100)
 	# arcos em volta do polegar: golpe no centro, defesa no primeiro arco, energia no segundo
 	var k: float = ajustes.v["botoes"]
 	var hub := Vector2(s.x - 108.0 * k, s.y - 104.0 * k)
@@ -654,13 +672,14 @@ func _layout() -> void:
 		put.call(e[0], hub + Vector2(cos(deg_to_rad(e[1])), -sin(deg_to_rad(e[1]))) * 138.0 * k, 94)
 	for e in [["fly", 87.0], ["ki", 111.0], ["blast", 135.0], ["beam", 159.0], ["tp", 181.0]]:
 		put.call(e[0], hub + Vector2(cos(deg_to_rad(e[1])), -sin(deg_to_rad(e[1]))) * 247.0 * k, 84)
+	put.call("caca", hub + Vector2(-24.0, -346.0) * k, 84)
 	put.call("lock", Vector2(s.x - 138, 48), 66)
 	put.call("menu", Vector2(s.x - 54, 48), 62)
 	put.call("ficha", Vector2(s.x - 222, 48), 62)
 	put.call("gesto", Vector2(s.x - 300, 48), 62)
 	put.call("heal", Vector2(272 * k, s.y - 74 * k), 78)
 	put.call("use", Vector2(s.x * 0.5, s.y - 112), 116)
-	var names := {"atk": "Atacar", "dodge": "Esquiva", "blk": "Defesa", "pulo": "Pular", "ki": "Ki", "tp": "Teleporte", "blast": "Rajada", "beam": "Onda", "fly": "Voar", "lock": "Mira"}
+	var names := {"atk": "Atacar", "dodge": "Esquiva", "blk": "Defesa", "pulo": "Pular", "ki": "Ki", "tp": "Teleporte", "blast": "Rajada", "beam": "Onda", "fly": "Voar", "caca": "Caça", "lock": "Mira"}
 	for n in names:
 		buttons[n].set_caption(names[n] if ajustes.v["legendas"] > 0.5 else "")
 	perf.label.visible = ajustes.v["fps"] > 0.5 or testing
@@ -1058,6 +1077,8 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		if event.index == joy_touch:
 			joy_vec = ((event.position - joy_origin) / 80.0).limit_length(1.0)
+		elif event.index == joy2_touch:
+			joy2_vec = ((event.position - joy2_base.position - Vector2(100, 100)) / 86.0).limit_length(1.0)
 		elif event.index == look_touch:
 			if player.jet:
 				jet_drag += Vector2(event.relative.x * 0.0065, event.relative.y * 0.0065) * ajustes.v["camera"]
@@ -1080,6 +1101,10 @@ func _press(index: int, pos: Vector2) -> void:
 				_release(index)
 			key_down(key)
 			return
+	if joy2_base.visible and joy2_touch == -1 and pos.distance_to(joy2_base.position + Vector2(100, 100)) < 148.0:
+		joy2_touch = index
+		joy2_vec = ((pos - joy2_base.position - Vector2(100, 100)) / 86.0).limit_length(1.0)
+		return
 	if pos.x < get_viewport().get_visible_rect().size.x * 0.45:
 		if joy_touch == -1:
 			joy_touch = index
@@ -1094,10 +1119,30 @@ func _release(index: int) -> void:
 		joy_vec = Vector2.ZERO
 	if index == look_touch:
 		look_touch = -1
+	if index == joy2_touch:
+		joy2_touch = -1
+		joy2_vec = Vector2.ZERO
 	if held.has(index):
 		var key: String = held[index]
 		held.erase(index)
 		key_up(key)
+
+
+# no voo caça o canto direito vira o segundo analógico; travou a mira ou pousou, os golpes voltam
+func _caca_tela() -> void:
+	player.caca = ajustes.v["caca"] > 0.5
+	var ca: bool = player.jet and player.caca
+	buttons["caca"].visible = player.jet
+	if buttons["caca"].down != player.caca:
+		buttons["caca"].set_down(player.caca)      # fica aceso enquanto o modo está ligado
+	for k in ["atk", "pulo", "blk", "dodge"]:
+		buttons[k].visible = not ca
+	joy2_base.visible = ca and joy_base.visible
+	joy2_knob.visible = joy2_base.visible
+	if not joy2_base.visible:
+		joy2_touch = -1
+		joy2_vec = Vector2.ZERO
+	joy2_knob.position = joy2_base.position + Vector2(61, 61) + joy2_vec * 66.0
 
 
 # o mesmo comando, venha do dedo ou do controle
@@ -1112,6 +1157,12 @@ func key_down(key: String) -> void:
 	match key:
 		"fly":
 			_on_fly_pressed()
+		"caca":
+			ajustes.v["caca"] = 0.0 if player.caca else 1.0
+			ajustes.save()
+			player.caca = not player.caca
+			_msg("Esquerdo acelera e gira. Direito aponta" if player.caca else "Voo normal", 1.4)
+			fx.sound("kistart" if player.caca else "dodge", 1.3, -5.0)
 		"menu":
 			_to_menu()
 		"ficha":
@@ -1291,7 +1342,7 @@ func _physics_process(delta: float) -> void:
 	var up_to: Vector3 = player.fly_b.y.rotated(player.fly_b.z, -player.roll_k * 0.13) if player.jet else Vector3.UP
 	if cam_up.dot(up_to) < -0.9:
 		cam_up += camera.global_transform.basis.x * 0.3
-	cam_up = cam_up.lerp(up_to, 1.0 - exp(-(9.0 if player.jet else 7.0) * delta)).normalized()
+	cam_up = cam_up.lerp(up_to, 1.0 - exp(-((16.0 if player.caca else 9.0) if player.jet else 7.0) * delta)).normalized()
 	var look_dir := (cam_focus - pos).normalized()
 	camera.look_at(cam_focus, cam_up if absf(cam_up.dot(look_dir)) < 0.98 else camera.global_transform.basis.y)
 	camera.fov = lerpf(camera.fov, (74.0 if espaco.on else 65.0) + 9.0 * voo.rush + 11.0 * player.boost_k * player.turbo + 13.0 * maxf(player.turbo, clampf((-player.velocity.y - 14.0) / 45.0, 0.0, 1.0) if player.falling else 0.0), 1.0 - exp(-4.0 * delta))
@@ -1412,6 +1463,7 @@ func _process(delta: float) -> void:
 	corrida.tick(delta)
 	controle.tick(delta)
 	_ride()
+	_caca_tela()
 	joy_knob.position = joy_base.position + Vector2(55, 55) + joy_vec * 60.0
 
 	if started and not testing and player and not player_dead:
