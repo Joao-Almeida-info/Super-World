@@ -66,7 +66,7 @@ void fragment() {
 		vec3 w = pow(abs(qn), vec3(4.0));
 		w /= w.x + w.y + w.z;
 		h = texture(chao, p.zy * 0.26).b * w.x + texture(chao, p.xz * 0.26).b * w.y + texture(chao, p.xy * 0.26).b * w.z;
-		c = mix(vec3(dot(c, vec3(0.36, 0.5, 0.14))), c, 0.68);
+		c = mix(vec3(dot(c, vec3(0.36, 0.5, 0.14))), c, 0.45);
 		k = 0.44 + 1.05 * h;
 		float mo = smoothstep(0.45, 0.85, qn.y + (h - 0.5) * 0.7) * smoothstep(0.50, 0.75, g);
 		c = mix(c, vec3(0.09, 0.13, 0.04), mo * 0.55);

@@ -1476,6 +1476,10 @@ func play(n: String, speed := 1.0, restart := false, blend := 0.16) -> void:
 		if blend >= 0.2 and anim.assigned_animation != "" and is_inside_tree() and not shown.is_empty():
 			# parte da pose que está na tela e o corpo chega nela em ondas: quadril, tronco, braços, mãos
 			ease_from = shown.duplicate()
+			ease_ant = shown.duplicate()
+			ease_junto = false
+			ease_bracos = false
+			sonho_w = 0.0          # o balanço da mão já está na pose de partida
 			ease_hip = shown_hip
 			ease_t = 0.0
 			ease_len = clampf(blend * 1.5, 0.35, 0.95)
@@ -1492,7 +1496,38 @@ var ease_from: Array = []
 var ease_hip := Vector3.ZERO
 var ease_t := 0.0
 var ease_len := 0.6
+var ease_ant: Array = []      # para onde cada osso ia no quadro anterior
+var ease_junto := false
+var ease_bracos := false     # só os braços: quando a mão larga o galho
 var ease_lag: PackedFloat32Array = []
+
+# troca curta de corpo inteiro, todos os ossos juntos: para quem emenda um movimento grande no outro
+func emenda(n: String, dur: float) -> void:
+	if anim.assigned_animation == n and anim.is_playing():
+		return
+	var tem := not shown.is_empty()
+	if tem:
+		ease_from = shown.duplicate()
+		ease_ant = shown.duplicate()
+		ease_hip = shown_hip
+		ease_t = 0.0
+		ease_len = dur
+		ease_junto = true
+		ease_bracos = false
+		sonho_w = 0.0
+	anim.play(n, 0.0, 1.0)
+
+
+func larga_bracos(dur: float) -> void:
+	if shown.is_empty():
+		return
+	ease_from = shown.duplicate()
+	ease_ant = shown.duplicate()
+	ease_t = 0.0
+	ease_len = dur
+	ease_junto = true
+	ease_bracos = true
+
 
 func _ease(delta: float) -> void:
 	var n := skeleton.get_bone_count()
@@ -1520,12 +1555,20 @@ func _ease(delta: float) -> void:
 		ease_t += delta
 		var going := false
 		for i in n:
-			var k := clampf((ease_t - ease_lag[i] * ease_len) / ease_len, 0.0, 1.0)
+			if ease_bracos and ease_lag[i] < 0.12:
+				continue
+			var k := clampf((ease_t - (0.0 if ease_junto else ease_lag[i]) * ease_len) / ease_len, 0.0, 1.0)
 			if k >= 1.0:
 				continue
 			going = true
 			k = k * k * k * (k * (k * 6.0 - 15.0) + 10.0)
-			skeleton.set_bone_pose_rotation(i, (ease_from[i] as Quaternion).slerp(skeleton.get_bone_pose_rotation(i), k))
+			# o caminho tem memória: se o alvo passa do outro lado, ele continua por onde ia (trocar de lado virava o braço do avesso)
+			var ate := skeleton.get_bone_pose_rotation(i)
+			if ate.dot(ease_ant[i] if ease_ant.size() == n else ease_from[i]) < 0.0:
+				ate = -ate
+			if ease_ant.size() == n:
+				ease_ant[i] = ate
+			skeleton.set_bone_pose_rotation(i, (ease_from[i] as Quaternion).slerpni(ate, k))
 			if i == hip:
 				skeleton.set_bone_pose_position(i, ease_hip.lerp(skeleton.get_bone_pose_position(i), k))
 		if not going:
@@ -1583,16 +1626,22 @@ func step_anim(n: String, speed: float, blend := 0.2) -> void:
 	var phase := anim.current_animation_position / maxf(anim.current_animation_length, 0.01) if was in STRIDE and anim.is_playing() else -1.0
 	# de uma passada para outra as duas correm juntas, no mesmo pé, enquanto uma vira a outra. Partir da pose parada
 	# (como nos gestos) prendia o corpo: com o dedo quase no fim ele passava 40% do tempo travado
-	play(n, 1.0, false, minf(blend, 0.19) if phase >= 0.0 else blend)
+	if was == "p/land":
+		emenda(n, 0.24)        # do agachado da queda para a passada, sem o braço dar a volta
+	elif phase >= 0.0 and was != n and not ease_from.is_empty():
+		anim.play(n, 0.19, 1.0)        # troca de marcha no meio de uma emenda: a emenda continua, não é jogada fora
+	else:
+		play(n, 1.0, false, minf(blend, 0.19) if phase >= 0.0 else blend)
 	if phase >= 0.0 and was != n:
 		anim.seek(phase * anim.get_animation(n).length)   # mesma fase: não troca de perna no meio do passo
 	# velocidade fora da natural do clipe: metade vai no ritmo, metade no tamanho do passo (o pé não patina)
 	var rt := speed / float(STRIDE[n])
 	passada = clampf(sqrt(rt), 0.55, 1.26)
-	anim.speed_scale = clampf(rt / passada, 0.55, 1.75)
+	# na última velocidade o passo acelera junto com ele
+	anim.speed_scale = clampf(rt / passada, 0.55, 2.15 if n == "p/fuga" else 1.75)
 
 
-const MARCHA := [2.25, 4.5, 8.0, 13.4]      # andar | trotar | correr | disparar | fugir
+const MARCHA := [2.25, 4.5, 8.0, 16.5]      # andar | trotar | correr | disparar | fugir
 var marcha := 0
 func walk_anim(speed: float, blend := 0.2) -> void:
 	# folga entre as marchas: quem está no limite não fica trocando
@@ -1660,7 +1709,7 @@ func move_on_world(world) -> void:
 	elif before.y <= 0.0 and _on_top():
 		grounded = true
 		velocity.y = 0.0
-	elif was and velocity.y <= 0.1 and global_position.y - s < (0.5 if on_solid else 0.9):
+	elif was and velocity.y <= 0.1 and global_position.y - s < (0.5 if on_solid else 0.9 + Vector2(velocity.x, velocity.z).length() * Passo.dt * 0.55):
 		global_position.y = s
 		grounded = true
 
@@ -2165,20 +2214,20 @@ var medo_l := 1.0
 var medo_w := 0.0
 func _foge(delta: float) -> void:
 	var a: String = anim.assigned_animation
-	var foge: bool = a == "p/fuga" or a == "p/lua_ar"
+	var foge: bool = a == "p/fuga" or a.begins_with("p/lua_ar")
 	medo_t -= delta if foge or medo_t < 0.9 else 0.0
 	if medo_t <= 0.0:
 		medo_t = randf_range(4.5, 9.0)
 		medo_l = -medo_l if randf() < 0.7 else medo_l
 	# se a árvore chega no meio do relance, a cabeça volta depressa, mas volta: não pula
-	medo_w = move_toward(medo_w, 1.0 if foge or a.begins_with("p/lua_") and a != "p/lua_vira" and a != "p/lua_mola" else 0.0, delta * 7.0)
+	medo_w = move_toward(medo_w, 1.0 if foge or a.begins_with("p/lua_") and not a.begins_with("p/lua_vira") and not a.begins_with("p/lua_mola") else 0.0, delta * 7.0)
 	if medo_t < 0.9 and medo_w > 0.0:
 		var u := 0.9 - medo_t
 		var k := smoothstep(0.0, 0.34, u) * (1.0 - smoothstep(0.62, 0.88, u)) * smoothstep(0.0, 1.0, medo_w)
 		_rot("spine_03", Vector3(0, 0.30 * medo_l * k, 0))
 		_rot("neck_01", Vector3(0, 0.38 * medo_l * k, 0))
 		_rot("Head", Vector3(-0.06 * k, 0.62 * medo_l * k, 0.10 * medo_l * k))
-	sonho_w = move_toward(sonho_w, 1.0 if a in ["p/lua_ar", "p/lua_sai", "p/lua_chega"] else 0.0, delta * 4.0)
+	sonho_w = move_toward(sonho_w, 1.0 if a.begins_with("p/lua_ar") or a.begins_with("p/lua_sai") or a.begins_with("p/lua_chega") else 0.0, delta * 4.0)
 	if sonho_w > 0.0:
 		# mão mole: balança pela inércia do próprio braço, e cada uma no seu tempo
 		sonho_t += delta
@@ -2196,13 +2245,33 @@ var sonho_w := 0.0
 # palma no galho: o pulso fica onde a árvore está, o cotovelo dobra para fora, e os dedos abraçam
 var galho = null
 func _galho() -> void:
-	if galho == null or galho.mao_w <= 0.0:
+	if galho == null:
 		return
-	var w: float = galho.mao_w
+	# a variação desta vez: pernas e tronco um pouco para lá ou para cá, só no meio do movimento
+	var an_: String = anim.assigned_animation
+	if an_.begins_with("p/lua_mola") and anim.is_playing():
+		var u := clampf(anim.current_animation_position / 0.84, 0.0, 1.0)
+		var e := sin(u * PI) * 0.26
+		var v: Array = galho.varia
+		_rot("thigh_l", Vector3(v[0], 0, v[1] * 0.5) * e)
+		_rot("thigh_r", Vector3(v[2], 0, v[3] * 0.5) * e)
+		if galho.fase == 1:
+			_rot("spine_02", Vector3(0, v[4], v[5] * 0.6) * e * smoothstep(0.0, 0.14, galho.solto))
+	if galho.mao_w <= 0.0:
+		return
+	var w0: float = galho.mao_w
 	var inv := skeleton.global_transform.affine_inverse()
+	# a palma acompanha os ombros: no pião e na estrela o corpo roda em cima dela, e o punho não pode ficar para trás
+	var om_ := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_l")).origin - skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_r")).origin
 	var fr: Vector3 = (inv.basis * galho.rumo).normalized()
 	var ci: Vector3 = (inv.basis * Vector3.UP).normalized()
+	om_ -= ci * om_.dot(ci)
+	if om_.length() > 0.12:
+		fr = om_.normalized().cross(ci).normalized()
 	for sd in ["l", "r"]:
+		var w: float = w0 * float(galho.peso(sd))
+		if w <= 0.0:
+			continue
 		var g := 1.0 if sd == "l" else -1.0
 		var la := ci.cross(fr).normalized() * g
 		# o cotovelo sai de onde a pose o deixou e vai abrindo para fora conforme a palma assume o peso

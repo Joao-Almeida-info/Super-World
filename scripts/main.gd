@@ -1326,10 +1326,54 @@ func _notification(what: int) -> void:
 		_release(look_touch)
 
 
+# a câmera olha sem nunca se perder. O look_at do motor zera quando o alvo fica em cima da linha do "para cima", e no celular
+# ele não avisa: o tamanho da câmera vira zero, cada quadro herda o anterior, e a tela fica lisa para sempre
+func olha(alvo: Vector3, cima: Vector3) -> void:
+	var z := camera.global_position - alvo
+	if not z.is_finite() or z.length_squared() < 0.0001:
+		return
+	z = z.normalized()
+	if not cima.is_finite() or cima.length_squared() < 0.01:
+		cima = Vector3.UP
+	var x := cima.cross(z)
+	if x.length_squared() < 0.003:
+		x = Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
+		x -= z * x.dot(z)
+	x = x.normalized()
+	camera.global_transform = Transform3D(Basis(x, z.cross(x), z), camera.global_position)
+
+
+# e se mesmo assim alguma coisa a quebrar (numa cena, num corte), ela volta no quadro seguinte
+var cam_salva := 0
+func _guarda_camera() -> void:
+	var b := camera.global_transform
+	var ruim := not b.is_finite() or b.basis.determinant() < 0.5 or not is_finite(camera.fov) or camera.fov < 2.0
+	if not (cam_focus.is_finite() and cam_mola.is_finite() and cam_mola_v.is_finite() and cam_ac.is_finite() and cam_vel.is_finite() and cam_up.is_finite()) or not is_finite(cam_dist + cam_yaw + cam_pitch + cam_passo + cam_passo_v + cam_lua + corre_v):
+		ruim = true
+		cam_mola = Vector3.ZERO
+		cam_mola_v = Vector3.ZERO
+		cam_ac = Vector3.ZERO
+		cam_vel = Vector3.ZERO
+		cam_passo = 0.0
+		cam_passo_v = 0.0
+		cam_lua = 0.0
+		corre_v = 0.0
+		cam_dist = 4.7
+		cam_yaw = cam_yaw if is_finite(cam_yaw) else 0.0
+		cam_pitch = cam_pitch if is_finite(cam_pitch) else 0.15
+	if ruim:
+		cam_salva += 1
+		cam_up = Vector3.UP
+		cam_focus = player.global_position + Vector3(0, 1.35, 0)
+		camera.fov = 65.0
+		camera.global_transform = Transform3D(Basis.IDENTITY, cam_focus + Vector3(0, 0.6, 4.7))
+
+
 func _passo(delta: float) -> void:
 	_update_clash(delta)
 	if camera == null or player == null:
 		return
+	_guarda_camera()
 	_recenter()
 	var rp: Vector2 = room_abs() - Vector2(world.ox, world.oz)
 	room.visible = rp.length() < 4000.0 and not espaco.on
@@ -1425,7 +1469,7 @@ func _passo(delta: float) -> void:
 	# correndo no chão também: a câmera abre um pouco, fica para trás na arrancada e balança com a pisada
 	var chao_v: float = smoothstep(5.0, 11.5, player.velocity.length()) if player.grounded and not player.flying else 0.0
 	corre_v = lerpf(corre_v, chao_v, 1.0 - exp(-3.0 * delta))
-	veloz = maxf(veloz, 0.20 * corre_v)
+	veloz = maxf(veloz, 0.20 * corre_v + 0.40 * corre_v * smoothstep(16.0, 48.0, player.velocity.length()))
 	var want_dist: float = 4.7 + 0.9 * veloz + 0.6 * player.kick + 0.35 * corre_v
 	var on: bool = locked and started and is_instance_valid(enemy) and not enemy.dead
 	if on:
@@ -1503,8 +1547,7 @@ func _passo(delta: float) -> void:
 	if cam_up.dot(up_to) < -0.9:
 		cam_up += camera.global_transform.basis.x * 0.3
 	cam_up = cam_up.lerp(up_to, 1.0 - exp(-((16.0 if player.caca else 9.0) if player.jet else 7.0) * delta)).normalized()
-	var look_dir := (cam_focus - pos).normalized()
-	camera.look_at(cam_focus + cam_mola * 0.35, cam_up if absf(cam_up.dot(look_dir)) < 0.98 else camera.global_transform.basis.y)
+	olha(cam_focus + cam_mola * 0.35, cam_up)
 	camera.fov = lerpf(camera.fov, (74.0 if espaco.on else 65.0) + 9.0 * voo.rush + 11.0 * player.boost_k * player.turbo + 14.0 * veloz + 5.0 * player.kick, 1.0 - exp(-4.5 * delta))
 	world.update(player.global_position)
 	var sh: float = fx.shake_amount

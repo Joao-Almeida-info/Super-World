@@ -27,7 +27,7 @@ void fragment() {
 	// quatro toques em volta do ponto: desfazem o grão 2x2 da conta e o degrau da baixa resolução
 	if (textureLod(volume, u, 0.0).a < 0.003) discard;       // céu limpo sai na hora
 	vec2 m = pixel * 0.5;
-	vec4 t = (textureLod(volume, u + m * vec2(1.0, 0.33), 0.0) + textureLod(volume, u - m * vec2(1.0, 0.33), 0.0)) * 0.5;
+	vec4 t = (textureLod(volume, u + m, 0.0) + textureLod(volume, u - m, 0.0) + textureLod(volume, u + vec2(m.x, -m.y), 0.0) + textureLod(volume, u + vec2(-m.x, m.y), 0.0)) * 0.25;
 	if (t.a < 0.006) discard;
 	vec3 view = normalize(vv);
 	vec3 d = normalize(vd);

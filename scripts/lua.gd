@@ -16,7 +16,7 @@ extends RefCounted
 #     0,33 a mão solta e a árvore volta balançando, chovendo folha. 0,33-0,80 arco nas costas, pés passam na frente, abre os braços.
 # 6 CHEGADA  -0,35 s um pé procura o chão, os braços sobem com o ar. Toca, afunda na mola do joelho e já está correndo.
 const Poses = preload("res://scripts/poses.gd")
-const NOMES := ["fuga", "lua_sai", "lua_ar", "lua_chega", "lua_vira", "lua_mola"]
+const PRONTAS := "res://models/molas.res"
 const G := 9.4               # gravidade do sonho (a normal do jogo é 24)
 const VIRA := 0.50           # quanto antes da árvore ele começa a virar
 const APOIO := 0.33          # palmas no galho
@@ -101,12 +101,7 @@ static func _ar(fi: float) -> Dictionary:
 	return po
 
 
-static func poses(sk: Skeleton3D) -> void:
-	# ---- no ar
-	var ar: Array = []
-	for i in 33:
-		ar.append([1.15 * i / 32.0, _ar(TAU * i / 32.0)])
-	Poses._add(sk, "lua_ar", ar, true)
+static func saida() -> Array:
 	# ---- saída
 	var s0 := {"air": true, "y": -0.13, "fist": 0.5, "hip": Vector3(22, 8, 0), "spine": Vector3(16, -14, 0), "head": Vector3(-26, 6, 0),
 		"al": _b(1.0, -52.0, 44.0, 0.42, 0.25), "ar": _b(-1.0, -56.0, 40.0, 0.42, 0.25),
@@ -120,7 +115,10 @@ static func poses(sk: Skeleton3D) -> void:
 		"ll": _p(1.0, -36.0, 34.0, 0.10), "lr": _p(-1.0, 78.0, 66.0, 0.10), "fl": 38.0, "fr": 16.0}
 	# entra no moinho com a perna direita na frente
 	var ap := _ar(PI)
-	Poses._add(sk, "lua_sai", _curva([[0.0, s0], [0.06, sm], [0.13, s1], [0.34, s2], [0.66, ap], [0.78, _ar(PI + TAU * 0.12 / 1.15)]]))
+	return [[0.0, s0], [0.06, sm], [0.13, s1], [0.34, s2], [0.66, ap], [0.78, _ar(PI + TAU * 0.12 / 1.15)]]
+
+
+static func chegada() -> Array:
 	# ---- chegada
 	var c1 := {"air": true, "y": 0.0, "fist": 0.12, "hip": Vector3(5, 8, 0), "spine": Vector3(2, -10, 0), "head": Vector3(8, 4, 0),
 		"al": _b(1.0, 128.0, 34.0, 0.95, 0.60), "ar": _b(-1.0, 104.0, 40.0, 0.98, 0.66),
@@ -128,49 +126,24 @@ static func poses(sk: Skeleton3D) -> void:
 	var c2 := {"air": true, "y": 0.0, "fist": 0.2, "hip": Vector3(9, 8, 0), "spine": Vector3(8, -12, 0), "head": Vector3(6, 4, 0),
 		"al": _b(1.0, 146.0, 26.0, 0.80, 0.45), "ar": _b(-1.0, 128.0, 32.0, 0.88, 0.50),
 		"ll": _p(1.0, -4.0, 92.0), "lr": _p(-1.0, 38.0, 16.0), "fl": 26.0, "fr": -8.0}
-	Poses._add(sk, "lua_chega", _curva([[0.0, c1], [0.36, c2], [0.7, Poses.p(c2, {"spine": Vector3(12, -12, 0)})]]))
-	# ---- virada
-	var v0 := {"air": true, "y": 0.0, "fist": 0.12, "hip": Vector3(14, 0, 0), "spine": Vector3(-8, 0, 0), "head": Vector3(-14, 0, 0),
-		"al": _b(1.0, 104.0, 44.0, 0.60, 0.30), "ar": _b(-1.0, 98.0, 48.0, 0.60, 0.30),
-		"ll": _p(1.0, 34.0, 40.0), "lr": _p(-1.0, -24.0, 46.0), "fl": 24.0, "fr": 34.0}
-	var v1 := {"air": true, "y": 0.0, "fist": 0.05, "hip": Vector3(48, 4, 0), "spine": Vector3(4, 0, 0), "head": Vector3(-34, 0, 0),
-		"al": _b(1.0, 136.0, 24.0, 0.30, 0.12), "ar": _b(-1.0, 130.0, 28.0, 0.30, 0.12),
-		"ll": _p(1.0, 4.0, 34.0), "lr": _p(-1.0, -26.0, 30.0), "fl": 34.0, "fr": 38.0}
-	var v2 := {"air": true, "y": 0.0, "fist": 0.02, "hip": Vector3(106, 3, 0), "spine": Vector3(4, 0, 0), "head": Vector3(-42, 0, 0),
-		"al": _b(1.0, 156.0, 20.0, 0.20, 0.06), "ar": _b(-1.0, 154.0, 21.0, 0.20, 0.06),
-		"ll": _p(1.0, 12.0, 18.0), "lr": _p(-1.0, -30.0, 22.0), "fl": 38.0, "fr": 40.0}
-	var v3 := {"air": true, "y": 0.0, "fist": 0.0, "hip": Vector3(158, 0, 0), "spine": Vector3(0, 0, 0), "head": Vector3(-40, 0, 0),
-		"al": _b(1.0, 170.0, 17.0, 0.16, 0.04), "ar": _b(-1.0, 170.0, 17.0, 0.16, 0.04),
-		"ll": _p(1.0, 6.0, 20.0), "lr": _p(-1.0, -14.0, 14.0), "fl": 38.0, "fr": 40.0}
-	# ---- mola
-	var m1 := {"air": true, "y": 0.0, "fist": 0.10, "hip": Vector3(177, 0, 0), "spine": Vector3(8, 0, 0), "head": Vector3(-34, 0, 0),
-		"al": _b(1.0, 140.0, 66.0, 0.40, -0.10), "ar": _b(-1.0, 140.0, 66.0, 0.40, -0.10),
-		"ll": _p(1.0, 88.0, 112.0, 0.16), "lr": _p(-1.0, 80.0, 116.0, 0.16), "fl": 6.0, "fr": 10.0}
-	var m2 := Poses.p(m1, {"hip": Vector3(191, 0, 0), "spine": Vector3(12, 0, 0), "ll": _p(1.0, 104.0, 130.0, 0.18), "lr": _p(-1.0, 98.0, 132.0, 0.18), "fl": -4.0, "fr": 0.0})
-	var m3 := {"air": true, "y": 0.0, "fist": 0.10, "hip": Vector3(214, 0, 0), "spine": Vector3(-2, 0, 0), "head": Vector3(-30, 0, 0),
-		"al": _b(1.0, 171.0, 17.0, 0.16, 0.04), "ar": _b(-1.0, 171.0, 17.0, 0.16, 0.04),
-		"ll": _p(1.0, 2.0, 5.0), "lr": _p(-1.0, -6.0, 5.0), "fl": 46.0, "fr": 46.0}
-	var m4 := {"air": true, "y": 0.0, "fist": 0.06, "hip": Vector3(250, 4, 0), "spine": Vector3(-30, 0, 0), "head": Vector3(-26, 0, 0),
-		"al": _b(1.0, 186.0, 18.0, 0.34, 0.18), "ar": _b(-1.0, 197.0, 20.0, 0.42, 0.24),
-		"ll": _p(1.0, -18.0, 26.0), "lr": _p(-1.0, 16.0, 12.0), "fl": 42.0, "fr": 38.0}
-	var m5 := {"air": true, "y": 0.0, "fist": 0.06, "hip": Vector3(322, -4, 3), "spine": Vector3(-20, 10, 0), "head": Vector3(-6, -6, 0),
-		"al": _b(1.0, 200.0, 24.0, 0.74, 0.48), "ar": _b(-1.0, 242.0, 30.0, 0.86, 0.55),
-		"ll": _p(1.0, -26.0, 50.0, 0.10), "lr": _p(-1.0, 46.0, 26.0, 0.10), "fl": 32.0, "fr": 20.0}
-	var fim := _ar(EMENDA)
-	fim["hip"] += Vector3(360, 0, 0)
-	var fim2 := _ar(EMENDA + TAU * 0.12 / 1.15)
-	fim2["hip"] += Vector3(360, 0, 0)
-	# virada e mola são uma curva só, cortada no instante do toque: assim nada muda de velocidade na emenda
-	var tudo := _curva([[0.0, v0], [0.17, v1], [0.34, v2], [0.50, v3], [0.60, m1], [0.69, m2], [0.83, m3], [0.93, m4], [1.10, m5], [1.34, fim], [1.46, fim2]])
-	var va: Array = []
-	var mo: Array = []
-	for k in tudo:
-		if k[0] <= VIRA + 0.0001:
-			va.append([k[0], k[1]])
-		if k[0] >= VIRA - 0.0001:
-			mo.append([k[0] - VIRA, k[1].duplicate(true)])
-	Poses._add(sk, "lua_vira", va)
-	Poses._add(sk, "lua_mola", mo)
+	return [[0.0, c1], [0.36, c2], [0.7, Poses.p(c2, {"spine": Vector3(12, -12, 0)})]]
+
+
+static func poses(sk: Skeleton3D) -> void:
+	# ---- no ar
+	var ar: Array = []
+	for i in 33:
+		ar.append([1.15 * i / 32.0, _ar(TAU * i / 32.0)])
+	Poses._add(sk, "lua_ar", ar, true)
+	Poses._add(sk, "lua_sai", _curva(saida()))
+	Poses._add(sk, "lua_chega", _curva(chegada()))
+	# ---- as molas já vêm prontas (molas.gd escreve, o arquivo guarda)
+	if ResourceLoader.exists(PRONTAS):
+		var lib: AnimationLibrary = load(PRONTAS)
+		for n in lib.get_animation_list():
+			Poses.cache.add_animation(n, lib.get_animation(n))
+	else:
+		load("res://scripts/molas.gd").assa(sk)
 
 
 # ------------------------------------------------------------------ voo
@@ -187,6 +160,7 @@ var ta := 0.0                # tempo de apoio
 var vem := Vector3.ZERO
 var bate := 15
 var procura := 0.0
+var saida_ := ""
 var solto := 9.0             # tempo desde que saiu do chão ou do galho
 var mao_w := 0.0             # quanto a mão obedece ao galho
 var seguidas := 0
@@ -197,20 +171,88 @@ func _init(quem) -> void:
 	p = quem
 
 
+# quanto mais rápido ele vai, mais rápido o sonho roda: o salto tem a mesma altura, só que em menos tempo
+const VMAX := 52.0
+var ritmo := 1.0
+func _compasso() -> void:
+	ritmo = lerpf(1.0, 1.75, clampf((vel - 14.0) / 34.0, 0.0, 1.0))
+
+
+# SACO DE MOLAS: tira uma de cada vez, sem devolver. Só depois de usar todas (e os espelhos) o saco enche de novo
+var saco: Array = []
+var mola := [0, false]       # a que está em uso
+var proxima := [0, false]    # a que já foi sorteada para a árvore da frente
+var ultima := -1
+var varia := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+const LISTA = preload("res://scripts/molas.gd").LISTA
+func _sorteia() -> void:
+	if saco.is_empty():
+		for e in LISTA.size():
+			saco.append([e, false])
+			if LISTA[e][2]:
+				saco.append([e, true])
+		saco.shuffle()
+	var k := saco.size() - 1
+	while k > 0 and saco[k][0] == ultima:
+		k -= 1
+	proxima = saco[k]
+	saco.remove_at(k)
+	ultima = proxima[0]
+
+
+# o mesmo saco serve para o jeito de sair do chão e o de boiar; num voo comprido ele ainda troca de jeito no meio
+var saco_ar: Array = []
+var saco_sai: Array = []
+var boia := ""
+var boia_t := 0.0
+var pe := false              # com que pé chega ao chão
+const AR = preload("res://scripts/molas.gd").AR
+const SAI = preload("res://scripts/molas.gd").SAI
+func _tira(de: Array, todos: Array, ult: String) -> String:
+	if de.is_empty():
+		de.append_array(todos)
+		de.shuffle()
+		if de.size() > 1 and String(de[-1]).left(1) == ult.left(1):
+			de.push_front(de.pop_back())
+	return de.pop_back()
+
+
+func _outro_jeito() -> void:
+	boia = _tira(saco_ar, AR.map(func(x): return x[0]), boia)
+	boia_t = 0.0
+
+
+func _nome() -> String:
+	return "%d%s" % [mola[0], "e" if mola[1] else ""]
+
+
+# quanto cada mão trabalha nesta mola
+func peso(sd: String) -> float:
+	return float(LISTA[mola[0]][(0 if sd == "l" else 1) if not mola[1] else (1 if sd == "l" else 0)])
+
+
+func de_pe() -> bool:
+	return LISTA[mola[0]][3]
+
+
 func comeca() -> void:
 	var main = p.get_parent()
 	var v := Vector3(p.velocity.x, 0, p.velocity.z)
 	rumo = v.normalized()
-	vel = clampf(v.length() * 1.06, 12.5, 16.5)
+	vel = clampf(v.length() * 1.06, 12.5, VMAX)
+	_compasso()
 	fase = 1
 	solto = 0.0
 	mao_w = 0.0
 	seguidas = 0
 	alvo = {}
 	if not mira():
-		g = G
-		p.velocity = Vector3(p.velocity.x, 10.0, p.velocity.z)
-	p.play("p/lua_sai", 1.0, false, 0.10)
+		g = G * ritmo * ritmo
+		p.velocity = Vector3(p.velocity.x, 10.0 * ritmo, p.velocity.z)
+	_outro_jeito()
+	pe = randf() < 0.5
+	saida_ = _tira(saco_sai, SAI, saida_)
+	p.emenda("p/lua_sai" + saida_, 0.12)
 	main.fx.sound("pano", 0.8, -4.0)
 	main.fx.sound("whoosh", 0.7, -7.0)
 	main.fx.dust(p.global_position, 5, 1.8)
@@ -222,12 +264,14 @@ func mira(voando := false, sobe := 0.0) -> bool:
 	var w = p.get_parent().world
 	var de: Vector3 = p.global_position
 	var melhor := 1e9
+	var r2 := ritmo * ritmo
+	var alcance: float = minf((62.0 if sobe > 0.0 else 42.0) * maxf(vel / 16.0, 1.0), 150.0)
 	alvo = {}
 	for k in w.chunks:
 		var no: Node3D = w.chunks[k]
 		var kind: int = no.get_meta("kind", -1)
 		var q := Vector2(de.x - no.global_position.x, de.z - no.global_position.z)
-		if kind < 0 or q.distance_to(q.clamp(Vector2.ZERO, Vector2(w.CHUNK, w.CHUNK))) > (64.0 if sobe > 0.0 else 44.0):
+		if kind < 0 or q.distance_to(q.clamp(Vector2.ZERO, Vector2(w.CHUNK, w.CHUNK))) > alcance + 2.0:
 			continue
 		var mms: Array = no.get_meta("mms")[0]
 		if mms.is_empty():
@@ -246,13 +290,15 @@ func mira(voando := false, sobe := 0.0) -> bool:
 		var lista: Array = no.get_meta("props")[0]
 		for i in lista.size():
 			var tr: Transform3D = lista[i]
+			if tr.basis.y.length() < 0.7:
+				continue      # moita não aguenta ninguém
 			var at: Vector3 = no.global_position + tr.origin
 			var d := Vector3(at.x - de.x, 0, at.z - de.z)
 			var longe := d.dot(rumo)
-			if longe < 7.0 or longe > (62.0 if sobe > 0.0 else 42.0):
+			if longe < 7.0 or longe > alcance:
 				continue
 			var lado := (d - rumo * longe).length()
-			if lado > 2.6 + longe * 0.12:
+			if lado > minf(2.6 + longe * 0.12, 9.0):
 				continue
 			var c: Vector3 = at + tr.basis * (topo[kind] as Vector3)
 			var t := Vector2(c.x - de.x, c.z - de.z).length() / vel
@@ -262,13 +308,13 @@ func mira(voando := false, sobe := 0.0) -> bool:
 			if sobe > 0.0:
 				# vindo de outra árvore ele já sai com o coice: a próxima é onde esse arco cai
 				gg = 2.0 * (sobe * t - dy) / (t * t)
-				if gg < 7.0 or gg > 21.0 or dy < -9.0 or sobe - gg * t < -19.0:
+				if gg < 7.0 * r2 or gg > 21.0 * r2 or dy < -9.0 or sobe - gg * t < -19.0 * ritmo:
 					continue
-			elif gg < 5.5 or gg > 25.0 or dy < 1.2:
+			elif gg < 5.5 * r2 or gg > 25.0 * r2 or dy < 1.2:
 				continue
-			if voando and (absf(gg * t - p.velocity.y) > 5.0 or t < 0.45):
+			if voando and (absf(gg * t - p.velocity.y) > 5.0 * ritmo or t < 0.62 / ritmo):
 				continue      # já no ar ele só aproveita a árvore que está no caminho dele
-			var nota := absf(gg - G) * 0.6 + lado * 1.4 + longe * 0.05
+			var nota := absf(gg / r2 - G) * 0.6 + lado * 1.4 + longe * 0.05
 			if nota < melhor and mms[0].get_instance_transform(i).basis.x.length() > 0.01:
 				melhor = nota
 				alvo = {"mms": mms, "i": i, "tr": tr, "c": c, "alto": c.y - at.y, "t": t, "g": gg}
@@ -276,6 +322,7 @@ func mira(voando := false, sobe := 0.0) -> bool:
 		return false
 	resta = alvo["t"]
 	g = alvo["g"]
+	_sorteia()
 	return true
 
 
@@ -285,42 +332,40 @@ const SOBRE := -0.057        # do galho até a origem do corpo, no instante do t
 # chamado no lugar da gravidade comum
 func anda(delta: float, stick: float) -> void:
 	var main = p.get_parent()
+	p.anim.speed_scale = ritmo
 	procura -= delta
 	if alvo.is_empty() and fase == 1 and solto > 0.25 and p.velocity.y > 1.0 and procura <= 0.0 and stick > 0.3:
 		procura = 0.12
 		var hv := Vector3(p.velocity.x, 0, p.velocity.z)
 		if hv.length() > 8.0:
 			rumo = hv.normalized()
-			vel = clampf(hv.length(), 12.5, 16.8)
+			vel = clampf(hv.length(), 12.5, VMAX)
 			if mira(true):
 				solto = 0.0
 	if alvo.is_empty():
 		# a mola ainda está empurrando: ele não pula de uma velocidade para outra
 		var hz := Vector3(p.velocity.x, 0, p.velocity.z)
 		if hz.length() < vel and hz.length() > 1.0:
-			var novo := hz.normalized() * move_toward(hz.length(), vel, delta * 60.0)
+			var novo := hz.normalized() * move_toward(hz.length(), vel, delta * vel * 6.0)
 			p.velocity.x = novo.x
 			p.velocity.z = novo.z
-		mao_w = 1.0 - smoothstep(0.0, 0.13, solto) if mao_w > 0.0 else 0.0
 		solto += delta
-		_larga(delta)
-		p.velocity.y -= G * (1.9 if p.velocity.y > 0.0 and not main.btn["pulo"] else 1.0) * delta
+		p.velocity.y -= G * ritmo * ritmo * (1.9 if p.velocity.y > 0.0 and not main.btn["pulo"] else 1.0) * delta
 		var a: String = p.anim.assigned_animation
 		var chao: float = p.altitude()
-		if p.velocity.y < 0.0 and chao < -p.velocity.y * 0.36 + 0.3:
-			p.play("p/lua_chega", 1.0, false, 0.19)
-		elif a in ["p/lua_sai", "p/lua_mola"] and p.anim.is_playing():
+		if p.velocity.y < 0.0 and chao < -p.velocity.y * 0.36 / ritmo + 0.3:
+			if not a.begins_with("p/lua_chega"):
+				p.emenda("p/lua_chega" + ("e" if pe else ""), 0.24 / ritmo)
+		elif (a.begins_with("p/lua_sai") or a.begins_with("p/lua_mola")) and p.anim.is_playing():
 			pass
-		elif a != "p/lua_chega":
-			var sai: bool = a == "p/lua_sai"
-			p.play("p/lua_ar", 1.0, false, 0.12)
-			if a != "p/lua_ar":
-				p.anim.seek(fmod((0.575 if sai else 1.15 * EMENDA / TAU) + 0.12, 1.15))      # segue do ponto em que a saída parou
+		elif not a.begins_with("p/lua_chega"):
+			_boiando(delta, a, true)
 		return
 	# quem vira o direcional para longe desiste da árvore
 	var quer: Vector3 = main.move_dir()
 	if fase == 1 and stick > 0.5 and quer.normalized().dot(rumo) < 0.35:
 		alvo = {}
+		saco.push_front(proxima)
 		g = G
 		return
 	resta -= delta
@@ -330,42 +375,55 @@ func anda(delta: float, stick: float) -> void:
 	if resta < delta:
 		resta = 0.0
 	var d: Vector3 = n - p.global_position
-	if d.length() / falta > 46.0 or p.get_slide_collision_count() > 0 and fase == 1 and solto > 0.3:
+	if d.length() / falta > 30.0 + vel * 1.6 or p.get_slide_collision_count() > 0 and fase == 1 and solto > 0.3:
 		# alguma coisa barrou o caminho: sem árvore desta vez
 		alvo = {}
+		saco.push_front(proxima)
 		g = G
 		fase = 1
 		p.velocity = p.velocity.limit_length(vel + 4.0)
-		if p.anim.assigned_animation == "p/lua_vira":
-			p.play("p/lua_ar", 1.0, false, 0.19)
+		if p.anim.assigned_animation.begins_with("p/lua_vira"):
+			p.emenda("p/lua_ar" + boia, 0.24)
 		return
 	if true:
 		var quero := Vector3(d.x / falta, d.y / falta + 0.5 * g * falta - 0.5 * g * delta, d.z / falta)
 		solto += delta
-		_larga(delta)
 		p.velocity = p.velocity.lerp(quero, 1.0 - exp(-22.0 * delta)) if solto < 0.22 else quero
-	if fase == 1 and p.anim.assigned_animation == "p/lua_ar" and resta > VIRA + 0.02:
+	if fase == 1 and p.anim.assigned_animation == "p/lua_ar" and resta > VIRA / ritmo + 0.02:
 		# o moinho acerta o ritmo para os dois braços estarem subindo pela frente bem na hora de virar
-		var tr := (resta - VIRA) / 1.15
+		var tr := (resta - VIRA / ritmo) * ritmo / 1.15
 		var anda_ := fposmod(0.82 - p.anim.current_animation_position / 1.15, 1.0)
 		if anda_ + 1.0 - tr < tr - anda_:
 			anda_ += 1.0
-		p.anim.speed_scale = clampf(anda_ / tr, 0.45, 1.7)
-	if fase == 1 and resta <= VIRA:
+		p.anim.speed_scale = ritmo * clampf(anda_ / tr, 0.45, 1.7)
+	if fase == 1 and resta <= VIRA / ritmo:
 		fase = 2
-		p.play("p/lua_vira", 1.0, false, 0.18)
+		mola = proxima
+		mao_w = 0.0
+		for i in 6:
+			varia[i] = randf_range(-1.0, 1.0)
+		p.emenda("p/lua_vira" + _nome(), 0.30 / ritmo)
 		main.fx.sound("pano", 1.1, -5.0)
-	elif fase == 1 and p.anim.assigned_animation == "p/lua_sai" and not p.anim.is_playing():
-		p.play("p/lua_ar", 1.0, false, 0.12)
-		p.anim.seek(0.575 + 0.12)
-	mao_w = smoothstep(0.16, 0.0, resta) if fase == 2 else (1.0 - smoothstep(0.0, 0.13, solto) if mao_w > 0.0 else 0.0)
+	elif fase == 1 and not p.anim.is_playing() or fase == 1 and p.anim.assigned_animation.begins_with("p/lua_ar"):
+		_boiando(delta, p.anim.assigned_animation, resta > (VIRA + 0.55) / ritmo)
+	mao_w = smoothstep(0.16 / ritmo, 0.0, resta) if fase == 2 else 0.0
 	if resta <= 0.0:
 		encosta()
 
 
+func _boiando(delta: float, a: String, pode: bool) -> void:
+	boia_t += delta * ritmo
+	if a == "p/lua_ar" + boia and boia_t > 1.7 and pode:
+		_outro_jeito()
+	if a != "p/lua_ar" + boia:
+		p.emenda("p/lua_ar" + boia, (0.34 if a.begins_with("p/lua_ar") else 0.22) / ritmo)
+		if boia == "":
+			p.anim.seek(fmod((0.575 if a.begins_with("p/lua_sai") else 1.15 * EMENDA / TAU) + 0.12, 1.15))      # segue do ponto em que a pose anterior parou
+
+
 # onde fica a origem do corpo com as palmas no galho
 func _no() -> Vector3:
-	return alvo["c"] + Vector3(0, SOBRE, 0) - rumo * 0.42
+	return alvo["c"] + (Vector3(0, 0.02, 0) - rumo * 0.30 if LISTA[proxima[0]][3] else Vector3(0, SOBRE, 0) - rumo * 0.42)
 
 
 func encosta() -> void:
@@ -376,11 +434,12 @@ func encosta() -> void:
 	vem = p.velocity
 	mao_w = 1.0
 	seguidas += 1
-	p.start_action("mola", APOIO + 0.3)
+	p.start_action("mola", APOIO / ritmo + 0.3)
 	bate = p.collision_mask if p.collision_mask != 0 else bate
 	p.collision_mask = 0          # um terço de segundo em cima da copa: quem manda é a mão
-	p.play("p/lua_mola", 1.0, true, 0.0)
-	verga.append({"mms": alvo["mms"], "i": alvo["i"], "tr": alvo["tr"], "t": 0.0, "rumo": rumo, "alto": alvo["alto"]})
+	p.play("p/lua_mola" + _nome(), 1.0, true, 0.0)
+	p.anim.speed_scale = ritmo
+	verga.append({"mms": alvo["mms"], "i": alvo["i"], "tr": alvo["tr"], "t": 0.0, "rumo": rumo, "alto": alvo["alto"], "ritmo": ritmo})
 	main.fx.sound("folhas", 1.15, 0.0)
 	main.fx.sound("dodge", 0.7, -5.0)
 	main.fx.sound("crack", 0.45, -15.0)
@@ -412,22 +471,35 @@ static func funda(t: float) -> float:
 
 
 # onde o corpo está em volta do galho
-func _corpo(t: float) -> Vector2:
+const FRENTE_PE := [[0.0, -0.30, 15.5], [0.13, 0.0, 1.0], [0.21, 0.04, 1.0], [0.33, 0.30, 10.0]]
+func _corpo(t: float, sobra := 0.0) -> Vector2:
 	t = clampf(t, 0.0, APOIO)
+	if de_pe():
+		return Vector2(_seg(FRENTE_PE, t) + sobra, _seg(CEDE, t) + 0.02)
 	var s = p.skeleton
 	var no_peito: Vector3 = s.get_bone_global_pose(s.find_bone("upperarm_l")).origin.lerp(s.get_bone_global_pose(s.find_bone("upperarm_r")).origin, 0.5)
-	var x := _seg(FRENTE, t)
+	# numa mão só, o corpo todo pende daquele ombro
+	if peso("l") < 0.5:
+		no_peito = s.get_bone_global_pose(s.find_bone("upperarm_r")).origin
+	elif peso("r") < 0.5:
+		no_peito = s.get_bone_global_pose(s.find_bone("upperarm_l")).origin
+	var x := _seg(FRENTE, t) + sobra
 	# ombro de verdade, medido no corpo deste quadro; o braço dá o resto
-	var dx := x + no_peito.z
 	var a := _seg(BRACO, t)
-	return Vector2(x, _seg(CEDE, t) + sqrt(maxf(a * a - dx * dx, 0.002)) - no_peito.y)
+	var lim := sqrt(maxf(a * a * 0.93 - no_peito.x * no_peito.x, 0.0009))
+	var dx := clampf(x + no_peito.z, -lim, lim)      # nunca além do que o braço alcança
+	x = dx - no_peito.z
+	return Vector2(x, _seg(CEDE, t) + sqrt(maxf(a * a - dx * dx - no_peito.x * no_peito.x, 0.002)) - no_peito.y)
 
 
 # palmas no galho: o corpo desce na mola dos braços, a árvore verga junto, e os dois devolvem
 func apoia(delta: float) -> void:
 	var main = p.get_parent()
-	ta += delta
-	var c := _corpo(ta)
+	ta += delta * ritmo
+	p.anim.speed_scale = ritmo
+	# chegou mais rápido do que a conta previa: o corpo passa um pouco do ponto antes de assentar
+	var pressa := maxf(vel / ritmo - 15.5, 0.0) * ta * exp(-ta / 0.020)
+	var c := _corpo(ta, minf(pressa, 0.14))
 	var n: Vector3 = alvo["c"] + rumo * c.x + Vector3(0, c.y, 0)
 	if not chegou:
 		chegou = true
@@ -435,46 +507,40 @@ func apoia(delta: float) -> void:
 		erro += vem * delta
 	n += erro * (1.0 - smoothstep(0.0, 0.12, ta))
 	# quem chega despencando afunda mais: o braço engole a queda antes de devolver
-	n.y += minf(vem.y, 0.0) * ta * exp(-ta / 0.022)
-	p.velocity = ((n - p.global_position) / maxf(delta, 0.0001)).limit_length(40.0)
+	n.y += minf(vem.y / ritmo, 0.0) * ta * exp(-ta / 0.022)
+	p.velocity = ((n - p.global_position) / maxf(delta, 0.0001)).limit_length(110.0)
 	p.face(rumo)
-	if ta >= APOIO:
+	if ta >= APOIO:      # o último quadro da mão no galho já passou
 		_solta(main)
 
 
 func _solta(main) -> void:
 	fase = 1
+	mao_w = 0.0
+	p.larga_bracos(0.20 / ritmo)      # a mão larga o galho e o braço segue de onde estava
 	p.action = ""
 	p.collision_mask = bate
 	var quer: Vector3 = main.move_dir()
 	if quer.length() > 0.3:
 		rumo = rumo.slerp(quer.normalized(), 0.5).normalized() if quer.normalized().dot(rumo) > -0.3 else rumo
-	vel = clampf(vel * 1.05, 14.0, 16.8)
+	vel = clampf(vel * 1.05, 14.0, VMAX)
+	_compasso()
 	solto = 0.0
+	_outro_jeito()
+	pe = randf() < 0.5
 	var antes := alvo
 	alvo = {}
 	g = G
 	# segurando pular, ele emenda na próxima árvore
-	if main.btn["pulo"] and mira(false, COICE) and alvo["mms"] == antes["mms"] and alvo["i"] == antes["i"]:
+	if main.btn["pulo"] and mira(false, COICE * ritmo) and alvo["mms"] == antes["mms"] and alvo["i"] == antes["i"]:
 		alvo = {}
-	if alvo.is_empty():
-		g = G
-		p.velocity = rumo * 10.0 + Vector3(0, COICE, 0)
-	else:
-		p.velocity = rumo * 10.0 + Vector3(0, COICE, 0)
+	p.velocity = rumo * 10.0 * ritmo + Vector3(0, COICE * ritmo, 0)
 	main.fx.sound("whoosh", 0.9, -2.0)
 	main.fx.sound("pano", 0.7, -2.0)
 	main.fx.ring_facing(p.global_position + Vector3(0, 0.6, 0), (rumo + Vector3(0, 0.6, 0)).normalized(), Color(1, 1, 1, 0.5), 3.2)
 	main.ajustes.buzz(35)
 	folhas(antes["c"], 26)
 	p.kick = 0.8
-
-
-# a mão não para no ar quando solta: sai com o coice do galho e passa a acompanhar o corpo
-func _larga(delta: float) -> void:
-	if mao_w > 0.0 and fase == 1:
-		var k := smoothstep(0.0, 0.05, solto)
-		c_ult += (Vector3(0, 12.0, 0).lerp(p.velocity, k)) * delta
 
 
 func pousa() -> void:
@@ -487,8 +553,14 @@ func pousa() -> void:
 
 # ponto do pulso de cada mão, no mundo
 func mao(sd: String) -> Vector3:
-	var lado := rumo.cross(Vector3.UP).normalized() * (-1.0 if sd == "l" else 1.0)
-	return alvo_c() + lado * 0.19
+	if peso("l") + peso("r") < 1.5:
+		return alvo_c()
+	# as mãos caem debaixo dos ombros: na estrela o corpo está de lado, e elas ficam uma na frente da outra
+	var s = p.skeleton
+	var o: Vector3 = s.global_transform.basis * (s.get_bone_global_pose(s.find_bone("upperarm_l")).origin - s.get_bone_global_pose(s.find_bone("upperarm_r")).origin)
+	o.y = 0.0
+	var lado := o.normalized() if o.length() > 0.12 else -rumo.cross(Vector3.UP).normalized()
+	return alvo_c() + lado * (0.19 if sd == "l" else -0.19)
 
 
 var c_ult := Vector3.ZERO
@@ -506,7 +578,7 @@ func _vergou(t: float) -> Vector3:
 
 func arvores(delta: float) -> void:
 	for v in verga.duplicate():
-		v["t"] += delta
+		v["t"] += delta * (float(v["ritmo"]) if v["t"] < APOIO else 1.0)
 		var t: float = v["t"]
 		var tomba := 0.0
 		var desce := -_seg(CEDE, t) if t < APOIO else 0.0

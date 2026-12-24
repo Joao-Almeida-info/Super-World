@@ -5,8 +5,8 @@ vec3 ambient(float up) { return mix(floor_light, sky_light, up * 0.5 + 0.5); }
 // cor de mato de verdade: menos verde-limão, mais oliva
 vec3 relva(vec3 c) {
 	float g = dot(c, vec3(0.3, 0.6, 0.1));
-	c = mix(vec3(g), c, 0.62);
-	return c * vec3(1.22, 0.92, 0.80);
+	c = mix(vec3(g), c, 0.56);
+	return c * vec3(1.10, 0.84, 0.54);
 }
 // relevo por pixel a partir de uma altura
 vec3 bump(vec3 n, vec3 vtx, float h, float k) {

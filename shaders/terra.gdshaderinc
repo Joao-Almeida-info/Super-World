@@ -9,7 +9,11 @@ uniform float snow = 0.0;        // neve: relevo macio, quase sem contraste
 uniform vec3 hole = vec3(0.0, 0.0, -1.0);
 uniform vec4 trilha[6];           // estradas perto: começo e fim
 uniform int trilhas = 0;
+uniform vec3 rocha : source_color = vec3(0.56, 0.46, 0.38);
+uniform vec3 pico : source_color = vec3(0.96, 0.97, 1.0);
+uniform vec3 copa : source_color = vec3(0.20, 0.45, 0.20);
 varying vec2 wp;
+varying vec3 nw;
 varying vec2 sp;
 varying float wy;
 varying float slope;
@@ -21,7 +25,8 @@ void vertex() {
 	wp = w.xz + offset;
 	sp = w.xz;
 	wy = w.y;
-	slope = normalize(NORMAL).y;
+	nw = normalize(NORMAL);
+	slope = nw.y;
 	sombra_n = smoothstep(0.38, 0.56, mix(textureLod(grain, wp * 0.0011 + vec2(TIME * 0.0016, TIME * 0.0007), 0.0).r, 0.53, calm));
 	mac_g = textureLod(chao, vec2(wp.x * 0.81 - wp.y * 0.59, wp.x * 0.59 + wp.y * 0.81) * 0.0017, 0.0).a * 0.32;
 	via_d = 99.0;
@@ -46,7 +51,7 @@ void fragment() {
 	float near = 1.0 - smoothstep(8.0, 60.0, cam);
 	// cada tamanho girado num ângulo, e de longe o miúdo dá lugar ao graúdo: some a trama de azulejo
 	mediump vec4 t3 = texture(chao, vec2(wp.x * 0.92 + wp.y * 0.39, wp.y * 0.92 - wp.x * 0.39) * 0.0067);
-	mediump vec4 t2 = texture(chao, vec2(wp.x * 0.60 - wp.y * 0.80, wp.x * 0.80 + wp.y * 0.60) * 0.0571 + (t3.rg - 0.35) * 0.55);
+	mediump vec4 t2 = texture(chao, vec2(wp.x * 0.60 - wp.y * 0.80, wp.x * 0.80 + wp.y * 0.60) * 0.0571 + (t3.rg - 0.35) * 0.20);
 	mediump vec4 t1 = t2;
 #ifndef LONGE
 	// o miúdo só existe de perto: longe ele já tinha dado lugar ao graúdo
@@ -54,10 +59,12 @@ void fragment() {
 #endif
 	t2 = mix(t2, t3, smoothstep(110.0, 520.0, cam) * 0.85);
 	mediump float mac = t3.a * 0.40 + t2.a * 0.28 + mac_g;
-	mediump float rock = 1.0 - smoothstep(0.70, 0.86, slope + (t2.b - 0.5) * 0.10);
+	// alta montanha: acima da linha das árvores a encosta perde o mato e mostra o osso
+	mediump float alta = smoothstep(105.0, 185.0, wy + (mac - 0.5) * 90.0 + (t3.b - 0.5) * 40.0) * smoothstep(1.02, 0.90, slope);
+	mediump float rock = max(1.0 - smoothstep(0.74, 0.88, slope + (t2.b - 0.5) * 0.16), alta);
 	mediump float sand = 1.0 - smoothstep(2.0, 5.2, wy + (mac - 0.5) * 2.5);
 	// clareira de terra batida no meio do mato
-	mediump float bare = smoothstep(0.72, 0.90, mac + (t2.g - 0.5) * 0.35) * green * (1.0 - sand);
+	mediump float bare = smoothstep(0.72, 0.90, mac + (t2.g - 0.5) * 0.35) * green * (1.0 - sand) * (1.0 - alta);
 	mediump vec3 c = COLOR.rgb * COLOR.rgb;
 	c = mix(c, relva(c), green * (1.0 - rock) * (1.0 - sand));
 	c = mix(c, soil * soil * 1.15, bare * 0.72 * (1.0 - rock));
@@ -82,9 +89,34 @@ void fragment() {
 	via *= (1.0 - rock) * (1.0 - sand) * (1.0 - 0.45 * snow);
 	bare = max(bare, via);
 	c = mix(c, soil * soil * mix(1.35, 0.85, sulco), via * mix(0.80, 0.55, snow));
+	// chão de bosque: folha caída e sombra; de longe, o bosque inteiro vira copa pintada no relevo
+	mediump float mata = smoothstep(0.30, 0.62, COLOR.a + (t2.a - 0.5) * 0.7) * (1.0 - rock) * (1.0 - sand) * green;
+	mediump float longe = smoothstep(260.0, 460.0, cam) * mata;
+	c = mix(c, c * vec3(0.72, 0.66, 0.60), mata * (1.0 - longe) * 0.55);
+	c = mix(c, relva(copa * copa) * (0.35 + 1.0 * t2.g), longe * 0.88);
 	mediump float dd = mix(t2.g, t1.g, 0.35 + 0.35 * near);
 	mediump float dg = mix(dd, mix(t2.r, t1.r, 0.30 + 0.45 * near), smoothstep(0.2, 0.9, green));
 	mediump float dr = mix(t2.b, t1.b, 0.30 + 0.30 * near);
+	// pedra: o tecido corre pela face, em pé, e não escorrido de cima; paredão, fenda e lasca em três tamanhos
+	float r_big = 0.5, r_mid = dr, r_fin = 0.5;
+	mediump vec3 rc = rocha * rocha;
+	if (rock > 0.01) {
+		float wt = smoothstep(0.72, 0.80, slope);        // laje deitada: visto de cima
+		float wx = smoothstep(-0.05, 0.05, abs(nw.x) - abs(nw.z)) * (1.0 - wt), wz = 1.0 - wt - wx;
+		vec2 a = vec2(wp.y, wy * 0.72 + wp.x * 0.22), b = vec2(wp.x, wy * 0.72 + wp.y * 0.22);
+		r_big = 0.0; r_mid = 0.0;
+		if (wx > 0.0) { r_big += wx * texture(chao, a * 0.0040).b; r_mid += wx * texture(chao, a.yx * 0.0230).b; }
+		if (wz > 0.0) { r_big += wz * texture(chao, b * 0.0040).b; r_mid += wz * texture(chao, b.yx * 0.0230).b; }
+		if (wt > 0.0) { r_big += wt * t3.b; r_mid += wt * texture(chao, wp * 0.0230 + (t3.rg - 0.35) * 0.12).b; }
+#ifndef LONGE
+		if (cam < 150.0) r_fin = mix(texture(chao, (wt > 0.5 ? wp : (wx > 0.5 ? a : b)) * 0.145).b, 0.5, smoothstep(50.0, 150.0, cam));
+#endif
+		dr = r_big * 0.34 + r_mid * 0.42 + r_fin * 0.24;
+		float bed = texture(grain, vec2(wy * 0.013 + r_big * 0.10, 0.37)).r;
+		rc = mix(vec3(dot(rc, vec3(0.36, 0.5, 0.14))), rc, 0.42);
+		rc *= mix(vec3(0.82, 0.88, 0.96), vec3(1.12, 1.00, 0.88), smoothstep(0.36, 0.62, bed)) * 0.95;
+		c = mix(c, rc, rock);
+	}
 	mediump float h = mix(mix(dg, dd, max(sand, bare)), dr, rock);
 	// deserto e cinza: cor de terra, não de tinta
 	c = mix(c, mix(vec3(dot(c, vec3(0.36, 0.5, 0.14))), c, 0.66) * vec3(1.0, 1.06, 1.10), (1.0 - green) * (1.0 - snow));
@@ -92,17 +124,33 @@ void fragment() {
 	// neve pisada: mais escura e azulada no sulco
 	c *= mix(vec3(1.0), mix(vec3(0.80, 0.84, 0.90), vec3(0.50, 0.55, 0.64), sulco), via * snow);
 	mediump float soft = (1.0 - 0.72 * snow * (1.0 - rock)) * mix(1.0, 0.45, smoothstep(120.0, 900.0, cam)) * (1.0 - 0.5 * calm);
-	mediump float k = mix(mix(0.50 + 1.05 * dg, 0.74 + 0.52 * dd, max(sand, bare)), 0.46 + 1.05 * dr, rock);
-	c *= mix(1.0, k, soft);
+	mediump float k = mix(mix(0.60 + 0.92 * dg, 0.74 + 0.52 * dd, max(sand, bare)), 0.30 + 1.45 * dr, rock);
+	c *= mix(1.0, k, max(soft, rock * 0.85));
 	// manchas grandes: mais seco aqui, mais úmido ali
 	c *= mix(vec3(0.80, 0.90, 0.86), vec3(1.20, 1.10, 0.92), smoothstep(0.25, 0.75, mac));
 	c *= mix(vec3(0.62, 0.68, 0.78), vec3(1.0), sombra_n);
 	vec3 n = normalize(NORMAL);
 #ifndef LONGE
-	if (fancy > 0.5 && (near > 0.0 || rock > 0.02)) { n = bump(n, VERTEX, h, (0.16 * near + 0.05 * rock) * (1.0 - 0.6 * snow)); }
+	if (fancy > 0.5 && near > 0.0) { n = bump(n, VERTEX, h, 0.16 * near * (1.0 - 0.6 * snow) * (1.0 - rock)); }
 #endif
+	// relevo da pedra em metros: de longe quem manda é o paredão, de perto a lasca
+	if (rock > 0.02) {
+		float metros = r_big * 22.0 * smoothstep(180.0, 1100.0, cam) + r_mid * (0.9 * smoothstep(12.0, 70.0, cam) + 3.2 * smoothstep(70.0, 700.0, cam)) + r_fin * 0.12;      // de perto o grande não entra: ampliado, ele vira degrau
+		n = bump(n, VERTEX, metros, rock * (0.55 + 0.45 * fancy));
+		n = normalize(mix(n, normalize(NORMAL), 0.22));
+	}
+	if (longe > 0.02) n = bump(n, VERTEX, t2.g * 7.0, longe);
 	NORMAL = n;
 	vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
+	// neve de cume: deita onde a pedra deixa, escorre pelas fendas e não segura em parede
+	if (wy > 130.0) {
+		vec3 n0 = n;
+		mediump float ne = smoothstep(0.0, 46.0, wy - 232.0 + (r_big - 0.5) * 120.0 + (mac - 0.5) * 70.0) * smoothstep(0.52, 0.80, mix(slope, wn.y, 0.60 * smoothstep(90.0, 600.0, cam)) + (r_mid - 0.5) * 0.30 + (r_fin - 0.5) * 0.12);
+		c = mix(c, pico * pico * (0.53 + 0.14 * dr) * vec3(0.96, 0.98, 1.02), ne);
+		n = normalize(mix(n0, normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz), ne * 0.62));      // a neve arredonda o que cobre
+		NORMAL = n;
+		wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
+	}
 	ALBEDO = c;
 	EMISSION = c * ambient(wn.y) * (0.85 + 0.45 * h);
 	ROUGHNESS = 1.0;

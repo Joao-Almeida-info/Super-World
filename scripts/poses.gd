@@ -775,7 +775,8 @@ static func _e(v: Vector3) -> Basis:
 
 # Converte uma pose em rotações locais de cada osso
 static func _solve(sk: Skeleton3D, pose: Dictionary) -> Dictionary:
-	var hip := _e(pose["hip"])
+	# "giro" roda o corpo em volta dele mesmo, para qualquer lado que ele esteja apontado
+	var hip := _e(pose["hip"]) * Basis(Vector3.UP, deg_to_rad(float(pose.get("giro", 0.0))))
 	var sp: Vector3 = pose["spine"]
 	var chest := hip * _e(sp)
 	var rots := {}
@@ -1012,7 +1013,7 @@ static func _add(sk: Skeleton3D, anim_name: String, keys: Array, loop := false) 
 		# correndo, o molejo é o atraso: o quadril manda, o peito responde depois, o braço depois dele, a mão por último
 		if anim_name.begins_with("lua_"):
 			# no sonho o braço é mole: o antebraço chega depois, a mão por último. Nos movimentos de corpo inteiro ninguém atrasa
-			lag[i] = lag[i] * (3.0 if key in ["lowerarm", "hand", "thumb"] or key in FINGERS else 1.4) if anim_name == "lua_ar" else 0.0
+			lag[i] = lag[i] * (3.0 if key in ["lowerarm", "hand", "thumb"] or key in FINGERS else 1.4) if anim_name.begins_with("lua_ar") else 0.0
 		if anim_name in ["trote", "run", "rush", "fuga"] and not key in ["thigh", "calf", "foot", "ball"]:
 			lag[i] *= 1.7
 	# movimento comprido e macio não precisa de trinta quadros gravados por segundo
@@ -1064,7 +1065,7 @@ static func _add(sk: Skeleton3D, anim_name: String, keys: Array, loop := false) 
 		var here := _where(keys, time)
 		var k0: Dictionary = keys[here[0]][1]
 		var k1: Dictionary = keys[here[0] + 1][1]
-		var air := lerpf(1.0 if k0.get("air", false) else 0.0, 1.0 if k1.get("air", false) else 0.0, clampf(here[1], 0.0, 1.0))
+		var air := clampf(lerpf(float(k0.get("air", false)), float(k1.get("air", false)), clampf(here[1], 0.0, 1.0)), 0.0, 1.0)
 		var lift := lerpf(float(k0.get("lift", 0.0)), float(k1.get("lift", 0.0)), here[1])
 		var y := lerpf(-low + lift, lerpf(k0["y"], k1["y"], here[1]), air)
 		if anim_name in PIN:

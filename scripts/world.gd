@@ -28,6 +28,7 @@ var n_ridge := FastNoiseLite.new()
 var n_hill := FastNoiseLite.new()
 var n_biome := FastNoiseLite.new()
 var n_clim := FastNoiseLite.new()
+var n_ero := FastNoiseLite.new()      # crista e ravina: o que a chuva cavou na montanha
 
 var chunks := {}     # Vector2i -> Node3D
 var pending := {}    # Vector2i -> id da tarefa
@@ -192,6 +193,8 @@ func load_planet(i: int) -> void:
 	_noise(n_hill, s + 3, 1.0 / 420.0, 3, FastNoiseLite.FRACTAL_FBM)
 	_noise(n_biome, s + 4, 1.0 / 5200.0, 3, FastNoiseLite.FRACTAL_FBM)
 	_noise(n_clim, s + 5, 3.2e-6, 4, FastNoiseLite.FRACTAL_FBM)
+	_noise(n_ero, s + 6, 1.0 / 560.0, 4, FastNoiseLite.FRACTAL_RIDGED)
+	n_ero.fractal_weighted_strength = 0.6
 	env.fog_light_color = data["hor"]
 	sky_mat.sky_top_color = data["top"]
 	sky_mat.sky_horizon_color = data["hor"]
@@ -201,7 +204,10 @@ func load_planet(i: int) -> void:
 	for m in [ground_mat, far_mat, mid_mat, tuft_mat, campo.mat]:
 		m.set_shader_parameter("snow", 1.0 if planet == 2 else 0.0)
 		m.set_shader_parameter("green", [1.0, 0.0, 0.0, 0.75, 0.0][planet])
-		m.set_shader_parameter("soil", [Color(0.50, 0.38, 0.26), Color(0.66, 0.36, 0.22), Color(0.70, 0.78, 0.88), Color(0.40, 0.33, 0.30), Color(0.26, 0.20, 0.24)][planet])
+		m.set_shader_parameter("rocha", data["rock"])
+		m.set_shader_parameter("pico", data["peak"])
+		m.set_shader_parameter("copa", (data["leaf"] as Color).lerp(data["low"], 0.25))
+		m.set_shader_parameter("soil", [Color(0.47, 0.39, 0.29), Color(0.66, 0.36, 0.22), Color(0.70, 0.78, 0.88), Color(0.40, 0.33, 0.30), Color(0.26, 0.20, 0.24)][planet])
 	_make_props()
 	# procura um lugar plano em terra firme para começar
 	spawn = Vector2(INF, INF)
@@ -431,7 +437,13 @@ func _raw(x: float, z: float) -> float:
 			var s := h / 7.0
 			var f := s - floorf(s)
 			h = lerpf(h, (floorf(s) + smoothstep(0.62, 1.0, f)) * 7.0, tk * (1.0 - smoothstep(120.0, 150.0, h)))
-		h = _fuji(h, x, z)
+		var hf := _fuji(h, x, z)
+		h = hf
+		# montanha não é colina grande: da meia encosta para cima a chuva abriu ravina e deixou crista
+		if h > 62.0:
+			var e := smoothstep(62.0, 210.0, h) * (0.5 if hf > 250.0 and hf < 700.0 and Vector2(x - fuji0.x, z - fuji0.y).length() < 1700.0 else 1.0)
+			var to := n_hill.get_noise_2d(x * 0.9 + 400.0, z * 0.9 - 900.0) * 70.0
+			h += (n_ero.get_noise_2d(x + to, z - to) + 0.10) * 118.0 * e
 		var d := Vector2(x - spawn.x, z - spawn.y).length()
 		if d < 320.0:
 			h = lerpf(spawn_h, h, smoothstep(110.0, 320.0, d))
@@ -611,7 +623,10 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 			if not rc.is_empty():
 				livres.append(rc["pos"] - Vector2(x0, z0))
 	var estr := trilhas(Vector2(x0 + CHUNK * 0.5, z0 + CHUNK * 0.5), CHUNK)
-	var density := int(8.0 + 10.0 * clampf(n_biome.get_noise_2d(x0, z0) * 2.0 + 0.4, 0.0, 1.0) + 34.0 * grove)
+	var density := int(8.0 + 10.0 * clampf(n_biome.get_noise_2d(x0, z0) * 2.0 + 0.4, 0.0, 1.0))
+	var esparsas := density
+	if planet != 4:
+		density += 74
 	for q in density:
 		var px := rng.randf() * CHUNK
 		var pz := rng.randf() * CHUNK
@@ -620,6 +635,9 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 		var h := minf(minf(hs[j * w + i], hs[j * w + i + 1]), minf(hs[(j + 1) * w + i], hs[(j + 1) * w + i + 1]))
 		var big := maxf(maxf(hs[j * w + i], hs[j * w + i + 1]), maxf(hs[(j + 1) * w + i], hs[(j + 1) * w + i + 1]))
 		var kind := 1 if rng.randf() < lerpf(0.26, 0.07, grove) or big - h > 5.0 else 0
+		# o bosque tem miolo e tem beira: a árvore só vinga onde a mata alcança
+		if q >= esparsas and (kind == 1 or rng.randf() > _mata(x0 + px, z0 + pz)):
+			continue
 		if h < 3.0 or (kind == 0 and h > 170.0):
 			continue
 		if Vector2(x0 + px - spawn.x, z0 + pz - spawn.y).length() < 62.0:
@@ -629,13 +647,32 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 			continue
 		if _ocupa(livres, px, pz, 8.5) or _na_estrada(estr, Vector2(x0 + px, z0 + pz), 3.6):
 			continue
-		var s := rng.randf_range(0.8, 1.7)
+		var s := lerpf(0.8, 2.1, pow(rng.randf(), 1.5)) if kind == 0 else lerpf(0.5, 2.6, pow(rng.randf(), 2.2))
 		# altura exata do chão naquele ponto, enterrando um pouco mais na ladeira
 		var fx := px / CELL - (i - 1)
 		var fz := pz / CELL - (j - 1)
 		var o := j * w + i
 		var y := hs[o] + (hs[o + 1] - hs[o]) * fx + (hs[o + w] - hs[o]) * fz if fx + fz <= 1.0 else hs[o + w + 1] + (hs[o + w] - hs[o + w + 1]) * (1.0 - fx) + (hs[o + 1] - hs[o + w + 1]) * (1.0 - fz)
 		props[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.85, 1.25), s)), Vector3(px, y - 0.08 - minf((big - h) * (0.05 if kind == 0 else 0.09), 0.5), pz)))
+	# moitas: a mesma copa, pequena e enterrada até a folha encostar no chão. Bosque sem nada embaixo parece parque
+	if int(data["prop"]) < 2:
+		for q in 40:
+			var px := rng.randf() * CHUNK
+			var pz := rng.randf() * CHUNK
+			var at := Vector2(x0 + px, z0 + pz)
+			var kk := rng.randf()
+			if kk > _mata(at.x, at.y) + 0.10 or at.distance_to(spawn) < 62.0 or _ocupa(livres, px, pz, 5.0) or _na_estrada(estr, at, 3.2) or _poi_pos(Vector2i(int(floor(at.x / POI)), int(floor(at.y / POI)))).distance_to(at) < 44.0:
+				continue
+			var i := int(px / CELL)
+			var j := int(pz / CELL)
+			var fx := px / CELL - i
+			var fz := pz / CELL - j
+			var o := (j + 1) * w + i + 1
+			var h := hs[o] + (hs[o + 1] - hs[o]) * fx + (hs[o + w] - hs[o]) * fz if fx + fz <= 1.0 else hs[o + w + 1] + (hs[o + w] - hs[o + w + 1]) * (1.0 - fx) + (hs[o + 1] - hs[o + w + 1]) * (1.0 - fz)
+			if h < 5.0 or h > 165.0:
+				continue
+			var s := rng.randf_range(0.26, 0.56)
+			props[0].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * 1.15, s, s * 1.15)), Vector3(px, h - 3.1 * s, pz)))
 	var tint: Array = []
 	r["tint"] = tint
 	if grass:
@@ -695,7 +732,9 @@ func _grid(n: int, cell: float, hs: PackedFloat32Array, x0: float, z0: float, dr
 			var nn := Vector3(hs[o - 1] - hs[o + 1], 2.0 * cell, hs[o - w] - hs[o + w]).normalized()
 			verts[q] = Vector3(i * cell, h - drop, j * cell)
 			norms[q] = nn
-			cols[q] = color_at(x0 + i * cell, z0 + j * cell, h, nn.y)
+			var cq := color_at(x0 + i * cell, z0 + j * cell, h, nn.y)
+			cq.a = _mata(x0 + i * cell, z0 + j * cell) if h > 3.0 and h < 170.0 else 0.0
+			cols[q] = cq
 			uv[q] = Vector2(fposmod(x0, 12800.0) + i * cell, fposmod(z0, 12800.0) + j * cell) * uvs
 			q += 1
 	idx.resize(n * n * 6)
@@ -714,6 +753,12 @@ func _grid(n: int, cell: float, hs: PackedFloat32Array, x0: float, z0: float, dr
 	arr[Mesh.ARRAY_TEX_UV] = uv
 	arr[Mesh.ARRAY_INDEX] = idx
 	return {"arr": arr}
+
+
+# quanto de bosque há neste ponto (0 campo aberto, 1 mata fechada); some em volta da vila
+func _mata(x: float, z: float) -> float:
+	var g := smoothstep(0.02, 0.24, n_hill.get_noise_2d(x * 0.55 + 900.0, z * 0.55))
+	return g * smoothstep(120.0, 260.0, Vector2(x - spawn.x, z - spawn.y).length())
 
 
 # saia: paredinha para baixo na borda, para não aparecer fresta entre uma malha e outra
@@ -999,10 +1044,10 @@ func _commit(r: Dictionary) -> void:
 			var hi := MultiMeshInstance3D.new()
 			hi.multimesh = hm
 			hi.material_override = tree_mat
-			hi.visibility_range_end = [60.0, 66.0, 70.0, 74.0][quality]
+			hi.visibility_range_end = [46.0, 52.0, 60.0, 74.0][quality]
 			hi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.add_child(hi)
-			mmi.visibility_range_begin = [60.0, 66.0, 70.0, 74.0][quality]
+			mmi.visibility_range_begin = [46.0, 52.0, 60.0, 74.0][quality]
 		if t == 2:
 			mmi.visibility_range_end = 150.0
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1106,6 +1151,8 @@ func _solidify(node: Node3D) -> void:
 			if mms[0].get_instance_transform(i).basis.x.length() < 0.01:
 				continue   # já foi quebrado
 			var parts: Array = []
+			if t == 0 and tr.basis.y.length() < 0.7:
+				continue   # moita: passa por dentro
 			if t >= 3:
 				if solid_tri[t] == null:
 					solid_tri[t] = prop_mesh[t].create_trimesh_shape()

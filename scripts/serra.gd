@@ -19,6 +19,7 @@ var solid := {}
 var faces: Array = []
 var far := 2700.0
 var list_t := 0.0
+var cascata
 
 
 func setup(m) -> void:
@@ -52,6 +53,9 @@ func setup(m) -> void:
 	fall.multimesh = MultiMesh.new()
 	fall.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	fall.multimesh.mesh = _ribbon()
+	cascata = preload("res://scripts/cascata.gd").new()
+	add_child(cascata)
+	cascata.setup(self)
 	var q := ShaderMaterial.new()
 	q.shader = load("res://shaders/queda.gdshader")
 	q.set_shader_parameter("grain", main.world.ground_mat.get_shader_parameter("grain"))
@@ -129,6 +133,19 @@ func at_cell(c: Vector2i) -> Array:
 				var o: Dictionary = mk.at_cell(w, mc + Vector2i(dx, dz))
 				if not o.is_empty() and p.distance_to(o["pos"]) < 75.0 + r:
 					ok = false
+		if ok and deco >= 0.28 and deco < 0.5:
+			# a cachoeira cai para o lado em que o terreno desce: é para lá que a água vai
+			var lo := INF
+			var de := yaw
+			for q in 12:
+				var an := de + q * TAU / 12.0
+				var q1 := p + Vector2(sin(an + 1.2), cos(an + 1.2)) * r * 1.9
+				var hh: float = w.height(q1.x, q1.y)
+				for v in out:
+					hh += maxf(0.0, (r + v[2]) * 1.6 - q1.distance_to(v[0])) * 0.6       # nem de cara para outro pilar
+				if hh < lo:
+					lo = hh
+					yaw = an
 		if ok:
 			out.append([p, maxf(g, -8.0) - 6.0, r, h, kind, yaw, 1 if deco < 0.16 else (2 if deco < 0.28 else (3 if deco < 0.5 else 0)), "%d:%d:%d:%d" % [w.planet, c.x, c.y, i]])
 	return out
@@ -143,6 +160,7 @@ func tick(delta: float) -> void:
 	var on: bool = main.started and not main.testing and not w.empty and not main.espaco.on and main.corte.kind == "" and main.epilogo.kind == "" and not main.lab.fora.has("serra")
 	visible = on and not main.in_room
 	if not on:
+		main.fx.loop_sound("queda", false)
 		return
 	var a: Vector2 = w.to_abs(main.player.global_position)
 	position = Vector3(center.x - w.ox, 0, center.y - w.oz) if center.x != INF else Vector3.ZERO
@@ -150,6 +168,7 @@ func tick(delta: float) -> void:
 		planet = w.planet
 		center = Vector2(INF, INF)
 		_meshes()
+		cascata.limpa()
 	if center.x == INF or a.distance_to(center) > 170.0:
 		_list(a)
 	_mostra()
@@ -157,6 +176,12 @@ func tick(delta: float) -> void:
 	if list_t <= 0.0:
 		list_t = 0.3
 		_solid(a)
+		cascata.perto(a)
+		cascata.capina()
+		var dia: float = lerpf(1.0, 0.30, w.night)
+		var cl: Color = Color.WHITE.lerp(w.sun.light_color, 0.5) * Color(dia, dia, lerpf(1.0, 0.42, w.night))
+		(fall.material_override as ShaderMaterial).set_shader_parameter("claro", cl)
+		cascata.pinta(cl, w.sky_mat.sky_horizon_color.lerp(w.sky_mat.sky_top_color, 0.35))
 		_arrive(a)
 	var hor: Color = w.env.fog_light_color.lerp(w.sky_mat.sky_horizon_color, 0.5)
 	mat.set_shader_parameter("mist", hor)
@@ -166,6 +191,7 @@ func tick(delta: float) -> void:
 	mat.set_shader_parameter("mist_k", 0.62)
 	mat.set_shader_parameter("fancy", 1.0 if main.gfx > 0 else 0.0)
 	_push()
+	cascata.tick(a)
 	for k in ["lit", "shade", "back", "sun_dir"]:
 		haze_mat.set_shader_parameter(k, main.nuvens.mat.get_shader_parameter(k))
 	haze_mat.set_shader_parameter("power", 0.62)
@@ -202,9 +228,10 @@ func _list(a: Vector2) -> void:
 			pk[6] = _num(Transform3D(Basis(Vector3.UP, o[5] + 0.7).scaled(Vector3.ONE * s), top), true, 0.0)
 		elif o[6] == 3:
 			var y: float = o[5] + 1.2
-			falls.append(Transform3D(Basis(Vector3.UP, y).scaled(Vector3(o[2] * 0.30, o[3] * 0.97, o[2])), at))
+			fog.append([at + Vector3(sin(y) * o[2] * 1.45, 4.0, cos(y) * o[2] * 1.45), float(o[2]) * 0.42, -1.0 - o[5]])
+			falls.append(Transform3D(Basis(Vector3.UP, y) * Basis.from_scale(Vector3(o[2] * 0.62, o[3], o[2])), at))
 		if d < 1500.0:
-			fog.append([at + Vector3(0, float(o[3]) * 0.10, 0), o[2], o[5]])
+			fog.append([at + Vector3(0, float(o[3]) * 0.10, 0), o[2], fposmod(o[5], TAU)])
 		# pinheiros tortos na beira do topo, debruçados para fora
 		var hs := absi(hash(o[7]))
 		var bas := _basis(o)
@@ -217,6 +244,12 @@ func _list(a: Vector2) -> void:
 			var ta: Vector3 = at + bas * Vector3(cos(an) * rr, 0.978, sin(an) * rr)
 			var sc: float = float(o[2]) / 30.0 * (1.25 + 0.6 * float((hs >> (q * 2 + 5)) & 7) / 7.0)
 			arv.append_array(_num(Transform3D(Basis(Vector3.UP, an * 2.3).scaled(Vector3.ONE * sc), ta), false, 0.0))
+		# mato agarrado nas prateleiras da parede
+		if d < 900.0:
+			for v in bordas[o[4]]:
+				var hb := absi(hash(v)) + hs
+				var sb: float = float(o[2]) / 30.0 * (0.45 + 0.08 * (hb % 9))
+				arv.append_array(_num(Transform3D(Basis(Vector3.UP, float(hb % 63) * 0.1).scaled(Vector3(sb, sb * 0.85, sb)), at + bas * v), false, 0.0))
 		pk[8] = arv
 		pacotes.append(pk)
 	vistos = PackedByteArray()
@@ -230,7 +263,7 @@ func _list(a: Vector2) -> void:
 	for q in n:
 		var o: Array = fog[q]
 		var s: float = float(o[1]) * 1.9
-		haze.multimesh.set_instance_transform(q, Transform3D(Basis().scaled(Vector3.ONE * s), o[0] + Vector3(cos(o[2]) * o[1] * 1.1, s * 0.42 + 10.0 + fposmod(o[2] * 9.0, 14.0), sin(o[2]) * o[1] * 1.1)))
+		haze.multimesh.set_instance_transform(q, Transform3D(Basis().scaled(Vector3.ONE * s), o[0] if o[2] < 0.0 else o[0] + Vector3(cos(o[2]) * o[1] * 1.1, s * 0.42 + 10.0 + fposmod(o[2] * 9.0, 14.0), sin(o[2]) * o[1] * 1.1)))
 		haze.multimesh.set_instance_custom_data(q, Color(fposmod(o[2], 1.0), 0, 0, 0))
 
 
@@ -303,7 +336,7 @@ func _push() -> void:
 		var t: float = (p.global_position.y - o[1]) / o[3]
 		if t < 0.0 or t > 0.955:
 			continue
-		var r: float = o[2] * (lerpf(1.18, 0.80, pow(t, 0.6)) + 0.16 * smoothstep(0.80, 0.95, t)) * 0.80
+		var r: float = o[2] * _perfil(t) * 0.78
 		var l := d.length()
 		if l < r and l > 0.01:
 			var out := Vector3(d.x / l, 0, d.y / l)
@@ -414,28 +447,56 @@ func mat_wood() -> ShaderMaterial:
 	return main.world.prop_mat
 
 
-const LINHAS := [0, 3, 6, 8, 10, 12, 13, 15]
+# raio do pilar por altura (0 pé, 1 topo): a mesma conta serve à malha, à água e a quem é empurrado para fora
+static func _perfil(t: float) -> float:
+	return lerpf(1.24, 0.90, pow(t, 0.62))
+
+
+const LINHAS := [0, 2, 4, 6, 8, 11, 13, 15]
+const AGUA_A := 0.371          # ângulo por onde a cachoeira desce: ali a pedra é gasta e lisa
+var bordas: Array = [[], [], [], []]      # por tipo: prateleiras onde nasce mato
 func _pillar(i: int, rock: Color, leaf: Color, leve := false) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41 + i * 13
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sides := 18
+	var sides := 24
 	var rows := 15
-	var sy := 0.21
+	# a rocha racha em pé: blocos de dois a quatro lados, cada um avançado ou recuado, que quebram em degraus a alturas diferentes
+	var bloco: Array = []
+	while bloco.size() < sides:
+		var q := mini(rng.randi_range(2, 4), sides - bloco.size())
+		var b := {"r": rng.randf_range(0.86, 1.13), "q": []}
+		for k in rng.randi_range(1, 3):
+			b["q"].append([rng.randi_range(3, rows - 3), rng.randf_range(0.05, 0.13)])
+		for k in q:
+			bloco.append(b)
 	var ring: Array = []
-	var cut: Array = []
-	for s in sides:
-		cut.append(rng.randf_range(0.84, 1.14))
+	if not leve:
+		bordas[i] = []
 	for r in rows + 1:
 		var t := float(r) / rows
-		var pr := lerpf(1.18, 0.80, pow(t, 0.6)) + 0.13 * sin(t * 9.0 + i * 1.7) * (1.0 - t * 0.4) + (0.16 * smoothstep(0.80, 0.95, t))
-		var off := Vector2(sin(t * 3.0 + i), cos(t * 2.3 + i * 2.0)) * 0.10 * t
+		var pr := _perfil(t) + 0.035 * sin(t * 8.0 + i * 1.7)
+		var off := Vector2(sin(t * 3.0 + i), cos(t * 2.3 + i * 2.0)) * 0.07 * t
 		var row: Array = []
 		for s in sides:
-			var a := TAU * (s + 0.32 * (r % 2)) / sides
-			var q: float = pr * lerpf(cut[s], cut[(s + 1) % sides], 0.5 * (r % 2)) + rng.randf_range(-0.05, 0.05)
-			row.append(Vector3(cos(a) * q + off.x, t * 0.97 + (rng.randf_range(-0.014, 0.014) if r > 0 and r < rows else 0.0), sin(a) * q + off.y))
+			var a := TAU * (s + 0.18 * (r % 2)) / sides
+			var b: Dictionary = bloco[s]
+			var q: float = b["r"]
+			var degrau := false
+			for k in b["q"]:
+				if r > k[0]:
+					q -= k[1]
+				elif r == k[0]:
+					degrau = true
+			q = lerpf(q, 0.96, smoothstep(0.75, 1.0, t) * 0.6)
+			var gasto := smoothstep(0.62, 0.30, absf(angle_difference(a, AGUA_A)))
+			q = lerpf(q, 0.93, gasto)
+			q = pr * q + rng.randf_range(-0.022, 0.022)
+			var v := Vector3(cos(a) * q + off.x, t * 0.97 + (rng.randf_range(-0.012, 0.012) if r > 0 and r < rows else 0.0), sin(a) * q + off.y)
+			row.append(v)
+			if degrau and gasto < 0.05 and not leve and rng.randf() < 0.34:
+				bordas[i].append(v * Vector3(0.95, 1, 0.95) + Vector3(0, 0.004, 0))
 		ring.append(row)
 	var stone := rock.lerp(Color(0.80, 0.76, 0.72), 0.40)
 	for r in rows:
@@ -445,7 +506,7 @@ func _pillar(i: int, rock: Color, leaf: Color, leve := false) -> ArrayMesh:
 			var c: Vector3 = ring[r + 1][(s + 1) % sides]
 			var d: Vector3 = ring[r + 1][s]
 			var o := (a + b) * Vector3(1, 0, 1)
-			var col := stone.darkened(0.06 * ((s * 3 + r) % 3) + 0.14 * (1.0 - float(r) / rows))
+			var col := stone.darkened(0.03 * ((s * 3 + r) % 3) + 0.10 * (1.0 - float(r) / rows))
 			if not leve:
 				_tri(a, b, c, col, o)
 				_tri(a, c, d, col, o)
@@ -457,11 +518,7 @@ func _pillar(i: int, rock: Color, leaf: Color, leve := false) -> ArrayMesh:
 				var d2: Vector3 = ring[r2][s]
 				_tri(a, b2, c2, col, o)
 				_tri(a, c2, d2, col, o)
-			# moita na beirada das prateleiras
-			if (s * 7 + r * 5 + i) % 29 == 0 and r > 3:
-				_pad(d * Vector3(1.03, 1, 1.03), rng.randf_range(0.16, 0.30), 0.18, Color(leaf.darkened(0.08), 0.0), sy)
-	# topo verde, com a beira caindo
-	var grass := Color(leaf.lerp(main.world.data["low"], 0.5).lightened(0.06), 0.0)
+	# topo: corcova baixa de terra e mato; a borda verde quem pinta é o shader
 	var mid := Vector3.ZERO
 	for v in ring[rows]:
 		mid += v / sides
@@ -469,13 +526,13 @@ func _pillar(i: int, rock: Color, leaf: Color, leve := false) -> ArrayMesh:
 	for s in sides:
 		var a: Vector3 = ring[rows][s]
 		var b: Vector3 = ring[rows][(s + 1) % sides]
-		_tri(a, b, mid, grass, Vector3.UP)
-		var o := (a + b) * Vector3(1, 0, 1)
-		var da := a.lerp(mid, -0.05) - Vector3(0, 0.022 + 0.030 * ((s * 5 + i) % 3), 0)
-		var db := b.lerp(mid, -0.05) - Vector3(0, 0.022 + 0.030 * (((s + 1) % sides * 5 + i) % 3), 0)
-		var up := Vector3(0, 0.004, 0)
-		_tri(a + up, b + up, db, grass.darkened(0.10), o)
-		_tri(a + up, db, da, grass.darkened(0.10), o)
+		var ma := a.lerp(mid, 0.30)
+		var mb := b.lerp(mid, 0.30)
+		ma.y = 0.981
+		mb.y = 0.981
+		_tri(a, b, mb, stone, Vector3.UP)
+		_tri(a, mb, ma, stone, Vector3.UP)
+		_tri(ma, mb, mid, stone, Vector3.UP)
 	st.generate_normals()     # quina macia: o relevo miúdo quem faz é o shader
 	st.index()
 	return st.commit()
@@ -675,16 +732,24 @@ func _gate() -> ArrayMesh:
 	return st.commit()
 
 
+# lençol da cachoeira: nasce em cima, dobra na beira e desce colado na pedra, abrindo
 func _ribbon() -> ArrayMesh:
 	var s := SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in 10:
-		for q in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
-			var t: float = (j + q[1]) / 10.0
-			s.set_uv(Vector2(q[0], t))
-			s.set_normal(Vector3.BACK)
-			var wide := 0.34 + 0.40 * t * t
-			s.add_vertex(Vector3((q[0] - 0.5) * wide * 2.0, 1.0 - t, 1.05 + 0.22 * sin(t * 1.9)))
+	var pts: Array = [[0.0, 0.992, 0.50], [0.01, 0.990, 0.78]]
+	for k in 12:
+		var t := pow(k / 11.0, 1.35)
+		pts.append([0.03 + 0.97 * t, (0.972 - 0.972 * t) * (1.0 - 0.0 * t), 0.955 + 0.40 * pow(t, 0.55)])
+	for camada in 2:
+		# duas folhas: a de trás larga, a da frente estreita e solta da parede
+		for j in pts.size() - 1:
+			for q in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				var p: Array = pts[j + q[1]]
+				var t: float = p[0]
+				var wide := (0.30 + 0.34 * pow(t, 0.8)) * (1.0 if camada == 0 else 0.58)
+				s.set_uv(Vector2(q[0] if camada == 0 else 0.25 + 0.5 * q[0] + 3.0 * 0.0, t))
+				s.set_normal(Vector3.BACK)
+				s.add_vertex(Vector3((q[0] - 0.5) * wide * 2.0, p[1], p[2] + (0.045 + 0.05 * t if camada == 1 else 0.0)))
 	s.index()
 	return s.commit()
 
@@ -695,7 +760,7 @@ func _meshes() -> void:
 		solid[k][0].queue_free()
 	solid.clear()
 	faces = []
-	mat.set_shader_parameter("moss", [Color(0.30, 0.46, 0.18), Color(0.62, 0.38, 0.22), Color(0.88, 0.92, 0.98), Color(0.20, 0.46, 0.38), Color(0.34, 0.20, 0.46)][w.planet])
+	mat.set_shader_parameter("moss", [Color(0.36, 0.50, 0.20), Color(0.62, 0.38, 0.22), Color(0.88, 0.92, 0.98), Color(0.20, 0.46, 0.38), Color(0.34, 0.20, 0.46)][w.planet])
 	for i in KINDS:
 		mm[i].multimesh.instance_count = 0
 		mm[i].multimesh.mesh = _pillar(i, w.data["rock"], w.data["leaf"])

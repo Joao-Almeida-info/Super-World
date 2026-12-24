@@ -582,7 +582,7 @@ func _pisa(_lado: String, at: Vector3) -> void:
 	if anim.assigned_animation == "p/fuga" and lua.fase == 0 and main_joy() > 0.5:
 		# na última velocidade cada passo é um salto: a perna empurra, o corpo dispara, e no ar ele gasta o que ganhou
 		var d := Vector3(velocity.x, 0, velocity.z).normalized()
-		velocity += d * sp * 0.17
+		velocity += d * sp * lerpf(0.17, 0.09, smoothstep(16.0, 44.0, sp))
 		get_parent().fx.sound("pano", randf_range(1.15, 1.4), -13.0)
 		get_parent().fx.dust(at - d * 0.4, 3, 1.5)
 	if sp > 5.5:
@@ -1352,10 +1352,11 @@ func _passo_f(delta: float) -> void:
 		if foe == null and stick > 0.01:
 			speed *= (0.32 * stick / 0.55 if stick < 0.55 else lerpf(0.32, 1.0, clampf((stick - 0.55) / 0.35, 0.0, 1.0))) / stick
 		rush = move_toward(rush, 1.0 if stick > (0.9 if rush < 0.3 else 0.72) and foe == null and (grounded or lua.fase > 0) and not charging and not blocking and velocity.length() > 5.0 else 0.0, delta * (0.9 if stick > 0.72 else 3.0))
-		speed *= 1.0 + 0.75 * smoothstep(0.35, 1.0, rush)
+		speed *= 1.0 + 1.25 * smoothstep(0.35, 1.0, rush)
 		# FUGA: depois de um tempo no disparo o chão começa a sobrar, e a passada vira salto
-		fuga = move_toward(fuga, 1.0 if rush >= 1.0 and gravity_mult < 1.05 and not main.in_room and (velocity.length() > 9.5 or lua.fase > 0) else 0.0, delta * (0.55 if rush >= 1.0 else 2.2))
-		speed *= 1.0 + 0.40 * smoothstep(0.45, 1.0, fuga)
+		fuga = move_toward(fuga, 1.0 if rush >= 1.0 and gravity_mult < 1.05 and not main.in_room and (velocity.length() > 9.5 or lua.fase > 0) else 0.0, delta * (0.27 if rush >= 1.0 else 1.6))
+		# de 15 até 48 m/s: não é um degrau, é uma arrancada que não acaba
+		speed *= 1.0 + 2.30 * pow(fuga, 1.35)
 		# ladeira cobra: subindo pesa, descendo embala
 		if grounded and stick > 0.15 and not main.agua.swim:
 			var sobe: float = main.world.ground(global_position.x + h.normalized().x, global_position.z + h.normalized().z) - main.world.ground(global_position.x, global_position.z)
@@ -1415,7 +1416,7 @@ func _passo_f(delta: float) -> void:
 			play("p/block")
 		elif not grounded:
 			var high := altitude()
-			if velocity.y < (-15.0 if lua.fase == 0 else -27.0) and high > 6.0 and not falling and lua.fase < 2:
+			if velocity.y < (-15.0 if lua.fase == 0 else -27.0 * lua.ritmo) and high > 6.0 and not falling and lua.fase < 2:
 				lua.pousa()
 				falling = true
 				_sorteia_queda()
@@ -1477,11 +1478,13 @@ func _passo_f(delta: float) -> void:
 	pitch_extra = lerpf(pitch_extra, pitch_goal, 1.0 - exp(-8.0 * delta))
 
 	if not free or flying or charging or blocking or not grounded:
-		anim.speed_scale = 1.0
+		anim.speed_scale = lua.ritmo if lua.fase > 0 and not flying else 1.0
 	var worn := maxf(1.0 - stamina / max_stamina, (1.0 - hp / max_hp) * 1.05 if hp < max_hp * 0.35 else 0.0)
 	tired = lerpf(tired, clampf(worn, 0.0, 1.0), 1.0 - exp(-0.9 * delta))
 	lua.arvores(delta)
-	quebra_v = 99.0 if lua.fase > 0 else (21.0 if grounded and not flying else 17.0)
+	if fuga > 0.5 and velocity.length() > 26.0 and not flying and Engine.get_process_frames() % 2 == 0:
+		main.fx.streak(global_position, velocity)
+	quebra_v = 99.0 if lua.fase > 0 else (26.0 if grounded and not flying else 17.0)
 	if (flying or falling or dead or action in ["hurt", "beam", "dash"] or not lua.alvo.is_empty() and foe != null) and lua.fase > 0:
 		lua.pousa()
 	galho = lua
@@ -1539,15 +1542,16 @@ func _passo_f(delta: float) -> void:
 		velocity.y = maxf(velocity.y, 2.5)
 	elif was_air and grounded:
 		# pulo comum não racha o chão: só quem caiu de alto
-		var racha := -28.0 if lua.fase > 0 else (-19.0 if pulando else -13.0)
+		var racha: float = -28.0 * lua.ritmo if lua.fase > 0 else (-19.0 if pulando else -13.0)
 		if lua.fase > 0:
 			# desce da lua já correndo: um pé toca, o joelho engole o peso, e a passada continua
+			var com_e: bool = lua.pe
 			lua.pousa()
 			main.fx.dust(global_position, 5, 1.9)
 			main.fx.sound("whoosh", 1.2, -12.0)
 			if stick > 0.3:
-				walk_anim(Vector2(velocity.x, velocity.z).length(), 0.14)
-				anim.seek(anim.current_animation_length * 0.52)
+				walk_anim(Vector2(velocity.x, velocity.z).length(), 0.20)
+				anim.seek(anim.current_animation_length * (0.02 if com_e else 0.52))      # a passada continua do pé que tocou
 		# o joelho recebe o peso, e quem parou no lugar assenta
 		if fall < -3.0:
 			mola_v = maxf(mola_v, clampf(-fall * 0.34, 1.2, 5.2))
@@ -1558,7 +1562,8 @@ func _passo_f(delta: float) -> void:
 					play("p/settle_" + ("l" if foot_ahead() else "r"), 1.0, true, 0.10)
 		if fall < racha:
 			main.fx.smash_ground(global_position, 1.3 if fall > -35.0 else 2.4)
-			play("p/land", 1.0, true, 0.04)
+			anim.stop(true)
+			emenda("p/land", 0.07)      # a pancada é seca, mas o corpo não troca de pose num quadro
 			start_action("land", 0.3 if fall > -35.0 else 0.62)
 			main.fx.shake(clampf(-fall * 0.012, 0.15, 0.8))
 		# tocou o chão, acabou o voo: em velocidade ele sai correndo; devagar, assenta o corpo

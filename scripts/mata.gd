@@ -67,7 +67,7 @@ func make(kind: int, leaf: Color, near: bool) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	rng.seed = 31 + kind * 7
 	far = not near
-	var bark := Color(0.40, 0.30, 0.24)
+	var bark := Color(0.50, 0.42, 0.35)
 	var sd := 8 if near else 5
 	match kind:
 		0:  # copa larga, três galhos
@@ -75,10 +75,9 @@ func make(kind: int, leaf: Color, near: bool) -> ArrayMesh:
 			if near:
 				for q in [[Vector3(1.7, 4.3, 0.5), 2.2], [Vector3(-1.5, 4.2, 0.7), 2.5], [Vector3(0.2, 4.4, -1.7), 2.8]]:
 					_limb([Vector3(0.14, q[1], 0.08), (Vector3(0.14, q[1], 0.08) + q[0]) * 0.5 + Vector3(0, -0.15, 0), q[0]], [0.13, 0.09, 0.03], bark, 5)
-			_crown(Vector3(0, 5.0, 0), Vector3(2.5, 1.9, 2.5), 44 if near else 20, 2.0 if near else 2.6, 0, leaf)
-			if near:
-				_crown(Vector3(1.5, 4.2, 0.5), Vector3(1.3, 1.0, 1.3), 12, 1.6, 0, leaf.lightened(0.04))
-				_crown(Vector3(-1.4, 4.1, 0.3), Vector3(1.3, 1.0, 1.3), 12, 1.6, 0, leaf.darkened(0.05))
+			# a copa é feita de tufos em volta dos galhos, cada um numa altura: silhueta de árvore, não de pirulito
+			for q in [[Vector3(0.1, 5.7, -0.1), 1.75, 1.25, 15], [Vector3(1.75, 4.75, 0.55), 1.45, 0.95, 12], [Vector3(-1.65, 4.95, 0.75), 1.40, 1.0, 12], [Vector3(0.35, 4.55, -1.80), 1.45, 0.9, 11], [Vector3(-0.55, 4.25, 1.85), 1.20, 0.75, 9], [Vector3(-1.75, 4.1, -0.95), 1.10, 0.7, 8]]:
+				_crown(q[0], Vector3(q[1], q[2], q[1]), q[3] if near else maxi(q[3] / 4, 2), 1.75 if near else 2.5, 0, leaf.lightened((q[0].y - 4.4) * 0.05))
 		1:  # alta e esguia, folhagem em andares
 			_limb([Vector3(0, -0.4, 0), Vector3(0, 0.6, 0), Vector3(-0.12, 3.0, 0.05), Vector3(0.05, 6.0, 0), Vector3(0, 8.6, 0)], [0.40, 0.25, 0.20, 0.13, 0.04], bark.lightened(0.10), sd)
 			for q in [[3.6, 1.5, 0.9], [5.2, 1.75, 1.1], [6.8, 1.45, 1.1], [8.2, 0.95, 1.0]]:
@@ -87,19 +86,19 @@ func make(kind: int, leaf: Color, near: bool) -> ArrayMesh:
 			_limb([Vector3(0, -0.4, 0), Vector3(0.1, 0.4, 0), Vector3(0.45, 1.4, 0.15), Vector3(0.15, 2.4, 0.0), Vector3(-0.1, 3.4, -0.1)], [0.42, 0.30, 0.25, 0.18, 0.08], bark.darkened(0.25), sd)
 			var ends := [Vector3(2.3, 3.6, 0.8), Vector3(-2.2, 3.7, 0.9), Vector3(0.4, 4.0, -2.2), Vector3(-0.3, 4.5, 1.7)]
 			if not near:
-				_crown(Vector3(0, 4.25, 0), Vector3(2.9, 1.25, 2.9), 20, 2.3, 3, Color(0.90, 0.56, 0.68))
+				_crown(Vector3(0, 4.25, 0), Vector3(2.9, 1.25, 2.9), 20, 2.3, 3, Color(0.92, 0.70, 0.77))
 				ends = []
 			for e in ends:
 				if near:
 					_limb([Vector3(0.2, 2.1, 0.05), (Vector3(0.2, 2.1, 0.05) + e) * 0.5 + Vector3(0, 0.25, 0), e], [0.15, 0.09, 0.03], bark.darkened(0.25), 5)
-				_crown(e + Vector3(0, 0.35, 0), Vector3(1.7, 0.95, 1.7), 15 if near else 2, 1.7 if near else 3.3, 3, Color(0.90, 0.56, 0.68))
-			_crown(Vector3(0, 4.7, 0), Vector3(1.8, 1.0, 1.8), 16 if near else 5, 1.7 if near else 2.2, 3, Color(0.92, 0.62, 0.72))
+				_crown(e + Vector3(0, 0.35, 0), Vector3(1.7, 0.95, 1.7), 15 if near else 2, 1.7 if near else 3.3, 3, Color(0.92, 0.70, 0.77))
+			_crown(Vector3(0, 4.7, 0), Vector3(1.8, 1.0, 1.8), 16 if near else 5, 1.7 if near else 2.2, 3, Color(0.95, 0.77, 0.82))
 		3:  # pinheiro de tronco torto, em bandejas
 			_limb([Vector3(0, -0.4, 0), Vector3(0.1, 0.5, 0), Vector3(0.75, 2.2, 0.1), Vector3(0.35, 3.9, -0.1), Vector3(0.9, 5.5, 0.1), Vector3(0.8, 6.7, 0)], [0.42, 0.29, 0.24, 0.19, 0.12, 0.04], Color(0.46, 0.28, 0.20), sd)
 			for q in [[Vector3(-1.1, 3.4, 0.5), 1.5], [Vector3(2.1, 4.0, -0.4), 1.6], [Vector3(-0.5, 4.9, -0.8), 1.5], [Vector3(1.7, 5.7, 0.8), 1.4], [Vector3(0.8, 6.9, 0.0), 1.5]]:
 				if near:
 					_limb([Vector3(0.6, q[0].y - 0.5, 0), q[0] - Vector3(0, 0.2, 0)], [0.11, 0.04], Color(0.44, 0.27, 0.20), 5)
-				_crown(q[0], Vector3(q[1], 0.42, q[1]), 13 if near else 5, 1.55 if near else 2.1, 1, leaf.darkened(0.30).lerp(Color(0.16, 0.34, 0.20), 0.4))
+				_crown(q[0], Vector3(q[1], 0.42, q[1]), 13 if near else 5, 1.55 if near else 2.1, 1, leaf.darkened(0.12).lerp(Color(0.24, 0.42, 0.27), 0.5))
 		_:  # touceira de bambu
 			for i in 9 if near else 3:
 				var a := i * 2.4
@@ -107,7 +106,7 @@ func make(kind: int, leaf: Color, near: bool) -> ArrayMesh:
 				var h := rng.randf_range(5.5, 8.8)
 				var tip := b * 2.6 + Vector3(0, h, 0)
 				_limb([b - Vector3(0, 0.3, 0), b * 1.15 + Vector3(0, h * 0.4, 0), b * 1.6 + Vector3(0, h * 0.75, 0), tip], [0.075, 0.07, 0.055, 0.02], Color(0.52, 0.62, 0.30), 6 if near else 4)
-				_crown(tip - Vector3(0, h * 0.18, 0), Vector3(0.75, h * 0.24, 0.75), 9 if near else 5, 1.25 if near else 2.0, 0, leaf.lightened(0.10).lerp(Color(0.52, 0.66, 0.26), 0.5))
+				_crown(tip - Vector3(0, h * 0.18, 0), Vector3(0.75, h * 0.24, 0.75), 9 if near else 5, 1.25 if near else 2.0, 0, leaf.lightened(0.10).lerp(Color(0.40, 0.54, 0.24), 0.55))
 	st.index()
 	return st.commit()
 
