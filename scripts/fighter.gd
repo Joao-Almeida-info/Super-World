@@ -2632,24 +2632,55 @@ func faz(n: String) -> void:
 	ato_w = minf(ato_w, 0.3)
 
 
+# as contas que nunca mudam ficam prontas: [osso, antes, depois, dobra da junta]; o polegar vira tabela
+var ded := {}
+var pol := {}
+func _prepara_dedos() -> void:
+	for sd in ["l", "r"]:
+		var l: Array = []
+		for f in ["index", "middle", "ring", "pinky"]:
+			for j in 3:
+				var i := skeleton.find_bone("%s_0%d_%s" % [f, j + 1, sd])
+				var pr := skeleton.get_bone_global_rest(skeleton.get_bone_parent(i)).basis.orthonormalized()
+				l.append([i, pr.inverse(), pr * skeleton.get_bone_rest(i).basis.orthonormalized(), j])
+		ded[sd] = l
+		var t: Array = []
+		for j in 3:
+			var i := skeleton.find_bone("thumb_0%d_%s" % [j + 1, sd])
+			if i < 0:
+				continue
+			var pr := skeleton.get_bone_global_rest(skeleton.get_bone_parent(i)).basis.orthonormalized()
+			var q: Array = []
+			for n in 13:
+				q.append((pr.inverse() * Poses.polegar(skeleton, sd, j, n / 12.0) * pr * skeleton.get_bone_rest(i).basis.orthonormalized()).get_rotation_quaternion())
+			t.append([i, q])
+		pol[sd] = t
+
+
 func _dedos(sd: String, d: Array, bate := 0.0, peso := 1.0) -> void:
-	var n := 0
-	for f in ["index", "middle", "ring", "pinky", "thumb"]:
+	if ded.is_empty():
+		_prepara_dedos()
+	var lado := -1.35 if sd == "l" else 1.35
+	var fase := 0.0 if sd == "l" else 2.0
+	var l: Array = ded[sd]
+	for n in 4:
 		# mão viva: cada dedo respira no seu tempo; tamborilando, um cai depois do outro
-		var c: float = d[n] + 0.022 * sin(sway_t * (1.1 + n * 0.23) + n * 1.7 + (0.0 if sd == "l" else 2.0))
-		if bate > 0.0 and n < 4:
+		var c: float = d[n] + 0.022 * sin(sway_t * (1.1 + n * 0.23) + n * 1.7 + fase)
+		if bate > 0.0:
 			c -= bate * maxf(0.0, sin(sway_t * 9.0 + n * 0.85))
 		if d[n] >= 0.99:
 			c = 1.0
 		for j in 3:
-			var i := skeleton.find_bone("%s_0%d_%s" % [f, j + 1, sd])
-			if i < 0:
-				continue
-			var pr := skeleton.get_bone_global_rest(skeleton.get_bone_parent(i)).basis.orthonormalized()
-			var b := Poses.polegar(skeleton, sd, j, maxf(c, 0.0)) if f == "thumb" else Basis(Vector3(0, 0, 1), (-1.35 if sd == "l" else 1.35) * c * (Poses.DOBRA[j] if j < 2 else lerpf(Poses.DOBRA[1] * 0.667, Poses.DOBRA[2], smoothstep(0.75, 1.0, c))))
-			var q := (pr.inverse() * b * pr * skeleton.get_bone_rest(i).basis.orthonormalized()).get_rotation_quaternion()
-			skeleton.set_bone_pose_rotation(i, skeleton.get_bone_pose_rotation(i).slerp(q, peso) if peso < 1.0 else q)
-		n += 1
+			var o: Array = l[n * 3 + j]
+			# a ponta dobra dois terços do que dobra o meio; no punho, um pouco menos
+			var g: float = lado * c * (Poses.DOBRA[j] if j < 2 else lerpf(Poses.DOBRA[1] * 0.667, Poses.DOBRA[2], smoothstep(0.75, 1.0, c)))
+			var q := ((o[1] as Basis) * Basis(Vector3(0, 0, 1), g) * (o[2] as Basis)).get_rotation_quaternion()
+			skeleton.set_bone_pose_rotation(o[0], skeleton.get_bone_pose_rotation(o[0]).slerp(q, peso) if peso < 1.0 else q)
+	var cp: float = clampf(d[4] + (0.022 * sin(sway_t * 2.02 + 6.8 + fase) if d[4] < 0.99 else 0.0), 0.0, 1.0) * 12.0
+	var k := mini(int(cp), 11)
+	for o in pol[sd]:
+		var q := (o[1][k] as Quaternion).slerp(o[1][k + 1], cp - k)
+		skeleton.set_bone_pose_rotation(o[0], skeleton.get_bone_pose_rotation(o[0]).slerp(q, peso) if peso < 1.0 else q)
 
 
 # lugar e giro da mão num trecho; mão livre fica onde a animação deixou
@@ -2754,7 +2785,8 @@ func _atua(delta: float) -> void:
 					var fb := smoothstep(0.0, 1.0, clampf(forca * 1.24 - b * 0.12, 0.0, 1.0))
 					skeleton.set_bone_pose_rotation(ossos[b], (livre[b] as Quaternion).slerp(skeleton.get_bone_pose_rotation(ossos[b]), fb))
 		_dedos(sd, dedos, float(k[7]) * smoothstep(-0.1, 0.3, sin(sway_t * 1.3)) if k.size() > 7 else 0.0, w)
-		_desvia(sd, toca and x > 0.98, delta)
+		if not d.has("leve"):        # braço solto ao lado do corpo não tem de que desviar
+			_desvia(sd, toca and x > 0.98, delta)
 
 
 # a mão tem volume e o corpo também: palma, dedos e pulso escorregam por fora da perna, do tronco e da cabeça

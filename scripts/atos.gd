@@ -122,13 +122,13 @@ static func _monta() -> void:
 			"cara": [[0.0, "focus"], [0.7, "smile"], [1.9, "focus"], [2.4, "smile"]]},
 		"p/vitoria": {"r": [_livre(0.0, SOLTA), _livre(0.12, PUNHO), _e(nuca, 2.05), _livre(3.35, SOLTA)], "l": [_livre(0.0, SOLTA), _livre(0.12, PUNHO), _livre(2.05, SOLTA)], "cara": [[0.0, "focus"], [0.42, "yell"], [0.95, "happy"], [2.2, "smile"]]},
 		"p/retoma": {"vento": 0.7, "l": [_livre(0.0, SOLTA), _livre(0.05, ABERTA), _livre(0.95, SOLTA)], "r": [_livre(0.0, SOLTA), _livre(0.05, ABERTA), _livre(0.95, SOLTA)], "cara": [[0.0, "wow"], [0.35, "effort"], [0.8, "happy"], [1.7, "smile"]]},
-		"p/plana": {"vento": 0.7, "l": [_livre(0.0, SOLTA)], "r": [_livre(0.0, SOLTA)], "cara": [[0.0, "smile"]]},
+		"p/plana": {"leve": true, "vento": 0.7, "l": [_livre(0.0, SOLTA)], "r": [_livre(0.0, SOLTA)], "cara": [[0.0, "smile"]]},
 		"p/pousa_ar": {"vento": 0.2, "l": [_livre(0.0, SOLTA), _livre(0.2, ABERTA), _livre(0.8, SOLTA)], "r": [_livre(0.0, SOLTA), _livre(0.2, ABERTA), _livre(0.8, SOLTA)]},
 		"p/senta": {"l": [pousa], "r": [_e(pousa, 0.0)]},
 		"p/medita": {"l": [joelho], "r": [_e(joelho, 0.0)], "cara": [[0.0, "dorme"]]},
 		"p/deita": {"l": [nuca], "r": [_e(nuca, 0.0), [5.2, "spine_01", Vector3(-0.045, 0.02, 0.165), Vector3(0.92, -0.28, 0), Vector3(0, 0.05, 1), MEIA, 0.022], _e(nuca, 7.6)], "cara": [[0.0, "smile"], [2.4, "dorme"], [5.2, ""], [7.6, "smile"]]},
 		"p/wave": {"r": [_livre(0.0, SOLTA), _livre(0.12, ABERTA), _livre(1.25, SOLTA)], "l": [chao]},
-		"p/calm": {"l": [chao], "r": [chao]},
+		"p/calm": {"leve": true, "l": [chao], "r": [chao]},
 		"p/reverencia": {"l": [_livre(0.0, SOLTA), [0.15, "thigh_l", Vector3(0.105, 0.02, 0.05), Vector3(0, -1, 0.05), Vector3(1, 0, 0.1), RETA, 0.0, 0.0, Vector3(0.6, 0.0, -1)], _livre(1.45, SOLTA)], "r": [_livre(0.0, SOLTA), [0.15, "thigh_r", Vector3(-0.105, 0.02, 0.05), Vector3(0, -1, 0.05), Vector3(-1, 0, 0.1), RETA, 0.0, 0.0, Vector3(-0.6, 0.0, -1)], _livre(1.45, SOLTA)]},
 	})
 	# no pião a direita vai por baixo da esquerda

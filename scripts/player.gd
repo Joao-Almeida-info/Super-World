@@ -495,7 +495,9 @@ func _jet_body(delta: float) -> void:
 		vel_b = Basis(x, z.cross(x).normalized(), z).orthonormalized()
 		# a força da curva deita o corpo: quem vira mais rápido deita mais
 		var ac := (velocity - vel_antes) / maxf(delta, 0.001)
-		banco = lerpf(banco, clampf(-ac.dot(x) * 0.021, -1.15, 1.15), 1.0 - exp(-4.5 * delta))
+		# e ele já joga o ombro para o lado no instante em que decide virar, antes de o rumo mudar
+		var quer: float = -get_parent().joy_vec.x * 0.42 * smoothstep(9.0, 26.0, sp) if volta_t > 0.8 else 0.0
+		banco = lerpf(banco, clampf(-ac.dot(x) * 0.021 + quer, -1.15, 1.15), 1.0 - exp(-5.5 * delta))
 		var reto := sqrt(velocity.x * velocity.x + velocity.z * velocity.z) / maxf(sp, 0.1)
 		var k := smoothstep(5.0, 16.0, sp)
 		if volta_t < 1.6:
@@ -1486,6 +1488,14 @@ func _passo_f(delta: float) -> void:
 	# aterrissagem forte quebra o chão
 	if was_air and grounded and main.agua.swim:
 		main.agua.land(self, fall)
+	elif was_air and grounded and flying and foe == null and action == "" and Vector2(velocity.x, velocity.z).length() > RASPA and fall > -Vector2(velocity.x, velocity.z).length() * 1.1:
+		# encostou rápido e de raspão: quica no ar comprimido e segue
+		grounded = false
+		if fall < -13.0 and raspa <= 0.0:
+			main.fx.smash_ground(global_position, 1.0)
+			main.fx.shake(0.3)
+		raspa = 1.0
+		velocity.y = maxf(velocity.y, 2.5)
 	elif was_air and grounded:
 		# o joelho recebe o peso, e quem parou no lugar assenta
 		if fall < -3.0:
@@ -1506,8 +1516,8 @@ func _passo_f(delta: float) -> void:
 			turbo = 0.0
 			var out := Vector2(velocity.x, velocity.z)
 			rush = 1.0 if out.length() > 9.0 else 0.0
-			if out.length() > 12.0:
-				out = out.normalized() * 12.0
+			if out.length() > 15.0:
+				out = out.normalized() * 15.0
 				velocity.x = out.x
 				velocity.z = out.y
 			main.fx.dust(global_position, 6, 1.8)
@@ -1515,6 +1525,10 @@ func _passo_f(delta: float) -> void:
 				main.fx.sound("dodge", 0.7, -5.0)
 				if out.length() < 3.0:
 					play("p/settle_" + ("l" if foot_ahead() else "r"), 1.0, true, 0.14)
+				elif stick <= 0.15 and action == "":
+					# o pé alcança o chão já no passo: corre, diminui e assenta
+					top_speed = out.length()
+					walk_anim(out.length(), 0.16)
 
 	if was_charging and not charging and charge_time > 0.6 and free and stick < 0.15:
 		# terminou: levanta gritando para o céu
@@ -1715,6 +1729,9 @@ func _plana(delta: float, want: Vector3, stick: float, j: Vector2, sp0: float) -
 	var dir := Vector3.ZERO
 	if alvo.length() > 2.0:
 		dir = alvo.normalized()
+		if stick <= 0.15 and embalo > 14.0:
+			# subir ou descer com embalo é diagonal: ele não larga a velocidade que tinha
+			dir = (rumo_h + Vector3(0, 0.75 * signf(alvo.y), 0)).normalized()
 	elif tv > 6.0:
 		# sem dedo ele plana: segue o rumo, quase reto, e vai virando devagar para onde a câmera olha
 		var cam: Vector3 = -fly_b.z if jet else rumo_h
@@ -1749,10 +1766,33 @@ func _plana(delta: float, want: Vector3, stick: float, j: Vector2, sp0: float) -
 	if altitude() < 2.2 and velocity.y < 0.0 and not get_parent().btn["blk"]:
 		velocity.y *= 0.6
 	var f := Vector3(velocity.x, 0, velocity.z)
+	_colchao(delta, f.length(), stick)
 	if f.length() > 5.0 and stick > 0.15:
 		rumo_h = f.normalized()
 	if stick <= 0.15 and f.length() > 4.0:
 		turn(f, delta, 5.0)
+
+
+# RASPANDO: rápido e rente ao chão, o ar embaixo dele segura. Ele desliza levantando poeira, perde velocidade
+# e só então o pé alcança o chão, já no passo da corrida. Ninguém para de uma vez.
+const RASPA := 17.0
+var raspa := 0.0
+func _colchao(delta: float, hz: float, stick: float) -> void:
+	var main = get_parent()
+	var a := altitude()
+	if hz < RASPA or a > 1.5 or velocity.y > 2.0 or velocity.y < -hz * 1.1 or main.world.is_water(global_position.x, global_position.z):
+		raspa = maxf(0.0, raspa - delta * 2.0)
+		return
+	if raspa <= 0.0:
+		main.fx.sound("whoosh", 0.75, -5.0)
+		main.fx.sound("dodge", 0.6, -6.0)
+		main.fx.shake(0.18)
+		main.ajustes.buzz(20)
+	raspa = 1.0
+	velocity.y = maxf(velocity.y, clampf((1.1 - a) * 7.0, -1.0, 9.0))
+	embalo -= embalo * (1.5 if main.btn["blk"] else (0.75 if stick <= 0.15 else 0.0)) * delta
+	if Engine.get_process_frames() % 3 == 0:
+		main.fx.dust(Vector3(global_position.x, global_position.y - a, global_position.z), 2, clampf(hz * 0.05, 1.2, 3.5), Color(0.72, 0.64, 0.5, 0.5) if main.world.planet != 2 else Color(0.95, 0.97, 1.0, 0.6))
 
 
 # junta, abre e segura; na pose de segurar o corpo treme sem parar

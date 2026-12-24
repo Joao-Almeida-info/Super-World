@@ -157,6 +157,9 @@ func ring(pos: Vector3, color: Color, size: float, time := 0.4) -> void:
 
 
 func dust(pos: Vector3, count: int, spread: float, color := Color(0.72, 0.64, 0.5, 0.55)) -> void:
+	# no gelo o que sobe é neve, não terra
+	if get_parent().get("world") and get_parent().world.planet == 2 and color.r > color.b and color.r < 0.8:
+		color = Color(0.95, 0.97, 1.0, color.a)
 	for i in count:
 		var a := TAU * i / count + randf()
 		var dir := Vector3(cos(a), 0, sin(a))
