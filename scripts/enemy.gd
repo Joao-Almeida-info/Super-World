@@ -24,11 +24,11 @@ const MOVES := {
 # jeito de lutar: o que usa de perto e de longe, passo, ritmo do preparo, sorte na defesa
 const STYLES := {
 	"": {},
-	"trovao": {"near": ["sequencia", "chute", "sequencia", "gancho"], "far": ["cadeia", "cadeia", "investida", "rajada"], "speed": 1.55, "wind": 0.78, "luck": 0.10, "vanish": 0.75, "aura": Color(1.0, 0.92, 0.25)},
+	"trovao": {"near": ["sequencia", "chute", "sequencia", "gancho"], "far": ["cadeia", "cadeia", "investida", "rajada"], "speed": 1.55, "wind": 0.78, "luck": 0.10, "vanish": 0.75, "vida": 1.1, "aura": Color(1.0, 0.92, 0.25)},
 	"muralha": {"near": ["martelo", "gancho", "martelo", "sequencia"], "far": ["mergulho", "investida", "rajada"], "speed": 0.8, "wind": 1.1, "luck": -0.10, "armor": true, "aura": Color(1.0, 0.55, 0.2)},
 	"atirador": {"near": ["chute", "giro"], "far": ["salva", "salva", "rajada", "onda"], "speed": 1.15, "wind": 0.95, "luck": 0.05, "keep": 8.0, "aura": Color(0.3, 0.8, 1.0)},
 	"piao": {"near": ["giro", "giro", "chute", "giro"], "far": ["cadeia", "investida", "mergulho"], "speed": 1.2, "wind": 0.9, "luck": 0.12, "vanish": 0.1, "aura": Color(0.4, 1.0, 0.6)},
-	"fera": {"near": ["gancho", "sequencia", "gancho", "chute"], "far": ["cadeia", "mergulho", "cadeia"], "speed": 1.4, "wind": 0.82, "luck": -0.18, "rage": true, "aura": Color(1.0, 0.25, 0.2)},
+	"fera": {"near": ["gancho", "sequencia", "gancho", "chute"], "far": ["cadeia", "mergulho", "cadeia"], "speed": 1.4, "wind": 0.82, "luck": -0.18, "rage": true, "vida": 1.35, "aura": Color(1.0, 0.25, 0.2)},
 	"mestre": {"near": ["sequencia", "gancho", "giro", "martelo", "chute"], "far": ["cadeia", "salva", "mergulho", "onda", "investida"], "speed": 1.25, "wind": 0.88, "luck": 0.10, "vanish": 0.5, "aura": Color(0.7, 0.2, 1.0)},
 }
 var style := ""
@@ -36,6 +36,7 @@ var sty := {}
 var chain := 0
 var dive := Vector3.ZERO
 
+var furia := false
 var max_hp := 180.0
 var hp := 180.0
 var dmg := 8.0
@@ -86,12 +87,23 @@ func _ready() -> void:
 	if randf() < 0.45 and not get_parent().testing:
 		style = ["trovao", "muralha", "atirador", "piao", "fera"][randi() % 5]
 		sty = STYLES[style]
+		max_hp *= float(sty.get("vida", 1.0))
+		hp = max_hp
 	var d := Look.random()
 	d["eyes"] = [1, 2, 4, 5, 8][randi() % 5]
 	d["mood"] = [2, 4, 5, 7][randi() % 4]
-	if randf() < 0.6:
-		d["c1"] = 6
-		d["c2"] = 4
+	# Cobrador tem uniforme: preto, roxo e gravata. O corpo e a peça a mais contam o jeito de brigar antes do primeiro soco
+	for k in ["extra", "tail", "acc", "acess", "marks", "aba", "est", "est2", "faixa", "batom", "sombra", "mechas"]:
+		d[k] = 0
+	for k in Look.CORES:
+		d.erase(k + "_x")
+	d.merge({"cima": [3, 11, 12][randi() % 3], "baixo": 0, "pes": 0, "pescoco": 2, "cinto": 1, "luva": 2, "luvac": 38, "c1": 37, "c2": 24, "c3": 4, "b1": 38, "b2": 38, "s1": 38, "corpo": [0, 0, 1, 3][randi() % 4], "build": 1 + randi() % 2, "acess": [0, 0, 3, 26][randi() % 4]}, true)
+	match style:
+		"muralha": d.merge({"corpo": 0, "build": 3, "height": 2, "cima": 8, "luva": 3, "luvac": 26, "beard": 3 if d["sex"] == 0 else 0}, true)
+		"trovao": d.merge({"corpo": 1, "build": 1, "cima": 16, "pescoco": 0, "baixo": 5, "acc": 13, "c3": 21, "c2": 21, "acess": 0}, true)
+		"atirador": d.merge({"corpo": 1, "aba": 2, "acess": 12, "cima": 11, "luva": 5}, true)
+		"piao": d.merge({"corpo": 1, "baixo": 7, "b1": 5, "faixa": 1, "cima": 13, "pescoco": 0, "acess": 0}, true)
+		"fera": d.merge({"corpo": 0, "build": 2, "cima": 0 if d["sex"] == 0 else 17, "pescoco": 0, "baixo": 7, "b1": 38, "luva": 4, "luvac": 27, "marks": 3, "c3": 1, "acess": 4, "mood": 7}, true)
 	apply_look(d)
 
 
@@ -523,7 +535,7 @@ func hit_name() -> String:
 func read_strike(when: float, last: bool) -> void:
 	if dead or plan != "" or state not in ["chase", "stagger", "recover", "guard"]:
 		return
-	var luck: float = [0.18, 0.08, 0.15, 0.26][mini(taken, 3)] + (0.12 if not boss.is_empty() else 0.0) + 0.03 * get_parent().world.planet + float(sty.get("luck", 0.0))
+	var luck: float = [0.18, 0.10, 0.24, 0.40][mini(taken, 3)] + (0.12 if not boss.is_empty() else 0.0) + 0.03 * get_parent().world.planet + float(sty.get("luck", 0.0))
 	if state == "recover":
 		luck = 0.0       # errou o golpe: está aberto
 	elif taken > 4:
@@ -688,6 +700,13 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 	if not boss.is_empty() and hp > 0.0 and (phase == 1 and hp < max_hp * 0.6 or phase == 2 and hp < max_hp * 0.25):
 		phase += 1
 		main.boss_phase(self)
+		_start("estouro")
+		return
+	# a fera, acuada, explode uma vez: quem só aperta atacar toma, quem espera pune
+	if boss.is_empty() and sty.has("rage") and not furia and hp > 0.0 and hp < max_hp * 0.4 and partido_t <= 0.0:
+		furia = true
+		poise = 0.0
+		main.fx.voice("voz_ki", tone * 0.7, 0.0)
 		_start("estouro")
 		return
 	main.fx.shake(0.3 if smash else 0.08)

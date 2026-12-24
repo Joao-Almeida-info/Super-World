@@ -1939,7 +1939,9 @@ func _spawn_enemy(boss := {}) -> void:
 	enemy.dmg = 8.0 * (1.0 + 0.24 * lvl)
 	enemy.max_hp *= 1.0 + 0.045 * (progress.level - 1)
 	enemy.dmg *= 1.0 + 0.022 * (progress.level - 1)
-	if not boss.is_empty():
+	if boss.is_empty():
+		enemy.max_hp *= 1.30       # capanga cai rápido, mas tem que dar tempo de ele mostrar o golpe dele
+	else:
 		enemy.max_hp *= float(boss.get("hp", 3.4))
 		enemy.dmg *= 1.25
 	enemy.hp = enemy.max_hp
