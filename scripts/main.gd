@@ -100,6 +100,7 @@ var cam_mola := Vector3.ZERO
 var cam_passo := 0.0         # o tranquinho de cada pisada
 var cam_passo_v := 0.0
 var corre_v := 0.0
+var cam_lua := 0.0
 var cam_mola_v := Vector3.ZERO
 var melee := 0.0       # 0 atrás do ombro, 1 de lado na troca de golpes
 var melee_t := 0.0
@@ -1462,7 +1463,10 @@ func _passo(delta: float) -> void:
 	cam_focus = cam_focus.lerp(focus, 1.0 - exp(-(14.0 + player.velocity.length() * 0.6) * delta))
 	if cam_focus.distance_to(focus) > 9.0:
 		cam_focus = focus
-	var offset := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * cam_dist
+	# na mola da árvore a câmera chega perto e abre de lado, sem mexer no comando; depois devolve
+	cam_lua = lerpf(cam_lua, 1.0 if player.lua.fase >= 2 else 0.0, 1.0 - exp(-(6.0 if player.lua.fase >= 2 else 2.2) * delta))
+	var gira: float = cam_yaw + 0.75 * cam_lua
+	var offset := Vector3(sin(gira) * cos(cam_pitch), sin(cam_pitch), cos(gira) * cos(cam_pitch)) * cam_dist * (1.0 - 0.26 * cam_lua)
 	if player.jet:
 		offset = player.fly_b.z * cam_dist + player.fly_b.y * 0.95
 	# mola: arrancou, ela fica; freou, ela passa do ponto; curvou, ele sai do meio da tela e volta

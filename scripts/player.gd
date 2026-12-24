@@ -62,6 +62,7 @@ var dodge_dir := Vector3.ZERO
 var turbo := 0.0
 var top_speed := 0.0
 var yell_t := 0.0            # grito ao soltar o ki
+var fuga := 0.0
 var rush := 0.0              # 0 corrida normal, 1 disparada
 var step_t := 0.0
 var spin_t := 1.0
@@ -538,7 +539,7 @@ func no_vento() -> bool:
 	return (flying or falling) and not dead or vento_de != ""
 
 
-var salto := 0
+var lua = preload("res://scripts/lua.gd").new(self)
 func _pula() -> void:
 	var main = get_parent()
 	pulo_t = 9.0
@@ -550,12 +551,8 @@ func _pula() -> void:
 	main.treino.did("jump")
 	main.fx.sound("dodge", 1.25, -13.0)
 	main.fx.dust(global_position, 2, 0.8)
-	if corre > 5.5 and gravity_mult < 1.05 and _target(20.0) == null:
-		# correndo ele pula com gosto, e nunca repete o salto anterior
-		salto = 1 + (salto + randi() % 2) % 3
-		play("p/salto_%d" % salto, 1.0, true, 0.09)
-		main.fx.sound("pano", 1.25, -5.0)
-		main.fx.sound("whoosh", 1.35, -9.0)
+	if corre > 5.5 and gravity_mult < 1.05 and _target(20.0) == null and not main.agua.swim:
+		lua.comeca()          # correndo, o pulo é de lua; e se houver árvore no caminho, ela vira mola
 	else:
 		play("Jump_Start", 1.7, true, 0.07)
 		anim.seek(0.28, true)
@@ -1114,6 +1111,8 @@ func _update_action(delta: float) -> void:
 					flying = true
 				_start_hit(0)
 				return
+		"mola":
+			lua.apoia(delta)
 		"leap":
 			face(leap_dir)
 			flying = true
@@ -1342,8 +1341,11 @@ func _passo_f(delta: float) -> void:
 		# meio dedo é andar de verdade; dali em diante ele corre, e com 90% do dedo já é tudo
 		if foe == null and stick > 0.01:
 			speed *= (0.32 * stick / 0.55 if stick < 0.55 else lerpf(0.32, 1.0, clampf((stick - 0.55) / 0.35, 0.0, 1.0))) / stick
-		rush = move_toward(rush, 1.0 if stick > (0.9 if rush < 0.3 else 0.72) and foe == null and grounded and not charging and not blocking and velocity.length() > 5.0 else 0.0, delta * (0.9 if stick > 0.72 else 3.0))
+		rush = move_toward(rush, 1.0 if stick > (0.9 if rush < 0.3 else 0.72) and foe == null and (grounded or lua.fase > 0) and not charging and not blocking and velocity.length() > 5.0 else 0.0, delta * (0.9 if stick > 0.72 else 3.0))
 		speed *= 1.0 + 0.75 * smoothstep(0.35, 1.0, rush)
+		# FUGA: depois de um tempo no disparo o chão começa a sobrar, e a passada vira salto
+		fuga = move_toward(fuga, 1.0 if rush >= 1.0 and gravity_mult < 1.05 and not main.in_room and (velocity.length() > 9.5 or lua.fase > 0) else 0.0, delta * (0.55 if rush >= 1.0 else 2.2))
+		speed *= 1.0 + 0.40 * smoothstep(0.45, 1.0, fuga)
 		# ladeira cobra: subindo pesa, descendo embala
 		if grounded and stick > 0.15 and not main.agua.swim:
 			var sobe: float = main.world.ground(global_position.x + h.normalized().x, global_position.z + h.normalized().z) - main.world.ground(global_position.x, global_position.z)
@@ -1376,6 +1378,10 @@ func _passo_f(delta: float) -> void:
 		else:
 			# no ar o corpo só corrige um pouco o rumo
 			var ka := k if grounded else 1.0 - exp(-(0.9 if falling else 2.6) * delta)
+			if lua.fase > 0:
+				# no ar da lua ele leva o embalo e só entorta o rumo de leve
+				ka = 0.0 if stick < 0.15 or not lua.alvo.is_empty() else 1.0 - exp(-1.1 * delta)
+				speed = maxf(speed, lua.vel)
 			var guia: float = CAIR[cai][2] if falling else 1.0
 			velocity.x = lerpf(velocity.x, h.x * speed * guia, ka)
 			velocity.z = lerpf(velocity.z, h.z * speed * guia, ka)
@@ -1399,7 +1405,8 @@ func _passo_f(delta: float) -> void:
 			play("p/block")
 		elif not grounded:
 			var high := altitude()
-			if velocity.y < -15.0 and high > 6.0 and not falling:
+			if velocity.y < -15.0 and high > 6.0 and not falling and lua.fase < 2:
+				lua.pousa()
 				falling = true
 				_sorteia_queda()
 			if falling:
@@ -1410,8 +1417,8 @@ func _passo_f(delta: float) -> void:
 					play("p/q_entra" if cai_t < 0.5 else CAIR[cai][0], 1.0, false, 0.34 if cai_t >= 0.5 else 0.14)
 				if velocity.y < -20.0 and Engine.get_process_frames() % 3 == 0:
 					main.fx.streak(global_position, velocity)
-			elif (anim.assigned_animation == "Jump_Start" or anim.assigned_animation.begins_with("p/salto_")) and anim.is_playing():
-				pass
+			elif (anim.assigned_animation == "Jump_Start" or lua.fase > 0 and not falling) and (lua.fase > 0 or anim.is_playing()):
+				pass          # no salto de lua quem escolhe a pose é o voo
 			else:
 				play("Jump_Loop", 1.0, false, 0.25)
 		elif yell_t > 0.0:
@@ -1463,13 +1470,21 @@ func _passo_f(delta: float) -> void:
 		anim.speed_scale = 1.0
 	var worn := maxf(1.0 - stamina / max_stamina, (1.0 - hp / max_hp) * 1.05 if hp < max_hp * 0.35 else 0.0)
 	tired = lerpf(tired, clampf(worn, 0.0, 1.0), 1.0 - exp(-0.9 * delta))
-	if action in ["beam", "dash", "takeoff", "leap", "coil", "pursue"] or (action == "flurry" and flying) or (flying and free):
+	lua.arvores(delta)
+	if (flying or falling or dead or action in ["hurt", "beam", "dash"] or not lua.alvo.is_empty() and foe != null) and lua.fase > 0:
+		lua.pousa()
+	galho = lua
+	if action in ["beam", "dash", "takeoff", "leap", "coil", "pursue", "mola"] or (action == "flurry" and flying) or (flying and free):
 		pass
+	elif lua.fase > 0 and not grounded:
+		lua.anda(delta, stick)
 	elif flying:
 		velocity.y = lerpf(velocity.y, 0.0, 1.0 - exp(-7.0 * delta))
 	elif grounded:
 		velocity.y = 0.0
 		pulando = false
+		if lua.fase in [1, 2]:
+			lua.pousa()
 		if pulo_t < 0.15 and free and not charging:
 			_pula()
 	elif chao_t < 0.12 and pulo_t < 0.15 and velocity.y <= 0.0 and free and not charging and not falling:
@@ -1514,6 +1529,14 @@ func _passo_f(delta: float) -> void:
 	elif was_air and grounded:
 		# pulo comum não racha o chão: só quem caiu de alto
 		var racha := -19.0 if pulando else -13.0
+		if lua.fase > 0:
+			# desce da lua já correndo: um pé toca, o joelho engole o peso, e a passada continua
+			lua.pousa()
+			main.fx.dust(global_position, 5, 1.9)
+			main.fx.sound("whoosh", 1.2, -12.0)
+			if stick > 0.3:
+				walk_anim(Vector2(velocity.x, velocity.z).length(), 0.14)
+				anim.seek(anim.current_animation_length * 0.52)
 		# o joelho recebe o peso, e quem parou no lugar assenta
 		if fall < -3.0:
 			mola_v = maxf(mola_v, clampf(-fall * 0.34, 1.2, 5.2))
@@ -1601,6 +1624,16 @@ func _passo_f(delta: float) -> void:
 		size = 1.35
 	set_aura(size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or boost or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry", "coil"] or action == "leap" and t > 0.4), aura_color, size)
 	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/wave": "happy", "p/none": ""}.get(gesto, Atos.cara(gesto, ato_t)) if gesto != "" else ("wow" if anim.assigned_animation == "p/drop" and cai == 7 or anim.assigned_animation == "p/q_entra" else Atos.cara(CAIR[cai][0], ato_t)) if falling and free else Atos.cara("p/retoma", volta_t) if flying and volta_t < 2.2 and action == "" and foe == null else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
+	# quem foge tem cara de quem foge: concentrado correndo, assustado quando olha para trás, força na mola, alívio no ar
+	if feel == "" and gesto == "" and foe == null and not dead:
+		if medo_t < 0.9 and medo_t > 0.15 and (lua.fase > 0 or fuga > 0.8):
+			feel = "wow"
+		elif lua.fase >= 2 or lua.fase == 1 and lua.solto < 0.35:
+			feel = "effort"
+		elif lua.fase == 1:
+			feel = "smile" if lua.seguidas > 0 else ""
+		elif fuga > 0.8 and grounded:
+			feel = "focus"
 	main.fx.loop_sound("charge", charging and charge_time > 0.2)
 	main.fx.loop_sound("wind", fast or action == "dash" or (falling and velocity.y < -14.0))
 	# no voo o corpo deita para dentro da curva

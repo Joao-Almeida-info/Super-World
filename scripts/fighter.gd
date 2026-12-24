@@ -1573,7 +1573,7 @@ func turn(dir: Vector3, delta: float, rate := 14.0) -> void:
 
 
 # velocidade natural de cada passada (medida no pé que está no chão): evita escorregar
-const STRIDE := {"Walk_Loop": 0.97, "Jog_Fwd_Loop": 5.2, "Sprint_Loop": 7.2, "p/trote": 3.3, "p/run": 6.0, "p/rush": 10.2, "p/side_l": 1.63, "p/side_r": 1.63, "p/back": 1.94}
+const STRIDE := {"Walk_Loop": 0.97, "Jog_Fwd_Loop": 5.2, "Sprint_Loop": 7.2, "p/trote": 3.3, "p/run": 6.0, "p/rush": 10.2, "p/fuga": 15.6, "p/side_l": 1.63, "p/side_r": 1.63, "p/back": 1.94}
 
 
 var passada := 1.0           # quanto o passo abre ou fecha em relação ao clipe
@@ -1592,15 +1592,15 @@ func step_anim(n: String, speed: float, blend := 0.2) -> void:
 	anim.speed_scale = clampf(rt / passada, 0.55, 1.75)
 
 
-const MARCHA := [2.25, 4.5, 8.0]      # andar | trotar | correr | disparar
+const MARCHA := [2.25, 4.5, 8.0, 13.4]      # andar | trotar | correr | disparar | fugir
 var marcha := 0
 func walk_anim(speed: float, blend := 0.2) -> void:
 	# folga entre as marchas: quem está no limite não fica trocando
-	while marcha < 3 and speed > MARCHA[marcha] * 1.07:
+	while marcha < 4 and speed > MARCHA[marcha] * 1.07:
 		marcha += 1
 	while marcha > 0 and speed < MARCHA[marcha - 1] * 0.93:
 		marcha -= 1
-	step_anim(["Walk_Loop", "p/trote", "p/run", "p/rush"][marcha], speed, blend)
+	step_anim(["Walk_Loop", "p/trote", "p/run", "p/rush", "p/fuga"][marcha], speed, blend)
 
 
 # verdadeiro se o pé esquerdo está na frente
@@ -1628,9 +1628,18 @@ func move_on_world(world) -> void:
 	var before := velocity
 	# o motor anda pelo tempo do quadro; aqui o quadro pode estar dividido em pedaços
 	var pedaco := Passo.dt / maxf(get_process_delta_time(), 0.0001)
+	var estava := global_position
 	velocity *= pedaco
 	move_and_slide()
 	velocity /= pedaco
+	if get_slide_collision_count() > 0:
+		# bateu e não saiu do lugar: as pernas ficam sabendo (antes ele disparava parado contra a pedra)
+		var andou := (global_position - estava) / maxf(Passo.dt, 0.0001)
+		var hz := Vector2(velocity.x, velocity.z).length()
+		var hr := Vector2(andou.x, andou.z).length()
+		if hz > 1.0 and hr < hz * 0.7:
+			velocity.x = andou.x
+			velocity.z = andou.z
 	if before.length() > 17.0:
 		for i in get_slide_collision_count():
 			if world.smash(get_slide_collision(i).get_collider_shape(), get_parent().fx, before):
@@ -1843,6 +1852,7 @@ func _body_layers() -> void:
 	_atua(get_process_delta_time())
 	_hands(get_process_delta_time())
 	_contact()
+	_galho()
 	if soma:
 		for b in COLUNA:
 			osso_nosso[b] = skeleton.get_bone_pose_rotation(skeleton.find_bone(b))
@@ -2125,23 +2135,89 @@ var gi_y := 0.0
 var gi_v := 0.0
 var gi_a := 0.0
 var gi_t := 0.0
+var gi_w := 0.0
 func _ginga(delta: float) -> void:
 	if delta <= 0.0:
 		return
 	var vira := clampf(wrapf(rotation.y - gi_a, -PI, PI) / delta, -7.0, 7.0)
 	gi_a = rotation.y
-	var corre: bool = grounded and anim.assigned_animation in ["p/trote", "p/run", "p/rush", "Walk_Loop"]
+	var corre: bool = grounded and anim.assigned_animation in ["p/trote", "p/run", "p/rush", "p/fuga", "Walk_Loop"]
 	var d := minf(delta, 0.033)
 	gi_v += (((vira if corre else 0.0) - gi_y) * 90.0 - gi_v * 11.0) * d      # mola solta: passa do ponto e volta
 	gi_y += gi_v * d
-	if not corre or longe_da_camera():
+	if longe_da_camera():
+		return
+	_foge(delta)
+	gi_w = move_toward(gi_w, 1.0 if corre else 0.0, delta * 5.0)
+	if gi_w <= 0.0:
 		return
 	gi_t += delta
-	var f := smoothstep(1.5, 9.0, velocity.length())
-	var g := clampf(gi_y * 0.10, -0.42, 0.42)
+	var f := smoothstep(1.5, 9.0, velocity.length()) * gi_w
+	var g := clampf(gi_y * 0.10, -0.42, 0.42) * gi_w
 	_rot("spine_01", Vector3(0.03 * sin(gi_t * 1.3) * f, g * 0.35 + 0.05 * sin(gi_t * 0.9) * f, 0))
 	_rot("spine_03", Vector3(0.03 * sin(gi_t * 2.1 + 1.0) * f, g * 0.55, 0.045 * sin(gi_t * 1.1) * f))
 	_rot("Head", Vector3(0, g * 0.60, 0))
+
+
+# quem foge olha para trás: um relance por cima do ombro, e o medo o vira de volta mais depressa do que virou
+var medo_t := 3.0
+var medo_l := 1.0
+func _foge(delta: float) -> void:
+	var a: String = anim.assigned_animation
+	var foge: bool = a == "p/fuga" or a == "p/lua_ar"
+	medo_t -= delta if foge or medo_t < 0.9 else 0.0
+	if medo_t <= 0.0:
+		medo_t = randf_range(4.5, 9.0)
+		medo_l = -medo_l if randf() < 0.7 else medo_l
+	if medo_t < 0.9 and (foge or a.begins_with("p/lua_") and a != "p/lua_vira" and a != "p/lua_mola"):
+		var u := 0.9 - medo_t
+		var k := smoothstep(0.0, 0.34, u) * (1.0 - smoothstep(0.62, 0.88, u))
+		_rot("spine_03", Vector3(0, 0.30 * medo_l * k, 0))
+		_rot("neck_01", Vector3(0, 0.38 * medo_l * k, 0))
+		_rot("Head", Vector3(-0.06 * k, 0.62 * medo_l * k, 0.10 * medo_l * k))
+	sonho_w = move_toward(sonho_w, 1.0 if a in ["p/lua_ar", "p/lua_sai", "p/lua_chega"] else 0.0, delta * 4.0)
+	if sonho_w > 0.0:
+		# mão mole: balança pela inércia do próprio braço, e cada uma no seu tempo
+		sonho_t += delta
+		var sw := sonho_w * sonho_w * (3.0 - 2.0 * sonho_w)
+		for sd in ["l", "r"]:
+			var g := 1.0 if sd == "l" else -1.0
+			_rot("lowerarm_" + sd, Vector3(0.10 * sin(sonho_t * 4.1 + g), 0.12 * sin(sonho_t * 3.3 + g * 1.7), 0) * sw)
+			_rot("hand_" + sd, Vector3(0.26 * sin(sonho_t * 6.3 + g * 1.3), 0.12 * sin(sonho_t * 5.1), 0.22 * sin(sonho_t * 4.7 + g * 2.0)) * sw)
+
+
+var sonho_t := 0.0
+var sonho_w := 0.0
+
+
+# palma no galho: o pulso fica onde a árvore está, o cotovelo dobra para fora, e os dedos abraçam
+var galho = null
+func _galho() -> void:
+	if galho == null or galho.mao_w <= 0.0:
+		return
+	var w: float = galho.mao_w
+	var inv := skeleton.global_transform.affine_inverse()
+	var fr: Vector3 = (inv.basis * galho.rumo).normalized()
+	var ci: Vector3 = (inv.basis * Vector3.UP).normalized()
+	for sd in ["l", "r"]:
+		var g := 1.0 if sd == "l" else -1.0
+		var la := ci.cross(fr).normalized() * g
+		# o cotovelo sai de onde a pose o deixou e vai abrindo para fora conforme a palma assume o peso
+		var om := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
+		var al: Vector3 = inv * (galho.mao(sd) as Vector3)
+		if galho.fase == 2:
+			# antes do toque o braço vai chegando ao limite aos poucos: esticar até travar dava um estalo no ombro
+			var lon := 0.4945 * model.scale.y
+			var x := al.distance_to(om) / lon
+			var macio := x if x < 0.80 else 1.0 - 0.20 * exp(-(x - 0.80) / 0.20)
+			al = om + (al - om).normalized() * lon * lerpf(minf(x, 0.99), macio, smoothstep(0.0, 0.06, galho.resta))
+		var ei := (skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin.lerp(al, w) - om).normalized()
+		var ja := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin - om
+		ja -= ei * ja.dot(ei)
+		var qr := la * 0.8 - fr * 0.55
+		qr -= ei * qr.dot(ei)
+		_arm(sd, al, w, _palm(sd, (fr + la * 0.35).normalized(), (ci - fr * 0.1).normalized()), ja.normalized().slerp(qr.normalized(), w) if ja.length() > 0.004 else qr)
+		_dedos(sd, [0.34, 0.38, 0.42, 0.46, 0.30], 0.0, w)
 
 
 func longe_da_camera() -> bool:
