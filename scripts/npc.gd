@@ -154,6 +154,15 @@ var junta_d := 0.0
 var vez := 0
 var passo_q := 1
 func _physics_process(delta: float) -> void:
+	if Lab.medindo == null:
+		_passo_f(delta)
+		return
+	var a := Time.get_ticks_usec()
+	_passo_f(delta)
+	Lab.medindo["f_gente"] = Lab.medindo.get("f_gente", 0) + Time.get_ticks_usec() - a
+
+
+func _passo_f(delta: float) -> void:
 	_lod(delta)
 	junta_d += delta
 	vez += 1

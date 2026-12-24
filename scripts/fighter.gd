@@ -5,6 +5,7 @@ const BODY = preload("res://models/body.scn")
 const FACE = preload("res://models/face.res")
 const GENTE = preload("res://models/gente.res")   # movimento gravado de gente de verdade
 const ANIMS = preload("res://models/anims.res")
+const Lab = preload("res://scripts/lab.gd")
 const Poses = preload("res://scripts/poses.gd")
 const Look = preload("res://scripts/look.gd")
 const S_BODY = preload("res://shaders/body.gdshader")
@@ -1738,6 +1739,15 @@ func _speak(delta: float) -> void:
 
 
 func _secondary() -> void:
+	if Lab.medindo == null:
+		_acabamento()
+		return
+	var a := Time.get_ticks_usec()
+	_acabamento()
+	Lab.medindo["corpo"] = Lab.medindo.get("corpo", 0) + Time.get_ticks_usec() - a
+
+
+func _acabamento() -> void:
 	_body_layers()
 	if bocav != Vector4.ZERO or testav != Vector4.ZERO:
 		if head_i < 0:

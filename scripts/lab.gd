@@ -1,10 +1,14 @@
 extends Node
 # Laboratório: o celular mede sozinho quanto cada parte do desenho custa e manda o resultado.
 # Só funciona com o botão ligado nos ajustes (ou quando a pessoa manda rodar o Raio-X). Só números de desempenho, nada pessoal.
-const Anime = preload("res://scripts/anime.gd")
+static var medindo = null      # o mesmo dicionário, visto de qualquer boneco
 const URL := "https://croemtmpeadihjgkjjgs.supabase.co/rest/v1/"
 const CHAVE := "sb_publishable_o8eZD9ySjgHkUJ4TLZlJMQ_ubh4E2or"      # chave pública: só deixa enviar medida e ler ajuste
-const PARTES := ["nitidez", "sombra", "nuvem", "serra", "arvore", "grama", "contorno", "gente", "lugar", "msaa", "tela", "chao_longe", "corpo", "fisica"]
+const PARTES := ["nitidez", "sombra", "nuvem", "serra", "arvore", "grama", "contorno", "gente", "lugar", "msaa", "tela", "chao_longe", "corpo", "fisica", "lente", "meio", "p_chao", "p_longe", "p_mar", "p_obra", "p_serra", "p_arvore", "p_tufo", "p_ceu"]
+# as do Raio-X: "p_" troca a pintura por cor chapada, e a diferença é o preço dela
+const RAIOX := ["nitidez", "msaa", "nuvem", "lente", "meio", "p_chao", "p_longe", "p_mar", "p_obra", "p_serra", "p_arvore", "p_tufo", "p_ceu", "gente", "corpo", "tela"]
+const PLANO = preload("res://shaders/plano.gdshader")
+var pintura := {}
 var main
 var fora := {}              # o que está desligado agora
 var rodando := false
@@ -19,6 +23,13 @@ var soma := [0, 0, 0, 0]
 var ult := 0
 var painel: Label
 var volta := {}
+var prof = null            # dicionário só durante a medida; nulo não custa nada
+var marco_t := 0
+func marca(n: String) -> void:
+	var a := Time.get_ticks_usec()
+	if n != "":
+		prof[n] = prof.get(n, 0) + a - marco_t
+	marco_t = a
 
 
 func _ready() -> void:
@@ -126,7 +137,7 @@ func parte(k: String, sim: bool, valor := 1.0) -> void:
 					if x is GeometryInstance3D and x.material_override == w.tuft_mat:
 						x.visible = sim
 		"contorno":
-			Anime.sem_traco = not sim
+			load("res://scripts/anime.gd").sem_traco = not sim
 			if main.player.an:
 				main.player.an.perto = -1
 				main.player.an.longe(0)
@@ -148,8 +159,35 @@ func parte(k: String, sim: bool, valor := 1.0) -> void:
 			w.far_mesh.visible = sim
 		"corpo":
 			main.player.model.visible = sim
+		"lente":
+			main.lens.modulate.a = 1.0 if sim else 0.0
+		"meio":
+			get_viewport().disable_3d = not sim
+		"p_chao":
+			_plano([w.ground_mat], sim)
+		"p_longe":
+			_plano([w.mid_mat, w.far_mat], sim)
+		"p_mar":
+			_plano([w.sea_mat], sim)
+		"p_obra":
+			_plano([w.prop_mat], sim)
+		"p_serra":
+			_plano([main.serra.mat], sim)
+		"p_arvore":
+			_plano([w.tree_mat], sim)
+		"p_tufo":
+			_plano([w.tuft_mat, w.campo.mat], sim)
+		"p_ceu":
+			w.env.background_mode = Environment.BG_SKY if sim else Environment.BG_COLOR
 		"fisica":
 			Engine.physics_ticks_per_second = 60 if sim else 30
+
+
+func _plano(l: Array, sim: bool) -> void:
+	for m in l:
+		if not pintura.has(m):
+			pintura[m] = m.shader
+		m.shader = pintura[m] if sim else PLANO
 
 
 func raio_x() -> void:
@@ -185,13 +223,26 @@ func raio_x() -> void:
 		await get_tree().create_timer(5.0, true, false, true).timeout
 		var r := {"base": await _mede()}
 		var i := 0
-		for k in PARTES:
+		for k in RAIOX:
 			i += 1
-			painel.text = "RAIO-X %d de %d: medindo sem %s" % [i + (PARTES.size() if cena == "mato" else 0), PARTES.size() * 2, k.replace("_", " ")]
+			painel.text = "RAIO-X %d de %d: medindo sem %s" % [i + (RAIOX.size() if cena == "mato" else 0), RAIOX.size() * 2, k.replace("_", " ")]
 			parte(k, false, 0.0)
 			r[k] = await _mede()
 			parte(k, true, 1.0)
 		r["base2"] = await _mede()
+		# no processador: quem gasta o quê, por quadro
+		prof = {}
+		medindo = prof
+		await get_tree().create_timer(1.5, true, false, true).timeout
+		var pp: Dictionary = prof
+		prof = null
+		medindo = null
+		var nq := maxf(pp.get("_quadros", 1), 1.0)
+		for k in pp:
+			pp[k] = snappedf(pp[k] / nq / 1000.0, 0.01) if k != "_quadros" else pp[k]
+		pp["fis"] = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		pp["passos"] = Engine.physics_ticks_per_second
+		r["prof"] = pp
 		tudo[cena] = r
 		resumo += "%s: %.0f FPS. " % [cena.capitalize(), 1000.0 / maxf(r["base"]["ms"], 1.0)]
 	manda("raiox", tudo)

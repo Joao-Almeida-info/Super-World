@@ -1113,6 +1113,16 @@ func altitude() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	var l = get_parent().lab
+	if l == null or l.prof == null:
+		_passo_f(delta)
+		return
+	var a := Time.get_ticks_usec()
+	_passo_f(delta)
+	l.prof["f_heroi"] = l.prof.get("f_heroi", 0) + Time.get_ticks_usec() - a
+
+
+func _passo_f(delta: float) -> void:
 	var main = get_parent()
 	if frozen(delta):
 		update_aura(delta)

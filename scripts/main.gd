@@ -1330,10 +1330,19 @@ func _physics_process(delta: float) -> void:
 		joy_vec = Vector2(0, -1)
 		cam_yaw += delta * 0.05
 		cam_pitch = clampf((player.altitude() - 90.0) * 0.006, -0.5, 0.5)
+	var pf: bool = lab.prof != null
+	if pf:
+		lab.marca("")
 	if not testing and not espaco.on:
 		places.update(delta)
+		if pf:
+			lab.marca("f_lugares")
 		_world_logic(delta)
+		if pf:
+			lab.marca("f_logica")
 	world.advance(delta)
+	if pf:
+		lab.marca("f_avanca")
 	if espaco.on:
 		use_now = {}
 		buttons["use"].visible = false
@@ -1506,23 +1515,47 @@ func _end_clash() -> void:
 
 
 func _process(delta: float) -> void:
+	var pf: bool = lab.prof != null
+	if pf:
+		lab.prof["_quadros"] = lab.prof.get("_quadros", 0) + 1
+		lab.marca("")
 	_cinema(delta)
 	_mouths()
 	_barks(delta)
+	if pf:
+		lab.marca("bocas")
 	diario.tick(self, delta)
+	if pf:
+		lab.marca("diario")
 	aventura.tick(delta)
 	vida.tick(delta)
+	if pf:
+		lab.marca("vida")
 	saga.tick(delta)
+	if pf:
+		lab.marca("saga")
 	voo.tick(delta)
+	if pf:
+		lab.marca("voo")
 	dia.tick()
 	nuvens.tick(delta)
+	if pf:
+		lab.marca("nuvens")
 	world.paint_sky()
+	if pf:
+		lab.marca("ceu")
 	serra.tick(delta)
+	if pf:
+		lab.marca("serra")
 	agua.tick(delta)
+	if pf:
+		lab.marca("agua")
 	corrida.tick(delta)
 	controle.tick(delta)
 	_ride()
 	_caca_tela()
+	if pf:
+		lab.marca("resto")
 	joy_knob.position = joy_base.position + Vector2(55, 55) + joy_vec * 60.0
 
 	if started and not testing and player and not player_dead:
@@ -1564,6 +1597,8 @@ func _process(delta: float) -> void:
 	if started and player:
 		_hud_state()
 	_golpes(delta)
+	if pf:
+		lab.marca("tela")
 	enemy_bar.visible = is_instance_valid(enemy)
 	if is_instance_valid(enemy):
 		enemy_bar.max_value = enemy.max_hp

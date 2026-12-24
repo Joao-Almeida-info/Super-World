@@ -33,10 +33,14 @@ void fragment() {
 		vec2 x = wp.zy + seed;
 		vec2 z = wp.xy + seed * 1.7;
 		vec2 y = wp.xz;
-		float crack = b.x * tex(x * vec2(0.030, 0.0065)) + b.z * tex(z * vec2(0.030, 0.0065)) + b.y * tex(y * 0.03);
-		float lump = b.x * tex(x * vec2(0.012, 0.010)) + b.z * tex(z * vec2(0.012, 0.010)) + b.y * tex(y * 0.012);
-		float r1 = b.x * texture(chao, x * 0.045).b + b.z * texture(chao, z * 0.045).b + b.y * texture(chao, y * 0.045).b;
-		float r2 = b.x * texture(chao, x * vec2(0.17, 0.13)).b + b.z * texture(chao, z * vec2(0.17, 0.13)).b + b.y * texture(chao, y * 0.17).b;
+		b = max(b - 0.06, 0.0);
+		b /= b.x + b.y + b.z;
+		float crack = 0.0, lump = 0.0, r1 = 0.0, r2 = 0.0;
+		// quase toda face olha para um lado só: os outros planos nem são lidos
+		if (b.x > 0.0) { crack += b.x * tex(x * vec2(0.030, 0.0065)); lump += b.x * tex(x * vec2(0.012, 0.010)); r1 += b.x * texture(chao, x * 0.045).b; if (near > 0.0) r2 += b.x * texture(chao, x * vec2(0.17, 0.13)).b; }
+		if (b.z > 0.0) { crack += b.z * tex(z * vec2(0.030, 0.0065)); lump += b.z * tex(z * vec2(0.012, 0.010)); r1 += b.z * texture(chao, z * 0.045).b; if (near > 0.0) r2 += b.z * texture(chao, z * vec2(0.17, 0.13)).b; }
+		if (b.y > 0.0) { crack += b.y * tex(y * 0.03); lump += b.y * tex(y * 0.012); r1 += b.y * texture(chao, y * 0.045).b; if (near > 0.0) r2 += b.y * texture(chao, y * 0.17).b; }
+		if (near <= 0.0) r2 = r1;
 		float fine = mix(r1, r2, 0.35 * near + 0.10);
 		float warp = wp.y * 0.16 + (lump - 0.5) * 9.0;
 		float lay = fract(warp);

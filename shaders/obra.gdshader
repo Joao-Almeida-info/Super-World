@@ -17,8 +17,8 @@ void vertex() {
 	q = NORMAL;
 }
 void fragment() {
-	vec3 c = COLOR.rgb * COLOR.rgb;
-	float m = COLOR.a;
+	mediump vec3 c = COLOR.rgb * COLOR.rgb;
+	mediump float m = COLOR.a;
 	float cam = length(VERTEX);
 	float near = 1.0 - smoothstep(14.0, 70.0, cam);
 	vec3 qn = normalize(q);
@@ -26,9 +26,9 @@ void fragment() {
 	vec3 tu = abs(qn.y) > 0.97 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), qn));
 	vec3 tv = cross(qn, tu);
 	vec2 u = vec2(dot(p, tu), -dot(p, tv));
-	float g = texture(chao, u * 0.045).a;
-	float h = 0.5;
-	float k = 1.0;
+	mediump float g = texture(chao, u * 0.045).a;
+	mediump float h = 0.5;
+	mediump float k = 1.0;
 	float deep = 0.0;
 	if (m > 0.95) {
 		h = texture(chao, u * 0.35).g;

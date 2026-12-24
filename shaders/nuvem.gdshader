@@ -10,21 +10,27 @@ uniform mat3 cam;           // câmera de quando o volume foi calculado: virar a
 uniform vec2 lens;
 uniform vec2 pixel;
 uniform float power = 1.0;
+varying vec3 vv;      // direção do olhar: é reta na tela, então a conta cabe no vértice
+varying vec3 vd;
+varying vec3 vo;
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+	vec4 v = INV_PROJECTION_MATRIX * vec4(VERTEX.xy, 0.5, 1.0);
+	vv = v.xyz / v.w;
+	vd = mat3(INV_VIEW_MATRIX) * vv;
+	vo = transpose(cam) * vd;
+	vo /= length(vv);
 }
 void fragment() {
-	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, 0.5, 1.0);
-	vec3 view = normalize(v.xyz / v.w);
-	vec3 d = normalize(mat3(INV_VIEW_MATRIX) * view);
-	vec3 o = transpose(cam) * d;
-	vec2 u = o.xy / max(-o.z, 0.05) / lens * vec2(0.5, -0.5) + 0.5;
+	vec2 u = vo.xy / max(-vo.z, 0.03) / lens * vec2(0.5, -0.5) + 0.5;
 	u = clamp(u, vec2(0.002), vec2(0.998));
 	// quatro toques em volta do ponto: desfazem o grão 2x2 da conta e o degrau da baixa resolução
 	if (textureLod(volume, u, 0.0).a < 0.003) discard;       // céu limpo sai na hora
 	vec2 m = pixel * 0.5;
-	vec4 t = (texture(volume, u + m) + texture(volume, u - m) + texture(volume, u + m * vec2(1.0, -1.0)) + texture(volume, u + m * vec2(-1.0, 1.0))) * 0.25;
+	vec4 t = (textureLod(volume, u + m * vec2(1.0, 0.33), 0.0) + textureLod(volume, u - m * vec2(1.0, 0.33), 0.0)) * 0.5;
 	if (t.a < 0.006) discard;
+	vec3 view = normalize(vv);
+	vec3 d = normalize(vd);
 	vec3 q = t.rgb / t.a;
 	float far = q.g * q.g * 14000.0;
 	float s = dot(d, sun_dir);

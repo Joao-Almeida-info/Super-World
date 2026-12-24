@@ -114,7 +114,7 @@ func _ready() -> void:
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)
 	for m in [far_mat, mid_mat]:
-		m.shader = ground_mat.shader
+		m.shader = load("res://shaders/terra_longe.gdshader")
 		m.set_shader_parameter("chao", tex["chao"])
 		m.set_shader_parameter("grain", grain)
 	mid_mesh.material_override = mid_mat
@@ -124,6 +124,11 @@ func _ready() -> void:
 	far_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(far_mesh)
 
+	# ordem de pintura: primeiro o que está perto. O mar e os anéis de longe ficam embaixo de tudo, e antes
+	# eram pintados inteiros para depois o chão cobrir
+	mid_mat.render_priority = 1
+	far_mat.render_priority = 2
+	sea_mat.render_priority = 3
 	var sky := Sky.new()
 	sky_sh.shader = load("res://shaders/ceu.gdshader")
 	sky_sh.set_shader_parameter("clouds", load("res://sky/nuvens.png"))
