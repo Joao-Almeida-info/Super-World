@@ -1436,23 +1436,28 @@ func _face(delta: float) -> void:
 	if blink_t < 0.0 and not feel in ["effort", "shout", "rage", "yell", "hate", "gone", "dorme", "boceja"]:
 		b = smoothstep(0.0, 1.0, absf(blink_t + 0.07) / (0.07 if blink_t > -0.07 else 0.13))
 	var n := face_now
-	face_mat.set_shader_parameter("open", Vector2(n[0], n[1]) * b)
-	face_mat.set_shader_parameter("squint", n[2])
-	face_mat.set_shader_parameter("brow_e", Vector3(n[3], n[4], n[5]))
-	face_mat.set_shader_parameter("mouth", Vector4(n[6], n[7], maxf(n[8], 0.0), n[9]))
-	face_mat.set_shader_parameter("teeth", n[10])
+	# no desenho o corpo clássico está invisível: pintar o que ninguém vê era conta jogada fora em todo quadro
+	var pinta: bool = an == null
+	if pinta:
+		face_mat.set_shader_parameter("open", Vector2(n[0], n[1]) * b)
+		face_mat.set_shader_parameter("squint", n[2])
+		face_mat.set_shader_parameter("brow_e", Vector3(n[3], n[4], n[5]))
+		face_mat.set_shader_parameter("mouth", Vector4(n[6], n[7], maxf(n[8], 0.0), n[9]))
+		face_mat.set_shader_parameter("teeth", n[10])
 	# o mesmo rosto, agora na malha
 	bocav = Vector4(clampf(n[8] * 0.85, 0.0, 1.25), clampf((n[6] - 1.0) * 2.2, -1.0, 1.0), clampf(n[7] * 0.85, -1.0, 1.0), press_now)
 	testav = Vector4(clampf(n[3], -1.0, 1.0), clampf(n[4], 0.0, 1.5), clampf(n[2] * 0.5 + maxf(n[7], 0.0) * 0.4, 0.0, 1.0), bite_now)
-	face_mat.set_shader_parameter("boca_l", tongue_now)
-	face_mat.set_shader_parameter("boca_s", hiss_now)
-	for x in [face_mat, body_mat, line_mat]:
-		x.set_shader_parameter("boca", bocav)
-		x.set_shader_parameter("testa", testav)
-	face_mat.set_shader_parameter("fang", m[9])
-	face_mat.set_shader_parameter("blush", n[11])
+	if pinta:
+		face_mat.set_shader_parameter("boca_l", tongue_now)
+		face_mat.set_shader_parameter("boca_s", hiss_now)
+		for x in [face_mat, body_mat, line_mat]:
+			x.set_shader_parameter("boca", bocav)
+			x.set_shader_parameter("testa", testav)
+		face_mat.set_shader_parameter("fang", m[9])
+		face_mat.set_shader_parameter("blush", n[11])
 	look_now = look_now.lerp((micro[3] if feel == "" else (Vector2(0, 0.95) if feel == "rage" else Vector2.ZERO)) + Vector2(clampf(gaze_now.x * 1.1, -1.0, 1.0), clampf(-gaze_now.y, -0.8, 0.8)), 1.0 - exp(-24.0 * delta))
-	face_mat.set_shader_parameter("look", look_now)
+	if pinta:
+		face_mat.set_shader_parameter("look", look_now)
 	if an:
 		an.expressao(n, b, Vector2(look_now.x, -look_now.y), press_now, m[9])
 	else:
@@ -1566,7 +1571,7 @@ func turn(dir: Vector3, delta: float, rate := 14.0) -> void:
 
 
 # velocidade natural de cada passada (medida no pé que está no chão): evita escorregar
-const STRIDE := {"Walk_Loop": 0.97, "Jog_Fwd_Loop": 5.2, "Sprint_Loop": 7.2, "p/run": 6.2, "p/rush": 9.7, "p/side_l": 1.63, "p/side_r": 1.63, "p/back": 1.94}
+const STRIDE := {"Walk_Loop": 0.97, "Jog_Fwd_Loop": 5.2, "Sprint_Loop": 7.2, "p/trote": 3.3, "p/run": 6.0, "p/rush": 10.2, "p/side_l": 1.63, "p/side_r": 1.63, "p/back": 1.94}
 
 
 var passada := 1.0           # quanto o passo abre ou fecha em relação ao clipe
@@ -1574,7 +1579,9 @@ var passada_v := 1.0
 func step_anim(n: String, speed: float, blend := 0.2) -> void:
 	var was := anim.assigned_animation
 	var phase := anim.current_animation_position / maxf(anim.current_animation_length, 0.01) if was in STRIDE and anim.is_playing() else -1.0
-	play(n, 1.0, false, blend)
+	# de uma passada para outra as duas correm juntas, no mesmo pé, enquanto uma vira a outra. Partir da pose parada
+	# (como nos gestos) prendia o corpo: com o dedo quase no fim ele passava 40% do tempo travado
+	play(n, 1.0, false, minf(blend, 0.19) if phase >= 0.0 else blend)
 	if phase >= 0.0 and was != n:
 		anim.seek(phase * anim.get_animation(n).length)   # mesma fase: não troca de perna no meio do passo
 	# velocidade fora da natural do clipe: metade vai no ritmo, metade no tamanho do passo (o pé não patina)
@@ -1583,8 +1590,15 @@ func step_anim(n: String, speed: float, blend := 0.2) -> void:
 	anim.speed_scale = clampf(rt / passada, 0.55, 1.75)
 
 
+const MARCHA := [2.25, 4.5, 8.0]      # andar | trotar | correr | disparar
+var marcha := 0
 func walk_anim(speed: float, blend := 0.2) -> void:
-	step_anim("Walk_Loop" if speed < 1.9 else ("Jog_Fwd_Loop" if speed < 4.4 else ("p/run" if speed < 8.2 else "p/rush")), speed, blend)
+	# folga entre as marchas: quem está no limite não fica trocando
+	while marcha < 3 and speed > MARCHA[marcha] * 1.07:
+		marcha += 1
+	while marcha > 0 and speed < MARCHA[marcha - 1] * 0.93:
+		marcha -= 1
+	step_anim(["Walk_Loop", "p/trote", "p/run", "p/rush"][marcha], speed, blend)
 
 
 # verdadeiro se o pé esquerdo está na frente
@@ -1772,7 +1786,7 @@ func _secondary() -> void:
 
 func _acabamento() -> void:
 	_body_layers()
-	if bocav != Vector4.ZERO or testav != Vector4.ZERO:
+	if an == null and (bocav != Vector4.ZERO or testav != Vector4.ZERO):
 		if head_i < 0:
 			head_i = skeleton.find_bone("Head")
 		var hb := skeleton.get_bone_global_pose(head_i).basis * skeleton.get_bone_global_rest(head_i).basis.inverse()
@@ -2103,6 +2117,7 @@ var foot_y := {"l": 0.0, "r": 0.0}
 
 # pé no chão de verdade: cada pé acha a altura e a inclinação do terreno embaixo dele, o quadril
 # desce até o pé mais baixo alcançar e o joelho dobra o do outro lado (cinemática inversa de dois ossos)
+var chao_sabe := {"l": [], "r": []}
 func _feet(delta: float) -> void:
 	if world_ref == null:
 		var p = get_parent()
@@ -2145,22 +2160,27 @@ func _feet(delta: float) -> void:
 		if cr[0]:
 			var falta: Vector3 = cr[1] - A - puxa
 			falta.y = 0.0
-			if not andando or (cr[1] - global_position).dot(rumo) < -0.46 * model.scale.y or alto_p > 0.17 * model.scale.y or falta.length() > 1.1:
+			if not andando or (cr[1] - global_position).dot(rumo) < -lerpf(0.46, 0.60, clampf((velocity.length() - 5.0) / 6.0, 0.0, 1.0)) * model.scale.y or alto_p > 0.17 * model.scale.y or falta.length() > 1.1:
 				cr[0] = false
 			else:
 				cr[2] = falta
 		if not cr[0]:
-			cr[2] *= exp(-(16.0 if andando else 30.0) * delta)
+			cr[2] *= exp(-(lerpf(16.0, 42.0, clampf((velocity.length() - 2.0) / 7.0, 0.0, 1.0)) if andando else 30.0) * delta)
 		puxa += cr[2]
 		A += puxa
 		toe += puxa
 		var fw := Vector3(toe.x - A.x, 0, toe.z - A.z)
 		fw = fw.normalized() if fw.length() > 0.02 else global_transform.basis.z * -1.0
-		var h := _floor(space, A)
-		var hf := _floor(space, A + fw * 0.16)
-		var hb := _floor(space, A - fw * 0.07)
 		var rt := fw.cross(Vector3.UP)
-		var hs := _floor(space, A + rt * 0.07) - _floor(space, A - rt * 0.07)
+		var sabe: Array = chao_sabe[sd]
+		if on_solid or sabe.is_empty() or (sabe[0] as Vector3).distance_squared_to(A) > 0.0002 or (sabe[1] as Vector3).dot(fw) < 0.995:
+			# pé parado não pergunta de novo a altura do mesmo chão
+			sabe = [A, fw, _floor(space, A), _floor(space, A + fw * 0.16), _floor(space, A - fw * 0.07), _floor(space, A + rt * 0.07) - _floor(space, A - rt * 0.07)]
+			chao_sabe[sd] = sabe if not on_solid else []
+		var h: float = sabe[2]
+		var hf: float = sabe[3]
+		var hb: float = sabe[4]
+		var hs: float = sabe[5]
 		var pitch := clampf((hf - hb) / 0.23, -0.9, 0.9)
 		var n := (Vector3.UP - fw * pitch - rt * clampf(hs / 0.14, -0.6, 0.6)).normalized()
 		# numa quina, vale o ponto mais alto debaixo da sola
@@ -2212,6 +2232,10 @@ func _leg(sd: String, fi: int, goal: Vector3, n: Vector3, flat: float) -> void:
 	var bend := (K - H) - d * (K - H).dot(d)
 	if bend.length() < 0.012:
 		bend = bend + (Vector3(0, 0, 1) - d * d.z) * 0.02     # perna esticada: o joelho dobra para a frente
+	if anim.assigned_animation in STRIDE:
+		# correndo ou andando, joelho dobra para a frente: na ladeira a perna encolhia e ele abria para o lado
+		bend = Vector3(bend.x * 0.3, bend.y, maxf(bend.z, 0.35 * bend.length()))
+		bend -= d * bend.dot(d)
 	bend = bend.normalized()
 	var co := clampf((a * a + L * L - b * b) / (2.0 * a * L), -1.0, 1.0)
 	var K2 := H + d * (a * co) + bend * (a * sqrt(1.0 - co * co))
@@ -2866,7 +2890,7 @@ func _soft(delta: float) -> void:
 	pull_bv += ((goal - pull_b) * 48.0 - pull_bv * 5.5) * dt
 	pull_b += pull_bv * dt
 	var to_model := (global_transform.basis * (model.transform * skeleton.transform).basis.orthonormalized()).inverse()
-	for c in cloth:
+	for c in cloth if an == null else []:
 		var m: ShaderMaterial = c.material_override
 		for x in [m, m.next_pass]:
 			if x == null:

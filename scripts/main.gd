@@ -1388,6 +1388,7 @@ func _passo(delta: float) -> void:
 		world.advance(0.0)
 		marker.visible = false
 		world.update(player.global_position)
+		places.adianta(delta, mode == "menu")
 		return
 	if testing:
 		# voo automático em curva por cima do relevo
@@ -1399,6 +1400,7 @@ func _passo(delta: float) -> void:
 		lab.marca("")
 	if not testing and not espaco.on:
 		places.update(delta)
+		places.adianta(delta, talking or enemy == null and player.velocity.length() < 0.4 and joy_vec == Vector2.ZERO)
 		if pf:
 			lab.marca("f_lugares")
 		_world_logic(delta)

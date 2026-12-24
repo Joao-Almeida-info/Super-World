@@ -108,7 +108,7 @@ func _ready() -> void:
 
 
 func anim_set() -> Array:
-	return ["idle", "jab", "cross", "hook", "upper", "body", "kick", "knee", "palm", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "run", "rush", "fold",
+	return ["idle", "jab", "cross", "hook", "upper", "body", "kick", "knee", "palm", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "trote", "run", "rush", "rush", "fold",
 		"hurt_head", "hurt_l", "hurt_r", "hurt_gut", "hurt_up", "hurt_down", "hurt_back", "tired", "block", "dodge_l", "dodge_r", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
 
 

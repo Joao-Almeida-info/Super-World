@@ -1327,7 +1327,10 @@ func _passo_f(delta: float) -> void:
 	else:
 		var speed := SPEED * run / gravity_mult * (0.35 if blocking else 1.0)
 		# correndo reto por um tempo ele dispara
-		rush = move_toward(rush, 1.0 if stick > 0.9 and foe == null and grounded and not charging and not blocking and velocity.length() > 5.5 else 0.0, delta * (0.9 if stick > 0.9 else 3.0))
+		# meio dedo é andar de verdade; dali em diante ele corre, e com 90% do dedo já é tudo
+		if foe == null and stick > 0.01:
+			speed *= (0.32 * stick / 0.55 if stick < 0.55 else lerpf(0.32, 1.0, clampf((stick - 0.55) / 0.35, 0.0, 1.0))) / stick
+		rush = move_toward(rush, 1.0 if stick > (0.9 if rush < 0.3 else 0.72) and foe == null and grounded and not charging and not blocking and velocity.length() > 5.0 else 0.0, delta * (0.9 if stick > 0.72 else 3.0))
 		speed *= 1.0 + 0.75 * smoothstep(0.35, 1.0, rush)
 		# ladeira cobra: subindo pesa, descendo embala
 		if grounded and stick > 0.15 and not main.agua.swim:

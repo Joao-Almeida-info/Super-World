@@ -193,6 +193,7 @@ func veste(d: Dictionary) -> void:
 	nos.append(h.get_parent())
 	h.get_parent().set_meta("fixed", true)
 	bs.clear()
+	bs_era.clear()
 	for i in rosto.mesh.get_blend_shape_count():
 		bs[str(rosto.mesh.get_blend_shape_name(i))] = i
 	var es: Array = Look.EYE_SHAPE[d["eyes"]]
@@ -500,9 +501,15 @@ func vento(pull: Vector3, wind: float, gust: float) -> void:
 		m.set_shader_parameter("gust", gust)
 
 
+var bs_era := {}
 func _bs(n: String, v: float) -> void:
+	# rosto parado não é redobrado: só avisa a placa de vídeo quando a expressão muda de verdade
 	if bs.has(n):
-		rosto.set_blend_shape_value(bs[n], clampf(v, 0.0, 1.0))
+		v = clampf(v, 0.0, 1.0)
+		var era: float = bs_era.get(n, -1.0)
+		if absf(era - v) > 0.004 or (v == 0.0 or v == 1.0) and era != v:
+			bs_era[n] = v
+			rosto.set_blend_shape_value(bs[n], v)
 
 
 # molde de repouso, para a expressão puxar a partir dele

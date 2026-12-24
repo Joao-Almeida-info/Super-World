@@ -27,6 +27,43 @@ func clear() -> void:
 		live[k].queue_free()
 	live.clear()
 	meshes.clear()
+	adia_p = -1
+
+
+# CARREGAMENTO ESCONDIDO: enquanto ele está no menu, conversando ou parado, monta um lugar por vez que ainda não existe.
+# Antes cada tipo nascia no meio do voo, e a primeira vez de cada um engasgava o celular
+var adia: Array = []
+var adia_t := 0.0
+var adia_p := -1
+func adianta(delta: float, folga: bool) -> void:
+	var w = main.world
+	if adia_p != w.planet:
+		adia_p = w.planet
+		adia.clear()
+		var ja := {}
+		for t in ["tronco", "poste", "cerca", "marcok", "banco"] + (Recantos.tem_solto[w.planet] as Array):
+			if not ja.has(t):
+				ja[t] = true
+				for v in 3:
+					adia.append(["rec_%s%d" % [t, v], t, v])
+		for k in ["ruina", "santuario", "arena"]:
+			for v in 3:
+				adia.append([k + str(v), k, v])
+	adia_t -= delta
+	if adia.is_empty() or adia_t > 0.0 or not folga:
+		return
+	adia_t = 0.12
+	while not adia.is_empty():
+		var q: Array = adia.pop_front()
+		if meshes.has(q[0]):
+			continue
+		if q[0].begins_with("rec_"):
+			if not (Recantos.BEIRA.has(q[1]) or (Recantos.tem_solto[w.planet] as Array).has(q[1])):
+				continue
+			meshes[q[0]] = Recantos.new().faz(q[1], w.planet, q[2], w.data["rock"])
+		else:
+			meshes[q[0]] = _make(q[1], q[2])
+		return
 
 
 func update(delta: float) -> void:

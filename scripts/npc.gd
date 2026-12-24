@@ -160,6 +160,34 @@ func _enter_tree() -> void:
 	add_to_group("anda")
 
 
+# atrás de uma casa ninguém vê: não se desenha nem mexe osso por osso. Três raios (cabeça e um metro para cada lado):
+# basta um passar para ele voltar, então ele já está lá quando você dobra a esquina
+var tapado := false
+var tapa_t := 0.0
+func _tapado() -> void:
+	var agora := Time.get_ticks_msec() * 0.001
+	if agora < tapa_t:
+		return
+	tapa_t = agora + (0.1 if tapado else 0.3)
+	var c := get_viewport().get_camera_3d()
+	var main = get_parent().get_parent()
+	var novo := false
+	if c != null and passo_q > 1 and not main.talking and main.corte.kind == "":
+		var de := c.global_position
+		var d := de.distance_to(global_position)
+		if d > 14.0 and d < 90.0:
+			var lado := (global_position - de).cross(Vector3.UP).normalized() * 1.1
+			var esp := get_world_3d().direct_space_state
+			novo = true
+			for p in [Vector3(0, 1.75, 0), lado + Vector3(0, 1.3, 0), -lado + Vector3(0, 1.3, 0)]:
+				if esp.intersect_ray(PhysicsRayQueryParameters3D.create(de, global_position + p, 1)).is_empty():
+					novo = false
+					break
+	if novo != tapado:
+		tapado = novo
+		show_body(not tapado)
+
+
 func _passo(delta: float) -> void:
 	if Lab.medindo == null:
 		_passo_f(delta)
@@ -177,7 +205,8 @@ func _passo_f(delta: float) -> void:
 		return
 	delta = junta_d
 	junta_d = 0.0
-	if passo_q > 1 and anim.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL and anim.is_playing():
+	_tapado()
+	if passo_q > 1 and not tapado and anim.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL and anim.is_playing():
 		anim.advance(delta)
 	var main = get_parent().get_parent()
 	var w = main.world
