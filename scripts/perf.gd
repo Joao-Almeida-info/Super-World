@@ -27,8 +27,8 @@ func _ready() -> void:
 	add_child(label)
 	label.set_anchors_preset(PRESET_CENTER_TOP)
 	label.offset_top = 40
-	label.offset_left = -200
-	label.offset_right = 200
+	label.offset_left = -400
+	label.offset_right = 400
 	panel = PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.05, 0.06, 0.13, 0.95)
@@ -73,7 +73,11 @@ func _process(_delta: float) -> void:
 	tick += dt
 	if tick > 0.5:
 		tick = 0.0
-		label.text = "%d FPS  |  pior %.0f ms  |  %d MB" % [roundi(1.0 / real), recent.max() * 1000.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0]
+		# jogo: contas do processador; desenho: entrega à placa de vídeo. O que sobrar do quadro é a placa trabalhando
+		var rv := get_viewport().get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(rv, label.visible)
+		var conta := (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+		label.text = "%d FPS  |  pior %.0f ms  |  jogo %.0f  desenho %.0f ms  |  nitidez %d%%  |  %d MB" % [roundi(1.0 / real), recent.max() * 1000.0, conta, RenderingServer.viewport_get_measured_render_time_cpu(rv) + RenderingServer.get_frame_setup_time_cpu(), roundi(main.nitidez * 100.0), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0]
 	if not running:
 		return
 	t += dt

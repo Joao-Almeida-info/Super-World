@@ -1211,6 +1211,8 @@ func advance(delta: float) -> void:
 	env.sky_rotation.y = sky_t * 0.0016   # as nuvens andam
 	sky_mat.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.96 if planet != 4 else 0.25).lerp(Color(1.0, 0.74, 0.50, 0.95), dusk).lerp(Color(0.16, 0.19, 0.32, 0.5), night)
 	_big_sun(dusk * (1.0 - gray))
+	if not _pinta_agora(delta):
+		return
 	sea_mat.set_shader_parameter("dusk", dusk * (1.0 - gray))
 	sea_mat.set_shader_parameter("sky", hor)
 	sea_mat.set_shader_parameter("night", night)
@@ -1290,14 +1292,35 @@ func _deep(a: Vector2) -> void:
 
 
 # altura da onda num ponto: o corpo que boia sobe e desce com ela
+# o céu e o mar mudam devagar: repintar cinco vezes por segundo basta. Mexer no céu em todo quadro fazia o aparelho refazer o reflexo dele inteiro
+var pinta_t := 0.0
+var pinta_k := Vector4.ZERO
+var pinta_n := 0
+func _pinta_agora(delta: float) -> bool:
+	pinta_t -= delta
+	var k := Vector4(clock, gray, float(planet), night)
+	if pinta_t <= 0.0 or absf(k.x - pinta_k.x) > 0.0008 or absf(k.y - pinta_k.y) > 0.02 or k.z != pinta_k.z:
+		pinta_t = 0.2
+		pinta_k = k
+		pinta_n = 2
+		return true
+	return false
+
+
+var tampa := -1.0
 func paint_sky() -> void:
+	var tp: float = 0.0 if get_parent().nuvens != null and get_parent().nuvens.on else 1.0
+	if pinta_n <= 0 and tp == tampa:
+		return
+	pinta_n -= 1
+	tampa = tp
 	paint_mats()
 	sky_sh.set_shader_parameter("top", sky_mat.sky_top_color)
 	sky_sh.set_shader_parameter("hor", sky_mat.sky_horizon_color)
 	sky_sh.set_shader_parameter("low", sky_mat.ground_bottom_color.lerp(sky_mat.sky_horizon_color, 0.5))
 	# com a nuvem de vapor ligada, a pintada do fundo sai
 	var cv: Color = sky_mat.sky_cover_modulate
-	cv.a *= 0.0 if get_parent().nuvens != null and get_parent().nuvens.on else 1.0
+	cv.a *= tp
 	sky_sh.set_shader_parameter("cover", cv)
 	sky_sh.set_shader_parameter("sun_dir", sun_dir)
 	sky_sh.set_shader_parameter("sun_color", sun.light_color)

@@ -229,7 +229,7 @@ func _list(a: Vector2) -> void:
 	for q in falls.size():
 		fall.multimesh.set_instance_transform(q, falls[q])
 	fog.sort_custom(func(x, y): return (x[0] as Vector3).length() < (y[0] as Vector3).length())
-	var n: int = mini(fog.size(), [0, 16, 26, 26][main.gfx])
+	var n: int = mini(fog.size(), [0, 8, 22, 14][main.gfx])
 	haze.multimesh.instance_count = n
 	for q in n:
 		var o: Array = fog[q]

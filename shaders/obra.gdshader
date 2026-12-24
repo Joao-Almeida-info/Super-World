@@ -4,8 +4,8 @@ shader_type spatial;
 render_mode specular_disabled, ambient_light_disabled;
 #include "res://shaders/luz.gdshaderinc"
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
-uniform sampler2D chao : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D obra : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D chao : filter_linear_mipmap, repeat_enable;
+uniform sampler2D obra : filter_linear_mipmap, repeat_enable;
 uniform float fancy = 0.0;
 uniform float calm = 0.0;
 uniform float sway = 0.0;

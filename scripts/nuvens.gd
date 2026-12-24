@@ -11,14 +11,20 @@ const CLIMA := [[Vector4(0.0, 0.0, -0.06, 0.0), 1.0], [Vector4(-0.10, -0.6, -0.6
 static var ruido: ImageTexture3D
 static var ruido_i: Image
 static var tempo_i: Image
-var vista: SubViewport
+var vista: SubViewport          # a que está sendo calculada, uma faixa por quadro
+var pronta: SubViewport         # a que aparece
+var faixa_r: Array = []
+var faixas := 3                 # em quantos quadros o céu se refaz: a conta fica igual em todos, sem quadro pesado no meio
+var faixa := 0
+var cam_n := [Basis.IDENTITY, Vector2.ONE]
+var olhar := Vector3.ZERO
+var giro := 0.0
 var conta := ShaderMaterial.new()      # quem anda dentro do volume
 var mat := ShaderMaterial.new()        # quem põe na tela
 var tela: MeshInstance3D
 var inside := 0.0
 var wind := 0.0
 var idade := randf() * 300.0
-var turn := 0
 var gfx := -1
 var on := false
 
@@ -43,17 +49,23 @@ func setup(m) -> void:
 	conta.set_shader_parameter("ruido", ruido)
 	conta.set_shader_parameter("tempo", load("res://sky/tempo.png"))
 	conta.set_shader_parameter("trail", hole())
-	vista = SubViewport.new()
-	vista.disable_3d = true
-	vista.transparent_bg = true
-	vista.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(vista)
-	var r := ColorRect.new()
-	r.set_anchors_preset(Control.PRESET_FULL_RECT)
-	r.material = conta
-	vista.add_child(r)
+	for i in 2:
+		var sv := SubViewport.new()
+		sv.disable_3d = true
+		sv.transparent_bg = true
+		sv.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
+		sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		add_child(sv)
+		var r := ColorRect.new()
+		r.material = conta
+		sv.add_child(r)
+		faixa_r.append(r)
+		if i == 0:
+			vista = sv
+		else:
+			pronta = sv
 	mat.shader = load("res://shaders/nuvem.gdshader")
-	mat.set_shader_parameter("volume", vista.get_texture())
+	mat.set_shader_parameter("volume", pronta.get_texture())
 	mat.render_priority = -15       # depois do mar e do sol, antes de aura, rastro e poeira
 	var q := QuadMesh.new()
 	q.size = Vector2(2, 2)
@@ -71,12 +83,18 @@ func setup(m) -> void:
 # resolução e passos por qualidade: no Baixo o volume é refeito um quadro sim, dois não
 func size(g: int) -> void:
 	gfx = g
-	vista.size = [Vector2i(256, 116), Vector2i(320, 144), Vector2i(448, 202), Vector2i(384, 172)][g]
-	conta.set_shader_parameter("passo", [20.0, 16.0, 12.0, 14.0][g])
-	conta.set_shader_parameter("voltas", [30, 38, 54, 46][g])
-	mat.set_shader_parameter("pixel", Vector2.ONE / Vector2(vista.size))
+	faixas = [5, 4, 3, 4][g]
+	var t: Vector2i = [Vector2i(224, 100), Vector2i(288, 128), Vector2i(416, 186), Vector2i(352, 160)][g]
+	for sv in [vista, pronta]:
+		sv.size = t
+		sv.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+	faixa = 0
+	conta.set_shader_parameter("passo", [24.0, 20.0, 13.0, 16.0][g])
+	conta.set_shader_parameter("voltas", [24, 32, 50, 40][g])
+	mat.set_shader_parameter("pixel", Vector2.ONE / Vector2(t))
 
 
+var cor_t := 0.0
 func tick(delta: float) -> void:
 	var w = main.world
 	on = main.started and not main.espaco.on and not main.in_room and main.corte.kind == "" and main.epilogo.kind == ""
@@ -96,13 +114,26 @@ func tick(delta: float) -> void:
 	var hor: Color = w.sky_mat.sky_horizon_color
 	var day: Color = w.sun.light_color
 	var dark: float = w.night
-	turn -= 1
-	if turn <= 0:
-		turn = [3, 2, 1, 2][gfx]
+	# virada rápida pede mais folga na beira, para a borda não aparecer
+	var fw := -c.global_transform.basis.z
+	giro = lerpf(giro, fw.angle_to(olhar) / maxf(delta, 0.004), 0.3) if olhar != Vector3.ZERO else 0.0
+	olhar = fw
+	if faixa >= faixas:
+		# ficou pronta inteira: troca de lugar com a que aparecia
+		faixa = 0
+		var x := vista
+		vista = pronta
+		pronta = x
+		faixa_r.reverse()
+		mat.set_shader_parameter("volume", pronta.get_texture())
+		mat.set_shader_parameter("cam", cam_n[0])
+		mat.set_shader_parameter("lens", cam_n[1])
+	if faixa == 0:
 		var cb := c.global_transform.basis.orthonormalized()
 		var vs := get_viewport().get_visible_rect().size
-		var th := tan(deg_to_rad(c.fov) * 0.5) * 1.12       # folga na beira para quando a câmera vira
+		var th := tan(deg_to_rad(c.fov) * 0.5) * (1.10 + clampf(giro * delta * faixas * 1.5, 0.0, 0.55))
 		var l := Vector2(th * vs.x / maxf(vs.y, 1.0), th)
+		cam_n = [cb, l]
 		conta.set_shader_parameter("eye", c.global_position - Vector3(0, base, 0))
 		conta.set_shader_parameter("off", off)
 		conta.set_shader_parameter("cam", cb)
@@ -112,15 +143,22 @@ func tick(delta: float) -> void:
 		conta.set_shader_parameter("clima", CLIMA[w.planet][0])
 		conta.set_shader_parameter("idade", idade)
 		conta.set_shader_parameter("cirro", CLIMA[w.planet][1])
-		conta.set_shader_parameter("quadro", float(Engine.get_frames_drawn() % 8))
-		mat.set_shader_parameter("cam", cb)
-		mat.set_shader_parameter("lens", l)
-		vista.render_target_update_mode = SubViewport.UPDATE_ONCE
-	mat.set_shader_parameter("sun_dir", w.sun_dir)
-	mat.set_shader_parameter("lit", Color(1.0, 1.0, 1.0).lerp(day, 0.50).lerp(Color(0.34, 0.38, 0.58), dark * 0.9))
-	mat.set_shader_parameter("shade", hor.lerp(Color(0.95, 0.97, 1.0), 0.72).lerp(Color(0.12, 0.14, 0.27), dark * 0.9))
-	mat.set_shader_parameter("back", hor)
-	mat.set_shader_parameter("power", 1.0 if w.planet != 4 else 0.85)
+	var alt: int = vista.size.y
+	var y0: int = (alt * faixa / faixas) / 2 * 2
+	var y1: int = alt if faixa == faixas - 1 else (alt * (faixa + 1) / faixas) / 2 * 2
+	faixa_r[0].position = Vector2(0, y0)
+	faixa_r[0].size = Vector2(vista.size.x, y1 - y0)
+	conta.set_shader_parameter("banda", Vector2(float(y0) / alt, float(y1 - y0) / alt))
+	vista.render_target_update_mode = SubViewport.UPDATE_ONCE
+	faixa += 1
+	cor_t -= delta
+	if cor_t <= 0.0 or delta == 0.0:
+		cor_t = 0.15
+		mat.set_shader_parameter("sun_dir", w.sun_dir)
+		mat.set_shader_parameter("lit", Color(1.0, 1.0, 1.0).lerp(day, 0.50).lerp(Color(0.34, 0.38, 0.58), dark * 0.9))
+		mat.set_shader_parameter("shade", hor.lerp(Color(0.95, 0.97, 1.0), 0.72).lerp(Color(0.12, 0.14, 0.27), dark * 0.9))
+		mat.set_shader_parameter("back", hor)
+		mat.set_shader_parameter("power", 1.0 if w.planet != 4 else 0.85)
 	inside = lerpf(inside, _inside(c.global_position), 1.0 - exp(-5.0 * delta))
 	_tear(delta, base, off)
 	# dentro da nuvem o chão some no branco e volta

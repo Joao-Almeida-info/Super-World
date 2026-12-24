@@ -2,7 +2,7 @@ shader_type spatial;
 // rocha: camadas de sedimento, rachadura em pé, escorrido de chuva, limo nas prateleiras, relevo por pixel e o pé na névoa
 render_mode ambient_light_disabled, specular_disabled, cull_back;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
-uniform sampler2D chao : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D chao : filter_linear_mipmap, repeat_enable;
 #include "res://shaders/luz.gdshaderinc"
 uniform vec3 mist : source_color = vec3(0.8, 0.9, 1.0);
 uniform vec3 moss : source_color = vec3(0.26, 0.40, 0.16);

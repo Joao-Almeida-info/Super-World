@@ -4,7 +4,7 @@ render_mode specular_disabled, ambient_light_disabled, cull_disabled;
 #include "res://shaders/luz.gdshaderinc"
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform sampler2D chao : filter_linear_mipmap, repeat_enable;
-uniform sampler2D folhas : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D folhas : filter_linear_mipmap, repeat_disable;
 uniform float sway = 1.0;
 uniform float fancy = 0.0;
 uniform float calm = 0.0;

@@ -135,6 +135,8 @@ var joy_knob: Panel
 
 
 func _ready() -> void:
+	Engine.max_fps = 60          # a tela de 90 Hz pedia quadro à toa e esquentava o aparelho
+	Engine.max_physics_steps_per_frame = 3
 	ajustes = Ajustes.new()
 	add_child(ajustes)
 	if FileAccess.file_exists("user://graficos.txt"):
@@ -325,22 +327,69 @@ func _warm() -> void:
 
 func set_gfx(q: int) -> void:
 	gfx = q
+	nitidez = 1.0
+	teto = 1.0
+	teste = []
+	cansou = 0.0
 	world.set_quality(q)
 	var f := FileAccess.open("user://graficos.txt", FileAccess.WRITE)
 	if f:
 		f.store_string(str(q))
 
 
+# o jogo procura o próprio passo sem mexer no gráfico que a pessoa escolheu:
+# 1) a física acompanha os quadros (antes, a 20 quadros, ela rodava três vezes em cada um e puxava tudo para baixo);
+# 2) a nitidez da cena sobe e desce até caber em 60. Se baixar a nitidez não ajuda, o peso é do processador: ela volta.
+const NITIDEZ := [0.65, 0.78, 0.92, 0.82]
+var ritmo_t := 0.0
+var ritmo_n := 0
+var ritmo_ms := 0
+var nitidez := 1.0            # fração da nitidez do modo escolhido
+var teto := 1.0
+var teste := []               # [nitidez antes, quadros por segundo antes]
+var cansou := 0.0
+func _ritmo(_delta: float) -> void:
+	ritmo_n += 1
+	var now := Time.get_ticks_msec()
+	if ritmo_ms == 0 or now - ritmo_ms > 4000:
+		ritmo_ms = now
+		ritmo_n = 0
+		return
+	var s := (now - ritmo_ms) / 1000.0
+	if s < 1.2:
+		return
+	var fps := ritmo_n / s
+	ritmo_ms = now
+	ritmo_n = 0
+	Engine.physics_ticks_per_second = clampi(ceili(fps * 1.04), 26, 60)
+	cansou -= s
+	if not teste.is_empty():
+		if fps < teste[1] * 1.045 and nitidez < teste[0]:
+			nitidez = teste[0]       # não adiantou: devolve a nitidez e só tenta de novo daqui a um tempo
+			cansou = 45.0
+			_aplica_nitidez()
+		teste = []
+		return
+	if fps < 53.0 and nitidez > 0.62 and cansou <= 0.0:
+		teste = [nitidez, fps]
+		teto = nitidez
+		nitidez = maxf(0.62, nitidez - 0.10)
+		_aplica_nitidez()
+	elif fps > 58.5 and nitidez < minf(teto, 1.0) - 0.04 and cansou <= 0.0:
+		nitidez = minf(teto - 0.04, nitidez + 0.05)
+		_aplica_nitidez()
+
+
+func _aplica_nitidez() -> void:
+	get_viewport().scaling_3d_scale = NITIDEZ[gfx] * nitidez
+
+
 # sol na lente (some atrás de morro) e proteção: se o modo Anime pesar, volta para o Médio
 func _cinema(delta: float) -> void:
-	lens.visible = gfx >= 2
-	if gfx > 0 and started and not testing:
-		slow_t = slow_t + delta if Engine.get_frames_per_second() < 25.0 else maxf(0.0, slow_t - delta * 2.0)
-		if slow_t > 7.0:
-			slow_t = 0.0
-			set_gfx(1 if gfx > 1 else 0)
-			_msg("Estava pesado: gráficos no %s" % ["Baixo", "Médio"][gfx], 4.0)
-	if not lens.visible:
+	lens.visible = gfx >= 2 and lens_k > 0.015
+	if started and not testing:
+		_ritmo(delta)
+	if gfx < 2:
 		return
 	var d: Vector3 = world.sun_dir
 	var o := camera.global_position
@@ -366,6 +415,8 @@ func change_planet(i: int) -> void:
 	places.clear()
 	goal_key = ""
 	world.load_planet(i)
+	teto = 1.0
+	cansou = 0.0
 	bigmap.target = Vector2(INF, INF)
 	_to_spawn()
 

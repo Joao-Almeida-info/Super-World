@@ -17,7 +17,7 @@ uniform int voltas = 44;
 uniform vec4 trail[8];
 uniform int trail_n = 0;
 uniform vec4 trail_c;         // esfera que envolve o rasgo todo
-uniform float quadro = 0.0;
+uniform vec2 banda = vec2(0.0, 1.0);    // que faixa da tela está sendo calculada agora
 uniform float idade = 0.0;     // segundos: cada nuvem nasce rala lá embaixo, sobe, engorda, ferve e se desfaz
 const float FUNDO = -165.0;
 const float SPAN = 5200.0;
@@ -87,7 +87,8 @@ vec2 gelo(vec3 d) {
 }
 
 void fragment() {
-	vec2 s = (UV * 2.0 - 1.0) * vec2(1.0, -1.0) * lens;
+	vec2 uv = vec2(UV.x, banda.x + UV.y * banda.y);
+	vec2 s = (uv * 2.0 - 1.0) * vec2(1.0, -1.0) * lens;
 	vec3 d = normalize(cam * vec3(s, -1.0));
 	float dy = abs(d.y) < 0.0004 ? 0.0004 : d.y;
 	float ta = (FUNDO - eye.y) / dy, tb = (TOPO - eye.y) / dy;

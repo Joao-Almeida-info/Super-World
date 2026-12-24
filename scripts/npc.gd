@@ -127,6 +127,12 @@ func _lod(delta: float) -> void:
 	if c == null:
 		return
 	var d := c.global_position.distance_to(global_position)
+	var atras: bool = (-c.global_transform.basis.z).dot(global_position + Vector3(0, 1, 0) - c.global_position) < -1.5
+	var falando: bool = get_parent().get_parent().talking
+	passo_q = 1 if falando or (d < 13.0 and not atras) else (5 if atras or d > 45.0 else (2 if d < 26.0 else 3))
+	var modo := AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE if passo_q == 1 else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	if anim.callback_mode_process != modo:
+		anim.callback_mode_process = modo
 	var want := 0 if d < 9.0 else (1 if d < 85.0 else 2)
 	if want == lod and not lines.is_empty():
 		return
@@ -143,8 +149,20 @@ func _lod(delta: float) -> void:
 			q[0].cast_shadow = q[3] if want == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+# de longe ou atrás da câmera ele pensa e se mexe em menos quadros: ninguém percebe e o celular agradece
+var junta_d := 0.0
+var vez := 0
+var passo_q := 1
 func _physics_process(delta: float) -> void:
 	_lod(delta)
+	junta_d += delta
+	vez += 1
+	if vez % passo_q != 0:
+		return
+	delta = junta_d
+	junta_d = 0.0
+	if passo_q > 1 and anim.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL and anim.is_playing():
+		anim.advance(delta)
 	var main = get_parent().get_parent()
 	var w = main.world
 	var here: Vector2 = w.to_abs(global_position)

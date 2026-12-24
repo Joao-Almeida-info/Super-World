@@ -124,4 +124,4 @@ void fragment() {
 	vec3 em; acaba(c, NORMAL, VIEW, em);
 	ALBEDO = c; EMISSION = em; ROUGHNESS = 1.0;
 }
-void light() { toon_light(NORMAL, LIGHT, VIEW, (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION), LIGHT_COLOR, DIFFUSE_LIGHT); }
+void light() { toon_light(NORMAL, LIGHT, VIEW, (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION), LIGHT_COLOR * (LIGHT_IS_DIRECTIONAL ? 0.92 : 0.50), DIFFUSE_LIGHT); }
