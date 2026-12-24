@@ -70,7 +70,7 @@ func _ball(at: Vector3, r: Vector3, col: Color, sides := 6, rows := 4, tool: Sur
 				var a: float = TAU * e[0] / sides
 				var b: float = PI * e[1] / rows
 				q.append(Vector3(sin(b) * cos(a), cos(b), sin(b) * sin(a)))
-			for t in [0, 1, 2, 0, 2, 3]:
+			for t in [0, 2, 1, 0, 3, 2]:   # do lado certo: antes via-se o avesso, escuro
 				var d: Vector3 = q[t]
 				g.set_color(col)
 				g.set_normal(d)

@@ -4,6 +4,7 @@ extends RefCounted
 const BATE := [0.9, 1.75, 2.6, 3.45, 4.2, 4.9, 5.55, 6.15, 6.75, 7.3, 7.85, 8.4, 8.9, 9.4, 9.9, 10.35, 10.8,
 	30.4, 31.5, 32.8, 36.9, 38.3, 39.9, 41.7, 43.7, 45.9, 48.4, 52.4]
 var gap := 0.0
+var racha: Array = []      # rachaduras que brilham com o coração dele
 var pilar: Array = []     # [bloco, começou, velocidade]
 var agora := 0.0
 var solta: Node3D         # o puxador que sai na mão da Luma
@@ -21,6 +22,8 @@ const PISA := [78.4, 79.9, 81.3, 82.6, 83.9, 85.2, 88.2]      # batem o pé e es
 
 const CORTE := 11.6         # aqui entra o que a porta faz com quem está perto, e empurra o resto
 const MAIS := 6.6
+const CORTE2 := 15.7        # e aqui a discussão: por que só ele
+const MAIS2 := 10.4
 
 
 static func roteiro(main) -> Dictionary:
@@ -29,13 +32,13 @@ static func roteiro(main) -> Dictionary:
 	var d: Dictionary = main.player.look.duplicate()
 	var F := Color(1.0, 0.82, 0.36)
 	var R := {
-		"dono": s, "palco": true, "boca": "res://filmes/porta.json", "dura": 92.0 + MAIS, "hora": 0.735,
+		"dono": s, "palco": true, "boca": "res://filmes/porta.json", "dura": 92.0 + MAIS + MAIS2, "hora": 0.735,
 		"monta": s.monta, "quadro": s.quadro,
 		"sol": [Vector3(0.80, -0.46, -0.30), Color(1.0, 0.76, 0.58), 0.72],
 		"nomes": {"j": [d.get("name", "Você"), F], "i": ["Ione", Color(0.80, 0.72, 1.0)], "n": ["Nox", Color(1.0, 0.55, 0.62)], "m": ["Mirel", Color(0.55, 0.90, 1.0)], "t": ["Tavo", Color(0.72, 0.92, 0.55)]},
-		"berro": {"pna": [1.8, 0.70], "pnb": [1.8, 0.70], "pi1": [2.4, 0.80], "pj1": [1.9, 0.72]},
+		"berro": {"pk1": [1.7, 0.70], "pk2": [2.1, 0.72], "pna": [1.8, 0.70], "pnb": [1.8, 0.70], "pi1": [2.4, 0.80], "pj1": [1.9, 0.72]},
 		"segura": {"pi1": 14.0, "pj1": 1.5},
-		"texto": {"pm1": "Eu não planejei esse passo.", "pna": "Não! NÃO! Você não pode fazer isso!", "pnb": "Eu acabei de te reencontrar!", "pt1": "Nox! A gente tem que sair logo daqui!", "pj1": "SAI AGORA DAQUI, NOX!", "pi1": "NÃO!!!"},
+		"texto": {"pm1": "Eu não planejei esse passo.", "pna": "Não! NÃO! Você não pode fazer isso!", "pnb": "Eu acabei de te reencontrar!", "pt1": "Nox! A gente tem que sair logo daqui!", "pk1": "Sai todo mundo! Só eu consigo segurar!", "pt2": "Que só você o quê! A gente segura junt-", "pk2": "A CHAVE SOU EU!", "pk3": "Quando eu parar... isso explode.", "pj1": "SAI AGORA DAQUI, NOX!", "pi1": "NÃO!!!"},
 		"gente": {
 			"j": [d, Vector3(0, 0, 3.4), 0.0, 0.4], "i": [S[0]["mlook"], Vector3(1.25, 0, 4.3), 0.25, 3.1],
 			"n": [main.corte._nox_look(), Vector3(-1.5, 0, 4.7), -0.2, 1.0], "m": [S[2]["mlook"], Vector3(-2.7, 0, 5.4), -0.4, 2.0],
@@ -53,7 +56,7 @@ static func roteiro(main) -> Dictionary:
 			[11.7, "j", "corpo", "Jog_Fwd_Loop", 1.7, 0.12], [11.7, "j", "cara", "forca", 12.0], [11.75, "j", "vai", Vector3(0, 0, -0.42), 0.95], [11.8, "x", "som", "whoosh", 0.8, 0.0],
 			[12.65, "j", "corpo", "p/segura", 1.0, 0.12], [12.7, "x", "som", "heavy", 0.6, 3.0], [12.7, "x", "som", "block", 0.6, 0.0],
 			[12.7, "j", "olha", Vector3(0, 1.5, -6)],
-			[13.3, "j", "fala", "pjg", 0.0], [30.3, "j", "fala", "pjg", -2.0], [36.9, "n", "fala", "pn2", 0.0], [44.3, "j", "fala", "pjb", 0.0], [69.7, "i", "fala", "pir", 0.0],
+			[30.3, "j", "fala", "pjg", -2.0], [36.9, "n", "fala", "pn2", 0.0], [44.3, "j", "fala", "pjb", 0.0], [69.7, "i", "fala", "pir", 0.0],
 			# --- quem fala
 			[15.8, "m", "poe", Vector3(-1.75, 0, 3.0), 0.0], [15.8, "m", "corpo", "g/calm", 1.0, 0.0], [15.8, "m", "cara", "medo", 99.0], [15.8, "m", "olha", "j"], [16.5, "m", "pisca"], [15.95, "m", "fala", "pm1", 2.0], [17.6, "m", "cara", "desespero", 4.0],
 			# Oskar acordado, e calado
@@ -148,10 +151,10 @@ static func roteiro(main) -> Dictionary:
 static func _empurra(R: Dictionary) -> Dictionary:
 	for e in R["fatos"]:
 		if e[0] >= CORTE:
-			e[0] += MAIS
+			e[0] += MAIS + (MAIS2 if e[0] >= CORTE2 else 0.0)
 	for p in R["planos"]:
 		if p["t"] >= CORTE:
-			p["t"] += MAIS
+			p["t"] += MAIS + (MAIS2 if p["t"] >= CORTE2 else 0.0)
 	# a porta engole o que alcança. A mais leve vai primeiro; a mais forte tenta, e não basta
 	R["fatos"] += [
 		[11.7, "x", "som", "pedrao", 0.8, 3.0], [12.75, "x", "som", "splat", 0.5, 0.0], [12.8, "x", "som", "an_impacto", 0.7, 0.0], [11.6, "m", "cara", "medo", 6.0], [11.6, "t", "cara", "medo", 6.0], [11.6, "n", "cara", "medo", 6.0], [12.9, "j", "cara", "medo", 9.0],
@@ -170,6 +173,20 @@ static func _empurra(R: Dictionary) -> Dictionary:
 		{"t": 14.75, "cam": Vector3(-1.70, 1.35, 2.35), "cam2": Vector3(-1.35, 1.40, 1.85), "alvo": "", "fora": Vector3(0.42, 1.12, -0.25), "fov": 48.0, "mao": 0.012, "abre": 0.4},
 		{"t": 17.15, "de": "j", "cam": Vector3(0.45, -0.02, -0.92), "cam2": Vector3(0.32, 0.0, -0.66), "alvo": "j", "fora": Vector3(0, -0.03, 0), "fov": 34.0, "mao": 0.004, "rebate": 0.2},
 		{"t": 18.2, "cam": Vector3(1.9, 1.0, 6.6), "cam2": Vector3(1.4, 1.1, 5.2), "alvo": "", "fora": Vector3(0.1, 1.5, 0), "fov": 46.0, "abre": 0.35, "torta": -0.04, "mao": 0.012},
+	]
+	# segura -> "só eu" -> alguém se opõe -> ele corta -> o que acontece quando ele parar
+	R["fatos"] += [
+		[20.15, "j", "fala", "pk1", 3.0], [20.1, "j", "cara", "raiva", 9.0], [21.6, "j", "cabeca", Vector3(0.0, 0.25, 0)],
+		[23.7, "t", "poe", Vector3(1.55, 0, 2.5), 0.30], [23.7, "t", "corpo", "g/a_abre", 1.1, 0.0], [23.7, "t", "olha", "j"], [23.7, "t", "cara", "indignado", 99.0], [23.75, "t", "fala", "pt2", 2.0], [25, "t", "vai", Vector3(1.30, 0, 1.7), 0.7],
+		[26.32, "j", "vira", -0.60, 0.12], [26.3, "j", "olha", "t"], [26.3, "j", "cabeca", Vector3(-0.05, -0.42, 0)], [26.3, "j", "cara", "berro", 30.0], [26.32, "j", "fala", "pk2", 5.0], [26.32, "x", "som", "an_impacto", 0.75, -6.0],
+		[26.35, "t", "corpo", "p/a_recua", 0.7, 0.1], [26.5, "t", "cara", "medo", 14.0],
+		[28.7, "x", "som", "an_batida", 0.95, 5.0], [28.8, "j", "cara", "dor", 3.0], [29.1, "j", "olha", Vector3(1.4, 0.7, 1.2)], [29.1, "j", "cabeca", Vector3(0.12, -0.30, 0)], [29.3, "j", "fala", "pk3", 3.0], [29.8, "j", "cara", "adeus", 1.6], [30, "x", "som", "an_batida", 0.9, 4.0], [30.05, "x", "som", "crack", 0.8, 0.0],
+		[31.2, "n", "poe", Vector3(-0.35, 0, 3.5), 0.0], [31.2, "n", "corpo", "g/calm", 0.7, 0.0], [31.2, "n", "olha", "j"], [31.2, "n", "cara", "medo", 99.0], [31.95, "n", "cara", "desespero", 5.0], [31.8, "x", "som", "an_batida", 0.85, 3.0], [32, "j", "vira", 0.0, 0.4], [32, "j", "cabeca", Vector3.ZERO],
+	]
+	R["planos"] += [
+		{"t": 23.65, "de": "t", "cam": Vector3(-0.62, -0.02, -1.05), "cam2": Vector3(-0.50, 0.0, -0.90), "alvo": "t", "fora": Vector3(0, -0.06, 0), "fov": 38.0, "mao": 0.006, "rebate": 0.2},
+		{"t": 26.26, "de": "j", "cam": Vector3(0.92, 0.03, 0.50), "cam2": Vector3(0.66, 0.02, 0.36), "alvo": "j", "fora": Vector3(0.02, -0.03, 0), "fov": 36.0, "mao": 0.010, "rebate": 0.05, "expo": 0.78, "cor": 0.85},
+		{"t": 31.15, "de": "n", "cam": Vector3(0.40, 0.02, -0.86), "cam2": Vector3(0.28, 0.02, -0.66), "alvo": "n", "fora": Vector3(0, -0.02, 0), "fov": 33.0, "mao": 0.002, "rebate": 0.15, "expo": 0.78},
 	]
 	R["planos"].sort_custom(func(a, b): return a["t"] < b["t"])
 	return R
@@ -216,6 +233,21 @@ func monta(F) -> void:
 		for y in [0.8, 4.0]:
 			for x in [-0.6, 0.0, 0.6]:
 				_cx(n, Vector3(x, y, 0.22), Vector3(0.10, 0.10, 0.06), Color(0.42, 0.34, 0.20))
+		# fendas finas que seguem o veio da madeira, saindo de onde a mão dele aperta
+		for q in 26:
+			var y0 := 1.45 + randf_range(-0.5, 0.5) * (1.0 + q * 0.10)
+			var at := Vector3(sd * (-0.84 + 0.055 * q + randf_range(-0.05, 0.05)), clampf(y0, 0.3, 4.4), 0)
+			for w2 in 3:
+				var l2 := randf_range(0.10, 0.26)
+				var a2 := PI * 0.5 + randf_range(-0.42, 0.42) if randf() < 0.8 else randf_range(-0.5, 0.5)
+				var to2 := at + Vector3(cos(a2), sin(a2), 0) * l2 * (1.0 if q % 2 == 0 else -1.0)
+				if absf(to2.x) < 0.86 and to2.y > 0.1 and to2.y < 4.7:
+					for z2 in [-0.146, 0.146]:
+						var rc := _cx(n, (at + to2) * 0.5 + Vector3(0, 0, z2), Vector3(l2 * 1.06, 0.011 - 0.002 * w2, 0.008), Color(1, 1, 1), true)
+						rc.rotation.z = atan2(to2.y - at.y, to2.x - at.x)
+						rc.visible = false
+						racha.append([rc, q * 0.55])
+				at = to2
 		leaf.append(n)
 	# a placa que o Barão nunca limpou
 	_cx(leaf[1], Vector3(0.12, 2.35, 0.17), Vector3(0.86, 0.30, 0.04), Color(0.74, 0.68, 0.54))
@@ -272,7 +304,10 @@ func _vez(k: String, at: float) -> bool:
 
 
 func quadro(F, delta: float) -> void:
+	# o relógio desta função é o da cena original; os dois trechos novos seguram ele parado
 	var t: float = F.t if F.t < CORTE else maxf(CORTE, F.t - MAIS)
+	if t > CORTE2:
+		t = maxf(CORTE2, F.t - MAIS - MAIS2)
 	agora = t
 	var j = F.A["j"]
 	var fx = F.main.fx
@@ -346,6 +381,12 @@ func quadro(F, delta: float) -> void:
 		# a sola raspa a pedra: ninguém fica parado de graça
 		for k in ["n", "m", "t", "o", "v"]:
 			fx.dust(F.A[k].global_position, 1, 0.5, Color(0.62, 0.56, 0.56, 0.45))
+	# a madeira vai abrindo: mais uma rachadura a cada pouco, todas acendendo na batida
+	for q in racha:
+		var ab: bool = F.t > 28.6 + q[1] * 1.9 and t < 54.2
+		q[0].visible = ab
+		if ab:
+			F.main.corte._tint(q[0], Color(0.45, 0.25, 0.60).lerp(Color(1.0, 0.95, 1.0), clampf(bk, 0.0, 1.0)))
 	if _vez("abre", 10.95):
 		F.tranco = 1.4
 		F.branco = 0.6

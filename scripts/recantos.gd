@@ -527,9 +527,9 @@ func _nave(_v: int) -> void:
 
 
 func _pesca(_v: int) -> void:
-	_tube(Vector3.ZERO, 0.015, 0.03, 2.2, 2.2, Color(0.72, 0.86, 0.96), 14, dt)
-	_tube(Vector3.ZERO, 0.03, 0.031, 2.2, 0.0, Color(0.78, 0.90, 0.98), 14, dt)
-	_tube(Vector3(0.3, 0, 0), 0.034, 0.035, 0.46, 0.0, Color(0.08, 0.20, 0.34), 12, dt)
+	_tube(Vector3.ZERO, -0.3, 0.16, 2.3, 2.2, Color(0.72, 0.86, 0.96), 14, dt)
+	_tube(Vector3.ZERO, 0.16, 0.161, 2.2, 0.0, Color(0.78, 0.90, 0.98), 14, dt)
+	_tube(Vector3(0.3, 0, 0), 0.170, 0.171, 0.46, 0.0, Color(0.08, 0.20, 0.34), 12, dt)
 	_box(dt, Vector3(-1.2, 0.42, 0.2), Vector3(0.55, 0.07, 0.5), wood.lightened(0.2))
 	_box(dt, Vector3(-1.46, 0.75, 0.2), Vector3(0.06, 0.66, 0.5), wood.lightened(0.15))
 	for x in [-1.42, -0.98]:

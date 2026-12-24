@@ -3,6 +3,7 @@ extends Node3D
 # Coordenadas "abs" são do planeta; a cena é reposicionada para não perder precisão longe do centro.
 
 const Planets = preload("res://scripts/planets.gd")
+const Recantos = preload("res://scripts/recantos.gd")
 const CELL := 8.0
 const N := 16
 const CHUNK := 128.0
@@ -501,6 +502,18 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 	rng.seed = hash(Vector3i(k.x, k.y, planet))
 	var props: Array = [[], [], [], [], [], []]
 	var grove := smoothstep(0.02, 0.30, n_hill.get_noise_2d(x0 * 0.55 + 900.0, z0 * 0.55))
+	# recantos deste pedaço: nada nasce em cima deles
+	var livres: Array = []
+	for cz in range(int(floor((z0 - 14.0) / Recantos.CELA)), int(floor((z0 + CHUNK + 14.0) / Recantos.CELA)) + 1):
+		for cx in range(int(floor((x0 - 14.0) / Recantos.CELA)), int(floor((x0 + CHUNK + 14.0) / Recantos.CELA)) + 1):
+			var rc: Dictionary = Recantos.na_cela(self, Vector2i(cx, cz))
+			if not rc.is_empty():
+				livres.append(rc["pos"] - Vector2(x0, z0))
+	var ocupa := func(x: float, z: float, r: float) -> bool:
+		for q in livres:
+			if absf(q.x - x) < r and absf(q.y - z) < r:
+				return true
+		return false
 	var density := int(8.0 + 10.0 * clampf(n_biome.get_noise_2d(x0, z0) * 2.0 + 0.4, 0.0, 1.0) + 34.0 * grove)
 	for q in density:
 		var px := rng.randf() * CHUNK
@@ -516,6 +529,8 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 			continue
 		var pc := Vector2i(int(floor((x0 + px) / POI)), int(floor((z0 + pz) / POI)))
 		if _poi_pos(pc).distance_to(Vector2(x0 + px, z0 + pz)) < 44.0:
+			continue
+		if ocupa.call(px, pz, 8.5):
 			continue
 		var s := rng.randf_range(0.8, 1.7)
 		# altura exata do chão naquele ponto, enterrando um pouco mais na ladeira
@@ -536,7 +551,7 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 			var fz := pz / CELL - j
 			var o := (j + 1) * w + i + 1
 			var h := hs[o] + (hs[o + 1] - hs[o]) * fx + (hs[o + w] - hs[o]) * fz if fx + fz <= 1.0 else hs[o + w + 1] + (hs[o + w] - hs[o + w + 1]) * (1.0 - fx) + (hs[o + 1] - hs[o + w + 1]) * (1.0 - fz)
-			if h > 4.0 and h < 150.0:
+			if h > 4.0 and h < 150.0 and not ocupa.call(px, pz, 3.4):
 				var s := rng.randf_range(0.7, 1.5)
 				tint.append(Color(color_at(x0 + px, z0 + pz, h, 1.0), 0.0))
 				props[2].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(px, h - 0.03, pz)))
