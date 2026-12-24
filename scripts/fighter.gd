@@ -1573,7 +1573,7 @@ func turn(dir: Vector3, delta: float, rate := 14.0) -> void:
 
 
 # velocidade natural de cada passada (medida no pé que está no chão): evita escorregar
-const STRIDE := {"Walk_Loop": 0.97, "Jog_Fwd_Loop": 5.2, "Sprint_Loop": 7.2, "p/trote": 3.3, "p/run": 6.0, "p/rush": 10.2, "p/fuga": 15.6, "p/side_l": 1.63, "p/side_r": 1.63, "p/back": 1.94}
+const STRIDE := {"Walk_Loop": 0.97, "Jog_Fwd_Loop": 5.2, "Sprint_Loop": 7.2, "p/trote": 3.3, "p/run": 6.0, "p/rush": 10.2, "p/fuga": 15.8, "p/side_l": 1.63, "p/side_r": 1.63, "p/back": 1.94}
 
 
 var passada := 1.0           # quanto o passo abre ou fecha em relação ao clipe
@@ -1640,7 +1640,7 @@ func move_on_world(world) -> void:
 		if hz > 1.0 and hr < hz * 0.7:
 			velocity.x = andou.x
 			velocity.z = andou.z
-	if before.length() > 17.0:
+	if before.length() > quebra_v:
 		for i in get_slide_collision_count():
 			if world.smash(get_slide_collision(i).get_collider_shape(), get_parent().fx, before):
 				velocity = before * 0.92
@@ -2162,6 +2162,7 @@ func _ginga(delta: float) -> void:
 # quem foge olha para trás: um relance por cima do ombro, e o medo o vira de volta mais depressa do que virou
 var medo_t := 3.0
 var medo_l := 1.0
+var medo_w := 0.0
 func _foge(delta: float) -> void:
 	var a: String = anim.assigned_animation
 	var foge: bool = a == "p/fuga" or a == "p/lua_ar"
@@ -2169,9 +2170,11 @@ func _foge(delta: float) -> void:
 	if medo_t <= 0.0:
 		medo_t = randf_range(4.5, 9.0)
 		medo_l = -medo_l if randf() < 0.7 else medo_l
-	if medo_t < 0.9 and (foge or a.begins_with("p/lua_") and a != "p/lua_vira" and a != "p/lua_mola"):
+	# se a árvore chega no meio do relance, a cabeça volta depressa, mas volta: não pula
+	medo_w = move_toward(medo_w, 1.0 if foge or a.begins_with("p/lua_") and a != "p/lua_vira" and a != "p/lua_mola" else 0.0, delta * 7.0)
+	if medo_t < 0.9 and medo_w > 0.0:
 		var u := 0.9 - medo_t
-		var k := smoothstep(0.0, 0.34, u) * (1.0 - smoothstep(0.62, 0.88, u))
+		var k := smoothstep(0.0, 0.34, u) * (1.0 - smoothstep(0.62, 0.88, u)) * smoothstep(0.0, 1.0, medo_w)
 		_rot("spine_03", Vector3(0, 0.30 * medo_l * k, 0))
 		_rot("neck_01", Vector3(0, 0.38 * medo_l * k, 0))
 		_rot("Head", Vector3(-0.06 * k, 0.62 * medo_l * k, 0.10 * medo_l * k))
@@ -2225,6 +2228,7 @@ func longe_da_camera() -> bool:
 	return c == null or c.global_position.distance_squared_to(global_position) > 600.0
 
 
+var quebra_v := 17.0         # a partir daqui pedra e árvore não seguram ninguém
 var chao_sabe := {"l": [], "r": []}
 func _feet(delta: float) -> void:
 	if world_ref == null:

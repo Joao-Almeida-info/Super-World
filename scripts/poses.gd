@@ -339,11 +339,10 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	var PERNA := {
 		"trote": [[0.0, 22, 14, -5], [0.12, 14, 30, 4], [0.24, -1, 27, 10], [0.36, -16, 13, 28], [0.43, -15, 46, 38], [0.51, -6, 74, 30], [0.61, 9, 86, 20], [0.75, 34, 74, 4], [0.88, 33, 32, -6]],
 		"run": [[0.0, 27, 16, -4], [0.09, 18, 33, 4], [0.19, 1, 29, 12], [0.30, -21, 11, 34], [0.36, -21, 52, 42], [0.44, -11, 92, 34], [0.54, 8, 112, 22], [0.68, 50, 98, 4], [0.80, 54, 64, -2], [0.92, 39, 24, -7]],
-		"rush": [[0.0, 30, 20, 2], [0.07, 19, 33, 7], [0.14, 1, 27, 16], [0.23, -27, 9, 40], [0.29, -28, 58, 46], [0.37, -15, 106, 40], [0.46, 6, 131, 28], [0.60, 60, 119, 8], [0.70, 79, 96, 2], [0.82, 65, 50, -4], [0.93, 42, 22, -2]],
-		"fuga": [[0.0, 27, 19, 5], [0.06, 15, 34, 11], [0.12, -8, 22, 24], [0.18, -36, 7, 46], [0.24, -44, 32, 52], [0.33, -36, 88, 46], [0.45, -4, 126, 32], [0.59, 54, 120, 10], [0.71, 88, 98, 4], [0.82, 78, 56, -2], [0.92, 48, 24, 0]]}
+		"rush": [[0.0, 30, 20, 2], [0.07, 19, 33, 7], [0.14, 1, 27, 16], [0.23, -27, 9, 40], [0.29, -28, 58, 46], [0.37, -15, 106, 40], [0.46, 6, 131, 28], [0.60, 60, 119, 8], [0.70, 79, 96, 2], [0.82, 65, 50, -4], [0.93, 42, 22, -2]]}
 	# pé no chão até, duração do ciclo, tronco, salto, giro do peito, ombro para trás e para a frente, mão fechada
-	var JEITO := {"trote": [0.36, 0.70, 5.0, 0.065, 21.0, -46.0, 24.0, 0.55], "run": [0.30, 0.62, 9.0, 0.105, 29.0, -64.0, 40.0, 0.75], "rush": [0.23, 0.47, 14.0, 0.125, 34.0, -80.0, 56.0, 0.90], "fuga": [0.18, 0.66, 19.0, 0.170, 36.0, -98.0, 62.0, 0.22]}
-	for kind in ["trote", "run", "rush", "fuga"]:
+	var JEITO := {"trote": [0.36, 0.70, 5.0, 0.065, 21.0, -46.0, 24.0, 0.55], "run": [0.30, 0.62, 9.0, 0.105, 29.0, -64.0, 40.0, 0.75], "rush": [0.23, 0.47, 14.0, 0.125, 34.0, -80.0, 56.0, 0.90]}
+	for kind in ["trote", "run", "rush"]:
 		var J: Array = JEITO[kind]
 		var rk: Array = []
 		var pitch: float = J[2]
@@ -385,6 +384,48 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 					up *= 1.10      # ninguém é simétrico: o braço bom vai mais longe
 				var fora := lerpf(0.26, 0.14, s * 0.5 + 0.5)
 				po[q[0]] = [Vector3(fora * q[1], -cos(up), sin(up)).normalized(), Vector3(lerpf(0.10, -0.22, s2 * 0.5 + 0.5) * q[1], -cos(up + dobra), sin(up + dobra)).normalized()]
+			rk.append([ph * float(J[1]), po])
+		_add(sk, kind, rk, true)
+	# A ÚLTIMA VELOCIDADE: correr vira saltar. Cada passo: o pé belisca o chão, a perna EMPURRA até a ponta do dedo e o corpo voa para a frente numa
+	# passada aberta: um joelho lá em cima, a outra perna comprida atrás. A pose do voo fica, e só no fim ele procura o chão.
+	# [instante, coxa, joelho, pé]; o ciclo tem dois saltos
+	var SALTO := [[0.0, 30, 22, 2], [0.045, 10, 35, 10], [0.10, -30, 7, 46], [0.16, -42, 24, 50], [0.27, -40, 58, 44], [0.38, -20, 92, 34], [0.48, 16, 112, 22], [0.58, 68, 104, 8], [0.68, 84, 82, 4], [0.80, 76, 58, 0], [0.91, 50, 26, -3]]
+	# amplitude da perna, duração do ciclo, tronco, altura do salto, giro do peito, ombro atrás e na frente, mão fechada
+	var FEITIO := {"fuga": [1.0, 0.90, 18.0, 0.50, 34.0, -92.0, 118.0, 0.22]}
+	for kind in FEITIO:
+		var J: Array = FEITIO[kind]
+		var amp: float = J[0]
+		var pitch: float = J[2]
+		var rk: Array = []
+		var N := 32
+		for n in N + 1:
+			var ph := float(n) / N
+			var L := _passada(SALTO, ph)
+			var R := _passada(SALTO, ph + 0.5)
+			# a passada aberta SEGURA no ar: vai depressa, demora no extremo, volta depressa
+			var c0 := cos((ph - 0.80) * TAU)
+			var c1 := cos((ph - 0.84) * TAU)
+			var c2 := cos((ph - 0.88) * TAU)
+			var fr := signf(c0) * pow(absf(c0), 0.65)      # 1 = perna esquerda na frente
+			var fr1 := signf(c1) * pow(absf(c1), 0.65)
+			var fr2 := signf(c2) * pow(absf(c2), 0.65)
+			var toca := cos((ph * 2.0 - 0.09) * TAU)       # 1 = pé no chão, corpo recolhido; -1 = alto do salto, peito aberto
+			var po := {"fist": J[7], "y": 0.0, "salto": float(J[3]), "hip": Vector3(pitch + 5.0 * toca, -0.34 * float(J[4]) * fr, 3.0 * sin(ph * TAU)),
+				"ginga": Vector3(0.022 * cos((ph - 0.05) * TAU), 0, 0.035 * cos((ph * 2.0 - 0.24) * TAU)),
+				"spine": Vector3(0.10 * pitch + 11.0 * toca, float(J[4]) * fr1, -5.0 * sin((ph - 0.04) * TAU)),
+				"head": Vector3(-1.05 * pitch - 8.0 * toca, -0.60 * float(J[4]) * fr1, 0)}
+			for q in [["ll", "fl", L, 1.0], ["lr", "fr", R, -1.0]]:
+				var a := deg_to_rad(q[2][0] * amp + pitch)
+				var b := deg_to_rad(q[2][0] * amp + pitch - q[2][1] * lerpf(1.0, amp, 0.6))
+				var abre := 0.045 + 0.05 * maxf(0.0, q[2][0] / 60.0)
+				po[q[0]] = [Vector3(abre * q[3], -cos(a), sin(a)).normalized(), Vector3(-0.025 * q[3], -cos(b), sin(b)).normalized()]
+				po[q[1]] = q[2][2]
+			for q in [["al", 1.0, -1.0], ["ar", -1.0, 1.0]]:
+				var s: float = fr1 * float(q[2]) * 0.5 + 0.5       # 1 = braço na frente, contra a perna
+				var s2: float = fr2 * float(q[2]) * 0.5 + 0.5
+				var up := deg_to_rad(lerpf(J[5], J[6], s) * (1.08 if q[0] == "ar" else 1.0) - 0.3 * pitch)
+				var dobra := deg_to_rad(lerpf(44.0, 66.0, s2) + 26.0 * (1.0 - absf(s2 * 2.0 - 1.0)))
+				po[q[0]] = [Vector3(lerpf(0.42, 0.26, s) * q[1], -cos(up), sin(up)).normalized(), Vector3(lerpf(0.26, -0.06, s2) * q[1], -cos(up + dobra), sin(up + dobra)).normalized()]
 			rk.append([ph * float(J[1]), po])
 		_add(sk, kind, rk, true)
 	# partida no ar: encolhe, dispara esticado e assenta no cruzeiro
@@ -975,7 +1016,7 @@ static func _add(sk: Skeleton3D, anim_name: String, keys: Array, loop := false) 
 		if anim_name in ["trote", "run", "rush", "fuga"] and not key in ["thigh", "calf", "foot", "ball"]:
 			lag[i] *= 1.7
 	# movimento comprido e macio não precisa de trinta quadros gravados por segundo
-	var fps := 12.0 if loop and length > 6.5 and anim_name.begins_with("q_") or anim_name in ["sky", "plana"] else (60.0 if anim_name.begins_with("lua_") else 30.0)
+	var fps := 12.0 if loop and length > 6.5 and anim_name.begins_with("q_") or anim_name in ["sky", "plana"] else (60.0 if anim_name.begins_with("lua_") or anim_name == "fuga" else 30.0)
 	var steps := int(ceil(length * fps))
 	var anchor := -1
 	var held := Vector3.ZERO   # onde o pé de apoio está cravado
@@ -1038,6 +1079,26 @@ static func _add(sk: Skeleton3D, anim_name: String, keys: Array, loop := false) 
 		var ginga: Vector3 = (k0.get("ginga", Vector3.ZERO) as Vector3).lerp(k1.get("ginga", Vector3.ZERO), clampf(here[1], 0.0, 1.0))
 		var pos := sk.get_bone_global_rest(pelvis).origin + Vector3(drift.x, y, drift.z) + ginga
 		a.position_track_insert_key(pt, time, parent.affine_inverse() * pos)
+	if keys[0][1].has("salto"):
+		# do empurrão até o próximo pé o corpo voa numa parábola de verdade, e não na altura do pé que estiver mais baixo
+		var inv := parent.affine_inverse()
+		var h: float = keys[0][1]["salto"]
+		var em := func(t: float) -> Vector3: return parent * a.position_track_interpolate(pt, fposmod(t, length))
+		var pes := {}
+		for meio in 2:
+			var ini: float = (0.5 * meio + 0.10) * length
+			var fim: float = 0.5 * (meio + 1) * length
+			var y0: float = em.call(ini).y
+			var y1: float = em.call(fim).y
+			for k in a.track_get_key_count(pt):
+				var t := a.track_get_key_time(pt, k)
+				if t > ini and t < fim:
+					var f := (t - ini) / (fim - ini)
+					var pos: Vector3 = parent * a.track_get_key_value(pt, k)
+					pos.y = lerpf(y0, y1, f) + 4.0 * h * f * (1.0 - f)
+					pes[k] = inv * pos
+		for k in pes:
+			a.track_set_key_value(pt, k, pes[k])
 	cache.add_animation(anim_name, a)
 
 

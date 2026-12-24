@@ -567,6 +567,10 @@ func som_passo(at: Vector3, tom := 1.0, vol := 0.0) -> void:
 	main.fx.sound(n, tom, vol)
 
 
+func main_joy() -> float:
+	return get_parent().joy_vec.length()
+
+
 func _pisa(_lado: String, at: Vector3) -> void:
 	if dead or flying or not grounded:
 		return
@@ -575,6 +579,12 @@ func _pisa(_lado: String, at: Vector3) -> void:
 	# cada pisada afunda o corpo na mola e a câmera sente de leve
 	mola_v = maxf(mola_v, 0.0) + clampf((sp - 2.0) * 0.07, 0.0, 0.62)
 	get_parent().cam_passo += clampf((sp - 4.0) * 0.012, 0.0, 0.085)
+	if anim.assigned_animation == "p/fuga" and lua.fase == 0 and main_joy() > 0.5:
+		# na última velocidade cada passo é um salto: a perna empurra, o corpo dispara, e no ar ele gasta o que ganhou
+		var d := Vector3(velocity.x, 0, velocity.z).normalized()
+		velocity += d * sp * 0.17
+		get_parent().fx.sound("pano", randf_range(1.15, 1.4), -13.0)
+		get_parent().fx.dust(at - d * 0.4, 3, 1.5)
 	if sp > 5.5:
 		get_parent().fx.dust(at, 1, 0.45 + sp * 0.03, Color(0.72, 0.64, 0.5, 0.26) if get_parent().world.planet != 2 else Color(0.95, 0.97, 1.0, 0.4))
 
@@ -1405,7 +1415,7 @@ func _passo_f(delta: float) -> void:
 			play("p/block")
 		elif not grounded:
 			var high := altitude()
-			if velocity.y < -15.0 and high > 6.0 and not falling and lua.fase < 2:
+			if velocity.y < (-15.0 if lua.fase == 0 else -27.0) and high > 6.0 and not falling and lua.fase < 2:
 				lua.pousa()
 				falling = true
 				_sorteia_queda()
@@ -1471,6 +1481,7 @@ func _passo_f(delta: float) -> void:
 	var worn := maxf(1.0 - stamina / max_stamina, (1.0 - hp / max_hp) * 1.05 if hp < max_hp * 0.35 else 0.0)
 	tired = lerpf(tired, clampf(worn, 0.0, 1.0), 1.0 - exp(-0.9 * delta))
 	lua.arvores(delta)
+	quebra_v = 99.0 if lua.fase > 0 else (21.0 if grounded and not flying else 17.0)
 	if (flying or falling or dead or action in ["hurt", "beam", "dash"] or not lua.alvo.is_empty() and foe != null) and lua.fase > 0:
 		lua.pousa()
 	galho = lua
@@ -1528,7 +1539,7 @@ func _passo_f(delta: float) -> void:
 		velocity.y = maxf(velocity.y, 2.5)
 	elif was_air and grounded:
 		# pulo comum não racha o chão: só quem caiu de alto
-		var racha := -19.0 if pulando else -13.0
+		var racha := -28.0 if lua.fase > 0 else (-19.0 if pulando else -13.0)
 		if lua.fase > 0:
 			# desce da lua já correndo: um pé toca, o joelho engole o peso, e a passada continua
 			lua.pousa()

@@ -218,7 +218,7 @@ func comeca() -> void:
 
 
 # procura a árvore em que este salto pode cair. A mira perdoa um pouco: quem corre fugindo não calcula
-func mira(voando := false) -> bool:
+func mira(voando := false, sobe := 0.0) -> bool:
 	var w = p.get_parent().world
 	var de: Vector3 = p.global_position
 	var melhor := 1e9
@@ -227,7 +227,7 @@ func mira(voando := false) -> bool:
 		var no: Node3D = w.chunks[k]
 		var kind: int = no.get_meta("kind", -1)
 		var q := Vector2(de.x - no.global_position.x, de.z - no.global_position.z)
-		if kind < 0 or q.distance_to(q.clamp(Vector2.ZERO, Vector2(w.CHUNK, w.CHUNK))) > 44.0:
+		if kind < 0 or q.distance_to(q.clamp(Vector2.ZERO, Vector2(w.CHUNK, w.CHUNK))) > (64.0 if sobe > 0.0 else 44.0):
 			continue
 		var mms: Array = no.get_meta("mms")[0]
 		if mms.is_empty():
@@ -249,7 +249,7 @@ func mira(voando := false) -> bool:
 			var at: Vector3 = no.global_position + tr.origin
 			var d := Vector3(at.x - de.x, 0, at.z - de.z)
 			var longe := d.dot(rumo)
-			if longe < 7.0 or longe > 42.0:
+			if longe < 7.0 or longe > (62.0 if sobe > 0.0 else 42.0):
 				continue
 			var lado := (d - rumo * longe).length()
 			if lado > 2.6 + longe * 0.12:
@@ -259,7 +259,12 @@ func mira(voando := false) -> bool:
 			var dy := c.y + SOBRE - de.y
 			# chega na árvore bem no alto do arco, onde o corpo não pesa
 			var gg := 2.0 * dy / (t * t)
-			if gg < 5.5 or gg > 25.0 or dy < 1.2:
+			if sobe > 0.0:
+				# vindo de outra árvore ele já sai com o coice: a próxima é onde esse arco cai
+				gg = 2.0 * (sobe * t - dy) / (t * t)
+				if gg < 7.0 or gg > 21.0 or dy < -9.0 or sobe - gg * t < -19.0:
+					continue
+			elif gg < 5.5 or gg > 25.0 or dy < 1.2:
 				continue
 			if voando and (absf(gg * t - p.velocity.y) > 5.0 or t < 0.45):
 				continue      # já no ar ele só aproveita a árvore que está no caminho dele
@@ -339,6 +344,13 @@ func anda(delta: float, stick: float) -> void:
 		solto += delta
 		_larga(delta)
 		p.velocity = p.velocity.lerp(quero, 1.0 - exp(-22.0 * delta)) if solto < 0.22 else quero
+	if fase == 1 and p.anim.assigned_animation == "p/lua_ar" and resta > VIRA + 0.02:
+		# o moinho acerta o ritmo para os dois braços estarem subindo pela frente bem na hora de virar
+		var tr := (resta - VIRA) / 1.15
+		var anda_ := fposmod(0.82 - p.anim.current_animation_position / 1.15, 1.0)
+		if anda_ + 1.0 - tr < tr - anda_:
+			anda_ += 1.0
+		p.anim.speed_scale = clampf(anda_ / tr, 0.45, 1.7)
 	if fase == 1 and resta <= VIRA:
 		fase = 2
 		p.play("p/lua_vira", 1.0, false, 0.18)
@@ -377,11 +389,12 @@ func encosta() -> void:
 	folhas(alvo["c"], 16)
 
 
-# A CONTA DA MOLA. O corpo passa por cima das mãos: chega a 15,5 m/s, os braços absorvem, seguram e devolvem a 8,3 m/s para cima.
+# A CONTA DA MOLA. O corpo passa por cima das mãos: chega a 15,5 m/s, os braços absorvem, seguram, e a árvore devolve a 14 m/s para cima.
 # Cada linha: [instante, valor, velocidade]. A altura do corpo SAI do braço, do galho e do giro, então a palma nunca descola
-const FRENTE := [[0.0, -0.42, 15.5], [0.13, 0.02, 1.0], [0.21, 0.07, 1.0], [0.33, 0.28, 9.0]]
-const BRACO := [[0.0, 0.482, -6.0], [0.12, 0.31, -0.7], [0.20, 0.25, 0.2], [0.33, 0.482, 2.5]]
-const CEDE := [[0.0, 0.0, -0.8], [0.17, -0.30, 0.0], [0.33, 0.0, 7.0]]
+const FRENTE := [[0.0, -0.42, 15.5], [0.13, 0.02, 1.0], [0.21, 0.07, 1.0], [0.33, 0.34, 10.0]]
+const BRACO := [[0.0, 0.482, -6.0], [0.12, 0.31, -0.7], [0.20, 0.23, 0.2], [0.33, 0.482, 3.0]]
+const CEDE := [[0.0, 0.0, -0.8], [0.18, -0.42, 0.0], [0.33, 0.0, 12.0]]
+const COICE := 14.1          # velocidade para cima ao sair: dois saltos de lua de altura (10,6 m acima da copa)
 const TOMBO := [[0.0, 158.0], [0.10, 177.0], [0.19, 191.0], [0.33, 214.0]]
 static func _seg(k: Array, t: float) -> float:
 	for i in k.size() - 1:
@@ -395,7 +408,7 @@ static func _seg(k: Array, t: float) -> float:
 
 
 static func funda(t: float) -> float:
-	return clampf(-_seg(CEDE, t) / 0.30, -0.2, 1.1)
+	return clampf(-_seg(CEDE, t) / 0.42, -0.2, 1.1)
 
 
 # onde o corpo está em volta do galho
@@ -421,6 +434,8 @@ func apoia(delta: float) -> void:
 		erro = p.global_position + p.velocity * 0.0 - n
 		erro += vem * delta
 	n += erro * (1.0 - smoothstep(0.0, 0.12, ta))
+	# quem chega despencando afunda mais: o braço engole a queda antes de devolver
+	n.y += minf(vem.y, 0.0) * ta * exp(-ta / 0.022)
 	p.velocity = ((n - p.global_position) / maxf(delta, 0.0001)).limit_length(40.0)
 	p.face(rumo)
 	if ta >= APOIO:
@@ -440,13 +455,13 @@ func _solta(main) -> void:
 	alvo = {}
 	g = G
 	# segurando pular, ele emenda na próxima árvore
-	if main.btn["pulo"] and mira() and alvo["mms"] == antes["mms"] and alvo["i"] == antes["i"]:
+	if main.btn["pulo"] and mira(false, COICE) and alvo["mms"] == antes["mms"] and alvo["i"] == antes["i"]:
 		alvo = {}
 	if alvo.is_empty():
 		g = G
-		p.velocity = rumo * 9.0 + Vector3(0, 8.3, 0)
+		p.velocity = rumo * 10.0 + Vector3(0, COICE, 0)
 	else:
-		p.velocity = rumo * 9.0 + Vector3(0, 8.3, 0)
+		p.velocity = rumo * 10.0 + Vector3(0, COICE, 0)
 	main.fx.sound("whoosh", 0.9, -2.0)
 	main.fx.sound("pano", 0.7, -2.0)
 	main.fx.ring_facing(p.global_position + Vector3(0, 0.6, 0), (rumo + Vector3(0, 0.6, 0)).normalized(), Color(1, 1, 1, 0.5), 3.2)
@@ -459,7 +474,7 @@ func _solta(main) -> void:
 func _larga(delta: float) -> void:
 	if mao_w > 0.0 and fase == 1:
 		var k := smoothstep(0.0, 0.05, solto)
-		c_ult += (Vector3(0, 7.0, 0).lerp(p.velocity, k)) * delta
+		c_ult += (Vector3(0, 12.0, 0).lerp(p.velocity, k)) * delta
 
 
 func pousa() -> void:
@@ -499,8 +514,8 @@ func arvores(delta: float) -> void:
 			# solta: volta passando do ponto, cada vez menos
 			var s := t - APOIO
 			var s1 := exp(-1.9 * s) * smoothstep(0.0, 0.10, s)
-			tomba = -0.55 * sin(s * 7.6) * s1
-			desce = -0.16 * sin(s * 13.0) * s1
+			tomba = -0.95 * sin(s * 7.6) * s1
+			desce = -0.28 * sin(s * 13.0) * s1
 		var tr: Transform3D = v["tr"]
 		var ax := Vector3.UP.cross(v["rumo"]).normalized()
 		var alto: float = v["alto"]
