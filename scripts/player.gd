@@ -1517,6 +1517,8 @@ func _passo_f(delta: float) -> void:
 		else:
 			play_rest(delta)
 	gaze = foe.global_position + Vector3(0, 1.4, 0) if foe else (main.camera.global_position - main.camera.global_transform.basis.z * 30.0 if not flying else Vector3.INF)
+	if not foe and grounded and not flying and stick > 0.15:
+		gaze.y = maxf(gaze.y, global_position.y + 0.9)      # a câmera olha de cima; quem anda olha para a frente, não para o pé
 	if gesto != "":
 		if stick > 0.15 or action != "" or flying or not grounded or foe or charging or blocking:
 			gesto = ""

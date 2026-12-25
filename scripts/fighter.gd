@@ -3,6 +3,7 @@ extends CharacterBody3D
 
 const BODY = preload("res://models/body.scn")
 const FACE = preload("res://models/face.res")
+const PASSOS = preload("res://models/passos.res")   # andar, trotar e correr gravados de gente de verdade
 const GENTE = preload("res://models/gente.res")   # movimento gravado de gente de verdade
 const ANIMS = preload("res://models/anims.res")
 const Lab = preload("res://scripts/lab.gd")
@@ -90,6 +91,7 @@ func build_body() -> void:
 	anim.add_animation_library("", _subset(ANIMS, want))
 	anim.add_animation_library("p", _subset(full, want))
 	anim.add_animation_library("g", GENTE)
+	anim.add_animation_library("c", PASSOS)
 	anim.play("Idle_Loop")
 	anim.mixer_applied.connect(_secondary)
 	line_mat.shader = S_LINE
@@ -1621,7 +1623,7 @@ func turn(dir: Vector3, delta: float, rate := 14.0, teto := 99.0) -> void:
 
 
 # velocidade natural de cada passada (medida no pé que está no chão): evita escorregar
-const STRIDE := {"Walk_Loop": 0.97, "Jog_Fwd_Loop": 5.2, "Sprint_Loop": 7.2, "p/trote": 3.3, "p/run": 6.0, "p/rush": 10.2, "p/fuga": 15.8, "p/side_l": 1.63, "p/side_r": 1.63, "p/back": 1.94}
+const STRIDE := {"c/anda": 1.43, "c/calma": 1.25, "c/trota": 3.5, "c/corre": 4.3, "Walk_Loop": 0.97, "Jog_Fwd_Loop": 5.2, "Sprint_Loop": 7.2, "p/trote": 3.3, "p/run": 6.0, "p/rush": 10.2, "p/fuga": 15.8, "p/side_l": 1.63, "p/side_r": 1.63, "p/back": 1.94}
 
 
 var passada := 1.0           # quanto o passo abre ou fecha em relação ao clipe
@@ -1654,7 +1656,7 @@ func walk_anim(speed: float, blend := 0.2) -> void:
 		marcha += 1
 	while marcha > 0 and speed < MARCHA[marcha - 1] * 0.93:
 		marcha -= 1
-	step_anim(["Walk_Loop", "p/trote", "p/run", "p/rush", "p/fuga"][marcha], speed, blend)
+	step_anim(["c/anda", "c/trota", "c/corre", "p/rush", "p/fuga"][marcha], speed, blend)
 
 
 # verdadeiro se o pé esquerdo está na frente
@@ -1807,7 +1809,7 @@ func talk_body(delta: float, with: Node3D, ground: float) -> void:
 		global_position += to.normalized() * s
 		if ground > -9000.0:
 			global_position.y = ground
-		play("Walk_Loop", 1.15 * signf(s), false, 0.22)
+		play("c/calma", 0.92 * signf(s), false, 0.22)
 		return
 	act_walk = 0.0
 	if acting != "":
@@ -2204,6 +2206,7 @@ var mola := 0.0              # joelho que cede: quanto o quadril está abaixo (m
 var mola_v := 0.0
 var crava := {"l": [false, Vector3.ZERO, Vector3.ZERO], "r": [false, Vector3.ZERO, Vector3.ZERO]}     # [preso, onde, quanto está fora do clipe]
 var pisou := {"l": false, "r": false}
+var pe_z := {"l": 0.0, "r": 0.0}
 signal passo(lado: String, onde: Vector3)
 var drop := 0.0
 var foot_y := {"l": 0.0, "r": 0.0}
@@ -2222,7 +2225,7 @@ func _ginga(delta: float) -> void:
 		return
 	var vira := clampf(wrapf(rotation.y - gi_a, -PI, PI) / delta, -7.0, 7.0)
 	gi_a = rotation.y
-	var corre: bool = grounded and anim.assigned_animation in ["p/trote", "p/run", "p/rush", "p/fuga", "Walk_Loop"]
+	var corre: bool = grounded and anim.assigned_animation in ["c/anda", "c/calma", "c/trota", "c/corre", "p/rush", "p/fuga"]
 	var d := minf(delta, 0.033)
 	gi_v += (((vira if corre else 0.0) - gi_y) * 90.0 - gi_v * 11.0) * d      # mola solta: passa do ponto e volta
 	gi_y += gi_v * d
@@ -2357,6 +2360,7 @@ func _feet(delta: float) -> void:
 	var space := get_world_3d().direct_space_state
 	var plan: Array = []
 	var low := 0.0
+	var gravado: bool = andando and anim.assigned_animation.begins_with("c/")
 	for sd in ["l", "r"]:
 		var fi := skeleton.find_bone("foot_" + sd)
 		var A: Vector3 = S * skeleton.get_bone_global_pose(fi).origin
@@ -2366,7 +2370,11 @@ func _feet(delta: float) -> void:
 		var puxa := rumo * ((A - global_position).dot(rumo) * (passada_v - 1.0))
 		# sola no chão não anda: fica onde encostou até a perna esticar; no ar ela alcança o clipe de novo
 		var cr: Array = crava[sd]
-		var baixo: bool = andando and alto_p < 0.125 * model.scale.y and rumo != Vector3.ZERO
+		# gente passa o pé rente ao chão: só pousou quando ele para de ir para a frente e começa a ficar para trás
+		var z_: float = (A - global_position).dot(rumo)
+		var indo: bool = gravado and (z_ - float(pe_z[sd])) / maxf(delta, 0.0001) > -0.45 * velocity.length()
+		pe_z[sd] = z_
+		var baixo: bool = andando and alto_p < (0.150 if gravado else 0.125) * model.scale.y and rumo != Vector3.ZERO and not indo
 		if baixo and not pisou[sd] and not cr[0]:
 			cr[0] = true
 			cr[1] = A + puxa + cr[2]
@@ -2405,7 +2413,7 @@ func _feet(delta: float) -> void:
 		plan.append([sd, fi, A, foot_y[sd], n, A.y - global_position.y, puxa])
 		# o instante em que a sola encosta
 		var alto: float = alto_p
-		if alto < 0.125 * model.scale.y and not pisou[sd]:
+		if alto < (0.150 if gravado else 0.125) * model.scale.y and not pisou[sd] and not indo:
 			pisou[sd] = true
 			if velocity.length() > 0.7:
 				passo.emit(sd, Vector3(A.x, global_position.y + foot_y[sd], A.z))

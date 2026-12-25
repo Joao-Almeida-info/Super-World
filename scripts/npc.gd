@@ -10,6 +10,7 @@ var sd := 0
 var greeted := false
 var habit := "Idle_Loop"
 var rng := RandomNumberGenerator.new()
+var jeito_anda := "c/calma"
 
 
 static func face_of(rng: RandomNumberGenerator, who: String) -> Dictionary:
@@ -59,6 +60,7 @@ static func face_of(rng: RandomNumberGenerator, who: String) -> Dictionary:
 
 func _ready() -> void:
 	rng.seed = sd
+	jeito_anda = "c/anda" if sd % 2 == 0 else "c/calma"      # cada um tem o seu passo
 	acts_on = true
 	build_body()
 	if devagar:
@@ -274,14 +276,14 @@ func _passo_f(delta: float) -> void:
 		if velocity.length() > 0.2:
 			turn(velocity.normalized(), delta, 4.0)
 		get_parent().set_meta("pos", w.to_abs(global_position))
-		play("Walk_Loop", 1.28, false, 0.3)
+		play(jeito_anda, 1.25 / float(STRIDE[jeito_anda]), false, 0.3)
 	elif here.distance_to(goal) > 0.6 and roam > 0.0 and habit == "Idle_Loop":
 		greeted = greeted and p.length() < 25.0
 		var d := (goal - here).normalized()
 		turn(Vector3(d.x, 0, d.y), delta, 5.0)
 		velocity = Vector3(d.x, 0, d.y) * 0.97
 		global_position += velocity * delta
-		play("Walk_Loop", 1.0, false, 0.3)
+		play(jeito_anda, 0.97 / float(STRIDE[jeito_anda]), false, 0.3)
 	else:
 		play(habit, 1.0, false, 0.3)
 		wait -= delta

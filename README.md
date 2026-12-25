@@ -12,6 +12,6 @@ Só aumente `config/apk_min` (junto com `version/code`) quando a mudança exigir
 
 ## Movimentos e vozes
 
-- Gestos das cenas: parte veio do CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), criado com apoio da NSF EIA-0196217, de uso livre. Os clipes foram adaptados ao esqueleto do jogo.
+- Andar, trotar, correr e parte dos gestos das cenas vieram do CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), criado com apoio da NSF EIA-0196217, de uso livre. Os clipes foram adaptados ao esqueleto do jogo.
 - Vozes das cenas filmadas: geradas com ElevenLabs.
 - Efeitos `an_*.wav`: sintetizados para o jogo (`tools/sons_anime.py`).
