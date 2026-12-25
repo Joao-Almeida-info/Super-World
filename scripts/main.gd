@@ -381,6 +381,7 @@ var antes_fps := 0.0
 var folga := 0.0              # segundos seguidos com o jogo liso
 var aperto := 0               # medidas seguidas abaixo da meta
 var cansou := 0.0
+var teima := 40.0
 var espera := {}              # degrau -> segundos até poder tentar de novo
 var castigo := {}
 func _reinicia_degrau() -> void:
@@ -389,6 +390,7 @@ func _reinicia_degrau() -> void:
 	folga = 0.0
 	aperto = 0
 	cansou = 0.0
+	teima = 40.0
 	espera.clear()
 	castigo.clear()
 
@@ -419,6 +421,14 @@ func _ritmo(_delta: float) -> void:
 	_escada(fps, s)
 
 
+func _chao() -> int:
+	return maxi(0, PARTIDA[escolhido] - 5)
+
+
+func _calmo() -> bool:
+	return not is_instance_valid(enemy) and not talking and corte.kind == ""
+
+
 func _escada(fps: float, s: float) -> void:
 	if ajustes.v["adapta"] < 0.5 or degrau < 0:
 		return
@@ -429,8 +439,16 @@ func _escada(fps: float, s: float) -> void:
 		# acabou de mudar: valeu a pena?
 		var de := veio
 		veio = -1
-		if degrau < de and fps < antes_fps * 1.04 and antes_fps < 53.0:
-			cansou = 40.0
+		if degrau < de and fps < antes_fps * (1.04 if de - degrau < 2 else 1.10) and antes_fps < 53.0:
+			# degraus vizinhos às vezes custam igual: antes de desistir, desce mais, comparando com o começo
+			if degrau > _chao() and de - degrau < 4 and (_calmo() or ESCADA[degrau - 1][0] == gfx):
+				var era := antes_fps
+				_pisa(maxi(_chao(), degrau - 2) if _calmo() else degrau - 1, fps)
+				veio = de
+				antes_fps = era
+				return
+			cansou = teima              # cada tentativa em vão espaça a próxima: trocar de modo também custa
+			teima = minf(teima * 3.0, 900.0)
 			_pisa(de, fps)
 			veio = -1
 			return
@@ -443,9 +461,11 @@ func _escada(fps: float, s: float) -> void:
 	folga = folga + s if fps > 57.5 else 0.0
 	aperto = aperto + 1 if fps < 53.5 else 0
 	# trocar de modo refaz o mapa em volta: no meio da luta ou da cena, só a nitidez mexe
-	var calmo: bool = not is_instance_valid(enemy) and not talking and corte.kind == ""
-	if aperto >= 2 and degrau > maxi(0, PARTIDA[escolhido] - 5) and cansou <= 0.0 and (calmo or ESCADA[degrau - 1][0] == gfx):
-		_pisa(degrau - 1, fps)
+	var calmo := _calmo()
+	if aperto >= 2 and degrau > _chao() and cansou <= 0.0 and (calmo or ESCADA[degrau - 1][0] == gfx):
+		# muito longe da meta: desce de uma vez, em vez de arrastar o jogo a 23 quadros testando de um em um
+		var salto := 1 if fps > 44.0 or not calmo else (2 if fps > 32.0 else 3)
+		_pisa(maxi(_chao(), degrau - salto), fps)
 	elif folga > 6.0 and degrau < ESCADA.size() - 1 and espera.get(degrau + 1, 0.0) <= 0.0 and (calmo or ESCADA[degrau + 1][0] == gfx):
 		_pisa(degrau + 1, fps)
 
@@ -975,6 +995,7 @@ func _begin(test: bool) -> void:
 	else:
 		_to_spawn()
 	player.set_look(player.look)
+	elenco.termina()
 	if test:
 		locked = false
 		player.flying = true
@@ -1374,6 +1395,8 @@ func _guarda_camera() -> void:
 
 
 func _passo(delta: float) -> void:
+	if lab.prof != null:
+		lab.marca("")
 	_update_clash(delta)
 	if camera == null or player == null:
 		return
@@ -1449,7 +1472,7 @@ func _passo(delta: float) -> void:
 		cam_pitch = clampf((player.altitude() - 90.0) * 0.006, -0.5, 0.5)
 	var pf: bool = lab.prof != null
 	if pf:
-		lab.marca("")
+		lab.marca("f_inicio")
 	if not testing and not espaco.on:
 		places.update(delta)
 		places.adianta(delta, talking or enemy == null and player.velocity.length() < 0.4 and joy_vec == Vector2.ZERO)
@@ -1552,6 +1575,8 @@ func _passo(delta: float) -> void:
 		cam_up += camera.global_transform.basis.x * 0.3
 	cam_up = cam_up.lerp(up_to, 1.0 - exp(-((16.0 if player.caca else 9.0) if player.jet else 7.0) * delta)).normalized()
 	olha(cam_focus + cam_mola * 0.35, cam_up)
+	if pf:
+		lab.marca("f_camera")
 	camera.fov = lerpf(camera.fov, (74.0 if espaco.on else 65.0) + 9.0 * voo.rush + 11.0 * player.boost_k * player.turbo + 14.0 * veloz + 5.0 * player.kick, 1.0 - exp(-4.5 * delta))
 	world.update(player.global_position)
 	var sh: float = fx.shake_amount
@@ -1719,6 +1744,10 @@ func _process(delta: float) -> void:
 		ki_bar.value = player.ki
 		sta_bar.max_value = player.max_stamina
 		sta_bar.value = player.stamina
+		letra_t -= delta
+	if started and player and letra_t <= 0.0:
+		# velocidade e distância mudam a cada quadro, e redesenhar letra é caro: cinco vezes por segundo dá para ler igual
+		letra_t = 0.2
 		status_label.text = "%s, %s  |  Nível %d%s" % [creator.hero_name(), progress.title if progress.title != "" else progress.honor_name(), progress.level, "   (%d pontos!)" % progress.points if progress.points > 0 else ""]
 		if player.impeto > 0.0:
 			status_label.text += "  |  ÍMPETO %d s" % ceili(player.impeto)
@@ -2546,7 +2575,10 @@ func goal_abs() -> Vector2:
 	return goal.get("pos", Vector2(INF, INF))
 
 
+var letra_t := 0.0
 func _hud_goal() -> void:
+	if letra_t < 0.2 and started and not testing:
+		return
 	if not started or testing:
 		goal_label.text = ""
 		return

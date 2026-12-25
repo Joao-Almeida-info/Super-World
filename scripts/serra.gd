@@ -155,6 +155,7 @@ func _basis(o: Array) -> Basis:
 	return Basis(Vector3.UP, o[5]).scaled(Vector3(o[2], o[3], o[2]))
 
 
+var tarefa := 0
 func tick(delta: float) -> void:
 	var w = main.world
 	var on: bool = main.started and not main.testing and not w.empty and not main.espaco.on and main.corte.kind == "" and main.epilogo.kind == "" and not main.lab.fora.has("serra")
@@ -167,22 +168,34 @@ func tick(delta: float) -> void:
 	if planet != w.planet:
 		planet = w.planet
 		center = Vector2(INF, INF)
+		feitos.clear()
 		_meshes()
 		cascata.limpa()
-	if center.x == INF or a.distance_to(center) > 170.0:
+	if center.x == INF or a.distance_to(lista_c) > 170.0:
 		_list(a)
+	elif not celulas.is_empty():
+		at_cell(celulas.pop_back())      # adianta uma vizinhança por quadro
 	_mostra()
 	list_t -= delta
+	# as tarefas de vez em quando vão uma por quadro, nunca juntas
+	if tarefa > 0:
+		tarefa -= 1
+		match tarefa:
+			3:
+				_solid(a)
+			2:
+				cascata.perto(a)
+			1:
+				cascata.capina()
+			0:
+				_arrive(a)
 	if list_t <= 0.0:
 		list_t = 0.3
-		_solid(a)
-		cascata.perto(a)
-		cascata.capina()
+		tarefa = 4
 		var dia: float = lerpf(1.0, 0.30, w.night)
 		var cl: Color = Color.WHITE.lerp(w.sun.light_color, 0.5) * Color(dia, dia, lerpf(1.0, 0.42, w.night))
 		(fall.material_override as ShaderMaterial).set_shader_parameter("claro", cl)
 		cascata.pinta(cl, w.sky_mat.sky_horizon_color.lerp(w.sky_mat.sky_top_color, 0.35))
-		_arrive(a)
 	var hor: Color = w.env.fog_light_color.lerp(w.sky_mat.sky_horizon_color, 0.5)
 	mat.set_shader_parameter("mist", hor)
 	for q in [mat]:
@@ -197,17 +210,29 @@ func tick(delta: float) -> void:
 	haze_mat.set_shader_parameter("power", 0.62)
 
 
+var lista_c := Vector2(INF, INF)      # onde a lista foi feita; o centro das contas muda bem menos
+var celulas: Array = []
+var feitos := {}                       # pilar -> pacote já pronto, enquanto o centro for o mesmo
 func _list(a: Vector2) -> void:
-	center = a
+	lista_c = a
+	if center.x == INF or a.distance_to(center) > 2500.0:
+		center = a
+		feitos.clear()
+	a = center
 	var w = main.world
 	position = Vector3(a.x - w.ox, 0, a.y - w.oz)
 	now = []
-	var c := Vector2i(int(floor(a.x / CELL)), int(floor(a.y / CELL)))
+	var c := Vector2i(int(floor(lista_c.x / CELL)), int(floor(lista_c.y / CELL)))
+	celulas.clear()
+	for dz in range(-3, 4):
+		for dx in range(-3, 4):
+			if maxi(absi(dx), absi(dz)) == 3 and not memo.has(Vector3i(c.x + dx, c.y + dz, w.planet)):
+				celulas.append(c + Vector2i(dx, dz))
 	far = [1500.0, 2300.0, 2450.0, 2600.0][main.gfx]
 	for dz in range(-2, 3):
 		for dx in range(-2, 3):
 			for o in at_cell(c + Vector2i(dx, dz)):
-				if a.distance_to(o[0]) < far:
+				if lista_c.distance_to(o[0]) < far:
 					now.append(o)
 	# cada pilar vira um pacote pronto para a placa: [lugar, raio, altura, [destino, números]...]
 	var falls: Array = []
@@ -219,19 +244,25 @@ func _list(a: Vector2) -> void:
 		pines[i].multimesh.mesh = w.trees[sp][i + 1]
 	for o in now:
 		var at := Vector3(o[0].x - a.x, o[1], o[0].y - a.y)
-		var d: float = a.distance_to(o[0])
+		var d: float = lista_c.distance_to(o[0])
+		if o[6] == 3:
+			var yq: float = o[5] + 1.2
+			fog.append([at + Vector3(sin(yq) * o[2] * 1.45, 4.0, cos(yq) * o[2] * 1.45), float(o[2]) * 0.42, -1.0 - o[5]])
+			falls.append(Transform3D(Basis(Vector3.UP, yq) * Basis.from_scale(Vector3(o[2] * 0.62, o[3], o[2])), at))
+		if d < 1500.0:
+			fog.append([at + Vector3(0, float(o[3]) * 0.10, 0), o[2], fposmod(o[5], TAU)])
+		if feitos.has(o[7]):
+			var ja: Array = feitos[o[7]]
+			ja[3] = o[4] + (0 if d < 420.0 else KINDS)
+			ja[7] = 0 if d < 260.0 else 1
+			pacotes.append(ja)
+			continue
 		var pk: Array = [at, float(o[2]), float(o[3]), o[4] + (0 if d < 420.0 else KINDS), _num(Transform3D(_basis(o), at), true, fposmod(o[5] * 3.7, 1.0)), -1, null, 0 if d < 260.0 else 1, null]
 		var top: Vector3 = at + Vector3(0, o[3] * 0.985, 0)
 		if o[6] in [1, 2]:
 			var s: float = o[2] / 30.0 * (1.0 if o[6] == 1 else 1.1)
 			pk[5] = o[6] - 1
 			pk[6] = _num(Transform3D(Basis(Vector3.UP, o[5] + 0.7).scaled(Vector3.ONE * s), top), true, 0.0)
-		elif o[6] == 3:
-			var y: float = o[5] + 1.2
-			fog.append([at + Vector3(sin(y) * o[2] * 1.45, 4.0, cos(y) * o[2] * 1.45), float(o[2]) * 0.42, -1.0 - o[5]])
-			falls.append(Transform3D(Basis(Vector3.UP, y) * Basis.from_scale(Vector3(o[2] * 0.62, o[3], o[2])), at))
-		if d < 1500.0:
-			fog.append([at + Vector3(0, float(o[3]) * 0.10, 0), o[2], fposmod(o[5], TAU)])
 		# pinheiros tortos na beira do topo, debruçados para fora
 		var hs := absi(hash(o[7]))
 		var bas := _basis(o)
@@ -245,19 +276,21 @@ func _list(a: Vector2) -> void:
 			var sc: float = float(o[2]) / 30.0 * (1.25 + 0.6 * float((hs >> (q * 2 + 5)) & 7) / 7.0)
 			arv.append_array(_num(Transform3D(Basis(Vector3.UP, an * 2.3).scaled(Vector3.ONE * sc), ta), false, 0.0))
 		# mato agarrado nas prateleiras da parede
-		if d < 900.0:
+		if true:
 			for v in bordas[o[4]]:
 				var hb := absi(hash(v)) + hs
 				var sb: float = float(o[2]) / 30.0 * (0.45 + 0.08 * (hb % 9))
 				arv.append_array(_num(Transform3D(Basis(Vector3.UP, float(hb % 63) * 0.1).scaled(Vector3(sb, sb * 0.85, sb)), at + bas * v), false, 0.0))
 		pk[8] = arv
 		pacotes.append(pk)
+		feitos[o[7]] = pk
 	vistos = PackedByteArray()
 	_mostra(true)
 	fall.multimesh.instance_count = falls.size()
 	for q in falls.size():
 		fall.multimesh.set_instance_transform(q, falls[q])
-	fog.sort_custom(func(x, y): return (x[0] as Vector3).length() < (y[0] as Vector3).length())
+	var aqui := Vector3(lista_c.x - a.x, 0, lista_c.y - a.y)
+	fog.sort_custom(func(x, y): return (x[0] as Vector3).distance_squared_to(aqui) < (y[0] as Vector3).distance_squared_to(aqui))
 	var n: int = mini(fog.size(), [0, 8, 10, 14][main.gfx])
 	haze.multimesh.instance_count = n
 	for q in n:
@@ -348,6 +381,7 @@ func _push() -> void:
 
 # corpo sólido só dos que estão perto
 func _solid(a: Vector2) -> void:
+	var feito := false
 	for k in solid.keys():
 		if a.distance_to(solid[k][1]) > 420.0:
 			solid[k][0].queue_free()
@@ -358,6 +392,10 @@ func _solid(a: Vector2) -> void:
 	for o in now:
 		if solid.has(o[7]) or a.distance_to(o[0]) > 330.0 + o[2]:
 			continue
+		# longe ainda: um por vez basta; colado nele, faz na hora
+		if feito and a.distance_to(o[0]) > 160.0 + o[2]:
+			continue
+		feito = true
 		var b := StaticBody3D.new()
 		b.collision_layer = 4
 		b.collision_mask = 0

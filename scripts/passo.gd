@@ -15,8 +15,13 @@ func _process(delta: float) -> void:
 	# quadro comprido vira dois ou três passos menores, para ninguém atravessar parede
 	var n := clampi(ceili(delta / 0.05), 1, 3)
 	dt = delta / n
+	var pf: bool = main.lab != null and main.lab.prof != null
 	for i in n:
 		main._passo(dt)
 		for x in get_tree().get_nodes_in_group("anda"):
 			if is_instance_valid(x) and not x.is_queued_for_deletion() and x.is_inside_tree() and x.can_process():
+				if pf:
+					main.lab.marca("")
 				x._passo(dt)
+				if pf:
+					main.lab.marca("p_" + String(x.get_script().resource_path.get_file().get_basename()))

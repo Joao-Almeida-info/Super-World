@@ -236,6 +236,36 @@ func build(pl: Dictionary) -> Node3D:
 	var body := StaticBody3D.new()
 	body.name = "corpo"
 	n.add_child(body)
+	var perto: bool = places.live.is_empty() or pl["pos"].distance_to(w.to_abs(main.player.global_position)) < 160.0
+	_ergue(n, body, pl, not perto)
+	return n
+
+
+# erguer um marco inteiro num quadro só dava um tranco no voo: visto de longe, ele sobe em pedaços de poucos milésimos
+var conta := 0
+func _cheio(aos_poucos: bool) -> bool:
+	return aos_poucos and Time.get_ticks_usec() - conta > 1200
+
+
+func _pausa(n: Node3D) -> bool:
+	# outra obra pode usar a mesma bancada enquanto esta espera: guarda as ferramentas e pega de volta
+	var g := [places.st, places.gl, places.gl_used, places.boxes]
+	await places.main.get_tree().process_frame
+	if not is_instance_valid(n) or n.is_queued_for_deletion() or not n.is_inside_tree() or n.process_mode == Node.PROCESS_MODE_DISABLED:
+		return false
+	places.st = g[0]
+	places.gl = g[1]
+	places.gl_used = g[2]
+	places.boxes = g[3]
+	places.main.world.rec = null
+	conta = Time.get_ticks_usec()
+	return true
+
+
+func _ergue(n: Node3D, body: StaticBody3D, pl: Dictionary, aos_poucos: bool) -> void:
+	var main = places.main
+	var w = main.world
+	conta = Time.get_ticks_usec()
 	places._begin_mesh()
 	var col := Color((w.data["rock"] as Color).lightened(0.22), 0.6)
 	var rng := RandomNumberGenerator.new()
@@ -247,6 +277,8 @@ func build(pl: Dictionary) -> Node3D:
 			var k := 27.0
 			# as mãos dos dois se encontram embaixo do prato
 			for s in [-1.0, 1.0]:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				_base(Vector3(0, 0, s * 19.5), 9.0, 5.0 if s < 0.0 else 8.8, col)
 				colossus(n, "prato_ele" if s < 0.0 else "prato_ela", Vector3(0, 5.5 if s < 0.0 else 9.3, s * 19.5), k if s < 0.0 else k * 1.0, PI if s < 0.0 else 0.0)
 			places.w_cone_at(Vector3(0, 59.0, 0), 0.0, 3.6, 4.5, 11.0, col.lightened(0.10), 22)
@@ -260,6 +292,8 @@ func build(pl: Dictionary) -> Node3D:
 			_water(n, _fall(11.7, 63.0, 0.42), Vector3.ZERO, false)
 			_water(n, _disc(15.5), Vector3(0, 0.7, 0), true)
 			for i in 26:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				var a := TAU * i / 26.0
 				w._blob(places.st, Vector3(sin(a) * 15.6, 0.3, cos(a) * 15.6), Vector3(1.8, 1.0 + (i % 3) * 0.4, 1.7), col.darkened(0.08 * (i % 3)), 6, 3)
 			chest = Vector3(13.0, 0.0, 13.0)
@@ -280,6 +314,8 @@ func build(pl: Dictionary) -> Node3D:
 							yaw = atan2(-v.x, -v.y)
 			colossus(n, t, Vector3(0, 5.0 + 0.018 * k, 0), k, yaw)
 			for i in 4:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				# tochas no pedestal
 				var a := yaw + TAU * (i + 0.5) / 4.0
 				var q := Vector3(sin(a), 0, cos(a)) * (13.5 if t != "monge" else 24.0)
@@ -295,10 +331,14 @@ func build(pl: Dictionary) -> Node3D:
 		"arcos":
 			var b := Basis(Vector3.UP, yaw)
 			for q in 4:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				var z := (q - 1.5) * 34.0
 				var r := 23.0 - q * 2.2
 				var gap := 17 if q % 2 == 1 else 99
 				for i in 22:
+					if _cheio(aos_poucos) and not await _pausa(n):
+						return
 					if i in [gap, gap + 1]:
 						continue
 					var a := TAU * i / 22.0
@@ -312,6 +352,8 @@ func build(pl: Dictionary) -> Node3D:
 			var bone := Color(0.86, 0.82, 0.70, 0.4)
 			var b := Basis(Vector3.UP, yaw)
 			for i in 15:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				var z := -30.0 + i * 4.2
 				var y := 9.0 + sin(i * 0.22) * 5.0 - i * 0.35
 				w._blob(places.st, b * Vector3(0, y, z), Vector3(1.7, 1.5, 1.9), bone.darkened(0.06 * (i % 2)), 7, 4)
@@ -332,10 +374,14 @@ func build(pl: Dictionary) -> Node3D:
 			w._blob(places.st, hc, Vector3(6.4, 5.4, 7.6), bone, 10, 6)
 			w._blob(places.st, hc + b * Vector3(0, -2.0, -7.5), Vector3(4.2, 2.8, 6.0), bone.darkened(0.05), 8, 5)
 			for s in [-1.0, 1.0]:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				w._blob(places.st, hc + b * Vector3(s * 3.4, 1.2, -5.2), Vector3(1.7, 1.8, 1.6), Color(0.14, 0.11, 0.13), 7, 4)
 				_limb(hc + b * Vector3(s * 4.0, 4.0, 1.0), hc + b * Vector3(s * 10.0, 11.0, 5.0), 1.3, bone)
 				_limb(hc + b * Vector3(s * 10.0, 11.0, 5.0), hc + b * Vector3(s * 9.0, 17.0, 1.0), 0.8, bone.lightened(0.05))
 			for q in 7:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				places._box(places.st, hc + b * Vector3(-3.0 + q, -4.4, -12.0 + absf(q - 3.0) * 0.6), Vector3(0.6, 1.8, 0.6), bone.lightened(0.05), yaw)
 			places.boxes.append([hc, Vector3(11, 9, 13), yaw])
 			chest = b * Vector3(0, 0, -20)
@@ -344,6 +390,8 @@ func build(pl: Dictionary) -> Node3D:
 			var b := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, 0.20) * Basis(Vector3.RIGHT, -0.10)
 			var last: Array = []
 			for i in 13:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				var t := i / 12.0
 				var wd := 7.5 * sqrt(maxf(0.0, sin(clampf(t * 0.86 + 0.14, 0.0, 1.0) * PI))) + 0.15
 				var keel := 1.0 + pow(absf(t - 0.55) * 2.0, 2.4) * 4.0
@@ -351,18 +399,28 @@ func build(pl: Dictionary) -> Node3D:
 				var z := -26.0 + t * 52.0
 				last.append([Vector3(-wd, top, z), Vector3(-wd * 0.86, lerpf(keel, top, 0.45), z), Vector3(0, keel, z), Vector3(wd * 0.86, lerpf(keel, top, 0.45), z), Vector3(wd, top, z)])
 			for i in 12:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				for q in 4:
+					if _cheio(aos_poucos) and not await _pausa(n):
+						return
 					# rombo no casco
 					if i in [5, 6] and q == 0:
 						continue
 					_quad(b * last[i][q], b * last[i + 1][q], b * last[i + 1][q + 1], b * last[i][q + 1], wood.darkened(0.10 * ((i + q) % 3)))
 				_quad(b * (last[i][0] - Vector3(0, 1.6, 0)), b * (last[i + 1][0] - Vector3(0, 1.6, 0)), b * (last[i + 1][4] - Vector3(0, 1.6, 0)), b * (last[i][4] - Vector3(0, 1.6, 0)), wood.lightened(0.16 if i % 2 == 0 else 0.10))
 			for q in 5:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				places.boxes.append([b * Vector3(0, 6.0, -20 + q * 10.0), Vector3(12, 7.0, 10), yaw])
 			for q in [[-12.0, 26.0], [6.0, 32.0]]:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				_limb(b * Vector3(0, 8, q[0]), b * Vector3(0, q[1] + 8.0, q[0]), 0.8, wood.lightened(0.08))
 				_limb(b * Vector3(-9, q[1] - 2.0, q[0]), b * Vector3(9, q[1] - 2.0, q[0]), 0.45, wood)
 				for s in 4:
+					if _cheio(aos_poucos) and not await _pausa(n):
+						return
 					# vela rasgada
 					var x0 := -8.0 + s * 4.0
 					var lo: float = [9.0, 15.0, 7.0, 13.0][s] + 5.0
@@ -372,11 +430,15 @@ func build(pl: Dictionary) -> Node3D:
 			var red := Color(0.62, 0.23, 0.18, 0.8)
 			var b := Basis(Vector3.UP, yaw)
 			for s in [-1.0, 1.0]:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				_limb(b * Vector3(s * 13.0, -14.0, 0), b * Vector3(s * 11.2, 30.0, 0), 2.0, red)
 				_base(b * Vector3(s * 12.8, 0, 0), 3.4, 2.4, col)
 				places.boxes.append([b * Vector3(s * 12.2, 14.0, 0), Vector3(3.2, 32.0, 3.2), yaw])
 			places._box(places.st, b * Vector3(0, 24.0, 0), Vector3(27.0, 1.8, 1.8), red, yaw)
 			for i in 9:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				var x := -18.0 + i * 4.5
 				places._box(places.st, b * Vector3(x, 31.0 + pow(absf(x) / 18.0, 2.4) * 3.2, 0), Vector3(4.9, 2.0, 3.6), Color(0.30, 0.27, 0.30, 0.7), yaw, signf(x) * pow(absf(x) / 18.0, 1.4) * 0.30)
 			_bell(Vector3(0, 11.0, 0), Color(0.62, 0.50, 0.24))
@@ -401,6 +463,8 @@ func build(pl: Dictionary) -> Node3D:
 			var c := Vector3.ZERO
 			var brick := Color(0.74, 0.66, 0.55, 0.6)
 			for i in 11:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				var r := 7.0 - i * 0.32
 				var o := Vector3(pow(i / 10.0, 1.8) * 13.0, 0, 0)
 				places.w_cone_at(Basis(Vector3.UP, yaw) * o, -20.0 if i == 0 else i * 5.0, (i + 1) * 5.0 - 0.6, r, r - 0.2, brick.darkened(0.06 * (i % 2)), 12)
@@ -408,6 +472,8 @@ func build(pl: Dictionary) -> Node3D:
 				places.boxes.append([Basis(Vector3.UP, yaw) * o + Vector3(0, i * 5.0 + 2.5, 0), Vector3(r * 1.7, 5.0, r * 1.7), yaw])
 				c = Basis(Vector3.UP, yaw) * o + Vector3(0, (i + 1) * 5.0, 0)
 				for q in 5:
+					if _cheio(aos_poucos) and not await _pausa(n):
+						return
 					var a := TAU * q / 5.0 + i
 					places._box(places.gl if (q + i) % 3 == 0 else places.st, Basis(Vector3.UP, yaw) * o + Vector3(sin(a) * (r - 0.15), i * 5.0 + 2.4, cos(a) * (r - 0.15)), Vector3(1.1, 1.8, 0.5), Color(1.0, 0.80, 0.42) if (q + i) % 3 == 0 else Color(0.20, 0.17, 0.20), a)
 			places.gl_used = true
@@ -415,6 +481,8 @@ func build(pl: Dictionary) -> Node3D:
 			chest = c + Vector3(0, 0.1, 0)
 		"circulo":
 			for i in 11:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				var a := TAU * i / 11.0
 				var h := 9.0 + (i * 5 % 4) * 2.4
 				w._blob(places.st, Vector3(sin(a) * 20.0, h * 0.4, cos(a) * 20.0), Vector3(2.4, h * 0.62, 1.8), col.darkened(0.06 * (i % 3)), 6, 4)
@@ -422,6 +490,8 @@ func build(pl: Dictionary) -> Node3D:
 				if i % 2 == 0:
 					places._box(places.gl, Vector3(sin(a) * 18.4, 4.0, cos(a) * 18.4), Vector3(0.5, 2.2, 0.3), Color(0.55, 0.95, 1.0), a)
 			for i in 9:
+				if _cheio(aos_poucos) and not await _pausa(n):
+					return
 				# as que flutuam
 				var a := i * 2.4
 				w._blob(places.st, Vector3(sin(a) * (4.0 + i * 0.7), 9.0 + i * 3.4, cos(a) * (4.0 + i * 0.7)), Vector3(2.6 - i * 0.12, 1.5, 2.2), col.lightened(0.06 * (i % 3)), 7, 4)
@@ -431,8 +501,9 @@ func build(pl: Dictionary) -> Node3D:
 	places._box(places.st, chest + Vector3(0, 0.42, 0), Vector3(1.4, 0.8, 0.9), Color(0.5, 0.33, 0.2, 0.8), yaw)
 	places._box(places.st, chest + Vector3(0, 0.42, 0), Vector3(1.46, 0.16, 0.96), Color(0.86, 0.66, 0.22), yaw)
 	places._use(n, chest, {"kind": "bau", "label": "Abrir baú", "id": pl["id"]})
+	if aos_poucos and not await _pausa(n):
+		return
 	places._end_mesh(n, body)
-	return n
 
 
 func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:

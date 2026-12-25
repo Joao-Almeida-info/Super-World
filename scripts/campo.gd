@@ -97,12 +97,17 @@ func _petals(pos: Vector3) -> void:
 	petals.color = ([Color(0.52, 0.56, 0.22), Color(0.62, 0.50, 0.20), Color(0.98, 0.72, 0.80), Color(0.44, 0.36, 0.20), Color(0.70, 0.74, 0.36)][k] if k >= 0 else Color.WHITE) * Color(dim, dim, dim, 1)
 
 
+var era := Vector3.ZERO
+var rapido := 0.0
 func update(pos: Vector3) -> void:
 	_petals(pos)
 	if n == 0:
 		return
 	var high: float = pos.y - world.ground(pos.x, pos.z)
-	visible = high < 40.0 and DENS[world.planet] > 0.0
+	var v := pos.distance_to(era) / maxf(get_process_delta_time(), 0.004)
+	era = pos
+	rapido = lerpf(rapido, v if v < 2000.0 else 0.0, 0.2)
+	visible = high < 40.0 and DENS[world.planet] > 0.0 and rapido < (90.0 if visible else 60.0)
 	if not visible:
 		return
 	if planet != world.planet:
@@ -140,7 +145,8 @@ func update(pos: Vector3) -> void:
 	mat.set_shader_parameter("offset", Vector2(fposmod(world.ox, 12800.0), fposmod(world.oz, 12800.0)))
 	var left := 110 if queue.size() < 1200 else 260
 	var h := n / 2
-	while left > 0 and not queue.is_empty():
+	var ate := Time.get_ticks_usec() + 3500      # nunca mais que isto por quadro: no voo rasante passava de 60 ms
+	while left > 0 and not queue.is_empty() and Time.get_ticks_usec() < ate:
 		var q: Vector2i = queue.pop_back() if queue.size() < 1200 else queue.pop_front()
 		if q.x < c.x - h or q.x >= c.x + h or q.y < c.y - h or q.y >= c.y + h:
 			continue

@@ -188,6 +188,8 @@ func _anota(us: int) -> void:
 	var envio: float = soma[1] / 1000.0
 	soma[0] = 0
 	soma[1] = 0
+	if Time.get_ticks_msec() - grav_ini < 2500 and geral["n"] == 0:
+		return      # a chegada ao mapa não é o jogo
 	gravando -= us / 1000000.0
 	var p = main.player
 	# mudanças que explicam travada

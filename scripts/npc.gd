@@ -61,6 +61,15 @@ func _ready() -> void:
 	rng.seed = sd
 	acts_on = true
 	build_body()
+	if devagar:
+		visible = false
+		process_mode = Node.PROCESS_MODE_DISABLED
+	else:
+		termina()
+
+
+var devagar := false         # corpo num quadro, roupa em outro
+func termina() -> void:
 	var d: Dictionary = fixed if not fixed.is_empty() else face_of(rng, who)
 	apply_look(d)
 	if d.has("kid"):
@@ -92,6 +101,9 @@ func _ready() -> void:
 	for c in get_children():
 		if c is CollisionShape3D:
 			c.disabled = true
+	if devagar:
+		visible = true
+		process_mode = Node.PROCESS_MODE_INHERIT
 
 
 func anim_set() -> Array:

@@ -26,6 +26,9 @@ func clear() -> void:
 	for k in live:
 		live[k].queue_free()
 	live.clear()
+	povo.clear()
+	fase = 0
+	quer = {}
 	meshes.clear()
 	adia_p = -1
 
@@ -46,7 +49,8 @@ func adianta(delta: float, folga: bool) -> void:
 				ja[t] = true
 				for v in 3:
 					adia.append(["rec_%s%d" % [t, v], t, v])
-		for k in ["ruina", "santuario", "arena"]:
+		adia.push_front(["vila_extra", "vila", 0])
+		for k in ["ruina", "santuario", "arena", "acampamento"]:
 			for v in 3:
 				adia.append([k + str(v), k, v])
 	adia_t -= delta
@@ -66,36 +70,65 @@ func adianta(delta: float, folga: bool) -> void:
 		return
 
 
+var fase := 0
+var quer := {}
+# lá do alto e correndo, tronco, espantalho e viajante não aparecem: nascem quando ele desce ou freia
+func _alto() -> bool:
+	var v: float = main.player.velocity.length()
+	return v > 26.0 and main.player.altitude() > 38.0 or v > 90.0
+
+
+func _procura(i: int) -> void:
+	var w = main.world
+	var a: Vector2 = w.to_abs(main.player.global_position)
+	match i:
+		0:
+			quer = {}
+			marcos.arrive(a)
+			if a.distance_to(w.spawn) < 700.0:
+				quer["inicio"] = {"kind": "vila", "pos": w.spawn, "h": w.spawn_h, "id": "inicio", "seed": 77 + w.planet, "home": true}
+			var c := Vector2i(int(floor(a.x / w.POI)), int(floor(a.y / w.POI)))
+			for dz in range(-1, 2):
+				for dx in range(-1, 2):
+					var pl: Dictionary = w.place(c + Vector2i(dx, dz))
+					if not pl.is_empty() and a.distance_to(pl["pos"]) < 620.0:
+						quer[pl["id"]] = pl
+			for m in marcos.wanted(w, a, [1100.0, 1500.0, 1600.0, 1700.0][main.gfx]):
+				quer[m["id"]] = m
+		1:
+			for m in [] if _alto() else Recantos.perto(w, a, [300.0, 400.0, 440.0, 480.0][main.gfx]):
+				quer[m["id"]] = m
+		2:
+			for m in [] if _alto() else Recantos.beira(w, a, [130.0, 190.0, 205.0, 220.0][main.gfx]):
+				quer[m["id"]] = m
+
+
 func update(delta: float) -> void:
+	_povoa(delta)
+	_limpa_lixo()
 	tick -= delta
 	if tick > 0.0:
 		return
+	# saber o que existe em volta também custa: uma pergunta por quadro (na chegada, todas de uma vez)
+	if live.is_empty():
+		fase = 0
+		for i in 3:
+			_procura(i)
+		fase = 3
+	if fase < 3:
+		_procura(fase)
+		fase += 1
+		return
+	fase = 0
 	tick = 0.4
+	var want := quer
 	var w = main.world
 	var a: Vector2 = w.to_abs(main.player.global_position)
-	var c := Vector2i(int(floor(a.x / w.POI)), int(floor(a.y / w.POI)))
-	var want := {}
-	marcos.arrive(a)
-	if a.distance_to(w.spawn) < 700.0:
-		want["inicio"] = {"kind": "vila", "pos": w.spawn, "h": w.spawn_h, "id": "inicio", "seed": 77 + w.planet, "home": true}
-	for dz in range(-1, 2):
-		for dx in range(-1, 2):
-			var pl: Dictionary = w.place(c + Vector2i(dx, dz))
-			if not pl.is_empty() and a.distance_to(pl["pos"]) < 620.0:
-				want[pl["id"]] = pl
-	for m in marcos.wanted(w, a, [1100.0, 1500.0, 1600.0, 1700.0][main.gfx]):
-		want[m["id"]] = m
-	# lá do alto e correndo, tronco, espantalho e viajante não aparecem: nascem quando ele desce ou freia
-	var alto: bool = main.player.altitude() > 38.0 and main.player.velocity.length() > 26.0
-	for m in [] if alto else Recantos.perto(w, a, [300.0, 400.0, 440.0, 480.0][main.gfx]):
-		want[m["id"]] = m
-	for m in [] if alto else Recantos.beira(w, a, [130.0, 190.0, 205.0, 220.0][main.gfx]):
-		want[m["id"]] = m
-	if not alto:
+	if not _alto():
 		_viajante(w, a, want)
 	for k in live.keys():
 		if not want.has(k) and live[k].get_meta("pos").distance_to(a) > float(live[k].get_meta("far", 760.0)) * (0.82 if k.begins_with("r") else 1.0):
-			live[k].queue_free()
+			_joga_fora(live[k])
 			live.erase(k)
 	# o mais perto primeiro: quem passa voando não vê coisa brotando na cara
 	var fila: Array = []
@@ -279,9 +312,7 @@ func _build(pl: Dictionary) -> Node3D:
 				_people(n, pl)
 				_extra(n)
 			else:
-				get_tree().create_timer(0.30, false).timeout.connect(func():
-					if is_instance_valid(n) and not n.is_queued_for_deletion():
-						_people(n, pl))
+				_people(n, pl, true)
 				get_tree().create_timer(0.45, false).timeout.connect(func():
 					if is_instance_valid(n) and not n.is_queued_for_deletion():
 						_extra(n))
@@ -460,36 +491,106 @@ func _anda(pl: Dictionary) -> Node3D:
 	p.via = pl["via"]
 	p.via_s = pl["s"]
 	p.via_d = pl["vai"]
+	p.devagar = true
 	p.who = Story.NAMES[int(pl["seed"]) % Story.NAMES.size()]
 	n.add_child(p)
+	povo.append([n, pl, 0, p.who, p])      # o corpo agora, a roupa no próximo quadro
 	n.get_meta("use").append({"kind": "morador", "label": "Falar com " + p.who, "npc": p, "id": pl["id"], "node": p})
 	return n
 
 
-func _people(n: Node3D, pl: Dictionary) -> void:
+# morador custa caro (corpo, roupa, rosto). Quatro no mesmo quadro travavam o voo por um terço de segundo.
+# Aqui cada um entra em dois tempos, e só quando o jogador está perto o bastante para ver gente
+var povo: Array = []
+var povo_t := 0.0
+func _povoa(delta: float) -> void:
+	povo_t -= delta
+	if povo_t > 0.0 or povo.is_empty():
+		return
+	povo_t = 0.10
+	var at: Vector3 = main.player.global_position
+	var melhor := -1
+	# passando a jato por cima ninguém distingue gente: só monta para quem vai chegar
+	var bd := 230.0 if main.player.velocity.length() < 70.0 else 70.0
+	for i in range(povo.size() - 1, -1, -1):
+		var n = povo[i][0]
+		if not is_instance_valid(n) or n.is_queued_for_deletion() or n.process_mode == Node.PROCESS_MODE_DISABLED:
+			povo.remove_at(i)
+			if melhor > i:
+				melhor -= 1
+			continue
+		var d: float = n.global_position.distance_to(at) if povo[i][4] == null else 0.0
+		if d < bd:
+			bd = d
+			melhor = i
+	if melhor < 0:
+		return
+	var q: Array = povo[melhor]
+	if q[4] == null:
+		main.lab.nota("morador")
+		q[4] = _pessoa(q[0], q[1], q[2], q[3], true)
+	else:
+		if is_instance_valid(q[4]):
+			q[4].termina()
+			main.elenco.segura(q[4])
+		povo.remove_at(melhor)
+
+
+# o que ficou longe também sai aos poucos: soltar uma vila inteira de uma vez custava um décimo de segundo
+var lixo: Array = []
+func _joga_fora(n: Node3D) -> void:
+	n.visible = false
+	n.process_mode = Node.PROCESS_MODE_DISABLED
+	lixo.append(n)
+
+
+func _limpa_lixo() -> void:
+	if lixo.is_empty():
+		return
+	var n = lixo[-1]
+	if not is_instance_valid(n):
+		lixo.pop_back()
+	elif n.get_child_count() > 0:
+		n.get_child(n.get_child_count() - 1).free()
+	else:
+		n.free()
+		lixo.pop_back()
+
+
+func _people(n: Node3D, pl: Dictionary, devagar := false) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = pl["seed"]
+	for i in (4 if main.gfx > 0 else 3):
+		var who: String = Story.NAMES[rng.randi() % Story.NAMES.size()]
+		if devagar:
+			povo.append([n, pl, i, who, null])
+		else:
+			_pessoa(n, pl, i, who, false)
+
+
+func _pessoa(n: Node3D, pl: Dictionary, i: int, who: String, devagar: bool):
 	var home: bool = pl.get("home", false)
 	var spots := [Vector2(3.5, -4), Vector2(-9, 7), Vector2(11, 9), Vector2(-6, -12)]
-	for i in (4 if main.gfx > 0 else 3):
-		var p = Npc.new()
-		p.sd = pl["seed"] + i * 31
-		p.home = pl["pos"] + spots[i]
-		p.position = Vector3(spots[i].x, 0, spots[i].y)
-		p.who = Story.NAMES[rng.randi() % Story.NAMES.size()]
-		var d := {"kind": "morador", "label": "Falar com " + p.who, "npc": p, "id": pl["id"]}
-		if i == 0:
-			p.roam = 0.0
-			if home:
-				var ch: Dictionary = Story.CH[main.world.planet]
-				p.fixed = ch["mlook"]
-				p.who = ch["mentor"]
-				d = {"kind": "mentor", "label": "Falar com " + p.who, "npc": p, "id": pl["id"]}
-			else:
-				d = {"kind": "pedido", "label": "Pedido de " + p.who, "npc": p, "id": pl["id"], "pos": pl["pos"], "seed": pl["seed"]}
-		n.add_child(p)
-		d["node"] = p
-		n.get_meta("use").append(d)
+	var p = Npc.new()
+	p.devagar = devagar
+	p.sd = pl["seed"] + i * 31
+	p.home = pl["pos"] + spots[i]
+	p.position = Vector3(spots[i].x, 0, spots[i].y)
+	p.who = who
+	var d := {"kind": "morador", "label": "Falar com " + p.who, "npc": p, "id": pl["id"]}
+	if i == 0:
+		p.roam = 0.0
+		if home:
+			var ch: Dictionary = Story.CH[main.world.planet]
+			p.fixed = ch["mlook"]
+			p.who = ch["mentor"]
+			d = {"kind": "mentor", "label": "Falar com " + p.who, "npc": p, "id": pl["id"]}
+		else:
+			d = {"kind": "pedido", "label": "Pedido de " + p.who, "npc": p, "id": pl["id"], "pos": pl["pos"], "seed": pl["seed"]}
+	n.add_child(p)
+	d["node"] = p
+	n.get_meta("use").append(d)
+	return p
 
 
 # ---------- construções ----------
