@@ -59,6 +59,51 @@ func _ready() -> void:
 	pede.timeout = 8.0
 	add_child(pede)
 	pede.request_completed.connect(_ordem)
+	_caixa_antiga.call_deferred()
+
+
+# CAIXA-PRETA: a cada dois segundos, e a cada passo do Raio-X, fica anotado no aparelho onde o jogo está e quanta memória usa.
+# Se ele cair, na próxima abertura a anotação vai junto com as medidas
+const CAIXA := "user://caixa.txt"
+var caixa_l: Array = []
+var caixa_t := 0.0
+func _mem() -> Array:
+	var o := [0, 0, 0]
+	for q in [["/proc/self/status", {"VmRSS": 0, "VmSwap": 1}], ["/proc/meminfo", {"MemAvailable": 2}]]:
+		var a := FileAccess.open(q[0], FileAccess.READ)
+		if a == null:
+			continue
+		for i in 40:
+			var l := a.get_line()
+			var k := l.get_slice(":", 0)
+			if q[1].has(k):
+				o[q[1][k]] = l.get_slice(":", 1).to_int() / 1024
+	return o
+
+
+func caixa(onde: String) -> void:
+	caixa_l.append([Time.get_ticks_msec() / 1000, onde] + _mem())
+	if caixa_l.size() > 14:
+		caixa_l.pop_front()
+	var a := FileAccess.open(CAIXA, FileAccess.WRITE)
+	if a:
+		a.store_string(JSON.stringify({"build": Engine.get_meta("sw_build", 0), "l": caixa_l}))
+		a.close()
+
+
+func _caixa_antiga() -> void:
+	if not FileAccess.file_exists(CAIXA):
+		return
+	var v = JSON.parse_string(FileAccess.get_file_as_string(CAIXA))
+	if v is Dictionary and v.get("l", []) is Array and not v["l"].is_empty() and v["l"][-1][1] != "saiu":
+		manda("queda", v)
+
+
+func _notification(q: int) -> void:
+	if q in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST] and main != null:
+		caixa("saiu")
+	elif q == NOTIFICATION_APPLICATION_RESUMED and main != null:
+		caixa("voltou")
 
 
 func ligado() -> bool:
@@ -401,6 +446,10 @@ var amostra_g: Array = []
 var cont_era := [0, 0]
 var quadro := {}             # quem gastou o quê neste quadro (microssegundos)
 func _process(_d: float) -> void:
+	caixa_t -= _d
+	if caixa_t <= 0.0:
+		caixa_t = 2.0
+		caixa("%s g%d %s" % [_onde(), main.gfx, main.mode])
 	if medindo != null:
 		_picos()
 	var agora := Time.get_ticks_usec()
@@ -524,9 +573,10 @@ func parte(k: String, sim: bool, valor := 1.0) -> void:
 		"sombra":
 			w.sun.shadow_enabled = sim and main.gfx > 0
 		"arvore":
+			_camadas(k, w.perto_mm, sim)
 			for c in w.chunks.values():
 				for x in c.get_children():
-					if x is GeometryInstance3D and x.material_override in [w.tree_mat, w.mata_mat, w.foto_mat]:
+					if x is GeometryInstance3D and x.material_override in [w.tree_mat, w.foto_mat]:
 						x.visible = sim
 		"grama":
 			w.campo.visible = sim
@@ -767,6 +817,7 @@ func raio_x() -> void:
 		await _espera(5.0 if q[2] else 3.5)
 		var r := {"base": await _colhe(1.0)}
 		exame_t = 0
+		caixa("exame " + cena)
 		exame("chegou: " + cena)
 		if primeiro == 0.0:
 			primeiro = r["base"][0]
@@ -777,6 +828,7 @@ func raio_x() -> void:
 			i += 1
 			painel.text = "RAIO-X %d de %d, %s: %s" % [i, total, q[1], NOMES.get(k, k)]
 			w.clock = 0.42
+			caixa("raiox %s %s" % [cena, k])
 			t[k] = await _compara(k, 0.35, 0)
 			parcial[k] = t[k]
 			if contas_max > 90.0:
@@ -792,6 +844,7 @@ func raio_x() -> void:
 		for k in sus.slice(0, 6 if q[2] else 0):
 			painel.text = "RAIO-X, %s: medindo com calma %s" % [q[1], NOMES.get(k, k)]
 			w.clock = 0.42
+			caixa("raiox calma %s %s" % [cena, k])
 			serio[k] = await _compara(k, 0.6, 30)
 			var v: Array = serio[k]
 			# certeza: o ganho é pelo menos o dobro do que a própria medida balança

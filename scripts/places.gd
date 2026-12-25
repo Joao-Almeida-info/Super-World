@@ -300,9 +300,7 @@ func _build(pl: Dictionary) -> Node3D:
 			var kind: int = sp if i % 3 != 2 else w.mata.WHERE[w.planet][0]
 			if w.trees[kind][0] == null:
 				continue
-			var tr := MeshInstance3D.new()
-			tr.mesh = w.trees[kind][0]
-			tr.material_override = w.tree_mat
+			var tr: Node3D = w.arvore(kind)
 			tr.position = m["trees"][i]
 			tr.rotation.y = i * 1.7
 			tr.scale = Vector3.ONE * (0.95 + 0.12 * (i % 3))
@@ -392,9 +390,7 @@ func _recanto(pl: Dictionary) -> Node3D:
 	for i in m["trees"].size():
 		var kind: int = w.mata.WHERE[w.planet][0]
 		if w.trees[kind][0] != null:
-			var tr := MeshInstance3D.new()
-			tr.mesh = w.trees[kind][0]
-			tr.material_override = w.tree_mat
+			var tr: Node3D = w.arvore(kind)
 			tr.position = m["trees"][i]
 			tr.scale = Vector3.ONE * 1.15
 			n.add_child(tr)

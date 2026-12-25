@@ -15,3 +15,6 @@ Só aumente `config/apk_min` (junto com `version/code`) quando a mudança exigir
 - Andar, trotar, correr e parte dos gestos das cenas vieram do CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), criado com apoio da NSF EIA-0196217, de uso livre. Os clipes foram adaptados ao esqueleto do jogo.
 - Vozes das cenas filmadas: geradas com ElevenLabs.
 - Efeitos `an_*.wav`: sintetizados para o jogo (`tools/sons_anime.py`).
+
+
+Arvores: malhas geradas por tools/arvores.py (do proprio projeto). Cascas do tronco (texturas/cascas.png): fotos de Poly Haven (bark_brown_02 e bark_willow_02, CC0) e TextureCan (pinheiro, licenca livre), recortadas a partir do pacote ez-tree de Daniel Greenheck (MIT).

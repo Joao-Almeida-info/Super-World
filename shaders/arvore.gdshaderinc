@@ -1,6 +1,7 @@
 #include "res://shaders/luz.gdshaderinc"
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
-uniform sampler2D chao : filter_linear_mipmap, repeat_enable;
+uniform mediump sampler2DArray casca : filter_linear_mipmap, repeat_enable;     // rgb a casca fotografada, a o relevo
+uniform vec3 cores[5];
 #ifdef FOTO
 uniform sampler2D vultos : filter_linear_mipmap, repeat_disable;
 #endif
@@ -23,11 +24,29 @@ varying vec3 p;
 varying vec3 vn;
 varying vec3 amb;
 varying float inner_y;
+varying flat float esp;
+varying vec3 tinta;
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	vec2 ab = o.xz + offset;
 	var_k = fract(sin(dot(floor(ab * 3.0), vec2(12.9, 78.2))) * 43758.5);
 	leaf = COLOR.a;
+	esp = floor(COLOR.b * 8.0);
+	{
+		// cada folha e cada galho no seu tom; a do sol é mais amarela, a velha seca
+		vec3 c = cores[int(esp)];
+		c *= c;
+		float t = COLOR.r;
+		if (c.g > c.r) {
+			c = relva(c) * (esp > 2.5 && esp < 3.5 ? 1.70 : 1.32) * mix(vec3(0.84, 0.95, 0.92), vec3(1.20, 1.05, 0.78), var_k);
+			c *= mix(vec3(0.62, 0.74, 0.80), vec3(1.46, 1.30, 0.94), t);
+			c = mix(c, vec3(0.26, 0.17, 0.05), COLOR.g * 0.8);
+		} else {
+			c *= mix(vec3(0.95, 0.90, 0.97), vec3(1.05, 1.04, 1.0), var_k) * mix(vec3(0.70, 0.52, 0.60), vec3(1.04, 1.05, 1.04), smoothstep(0.0, 0.8, t));
+			if (t < 0.17 && COLOR.a > 0.5) c = vec3(0.17, 0.12, 0.045);       // folhinha nova, cor de bronze, no meio da flor
+		}
+		tinta = c;
+	}
 	sol_n = nublado(o);
 	inner = UV2.x;
 	p = VERTEX;
@@ -49,10 +68,11 @@ void vertex() {
 		VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
 		vn = mat3(VIEW_MATRIX) * nn;
 		amb = ambient(nn.y) * 1.05;
-		if (lod.x >= 0.0 && dist < lod.y) VERTEX = vec3(0.0);
+		if (lod.x >= 0.0 && distance(o, centro) < lod.y) VERTEX = vec3(0.0);
+		UV.y += floor(fract(var_k * 7.31) * 2.999) / 3.0;
+		inner = var_k > 0.5 ? 1.0 : -1.0;
 	}
 #else
-	if (lod.x >= 0.0 && UV2.y > 0.5 && (distance(o, centro) < lod.x || dist >= lod.y)) VERTEX = vec3(0.0);
 	float k = max(VERTEX.y - 1.0, 0.0) * sway;
 	// VENTO em três tempos: a rajada que atravessa o campo (a mesma que deita o capim) verga a copa; o galho responde balançando;
 	// e a folha treme depressa, cada cacho no seu ritmo, mais forte quando a rajada passa e mais na beira da copa que no miolo
@@ -76,32 +96,35 @@ void vertex() {
 #endif
 }
 void fragment() {
-	mediump vec3 c = COLOR.rgb * COLOR.rgb;
-	vec3 n = normalize(vn);     // a mesma dos dois lados: o cartão não tem costas escuras
-	float h = 0.5;
-	float lum = 1.0;
+	mediump vec3 c;
+	vec3 n = normalize(vn);
 #ifdef FOTO
 	{
 		vec4 t = texture(vultos, UV);
-		if (t.a < 0.40) discard;
-		c = (c.g > c.r ? relva(c) : c) * (c.g > c.r ? mix(vec3(0.84, 0.95, 0.92), vec3(1.20, 1.05, 0.78), var_k) : mix(vec3(0.95, 0.90, 0.97), vec3(1.05, 1.04, 1.0), var_k));
-		c = mix(c, vec3(dot(c, vec3(0.4, 0.5, 0.1))) * vec3(1.45, 1.05, 0.42), t.b * 0.55);
-		c = mix(c * t.r * 1.67, vec3(0.20, 0.145, 0.10) * (0.4 + t.r), smoothstep(0.4, 0.6, t.g));
+		if (t.a < 0.34) discard;
+		c = tinta * t.r * 2.0;
+		// de que lado cada pedaço da copa olha também saiu no retrato
+		vec2 q = texture(vultos, UV + vec2(0.5, 0.0)).rg * 2.0 - 1.0;
+		q.x *= inner;
+		n = normalize(vn * 0.45 + vec3(q, sqrt(max(1.0 - dot(q, q), 0.0))));
+		c = mix(c, vec3(0.115, 0.088, 0.062) * (0.35 + t.r * 1.4), smoothstep(0.4, 0.6, t.g));
 	}
 #else
 	if (leaf > 0.5) {
-		// nervura escura no meio, ponta mais clara, beira acesa; o miolo da copa é sombra manchada
+		// ponta mais clara, nervura funda; lá dentro da copa a luz quase não chega
 		float ax = abs(UV.x);
-		lum = UV.y > 1.5 ? 0.62 + 0.55 * texture(grain, p.xz * 0.32 + p.y * 0.21).r : mix(0.98, 1.48, UV.y) * (1.0 - 0.24 * smoothstep(0.20, 0.0, ax)) + 0.10 * smoothstep(0.35, 0.60, ax);
-		c = (c.g > c.r ? relva(c) : c) * (c.g > c.r ? mix(vec3(0.84, 0.95, 0.92), vec3(1.20, 1.05, 0.78), var_k) : mix(vec3(0.95, 0.90, 0.97), vec3(1.05, 1.04, 1.0), var_k));
-		lum *= c.g > c.r ? 1.0 : 0.80;      // flor clara estourava no sol
-		c *= lum * mix(0.34, 1.12, inner);
+		c = tinta * mix(0.84, 1.16, UV.y) * (1.0 - 0.20 * smoothstep(0.18, 0.0, ax)) * mix(0.24, 1.12, inner);
+	} else if (esp > 3.5) {
+		// colmo de bambu: verde liso, com o nó a cada palmo e meio
+		float no = fract(UV.y * 1.9);
+		c = vec3(0.155, 0.20, 0.055) * (0.82 + 0.3 * texture(grain, UV * vec2(0.4, 0.05)).r) * mix(0.55, 1.0, smoothstep(0.0, 0.05, no)) * (1.0 + 0.35 * smoothstep(0.90, 1.0, no)) * mix(0.35, 1.0, inner);
 	} else {
-		h = texture(chao, vec2(atan(p.x, p.z) * 0.95, p.y * 0.13)).b;
-		// limo do lado da sombra e pé úmido
-		float li = smoothstep(0.30, 0.95, h * 0.6 + 0.5 * inner_y);
-		c = mix(c, vec3(0.11, 0.15, 0.05), li * 0.55);
-		c *= 0.62 + 1.30 * h;
+		float cam = esp < 0.5 ? 0.0 : (esp > 2.5 ? 2.0 : 1.0);
+		vec4 t = texture(casca, vec3(UV, cam));
+		c = t.rgb * t.rgb * (esp > 1.5 && esp < 2.5 ? vec3(1.05, 0.78, 0.72) : (esp > 2.5 ? vec3(2.1) : (esp < 0.5 ? vec3(2.2) : vec3(1.35))));
+		c = mix(c, vec3(0.075, 0.105, 0.03), smoothstep(0.55, 1.0, inner_y * 0.8 + t.a * 0.35) * 0.55);      // limo no pé e do lado da sombra
+		if (fancy > 0.5) n = bump(n, -VIEW * length(VERTEX), t.a, 0.035);
+		c *= mix(0.45, 1.0, inner);
 	}
 #endif
 	NORMAL = n;
@@ -113,9 +136,10 @@ void fragment() {
 }
 void light() {
 	float d = dot(NORMAL, LIGHT);
-	float a = mix(0.25, 1.0, smoothstep(0.1, 0.9, ATTENUATION));
-	float k = leaf > 0.5 ? clamp(d * 0.62 + 0.38, 0.0, 1.0) : clamp(d, 0.0, 1.0);
+	// a copa já traz a própria sombra calculada; a do sol só completa
+	float a = mix(leaf > 0.5 ? 0.45 : 0.25, 1.0, smoothstep(0.1, 0.9, ATTENUATION));
+	float k = leaf > 0.5 ? clamp(d * 0.80 + 0.20, 0.0, 1.0) : clamp(d, 0.0, 1.0);
 	// contra o sol a folha acende por dentro
-	float thru = leaf > 0.5 ? pow(max(dot(-VIEW, LIGHT), 0.0), 3.0) * 0.55 : 0.0;
-	DIFFUSE_LIGHT += LIGHT_COLOR * (k * 0.88 + thru) * a;
+	float thru = leaf > 0.5 ? pow(max(dot(-VIEW, LIGHT), 0.0), 3.0) * 0.60 : 0.0;
+	DIFFUSE_LIGHT += LIGHT_COLOR * (k * 1.05 + thru) * a;
 }

@@ -96,7 +96,17 @@ func _ready() -> void:
 	prop_mat.set_shader_parameter("obra", tex["obra"])
 	prop_mat.set_shader_parameter("grain", grain)
 	tree_mat.shader = load("res://shaders/arvore.gdshader")
-	tree_mat.set_shader_parameter("chao", tex["chao"])
+	var cs: Array[Image] = []
+	var ci: Image = (load("res://texturas/cascas.png") as Texture2D).get_image()
+	if ci.is_compressed():
+		ci.decompress()
+	for i in 3:
+		var um := ci.get_region(Rect2i(i * 512, 0, 512, 512))
+		um.generate_mipmaps()
+		cs.append(um)
+	tex["cascas"] = Texture2DArray.new()
+	tex["cascas"].create_from_images(cs)
+	tree_mat.set_shader_parameter("casca", tex["cascas"])
 	tuft_mat.shader = load("res://shaders/fio_solto.gdshader")
 	tuft_mat.set_shader_parameter("grain", grain)
 	tuft_mat.set_shader_parameter("raio", Vector3(-1.0, 0.0, 150.0))
@@ -106,7 +116,7 @@ func _ready() -> void:
 	vi.generate_mipmaps()
 	tex["vultos"] = ImageTexture.create_from_image(vi)
 	mata_mat.shader = tree_mat.shader
-	for q in ["chao", "grain", "sway"]:
+	for q in ["casca", "grain", "sway"]:
 		mata_mat.set_shader_parameter(q, tree_mat.get_shader_parameter(q))
 	for m in [foto_mat, pino_mat]:
 		m.shader = load("res://shaders/arvore_foto.gdshader")
@@ -1060,46 +1070,50 @@ static func _empacota(l: Array, cores: Array) -> PackedFloat32Array:
 
 
 # em metros: a árvore inteira, a simplificada, e daí em diante a foto
-const PERTO := [0.0, 22.0, 30.0, 50.0]
-const MEIO := [50.0, 70.0, 85.0, 130.0]
-# as árvores inteiras são poucas e mudam de lugar com o jogador: uma lista só por espécie, em vez do bloco todo de 128 m
+const PERTO := [6.0, 7.5, 13.0, 24.0]
+const MEIO := [22.0, 26.0, 40.0, 75.0]
+const SOMBRA := 30.0
+# as árvores inteiras são poucas e mudam de lugar com o jogador: uma lista por espécie e distância, em vez do bloco todo de 128 m.
+# 0-4 de perto, 5-9 do meio, 10-14 só a sombra. O que está atrás da câmera não entra
 var perto_mm: Array = []
 var perto_t := 0.0
 var perto_c := Vector3.ZERO
+var perto_d := Vector3.ZERO
 func _arvores_perto(pos: Vector3, delta: float) -> void:
 	perto_t -= delta
 	var dobra: bool = not get_parent().player.lua.verga.is_empty() if get_parent().player != null and get_parent().player.lua != null else false
-	if quality < 1 or perto_t > 0.0 and not dobra and pos.distance_squared_to(perto_c) < 64.0:
+	var eye := get_viewport().get_camera_3d()
+	var dir := -eye.global_transform.basis.z if eye else Vector3.FORWARD
+	var h := Vector3(dir.x, 0, dir.z)
+	var tudo := h.length() < 0.5          # olhando muito para baixo ou para cima: em volta inteiro
+	h = h.normalized()
+	if not dobra and pos.distance_squared_to(perto_c) < (4.0 if perto_t > 0.0 else 0.04) and h.dot(perto_d) > (0.97 if perto_t > 0.0 else 0.999):
 		return
 	perto_t = 0.4
 	perto_c = pos
+	perto_d = h
 	if perto_mm.is_empty():
-		for i in 5:
+		for i in 15:
 			var x := MultiMeshInstance3D.new()
 			x.multimesh = MultiMesh.new()
 			x.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 			x.material_override = mata_mat
-			x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			# a sombra sai da árvore simples: no chão ninguém conta as folhas
-			var so := MultiMeshInstance3D.new()
-			so.multimesh = MultiMesh.new()
-			so.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			so.material_override = tree_mat
-			so.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			so.custom_aabb = AABB(Vector3(-90, -60, -90), Vector3(180, 160, 180))
-			x.add_child(so)
-			x.custom_aabb = AABB(Vector3(-90, -60, -90), Vector3(180, 160, 180))
+			x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i < 10 else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			x.custom_aabb = AABB(Vector3(-110, -60, -110), Vector3(220, 160, 220))
 			add_child(x)
 			perto_mm.append(x)
-	var R: float = PERTO[quality]
-	var l: Array = [[], [], [], [], []]
+	var R0: float = PERTO[quality]
+	var R1: float = MEIO[quality]
+	var l: Array = []
+	for i in 15:
+		l.append([])
 	for k in chunks:
 		var no: Node3D = chunks[k]
 		var kind: int = no.get_meta("kind", -1)
 		if kind < 0:
 			continue
 		var q := Vector2(pos.x - no.position.x, pos.z - no.position.z)
-		if q.distance_to(q.clamp(Vector2.ZERO, Vector2(CHUNK, CHUNK))) > R:
+		if q.distance_to(q.clamp(Vector2.ZERO, Vector2(CHUNK, CHUNK))) > R1:
 			continue
 		var mms: Array = no.get_meta("mms")[0]
 		if mms.is_empty():
@@ -1107,26 +1121,46 @@ func _arvores_perto(pos: Vector3, delta: float) -> void:
 		var lista: Array = no.get_meta("props")[0]
 		var c := pos - no.position
 		for i in lista.size():
-			if (lista[i] as Transform3D).origin.distance_squared_to(c) < R * R:
-				var t: Transform3D = mms[0].get_instance_transform(i)
-				t.origin += no.position - pos
-				l[kind].append(t)
-	for i in 5:
+			var o: Vector3 = (lista[i] as Transform3D).origin
+			var d2 := o.distance_squared_to(c)
+			if d2 >= R1 * R1:
+				continue
+			var t: Transform3D = mms[0].get_instance_transform(i)
+			t.origin += no.position - pos
+			if quality > 0 and d2 < SOMBRA * SOMBRA:
+				l[10 + kind].append(t)
+			var v := o - c
+			if tudo or d2 < 100.0 or v.x * h.x + v.z * h.z > sqrt(v.x * v.x + v.z * v.z) * 0.10:
+				# árvore grande tem folha grande: ela vira a de perto um pouco antes
+				var e := R0 * clampf(t.basis.y.length() * 0.8, 0.8, 1.4)
+				l[kind if d2 < e * e else 5 + kind].append(t)
+	for i in 15:
 		var x: MultiMeshInstance3D = perto_mm[i]
 		x.visible = not l[i].is_empty()
 		x.position = pos
 		if x.visible:
-			if x.multimesh.mesh != trees[i][0]:
+			var m: Mesh = trees[i % 5][i / 5]
+			if x.multimesh.mesh != m:
 				x.multimesh.instance_count = 0
-				x.multimesh.mesh = trees[i][0]
-				x.get_child(0).multimesh.instance_count = 0
-				x.get_child(0).multimesh.mesh = trees[i][1]
+				x.multimesh.mesh = m
 			x.multimesh.instance_count = l[i].size()
 			x.multimesh.buffer = _empacota(l[i], [])
-			var sm: MultiMesh = x.get_child(0).multimesh
-			sm.instance_count = l[i].size()
-			sm.buffer = x.multimesh.buffer
-	mata_mat.set_shader_parameter("centro", pos)
+	for m in [mata_mat, foto_mat]:
+		m.set_shader_parameter("centro", pos)
+
+
+# árvore solta (praça, quintal): as mesmas três distâncias
+func arvore(kind: int) -> Node3D:
+	var n := Node3D.new()
+	for i in 4:
+		var x := MeshInstance3D.new()
+		x.mesh = trees[kind][mini(i, 2)]
+		x.material_override = tree_mat
+		x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i < 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		x.visibility_range_begin = [0.0, 16.0, 60.0, 0.0][i]
+		x.visibility_range_end = [16.0, 60.0, 0.0, 60.0][i]
+		n.add_child(x)
+	return n
 
 
 func _commit(r: Dictionary) -> void:
@@ -1154,28 +1188,15 @@ func _commit(r: Dictionary) -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		var wood: bool = t == 0 and kind >= 0
 		mm.use_colors = t == 2
-		mm.mesh = trees[kind][1] if wood else prop_mesh[t]
+		mm.mesh = trees[kind][3] if wood else prop_mesh[t]      # o bloco inteiro é retrato; quem está perto sai da lista de cima
 		mm.instance_count = list.size()
 		mm.buffer = r["bufs"][t]
 		mms[t].append(mm)
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.material_override = mata_mat if wood else (tuft_mat if t == 2 else prop_mat)
+		mmi.material_override = foto_mat if wood else (tuft_mat if t == 2 else prop_mat)
 		if wood:
-			mmi.visibility_range_end = MEIO[quality] + 98.0
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var vm := MultiMesh.new()
-			vm.transform_format = MultiMesh.TRANSFORM_3D
-			vm.mesh = trees[kind][2]
-			vm.instance_count = list.size()
-			vm.buffer = r["bufs"][t]
-			mms[t].append(vm)
-			var vmi := MultiMeshInstance3D.new()
-			vmi.multimesh = vm
-			vmi.material_override = foto_mat
-			vmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			vmi.visibility_range_begin = maxf(MEIO[quality] - 98.0, 0.0)
-			node.add_child(vmi)
 		if t == 2:
 			# moita: de perto fio a fio; passando de uma centena de metros, meia dúzia de fios dá o mesmo desenho
 			mmi.visibility_range_end = 96.0
@@ -1441,10 +1462,11 @@ func _make_props() -> void:
 	trees = []
 	for i in 5:
 		if i in mata.WHERE[planet]:
-			var pt: ArrayMesh = mata.make(i, leaf, true)
-			trees.append([pt, mata.make(i, leaf, false), mata.vulto(i, leaf, pt)])
+			trees.append([mata.malha(i, 0), mata.malha(i, 1), mata.malha(i, 2), mata.vulto(i)])
 		else:
-			trees.append([null, null, null])
+			trees.append([null, null, null, null])
+	for m in [tree_mat, mata_mat, foto_mat, pino_mat]:
+		m.set_shader_parameter("cores", mata.cores(leaf))
 	var tm: ArrayMesh = campo.moita(18, 2, 0.42, 5, 0.72, 18)
 	moita_longe = campo.moita(6, 1, 0.42, 5, 0.72, 6)
 	# vértice repetido vira um só: a mesma imagem com bem menos conta na placa de vídeo

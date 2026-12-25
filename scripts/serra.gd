@@ -242,7 +242,7 @@ func _list(a: Vector2) -> void:
 	var sp: int = [3, 3, 3, 2, 1][w.planet]
 	for i in 2:
 		pines[i].multimesh.instance_count = 0
-		pines[i].multimesh.mesh = w.trees[sp][i + 1]
+		pines[i].multimesh.mesh = w.trees[sp][1 if i == 0 else 3]
 	for o in now:
 		var at := Vector3(o[0].x - a.x, o[1], o[0].y - a.y)
 		var d: float = lista_c.distance_to(o[0])
@@ -255,10 +255,10 @@ func _list(a: Vector2) -> void:
 		if feitos.has(o[7]):
 			var ja: Array = feitos[o[7]]
 			ja[3] = o[4] + (0 if d < 420.0 else KINDS)
-			ja[7] = 0 if d < 260.0 else 1
+			ja[7] = 0 if d < o[2] + 90.0 else 1
 			pacotes.append(ja)
 			continue
-		var pk: Array = [at, float(o[2]), float(o[3]), o[4] + (0 if d < 420.0 else KINDS), _num(Transform3D(_basis(o), at), true, fposmod(o[5] * 3.7, 1.0)), -1, null, 0 if d < 260.0 else 1, null]
+		var pk: Array = [at, float(o[2]), float(o[3]), o[4] + (0 if d < 420.0 else KINDS), _num(Transform3D(_basis(o), at), true, fposmod(o[5] * 3.7, 1.0)), -1, null, 0 if d < o[2] + 90.0 else 1, null]
 		var top: Vector3 = at + Vector3(0, o[3] * 0.985, 0)
 		if o[6] in [1, 2]:
 			var s: float = o[2] / 30.0 * (1.0 if o[6] == 1 else 1.1)

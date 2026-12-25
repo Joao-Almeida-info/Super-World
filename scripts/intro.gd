@@ -522,7 +522,7 @@ func _build_sets() -> void:
 						st.add_vertex(v[j]))
 	for q in [[Vector3(-5.2, 0.7, -3), 0.0, 1.0], [Vector3(5.6, 0.7, -2.2), 1.7, 0.85], [Vector3(0.6, 0.7, 3.4), 3.0, 1.15]]:
 		var ar := MeshInstance3D.new()
-		ar.mesh = w.mata.make(2, Color(0.4, 0.5, 0.2), true)
+		ar.mesh = w.mata.malha(2, 0)
 		ar.material_override = w.tree_mat
 		sets["ilha"].add_child(ar)
 		ar.position = q[0]

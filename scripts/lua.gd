@@ -287,7 +287,7 @@ func mira(voando := false, sobe := 0.0) -> bool:
 			continue
 		if not topo.has(kind):
 			# o galho de verdade: o miolo das folhas mais altas, não o eixo do tronco (muita copa cresce torta)
-			var m: Mesh = w.trees[kind][0] if w.trees[kind][0] else w.trees[kind][1]
+			var m: Mesh = w.trees[kind][2]
 			var y1: float = m.get_aabb().end.y
 			var soma := Vector3.ZERO
 			var n := 0
