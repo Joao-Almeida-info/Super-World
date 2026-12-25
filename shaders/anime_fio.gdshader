@@ -7,7 +7,8 @@ uniform vec3 cor : source_color = vec3(0.1, 0.05, 0.05);
 uniform float por_cima = 0.0;      // sobrancelha aparece por cima da franja, como em desenho
 uniform float grossura = 0.0;
 uniform vec3 sobe = vec3(0.0);     // sobrancelha: engrossa, altura, inclinação
-void vertex() { rp = CUSTOM0.xyz; VERTEX += molda(rp) + NORMAL * 0.0006; VERTEX.y += (rp.y - 1.688) * sobe.x * step(0.5, por_cima) + sobe.y * step(0.5, por_cima) + sobe.z * (abs(rp.x) - 0.034) * step(0.5, por_cima);
+uniform float meio_y = 1.690;      // altura do meio da sobrancelha neste rosto: engrossar parte daí
+void vertex() { rp = CUSTOM0.xyz; expressa(VERTEX, NORMAL, VERTEX_ID); VERTEX += molda(rp) + NORMAL * 0.0006; VERTEX.y += (rp.y - meio_y) * sobe.x * step(0.5, por_cima) + sobe.y * step(0.5, por_cima) + sobe.z * (abs(rp.x) - 0.034) * step(0.5, por_cima);
 	// a sobrancelha aparece por cima da franja: a profundidade dela vem uns dedos para a frente
 	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	POSITION = PROJECTION_MATRIX * v;

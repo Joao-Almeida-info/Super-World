@@ -73,6 +73,8 @@ func manda(tipo: String, d: Dictionary) -> void:
 
 
 func _solta() -> void:
+	if DisplayServer.get_name() == "headless":      # teste de bancada não suja as medidas de verdade
+		return
 	if envia == null or fila.is_empty() or envia.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
 		return
 	envia.request(URL + "sw_medidas", ["apikey: " + CHAVE, "Content-Type: application/json", "Prefer: return=minimal"], HTTPClient.METHOD_POST, fila[0])

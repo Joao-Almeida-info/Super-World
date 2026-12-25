@@ -21,7 +21,7 @@ void vertex() {
 		VERTEX.y += franja(rp);
 		bend(VERTEX, NORMAL, vec4(rp.x * 0.72, min(1.70, rp.y + 0.35), rp.z * 0.72 - 0.006, 1.0), UV2.x, fract(rp.x * 37.0) * 0.4);
 		VERTEX.z -= coat * 0.07 * smoothstep(1.56, 1.42, rp.y) * smoothstep(0.03, -0.06, rp.z);
-	} else if (rosto > 0.5) VERTEX += molda(rp);
+	} else if (rosto > 0.5) { expressa(VERTEX, NORMAL, VERTEX_ID); VERTEX += molda(rp); }
 	else VERTEX += NORMAL * (engorda(rp) + folga * (bainha > 0.1 ? smoothstep(0.94, 0.82, rp.y) : 1.0) + estufa(rp));
 	float d = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	// nunca mais fino que um ponto da tela: abaixo disso o contorno vira tracejado

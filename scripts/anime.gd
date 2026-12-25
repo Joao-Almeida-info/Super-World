@@ -194,8 +194,12 @@ func veste(d: Dictionary) -> void:
 	h.get_parent().set_meta("fixed", true)
 	bs.clear()
 	bs_era.clear()
-	for i in rosto.mesh.get_blend_shape_count():
-		bs[str(rosto.mesh.get_blend_shape_name(i))] = i
+	formas_m.clear()
+	var nomes: PackedStringArray = rosto.mesh.get_meta("nomes")
+	for i in nomes.size():
+		bs[nomes[i]] = i
+	if not formas_t.has(qual):
+		formas_t[qual] = ImageTexture.create_from_image(rosto.mesh.get_meta("formas"))
 	var es: Array = Look.EYE_SHAPE[d["eyes"]]
 	for i in rosto.mesh.get_surface_count():
 		var n: String = rosto.mesh.surface_get_name(i)
@@ -233,6 +237,11 @@ func veste(d: Dictionary) -> void:
 				m.render_priority = 1
 				fios.append(m)
 		rosto.set_surface_override_material(i, m)
+		for q in [m, m.next_pass]:
+			if q != null:
+				q.set_shader_parameter("formas", formas_t[qual])
+				q.set_shader_parameter("forma_b", rosto.mesh.get_meta("bases")[i])
+				formas_m.append(q)
 	# formato do rosto: o tipo escolhido e, por cima, o ajuste fino de cada um
 	var fi := func(k: String) -> float: return (float(d.get(k, 5)) - 5.0) / 5.0
 	var ol: Array = OLHO[d["eyes"]]
@@ -260,8 +269,9 @@ func veste(d: Dictionary) -> void:
 		fios[-1].set_shader_parameter("por_cima", 1.0)
 		if sx == "m":
 			fios[-1].set_shader_parameter("grossura", 1.6)
-		sobra_m = Vector3([0.8 if sx == "f" else 2.4, 1.0, -0.4, 0.1, 0.3, 0.5, 1.8][d["brows"]] + 0.8 * fi.call("s_g"), 0.006 * fi.call("s_a"), [0.0, 0.0, 0.05, 0.12, -0.10, 0.0, -0.15][d["brows"]] + 0.25 * fi.call("s_i"))
+		sobra_m = Vector3([0.8 if sx == "f" else 0.7, 1.0, -0.4, 0.1, 0.3, 0.5, 1.8][d["brows"]] + 0.8 * fi.call("s_g"), 0.006 * fi.call("s_a"), [0.0, 0.0, 0.05, 0.12, -0.10, 0.0, -0.15][d["brows"]] + 0.25 * fi.call("s_i"))
 		fios[-1].set_shader_parameter("sobe", sobra_m)
+		fios[-1].set_shader_parameter("meio_y", {"m1": 1.673, "m2": 1.6765}.get(qual, 1.690))
 	# ---- corpo e roupa
 	var padrao: float = {"Rochoso": 1.0, "Autômato": 2.0, "Abissal": 3.0}.get(d["race"], 0.0)
 	pele_r.set_shader_parameter("pattern", padrao)
@@ -501,6 +511,28 @@ func vento(pull: Vector3, wind: float, gust: float) -> void:
 		m.set_shader_parameter("gust", gust)
 
 
+# as expressões ligadas agora vão juntas para a pintura do rosto; as dez mais fortes bastam
+static var formas_t := {}
+var formas_m: Array = []
+var formas_suja := false
+func _formas() -> void:
+	if not formas_suja:
+		return
+	formas_suja = false
+	var l: Array = []
+	for n in bs_era:
+		if bs_era[n] > 0.004:
+			l.append(Vector2(bs[n], bs_era[n]))
+	if l.size() > 10:
+		l.sort_custom(func(a, b): return a.y > b.y)
+		l.resize(10)
+	var w := PackedVector2Array(l)
+	w.resize(10)
+	for m in formas_m:
+		m.set_shader_parameter("forma_n", l.size())
+		m.set_shader_parameter("forma_w", w)
+
+
 var bs_era := {}
 func _bs(n: String, v: float) -> void:
 	# rosto parado não é redobrado: só avisa a placa de vídeo quando a expressão muda de verdade
@@ -509,7 +541,7 @@ func _bs(n: String, v: float) -> void:
 		var era: float = bs_era.get(n, -1.0)
 		if absf(era - v) > 0.004 or (v == 0.0 or v == 1.0) and era != v:
 			bs_era[n] = v
-			rosto.set_blend_shape_value(bs[n], v)
+			formas_suja = true
 
 
 # molde de repouso, para a expressão puxar a partir dele
@@ -570,6 +602,7 @@ func expressao(n: Array, pisca: float, olhar: Vector2, junto: float, presa: floa
 	_bs("MTH_Down", clampf(-n[7] * 1.7, 0.0, 1.0) * (1.0 if ab < 0.3 else 0.5))
 	_bs("MTH_Sorrow", clampf(-n[7] - 0.3, 0.0, 1.0) * clampf(ab * 2.4, 0.0, 1.0))
 	_bs("HA_Fung1", clampf(presa, 0.0, 1.0))
+	_formas()
 	# o desenho vai além da malha: olho cresce, sobrancelha sobe e inclina, boca alarga
 	var forca: float = clampf(maxf(susto, maxf(bravo, triste) * 0.6) + absf(n[7]) * 0.3, 0.0, 1.0)
 	_se("m_olho", Vector4(olho_m.x * (1.0 + 0.06 * susto), olho_m.y * (1.0 + 0.36 * susto - 0.10 * bravo * (1.0 - susto)), olho_m.z + 0.10 * bravo - 0.08 * triste, olho_m.w), mats)

@@ -48,6 +48,21 @@ vec3 molda(vec3 r) {
 	}
 	return d;
 }
+// expressão do rosto: cada linha da imagem é uma expressão, cada coluna um ponto. Só as que estão ligadas entram na conta.
+// (o caminho do motor passa por um recurso que algumas placas erram, e o rosto escorria)
+uniform sampler2D formas : filter_nearest, repeat_disable;
+uniform int forma_n = 0;
+uniform int forma_b = 0;
+uniform vec2 forma_w[10];
+void expressa(inout vec3 v, inout vec3 n, int id) {
+	if (forma_n < 1) return;
+	for (int i = 0; i < forma_n; i++) {
+		ivec2 c = ivec2(forma_b + id, int(forma_w[i].x + 0.5) * 2);
+		v += texelFetch(formas, c, 0).xyz * forma_w[i].y;
+		n += texelFetch(formas, c + ivec2(0, 1), 0).xyz * forma_w[i].y;
+	}
+	n = normalize(n);
+}
 void acaba(inout vec3 c, vec3 n, vec3 v, out vec3 em) {
 	// cor clara demais estoura no sol e perde o volume
 	c *= 1.0 - 0.15 * smoothstep(0.62, 1.0, dot(c, vec3(0.30, 0.55, 0.15)));

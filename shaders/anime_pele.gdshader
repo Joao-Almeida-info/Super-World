@@ -33,7 +33,7 @@ uniform float pano_y = 1.0;      // onde acaba a blusa: daí para baixo a cintur
 uniform float barra = 9.0;       // perna coberta daqui para cima
 void vertex() {
 	rp = CUSTOM0.xyz;
-	if (rosto > 0.5) VERTEX += molda(rp); else VERTEX += NORMAL * engorda(rp);
+	if (rosto > 0.5) { expressa(VERTEX, NORMAL, VERTEX_ID); VERTEX += molda(rp); } else VERTEX += NORMAL * engorda(rp);
 }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float seg(vec2 p, vec2 a, vec2 b, float w) { vec2 q = p - a, d = b - a; float t = clamp(dot(q, d) / dot(d, d), 0.0, 1.0); return smoothstep(w, w * 0.45, length(q - d * t) / (0.35 + 0.65 * sin(3.14 * clamp(t, 0.05, 0.95)))); }

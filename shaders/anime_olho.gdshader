@@ -12,6 +12,7 @@ uniform float shine = 0.0;
 uniform float vida = 1.0;
 void vertex() {
 	rp = CUSTOM0.xyz;
+	expressa(VERTEX, NORMAL, VERTEX_ID);
 	VERTEX += molda(rp);
 	if (parte > 0.5) VERTEX.xy += look * vec2(0.0062, 0.0050);
 	if (parte > 1.5) VERTEX.z += 0.0004;
