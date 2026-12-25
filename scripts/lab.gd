@@ -420,6 +420,13 @@ func _process(_d: float) -> void:
 		soma[2] += agora - ult
 		pior = maxi(pior, agora - ult)
 		soma[3] += 1
+	if ligado() and main.started and soma[3] > 0 and not rodando:
+		var esta: int = soma[0] - conta_ant
+		conta_ant = soma[0]
+		pesados = pesados + 1 if esta > 70000 else maxi(pesados - 1, 0)
+		if pesados >= 6:
+			pesados = 0
+			exame("jogando: conta de %d ms" % (esta / 1000))
 	ult = agora
 	if rodando:
 		_pilota()
@@ -433,6 +440,8 @@ func _process(_d: float) -> void:
 			m["nitidez"] = main.nitidez
 			m["gfx"] = main.gfx
 			manda("jogo", m)
+			if m["contas"] > 45.0 or m["tri"] > 800:
+				exame("jogando: contas %d, %d mil tri" % [m["contas"], m["tri"]])
 		else:
 			_tira()
 		junta = agora
@@ -605,9 +614,112 @@ func _painel() -> void:
 		painel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 		painel.offset_left = -600
 		painel.offset_right = 600
-		painel.offset_top = 230
+		painel.offset_top = 150
 
 
+# EXAME: quando a conta explode, o jogo diz como está: o herói, o que há em volta dele, a memória e quem tem mais triângulos
+var exame_t := 0
+var conta_ant := 0
+var pesados := 0
+func exame(motivo: String) -> void:
+	if Time.get_ticks_msec() - exame_t < 20000 and exame_t > 0:
+		return
+	exame_t = Time.get_ticks_msec()
+	var p = main.player
+	var w = main.world
+	var d := {"motivo": motivo, "nos": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "obj": Performance.get_monitor(Performance.OBJECT_COUNT), "soltos": Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), "mem_mb": int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0), "video_mb": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), "ativos": Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), "pares": Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), "livre_mb": int(OS.get_memory_info().get("available", 0) / 1048576.0)}
+	var a: Vector2 = w.to_abs(p.global_position)
+	d["heroi"] = {"morto": p.dead, "acao": p.action, "anim": p.anim.assigned_animation, "toca": p.anim.is_playing(), "ritmo": p.anim.speed_scale, "preso": p.hold, "voa": p.flying, "cai": p.falling, "chao": p.grounded, "lua": p.lua.fase if p.lua else -1, "vel": str(p.velocity.snappedf(0.1)), "pos": str(p.global_position.snappedf(0.1)), "abs": str(a.snappedf(1.0)), "solo": snappedf(w.ground(p.global_position.x, p.global_position.z), 0.1), "raca": p.look.get("race", "") if p.look is Dictionary else "", "mapa": main.map_open, "fala": main.talking, "corte": main.corte.kind, "seguro": is_instance_valid(main.enemy)}
+	# quanto custa uma pergunta à física, e quem está por perto
+	var esp: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	var t := Time.get_ticks_usec()
+	for i in 5:
+		esp.intersect_ray(PhysicsRayQueryParameters3D.create(p.global_position + Vector3(0, 0.6, 0), p.global_position - Vector3(0, 0.6, 0), 7))
+	d["raio_us"] = (Time.get_ticks_usec() - t) / 5
+	var q := PhysicsShapeQueryParameters3D.new()
+	var bola := SphereShape3D.new()
+	bola.radius = 3.0
+	q.shape = bola
+	q.transform = Transform3D(Basis.IDENTITY, p.global_position)
+	var perto := {}
+	for h in esp.intersect_shape(q, 256):
+		var c = h.get("collider")
+		var n := "?"
+		if c is Node:
+			n = String(c.get_parent().name).rstrip("0123456789@").left(18) + "/" + c.get_class()
+			for f in c.get_children():
+				if f is CollisionShape3D and f.shape:
+					n += ":" + f.shape.get_class().trim_suffix("3D")
+					break
+		perto[n] = perto.get(n, 0) + 1
+	d["perto"] = perto
+	var corpos := {}
+	for c in main.find_children("*", "CollisionObject3D", true, false):
+		var n: String = c.get_class() + " " + String(c.get_parent().name).rstrip("0123456789@").left(14)
+		corpos[n] = corpos.get(n, 0) + c.get_child_count()
+	var lc: Array = corpos.keys()
+	lc.sort_custom(func(x, y): return corpos[x] > corpos[y])
+	d["formas"] = lc.slice(0, 7).map(func(x): return [x, corpos[x]])
+	d["tri"] = quem_tri()
+	# quem tem mais filhos: coisa criada repetida aparece aqui
+	var cheios: Array = []
+	var pilha: Array = [get_tree().root]
+	while not pilha.is_empty():
+		var x: Node = pilha.pop_back()
+		var nf := x.get_child_count(true)
+		if nf > 14:
+			cheios.append([String(x.name).left(16), nf, x.get_script().resource_path.get_file() if x.get_script() else x.get_class()])
+		pilha.append_array(x.get_children(true))
+	cheios.sort_custom(func(x, y): return x[1] > y[1])
+	d["cheios"] = cheios.slice(0, 8)
+	var en = main.enemy
+	if is_instance_valid(en):
+		d["inimigo"] = {"pos": str(en.global_position.snappedf(0.1)), "vel": str(en.velocity.snappedf(0.1)), "estado": str(en.get("state")), "anim": en.anim.assigned_animation, "morto": en.dead, "dist": snappedf(en.global_position.distance_to(p.global_position), 0.1), "voa": str(en.get("flying")), "luta": str(main.fight)}
+		var tt := Time.get_ticks_usec()
+		en.test_move(en.global_transform, Vector3(0.1, 0, 0))
+		d["inimigo"]["move_us"] = Time.get_ticks_usec() - tt
+	t = Time.get_ticks_usec()
+	p.test_move(p.global_transform, Vector3(0.1, 0, 0))
+	d["heroi"]["move_us"] = Time.get_ticks_usec() - t
+	t = Time.get_ticks_usec()
+	for i in 20:
+		w.ground(p.global_position.x + i, p.global_position.z)
+	d["solo_us"] = (Time.get_ticks_usec() - t) / 20
+	d["escala"] = Engine.time_scale
+	d["heroi"]["nos"] = p.find_children("*", "", true, false).size()
+	d["cache"] = [w.cache.size(), w.chunks.size(), w.pending.size(), main.places.live.size(), main.serra.solid.size(), fita.size(), fila.size()]
+	manda("exame", d)
+
+
+# mil triângulos por dono, do que está ligado agora (sem descontar o que a câmera não vê)
+func quem_tri() -> Array:
+	var g := {}
+	for x in main.find_children("*", "GeometryInstance3D", true, false):
+		if not x.is_visible_in_tree():
+			continue
+		var m: Mesh = null
+		var n := 1
+		if x is MeshInstance3D:
+			m = x.mesh
+		elif x is MultiMeshInstance3D and x.multimesh:
+			m = x.multimesh.mesh
+			n = x.multimesh.visible_instance_count if x.multimesh.visible_instance_count >= 0 else x.multimesh.instance_count
+		if m == null:
+			continue
+		var tri := 0
+		for i in m.get_surface_count():
+			var ix: int = m.surface_get_array_index_len(i) if m is ArrayMesh else 0
+			tri += (ix if ix > 0 else (m.surface_get_array_len(i) if m is ArrayMesh else 36)) / 3
+		var mt = x.material_override if x.material_override else m.surface_get_material(0) if m.get_surface_count() > 0 else null
+		var nome: String = (mt.shader.resource_path.get_file().get_basename() if mt is ShaderMaterial and mt.shader else x.get_class()) + "@" + String(x.get_parent().name).rstrip("0123456789@").left(12)
+		var o: Array = g.get(nome, [0.0, 0])
+		g[nome] = [o[0] + tri * n / 1000.0, o[1] + 1]
+	var l: Array = g.keys()
+	l.sort_custom(func(x, y): return g[x][0] > g[y][0])
+	return l.slice(0, 9).map(func(x): return [x, int(g[x][0]), g[x][1]])
+
+
+const DONOS := {"fio_solto": "moitas", "fio": "grama", "arvore": "árvores", "obra": "casas", "pedra": "estátuas", "terra": "chão", "terra_longe": "chão de longe", "serra": "pilares", "MeshInstance3D": "outros", "anime_roupa": "roupas", "anime_pele": "pele", "anime_cabelo": "cabelo", "anime_traco": "traço"}
 var raio := []                # [nome, ganho em ms] de tudo que foi medido, somando as cenas
 func raio_x() -> void:
 	if rodando or gravando > 0.0:
@@ -631,6 +743,8 @@ func raio_x() -> void:
 	var i := 0
 	var resumo := ""
 	var primeiro := 0.0
+	var parcial := {}
+	var donos := {}
 	for q in CENAS:
 		var cena: String = q[0]
 		var lista: Array = RAIOX if q[2] else CURTO
@@ -643,6 +757,7 @@ func raio_x() -> void:
 		main.cam_yaw = 0.6
 		main.cam_pitch = 0.05 if cena == "paisagem" else -0.12
 		w.clock = 0.42
+		_heroi_inteiro()
 		painel.text = "RAIO-X: preparando %s... pode largar o celular" % q[1]
 		if cena == "luta":
 			main.fight = {"kind": "emboscada", "left": 0, "id": ""}
@@ -651,6 +766,8 @@ func raio_x() -> void:
 			piloto = cena
 		await _espera(5.0 if q[2] else 3.5)
 		var r := {"base": await _colhe(1.0)}
+		exame_t = 0
+		exame("chegou: " + cena)
 		if primeiro == 0.0:
 			primeiro = r["base"][0]
 		r["desenhos"] = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
@@ -660,24 +777,35 @@ func raio_x() -> void:
 			i += 1
 			painel.text = "RAIO-X %d de %d, %s: %s" % [i, total, q[1], NOMES.get(k, k)]
 			w.clock = 0.42
-			# liga, desliga, desliga, liga: o que esquenta ou muda no caminho pesa igual dos dois lados
-			var a := await _colhe(0.35)
-			parte(k, false, 0.0)
-			var b := await _colhe(0.35)
-			var c := await _colhe(0.35)
-			parte(k, true, 1.0)
-			var d := await _colhe(0.35)
-			var com: float = (a[0] + d[0]) * 0.5
-			var sem: float = (b[0] + c[0]) * 0.5
-			# ganho, quanto a própria medida balança (se for maior que o ganho, não vale), contas, envio e placa sem ela
-			t[k] = [snappedf(com - sem, 0.1), snappedf(maxf(absf(a[0] - d[0]), absf(b[0] - c[0])), 0.1), snappedf((a[1] + d[1] - b[1] - c[1]) * 0.5, 0.1), snappedf((a[2] + d[2] - b[2] - c[2]) * 0.5, 0.1), snappedf((a[3] + d[3] - b[3] - c[3]) * 0.5, 0.1), snappedf(com, 0.1)]
-			if not k in ["meio", "vazio", "nitidez_70"] and t[k][0] > t[k][1] * 0.7:
-				raio.append([k, t[k][0], q[1]])
+			t[k] = await _compara(k, 0.35, 0)
+			parcial[k] = t[k]
+			if contas_max > 90.0:
+				exame("%s: %s contas %d" % [cena, k, contas_max])
+				_heroi_inteiro()
+			if parcial.size() >= 8:
+				manda("raiox_parte", {"cena": cena, "t": parcial, "mem_mb": int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0), "livre_mb": int(OS.get_memory_info().get("available", 0) / 1048576.0)})
+				parcial = {}
+		# segunda passada: os seis suspeitos, com calma. Conta por quadros, não por tempo: celular lento ganha mais tempo
+		var sus: Array = t.keys().filter(func(x): return not x in ["meio", "vazio", "nitidez_70"])
+		sus.sort_custom(func(x, y): return t[x][0] > t[y][0])
+		var serio := {}
+		for k in sus.slice(0, 6 if q[2] else 0):
+			painel.text = "RAIO-X, %s: medindo com calma %s" % [q[1], NOMES.get(k, k)]
+			w.clock = 0.42
+			serio[k] = await _compara(k, 0.6, 30)
+			var v: Array = serio[k]
+			# certeza: o ganho é pelo menos o dobro do que a própria medida balança
+			if v[0] > 0.4:
+				raio.append([k, v[0], q[1], v[0] >= v[1] * 2.0])
+		if not serio.is_empty():
+			r["serio"] = serio
 		r["t"] = t
 		r["fim"] = await _colhe(1.0)
 		r["prof"] = await _quem_gasta()
 		manda("raiox", {"cena": cena, "build": tudo["build"], "r": r})
-		resumo += "%s %.0f FPS   " % [str(q[1]).capitalize(), 1000.0 / maxf(r["base"][0], 1.0)]
+		resumo += "%s: %.0f FPS, %d mil triângulos\n" % [str(q[1]).capitalize(), 1000.0 / maxf(r["base"][0], 1.0), r["mil_tri"]]
+		for x in quem_tri():
+			donos[x[0].get_slice("@", 0)] = maxi(donos.get(x[0].get_slice("@", 0), 0), x[1])
 	piloto = ""
 	main._remove_enemy()
 	main.fight = {}
@@ -696,11 +824,16 @@ func raio_x() -> void:
 	var topo := ""
 	var ja := {}
 	for x in raio:
-		if ja.has(x[0]) or ja.size() >= 5:
+		if ja.has(x[0]) or ja.size() >= 6:
 			continue
 		ja[x[0]] = true
-		topo += "\n%s: %.0f ms (%s)" % [NOMES.get(x[0], x[0]), x[1], x[2]]
-	painel.text = resumo + "\nO que mais pesa:" + topo + "\nPronto, enviado."
+		topo += "\n%s: %.1f ms (%s) %s" % [NOMES.get(x[0], x[0]), x[1], x[2], "certeza" if x[3] else "dúvida"]
+	var ld: Array = donos.keys()
+	ld.sort_custom(func(x, y): return donos[x] > donos[y])
+	var tri := ""
+	for x in ld.slice(0, 5):
+		tri += "%s %d mil   " % [DONOS.get(x, x), donos[x]]
+	painel.text = resumo + "Triângulos carregados: " + tri + "\nO que mais pesa:" + topo + "\nPronto, enviado."
 	main.ajustes.v["adapta"] = volta["a"]
 	main.set_gfx(volta["g"])
 	main.travel(volta["p"])
@@ -710,6 +843,20 @@ func raio_x() -> void:
 	junta = 0.0
 	await _espera(14.0)
 	painel.visible = false
+
+
+# o teste começa com ele de pé, parado e respirando, venha de onde vier
+func _heroi_inteiro() -> void:
+	var p = main.player
+	if p.dead or main.player_dead:
+		p.revive()
+		main.player_dead = false
+	p.hold = 0.0
+	p.action = ""
+	p.velocity = Vector3.ZERO
+	p.falling = false
+	if p.lua and p.lua.fase > 0:
+		p.lua.pousa()
 
 
 func _espera(s: float) -> void:
@@ -731,9 +878,29 @@ static func _meio(l: Array) -> float:
 	return m / maxf(n, 1.0) / 1000.0
 
 
+# liga, desliga, desliga, liga: o que esquenta ou muda no caminho pesa igual dos dois lados.
+# volta: ganho, quanto a própria medida balança, contas, envio, placa, quadro com a coisa ligada
+var contas_max := 0.0
+func _compara(k: String, dura: float, quadros: int) -> Array:
+	var a := await _colhe(dura, quadros)
+	parte(k, false, 0.0)
+	var b := await _colhe(dura, quadros)
+	var c := await _colhe(dura, quadros)
+	parte(k, true, 1.0)
+	var d := await _colhe(dura, quadros)
+	contas_max = maxf(a[1], d[1])
+	var com: float = (a[0] + d[0]) * 0.5
+	var sem: float = (b[0] + c[0]) * 0.5
+	return [snappedf(com - sem, 0.1), snappedf(maxf(absf(a[0] - d[0]), absf(b[0] - c[0])), 0.1), snappedf((a[1] + d[1] - b[1] - c[1]) * 0.5, 0.1), snappedf((a[2] + d[2] - b[2] - c[2]) * 0.5, 0.1), snappedf((a[3] + d[3] - b[3] - c[3]) * 0.5, 0.1), snappedf(com, 0.1)]
+
+
 # [quadro, contas, envio, placa] do miolo dos quadros, em milésimos
-func _colhe(dura: float) -> Array:
+func _colhe(dura: float, quadros := 0) -> Array:
 	main.fight_wait = 99.0
+	main.calm = 0.0             # emboscada no meio do teste estragava a medida: inimigo só na cena de luta
+	if piloto != "luta" and is_instance_valid(main.enemy):
+		main._remove_enemy()
+		main.fight = {}
 	await _espera(0.15)         # deixa a mudança assentar
 	amostra = []
 	amostra_c = []
@@ -741,6 +908,9 @@ func _colhe(dura: float) -> Array:
 	amostra_g = []
 	colhe = true
 	await _espera(dura)
+	var ate := Time.get_ticks_msec() + 4000
+	while amostra.size() < quadros and Time.get_ticks_msec() < ate:
+		await get_tree().process_frame
 	colhe = false
 	return [snappedf(_meio(amostra), 0.01), snappedf(_meio(amostra_c), 0.01), snappedf(_meio(amostra_e), 0.01), snappedf(_meio(amostra_g), 0.01)]
 

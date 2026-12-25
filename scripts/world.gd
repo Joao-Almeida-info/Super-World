@@ -1159,7 +1159,22 @@ func _commit(r: Dictionary) -> void:
 			vmi.visibility_range_begin = maxf(MEIO[quality] - 98.0, 0.0)
 			node.add_child(vmi)
 		if t == 2:
-			mmi.visibility_range_end = 150.0
+			# moita: de perto fio a fio; passando de uma centena de metros, meia dúzia de fios dá o mesmo desenho
+			mmi.visibility_range_end = 96.0
+			var lm := MultiMesh.new()
+			lm.transform_format = MultiMesh.TRANSFORM_3D
+			lm.use_colors = true
+			lm.mesh = moita_longe
+			lm.instance_count = list.size()
+			lm.buffer = r["bufs"][t]
+			mms[t].append(lm)
+			var lmi := MultiMeshInstance3D.new()
+			lmi.multimesh = lm
+			lmi.material_override = tuft_mat
+			lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			lmi.visibility_range_begin = 96.0
+			lmi.visibility_range_end = 150.0
+			node.add_child(lmi)
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(mmi)
 	node.position = Vector3(k.x * CHUNK - ox, 0, k.y * CHUNK - oz)
@@ -1232,6 +1247,7 @@ var solid_pts: Array = []  # por tipo: lista de cascas de pontos, no tamanho ori
 var solid_tri: Array = []  # marcos grandes: a própria malha
 
 
+var moita_longe: ArrayMesh
 func _solids(c: Vector2i) -> void:
 	for k in chunks:
 		if maxi(absi(k.x - c.x), absi(k.y - c.y)) > NEAR + 1 and chunks[k].has_meta("solid"):
@@ -1411,7 +1427,8 @@ func _make_props() -> void:
 			trees.append([pt, mata.make(i, leaf, false), mata.vulto(i, leaf, pt)])
 		else:
 			trees.append([null, null, null])
-	var tm: ArrayMesh = campo.moita(40, 2, 0.42, 5, 0.72, 40)
+	var tm: ArrayMesh = campo.moita(18, 2, 0.42, 5, 0.72, 18)
+	moita_longe = campo.moita(6, 1, 0.42, 5, 0.72, 6)
 	# vértice repetido vira um só: a mesma imagem com bem menos conta na placa de vídeo
 	for q in [st, rock, bone, ring, tower]:
 		q.index()
