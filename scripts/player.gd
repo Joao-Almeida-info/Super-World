@@ -593,14 +593,29 @@ func _pisa(_lado: String, at: Vector3) -> void:
 # [pose, velocidade em que o vento segura o corpo, quanto dá para guiar, cara]
 const CAIR := [["p/sky", 58.0, 1.6, ""], ["p/q_cruza", 74.0, 1.0, "focus"], ["p/q_relaxa", 44.0, 1.0, "smile"], ["p/q_mergulho", 125.0, 3.2, "effort"], ["p/q_senta", 40.0, 1.0, "gone"], ["p/q_estrela", 48.0, 0.8, "happy"], ["p/q_mortal", 70.0, 1.2, "happy"], ["p/q_soneca", 46.0, 0.5, "gone"], ["p/q_trono", 52.0, 1.0, ""], ["p/q_piao", 90.0, 1.4, "effort"]]
 var cai := 0                 # jeito de cair desta vez
-const DE_COSTAS := [2, 4, 7, 8]      # estes caem de costas: o corpo ainda tem de virar
-var susto := 0.0
+const SOLTA := 3.0           # segundos só caindo, em pé, antes de se ajeitar na pose
+var emendou := false         # já passou pela emenda desta queda
 var cai_t := 0.0             # há quanto tempo está caindo
+# cai normal, faz a emenda daquela queda (cada uma tem a sua: de frente, de costas, de lado) e só então entra na pose
+func _poe_queda() -> void:
+	if cai_t < SOLTA:
+		play("p/q_solta", 1.0, false, 0.30)
+		return
+	if not emendou:
+		var e: String = "p/q_e_" + String(CAIR[cai][0]).trim_prefix("p/").trim_prefix("q_")
+		if anim.assigned_animation == e and (not anim.is_playing() or anim.current_animation_position > anim.current_animation_length - 0.03):
+			emendou = true
+		else:
+			play(e, 1.0, false, 0.24)
+			return
+	play(CAIR[cai][0], 1.0, false, 0.10 if String(anim.assigned_animation).begins_with("p/q_e_") else 0.45)
+
+
 func _sorteia_queda() -> void:
 	var k := int(look.get("queda", 0))
 	cai = k if k < CAIR.size() else randi() % CAIR.size()
 	cai_t = 0.0
-	susto = 0.0
+	emendou = false
 
 
 # coragem paga: quanto mais perto do chão ele retoma o voo, mais ki ganha
@@ -1423,13 +1438,12 @@ func _passo_f(delta: float) -> void:
 				lua.pousa()
 				falling = true
 				_sorteia_queda()
-				susto = 0.16      # aqui o chão faltou: um tranco de susto. Quem soltou o voo de propósito já cai na pose
 			if falling:
 				cai_t += delta
 				if high < maxf(-velocity.y * 0.34, 3.5):
 					play("p/drop", 1.0, false, 0.16)
 				else:
-					play("p/q_entra" if cai_t < susto else CAIR[cai][0], 1.0, false, 0.10 if cai_t < susto else (0.42 if cai in DE_COSTAS else 0.30))
+					_poe_queda()
 				if velocity.y < -20.0 and Engine.get_process_frames() % 3 == 0:
 					main.fx.streak(global_position, velocity)
 			elif (anim.assigned_animation == "Jump_Start" or lua.fase > 0 and not falling) and (lua.fase > 0 or anim.is_playing()):
@@ -1643,7 +1657,7 @@ func _passo_f(delta: float) -> void:
 	if yell_t > 0.3:
 		size = 1.35
 	set_aura(size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or boost or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry", "coil"] or action == "leap" and t > 0.4), aura_color, size)
-	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/wave": "happy", "p/none": ""}.get(gesto, Atos.cara(gesto, ato_t)) if gesto != "" else ("wow" if anim.assigned_animation == "p/drop" and cai == 7 or anim.assigned_animation == "p/q_entra" else Atos.cara(CAIR[cai][0], ato_t)) if falling and free else Atos.cara("p/retoma", volta_t) if flying and volta_t < 2.2 and action == "" and foe == null else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
+	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/wave": "happy", "p/none": ""}.get(gesto, Atos.cara(gesto, ato_t)) if gesto != "" else ("wow" if anim.assigned_animation == "p/drop" and cai == 7 or anim.assigned_animation == "p/q_solta" and cai_t < 1.1 else Atos.cara(CAIR[cai][0], ato_t)) if falling and free else Atos.cara("p/retoma", volta_t) if flying and volta_t < 2.2 and action == "" and foe == null else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
 	# quem foge tem cara de quem foge: concentrado correndo, assustado quando olha para trás, força na mola, alívio no ar
 	if feel == "" and gesto == "" and foe == null and not dead:
 		if medo_t < 0.9 and medo_t > 0.15 and (lua.fase > 0 or fuga > 0.8):

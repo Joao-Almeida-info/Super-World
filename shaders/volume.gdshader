@@ -27,6 +27,9 @@ uniform vec3 anda;             // quanto a câmera andou desde a vez passada
 uniform float memoria = 0.0;
 uniform float vez = 0.0;
 uniform vec2 ponto = vec2(0.003, 0.006);
+uniform bool redonda = false;      // calculando a cúpula: o céu inteiro num quadrado, sem depender de para onde a câmera olha
+uniform sampler2D cupula : filter_linear, repeat_disable;
+#include "res://shaders/cupula.gdshaderinc"
 const float FUNDO = -165.0;
 const float SPAN = 5200.0;
 const float TOPO = 585.0;
@@ -98,7 +101,7 @@ void fragment() {
 	vec2 uv = vec2(UV.x, banda.x + UV.y * banda.y);
 	vec2 mexe = (fract(vec2(0.7549, 0.5698) * (vez + 1.0)) - 0.5) * ponto;
 	vec2 s = ((uv + mexe) * 2.0 - 1.0) * vec2(1.0, -1.0) * lens;
-	vec3 d = normalize(cam * vec3(s, -1.0));
+	vec3 d = redonda ? dobra_volta(uv) : normalize(cam * vec3(s, -1.0));
 	float dy = abs(d.y) < 0.0004 ? 0.0004 : d.y;
 	float ta = (FUNDO - eye.y) / dy, tb = (TOPO - eye.y) / dy;
 	float t0 = max(min(ta, tb), 0.0), t1 = min(max(ta, tb), LONGE);
@@ -106,7 +109,7 @@ void fragment() {
 	int bx = int(FRAGCOORD.x), by = int(FRAGCOORD.y);
 	int g1 = ((bx ^ by) & 1) * 2 + (by & 1), g2 = (((bx >> 1) ^ (by >> 1)) & 1) * 2 + ((by >> 1) & 1);
 	float gr = fract((float(g1 * 4 + g2) + 0.5) / 16.0 + vez * 0.618034);
-	float olho = 2.0 * lens.y * ponto.y;      // tamanho de um ponto da imagem a um metro
+	float olho = redonda ? 2.6 * ponto.y : 2.0 * lens.y * ponto.y;      // tamanho de um ponto da imagem a um metro
 	vec4 o = vec4(0.0);
 	vec2 g = gelo(vec3(d.x, dy, d.z));
 	bool por_cima = eye.y > 660.0;
@@ -161,13 +164,17 @@ void fragment() {
 			vec4 h = textureLod(antes, v0.xy / max(-v0.z, 0.03) / lens_a * vec2(0.5, -0.5) + 0.5, 0.0);
 			if (h.a > 0.02) r = h.g / h.a;
 		}
-		r = max(r * r * 14000.0, 220.0);
+		float perto = r * r * 14000.0;
+		r = max(perto, 220.0);
 		vec3 vp = transpose(cam_a) * (dc * r + anda);
 		vec2 u = vp.xy / max(-vp.z, 0.03) / lens_a * vec2(0.5, -0.5) + 0.5;
 		if (vp.z < 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) {
 			// de perto e andando a nuvem muda de verdade: aí vale mais o que se vê agora
-			float novo = mix(0.12, 0.36, smoothstep(0.005, 0.12, length(anda) / r));
+			float novo = mix(0.12, 0.58, smoothstep(0.006, 0.16, length(anda) / max(perto, 30.0)));
 			o = mix(textureLod(antes, u, 0.0), o, novo);
+		} else {
+			// parte do céu que acabou de entrar na vista: começa da cúpula em vez de grão puro
+			o = mix(textureLod(cupula, dobra(dc), 0.0), o, 0.5);
 		}
 	}
 	COLOR = clamp(o + (gr - 0.5) / 255.0 * step(0.004, o.a) * 1.0, 0.0, 1.0);

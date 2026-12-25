@@ -11,6 +11,18 @@ uniform vec2 lens;
 uniform vec3 salto;         // quanto a câmera andou desde que o volume foi calculado
 uniform vec2 pixel;
 uniform float power = 1.0;
+uniform sampler2D cupula : filter_linear, repeat_disable;      // o céu inteiro, borrado, sempre pronto
+#include "res://shaders/cupula.gdshaderinc"
+uniform vec3 salto_c;
+float dentro(vec2 u) { vec2 b = min(u, 1.0 - u); return smoothstep(0.004, 0.13, min(b.x, b.y)); }
+vec4 olha_cupula(vec3 dd) {
+	const float e = 0.0065;
+	vec2 k = dobra(dd);
+	vec4 g = textureLod(cupula, k + vec2(0.012, 0.005), 0.0) + textureLod(cupula, k - vec2(0.012, 0.005), 0.0) + textureLod(cupula, k + vec2(-0.005, 0.012), 0.0) + textureLod(cupula, k + vec2(0.005, -0.012), 0.0);
+	float r = g.a > 0.02 ? g.g / g.a : 1.0;
+	k = dobra(dd * max(r * r * 14000.0, 220.0) + salto_c);      // a câmera andou desde então: acerta o lugar da nuvem
+	return (textureLod(cupula, k + vec2(e, e * 0.4), 0.0) + textureLod(cupula, k - vec2(e, e * 0.4), 0.0) + textureLod(cupula, k + vec2(-e * 0.4, e), 0.0) + textureLod(cupula, k + vec2(e * 0.4, -e), 0.0)) * 0.25;
+}
 varying vec3 vv;      // direção do olhar: é reta na tela, então a conta cabe no vértice
 varying vec3 vd;
 varying vec3 vo;
@@ -24,17 +36,27 @@ void vertex() {
 }
 void fragment() {
 	vec2 u = vo.xy / max(-vo.z, 0.03) / lens * vec2(0.5, -0.5) + 0.5;
-	// girando rápido, a borda ainda não foi calculada: espelha a nuvem vizinha em vez de esticar o último ponto em riscos
-	u = clamp(1.0 - abs(1.0 - abs(u)), vec2(0.002), vec2(0.998));
+	// girando rápido, a borda ainda não foi calculada: ali entra a cúpula, que tem o céu inteiro. Nada de espelhar nem esticar
+	vec3 dd = normalize(vd);
+	float tem = vo.z < -0.05 ? dentro(u) : 0.0;
+	vec4 geral = vec4(0.0);
+	if (tem < 1.0) {
+		geral = olha_cupula(dd);
+	}
+	u = clamp(u, vec2(0.002), vec2(0.998));
 	// quatro toques em volta do ponto: desfazem o grão 2x2 da conta e o degrau da baixa resolução
-	vec4 t0 = (textureLod(volume, u + pixel * vec2(2.5, 1.0), 0.0) + textureLod(volume, u - pixel * vec2(2.5, 1.0), 0.0) + textureLod(volume, u + pixel * vec2(-1.0, 2.5), 0.0) + textureLod(volume, u + pixel * vec2(1.0, -2.5), 0.0)) * 0.25;      // distância média: a de um ponto só salpicava
+	vec4 t0 = (textureLod(volume, u + pixel * vec2(2.5, 0.5), 0.0) + textureLod(volume, u - pixel * vec2(1.5, 0.5), 0.0) + textureLod(volume, u + pixel * vec2(-0.5, 2.5), 0.0) + textureLod(volume, u + pixel * vec2(0.5, -1.5), 0.0)) * 0.25;      // distância média: a de um ponto só salpicava
 	// prende a nuvem no lugar dela no mundo: pela distância guardada, vê de que ponto do volume antigo ela veio.
 	// Sem isto ela andava grudada na câmera e pulava quando o céu novo ficava pronto
+	t0 = mix(geral, t0, tem);
 	float longe = t0.a > 0.02 ? t0.g / t0.a : 1.0;
 	longe = max(longe * longe * 14000.0, 220.0);
 	vec3 vp = transpose(cam) * (normalize(vd) * longe + salto);
 	u = vp.xy / max(-vp.z, 0.03) / lens * vec2(0.5, -0.5) + 0.5;
-	u = clamp(1.0 - abs(1.0 - abs(u)), vec2(0.002), vec2(0.998));
+	float tem2 = vp.z < 0.0 ? dentro(u) : 0.0;
+	if (tem2 < 1.0 && tem >= 1.0) geral = olha_cupula(dd);
+	tem = min(tem, tem2);
+	u = clamp(u, vec2(0.002), vec2(0.998));
 	if (t0.a < 0.003 && textureLod(volume, u, 0.0).a < 0.003) discard;       // céu limpo sai na hora
 	// amplia com curva em vez de quadradinho: a média pesada de 16 pontos em quatro leituras
 	vec2 g = u / pixel - 0.5;
@@ -46,7 +68,8 @@ void fragment() {
 	vec2 a = w0 + w1, b = w2 + w3;
 	vec2 p0 = (g - 1.0 + w1 / a) * pixel, p1 = (g + 1.0 + w3 / b) * pixel;
 	vec4 t = (textureLod(volume, p0, 0.0) * a.x + textureLod(volume, vec2(p1.x, p0.y), 0.0) * b.x) * a.y + (textureLod(volume, vec2(p0.x, p1.y), 0.0) * a.x + textureLod(volume, p1, 0.0) * b.x) * b.y;
-	t = mix(t, t0, 0.75 * (1.0 - smoothstep(230.0, 650.0, longe)));      // vapor colado no rosto não tem contorno
+	t = mix(geral, t, tem);
+	t = mix(t, t0, 0.70 * (1.0 - smoothstep(230.0, 650.0, longe)));      // vapor colado no rosto não tem contorno
 	if (t.a < 0.006) discard;
 	vec3 view = normalize(vv);
 	vec3 d = normalize(vd);

@@ -437,7 +437,8 @@ func _ritmo(_delta: float) -> void:
 
 
 func _chao() -> int:
-	return maxi(0, PARTIDA[escolhido] - 5)
+	# no máximo um modo abaixo do que ele escolheu, e nunca no borrão: descer até o fim do poço deixava tudo feio
+	return maxi(1, PARTIDA[escolhido] - 2)
 
 
 func _calmo() -> bool:
@@ -1507,6 +1508,8 @@ func _passo(delta: float) -> void:
 		espaco.air(delta)
 	var head: Vector3 = player.global_position + Vector3(0, 1.35, 0)
 	var focus := head
+	if player.falling:
+		focus += player.velocity * delta      # a câmera é posta antes de ele andar: caindo a 100 m/s com o celular lento, ele escapava por baixo da tela
 	# quanto mais rápido, mais a câmera fica para trás e mais a lente abre: a velocidade se lê sem número
 	var veloz: float = 1.0 - exp(-player.velocity.length() / 60.0) if player.flying or player.falling else 0.0
 	# correndo no chão também: a câmera abre um pouco, fica para trás na arrancada e balança com a pisada

@@ -308,9 +308,12 @@ func _sky(delta: float) -> void:
 		want = 0.0 if want > 0.0 else 1.0
 		turn_t = randf_range(70.0, 130.0) if want > 0.0 else randf_range(200.0, 420.0)
 	var high: bool = main.espaco.on or main.player.global_position.y > 380.0 or main.in_room
-	weather = move_toward(weather, 0.0 if high else want, delta * (0.10 if not high else 1.0))
+	weather = move_toward(weather, 0.0 if main.espaco.on or main.in_room else want, delta * (0.10 if not main.espaco.on else 1.0))
+	# a chuva sai da nuvem: quem está dentro ou acima dela não toma pingo
+	var nuv: float = maxf(main.world.spawn_h, 0.0) + main.nuvens.BASE
+	var embaixo: float = 1.0 - smoothstep(nuv - 25.0, nuv + 20.0, main.camera.global_position.y)
 	var pl: int = main.world.planet
-	fall.visible = weather > 0.02
+	fall.visible = weather * embaixo > 0.02
 	main.world.gray = weather * [0.75, 0.55, 0.5, 0.7, 0.3][pl]
 	if not fall.visible:
 		return
@@ -318,7 +321,7 @@ func _sky(delta: float) -> void:
 		kind = pl
 		_kind(pl)
 	fall.global_position = main.camera.global_position
-	fall_m.set_shader_parameter("power", weather)
+	fall_m.set_shader_parameter("power", weather * embaixo)
 	if pl in [0, 3] and weather > 0.6:
 		bolt_t -= delta
 		if bolt_t <= 0.0:

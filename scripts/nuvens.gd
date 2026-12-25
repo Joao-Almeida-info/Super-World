@@ -20,6 +20,15 @@ var faixa := 0
 var cam_n := [Basis.IDENTITY, Vector2.ONE, Vector3.ZERO]
 var olho_era := Vector3.ZERO     # de onde foi vista a imagem que está na tela, andando com o vento
 var olhar := Vector3.ZERO
+var cup: SubViewport             # a cúpula: o céu inteiro em volta, borrado, refeito uma fatia por quadro
+var cup_p: SubViewport           # a cúpula pronta, que aparece enquanto a outra é refeita
+var cup_r: Array = []
+var cup_n := Vector3.ZERO        # de onde a que está sendo feita foi vista
+var cup_era := Vector3.ZERO
+var conta_c := ShaderMaterial.new()
+var fatia := -1
+const CUP := 110
+const FATIAS := 5
 var volta := 0                   # quantas vezes o céu já foi refeito: cada vez olha um tiquinho ao lado
 var tem_antes := 0.0
 var giro := 0.0
@@ -80,6 +89,29 @@ func setup(m) -> void:
 			vista = sv
 		else:
 			pronta = sv
+	conta_c.shader = conta.shader
+	for k in ["ruido", "tempo", "trail"]:
+		conta_c.set_shader_parameter(k, conta.get_shader_parameter(k))
+	conta_c.set_shader_parameter("redonda", true)
+	conta_c.set_shader_parameter("ponto", Vector2.ONE / CUP)
+	conta_c.set_shader_parameter("passo", 30.0)
+	conta_c.set_shader_parameter("voltas", 28)
+	for i in 2:
+		var cv := SubViewport.new()
+		cv.disable_3d = true
+		cv.transparent_bg = true
+		cv.size = Vector2i(CUP, CUP)
+		cv.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+		cv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		add_child(cv)
+		var cr := ColorRect.new()
+		cr.material = conta_c
+		cv.add_child(cr)
+		cup_r.append(cr)
+		if i == 0:
+			cup = cv
+		else:
+			cup_p = cv
 	mat.shader = load("res://shaders/nuvem.gdshader")
 	mat.set_shader_parameter("volume", pronta.get_texture())
 	mat.render_priority = -15       # depois do mar e do sol, antes de aura, rastro e poeira
@@ -178,7 +210,7 @@ func tick(delta: float) -> void:
 	if faixa == 0:
 		var cb := c.global_transform.basis.orthonormalized()
 		var vs := get_viewport().get_visible_rect().size
-		var th := tan(deg_to_rad(c.fov) * 0.5) * (1.10 + clampf(giro * delta * faixas * 1.5, 0.0, 0.55))
+		var th := tan(deg_to_rad(c.fov) * 0.5) * (1.10 + clampf(giro * delta * faixas * 1.5, 0.0, 0.30))
 		var l := Vector2(th * vs.x / maxf(vs.y, 1.0), th)
 		cam_n = [cb, l, c.global_position + Vector3(w.ox - wind, 0, w.oz)]
 		var pulo: Vector3 = cam_n[2] - olho_era
@@ -202,6 +234,34 @@ func tick(delta: float) -> void:
 	faixa_r[0].size = Vector2(vista.size.x, y1 - y0)
 	conta.set_shader_parameter("banda", Vector2(float(y0) / alt, float(y1 - y0) / alt))
 	vista.render_target_update_mode = SubViewport.UPDATE_ONCE
+	# a cúpula inteira é vista de um lugar só, e só aparece pronta: sem emenda entre uma fatia e outra
+	var aqui: Vector3 = c.global_position + Vector3(w.ox - wind, 0, w.oz)
+	if fatia < 0 or fatia >= FATIAS:
+		if fatia >= FATIAS:
+			var y2 := cup
+			cup = cup_p
+			cup_p = y2
+			cup_r.reverse()
+			cup_era = cup_n
+			conta.set_shader_parameter("cupula", cup_p.get_texture())
+			mat.set_shader_parameter("cupula", cup_p.get_texture())
+		fatia = 0
+		cup_n = aqui
+		for k in ["sun", "clima", "idade", "cirro"]:
+			conta_c.set_shader_parameter(k, conta.get_shader_parameter(k))
+		conta_c.set_shader_parameter("eye", c.global_position - Vector3(0, base, 0))
+		conta_c.set_shader_parameter("off", off)
+	# chegando num lugar novo ela sai inteira de uma vez
+	var toda: bool = aqui.distance_to(cup_era) > 500.0 and fatia == 0
+	var h: int = CUP if toda else CUP / FATIAS
+	var y: int = 0 if toda else fatia * h
+	cup_r[0].position = Vector2(0, y)
+	cup_r[0].size = Vector2(CUP, h)
+	conta_c.set_shader_parameter("banda", Vector2(float(y) / CUP, float(h) / CUP))
+	cup.render_target_update_mode = SubViewport.UPDATE_ONCE
+	fatia = FATIAS if toda else fatia + 1
+	var sc: Vector3 = aqui - cup_era
+	mat.set_shader_parameter("salto_c", sc if sc.length() < 400.0 else Vector3.ZERO)
 	_sombra(off, base)
 	faixa += 1
 	var salto: Vector3 = c.global_position + Vector3(w.ox - wind, 0, w.oz) - olho_era
