@@ -892,6 +892,8 @@ func _process(delta: float) -> void:
 			f.apply_look(Look.full((one[1] as Dictionary).duplicate()))
 			f.on(false)
 			cast[one[0]] = f
+		elif main.elenco.falta() > 0 and ready_t < 12.0:
+			main.elenco.adianta()
 		elif w.missing() == 0 or ready_t > 6.0:
 			ready_t = 99.0
 			wait_l.text = ""

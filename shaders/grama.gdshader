@@ -12,6 +12,7 @@ uniform float green = 1.0;
 uniform vec2 offset;
 uniform vec4 trilha[2];           // as duas estradas mais perto
 uniform int trilhas = 0;
+#include "res://shaders/nublado.gdshaderinc"
 varying vec3 tint;
 varying float up;
 varying float flower;
@@ -40,9 +41,10 @@ void vertex() {
 	vec4 m3 = textureLod(chao, vec2(abs_p.x * 0.92 + abs_p.y * 0.39, abs_p.y * 0.92 - abs_p.x * 0.39) * 0.0067, 0.0);
 	float mac = m3.a * 0.40 + textureLod(chao, vec2(abs_p.x * 0.60 - abs_p.y * 0.80, abs_p.x * 0.80 + abs_p.y * 0.60) * 0.0571 + (m3.rg - 0.35) * 0.20, 0.0).a * 0.28 + textureLod(chao, vec2(abs_p.x * 0.81 - abs_p.y * 0.59, abs_p.x * 0.59 + abs_p.y * 0.81) * 0.0017, 0.0).a * 0.32;
 	tint = mix(tint, relva(tint), green) * mix(vec3(0.80, 0.90, 0.86), vec3(1.20, 1.10, 0.92), smoothstep(0.25, 0.75, mac));
+	tint *= mix(vec3(0.46, 0.52, 0.62), vec3(1.0), nublado(root));
 	if (green < 0.5) { tint = mix(vec3(dot(tint, vec3(0.36, 0.5, 0.14))), tint, 0.55); }
 	// capim alto em mancha, rasteiro em outra
-	w.y = root.y + (w.y - root.y) * mix(0.88, 1.60, smoothstep(0.34, 0.66, m3.a)) * mix(1.0, 0.8, 1.0 - green);
+	w.y = root.y + (w.y - root.y) * mix(0.78, 1.32, smoothstep(0.34, 0.66, m3.a)) * mix(1.0, 0.8, 1.0 - green);
 	// onde é terra batida não nasce capim
 	if (mac > 0.80 && green > 0.5) { w = root - vec3(0.0, 0.4, 0.0); }
 	// nem onde a roda passa: na beira ele cresce baixo

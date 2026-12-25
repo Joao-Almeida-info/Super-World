@@ -497,11 +497,16 @@ func _flyers(delta: float, p, on: bool) -> void:
 func _send(p) -> void:
 	var n := 1 if main.gfx == 0 or randf() < 0.6 else 2
 	for i in n:
-		var g := CharacterBody3D.new()
-		g.set_script(load("res://scripts/voador.gd"))
-		main.add_child(g)
-		var who: String = NAMES[randi() % NAMES.size()]
-		g.setup(main, who)
+		var g = main.elenco.pega_voador()
+		if g == null:
+			if i > 0:
+				break       # o segundo só vem se já estiver pronto
+			g = CharacterBody3D.new()
+			g.set_script(load("res://scripts/voador.gd"))
+			main.add_child(g)
+			g.setup(main, NAMES[randi() % NAMES.size()])
+			main.elenco.segura(g)
+		main.lab.nota("voador")
 		var side := (1.0 if randf() < 0.5 else -1.0) * (1.0 if i == 0 else -1.0)
 		var b: Basis = p.global_transform.basis
 		g.global_position = p.global_position + b.z * (38.0 + i * 16.0) + b.x * side * 14.0 + Vector3(0, -7, 0)

@@ -11,9 +11,17 @@ var yaw := 0.0
 
 
 func setup(m, n: String) -> void:
+	monta(m)
+	veste(n)
+
+
+func monta(m) -> void:
 	main = m
-	who = n
 	build_body()
+
+
+func veste(n: String) -> void:
+	who = n
 	var r := RandomNumberGenerator.new()
 	r.randomize()
 	var d: Dictionary = load("res://scripts/npc.gd").face_of(r, who)

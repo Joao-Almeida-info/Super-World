@@ -12,7 +12,7 @@ func _v(p: Vector3, n: Vector3, uv: Vector2, c: Color, inner := 1.0) -> void:
 	st.set_color(c)
 	st.set_normal(n)
 	st.set_uv(uv)
-	st.set_uv2(Vector2(inner, 0))
+	st.set_uv2(Vector2(inner, 1.0 if far else 0.0))      # y: qual das três distâncias esta malha atende
 	st.add_vertex(p)
 
 
@@ -53,12 +53,31 @@ func _card(at: Vector3, d: Vector3, s: float, quad: int, mid: Vector3, r: float,
 		_v(p, n, base + Vector2(0.01 + (q[0] + 1) * 0.24, 0.01 + (q[1] + 1) * 0.24), col, clampf((p - mid).length() / r, 0.0, 1.0) * 0.55 + clampf((p.y - mid.y) / r * 0.5 + 0.5, 0.0, 1.0) * 0.45)
 
 
+# miolo: um caroço de sombra dentro do tufo. Tapa o que ficaria atrás dele (a placa nem pinta) e a copa fecha com menos folha
+const DENSO := {0: Vector2(0.1689, 0.2461), 1: Vector2(0.6357, 0.2891), 3: Vector2(0.6104, 0.8496)}
+func _miolo(mid: Vector3, r: Vector3, quad: int, col: Color) -> void:
+	col.a = 1.0
+	var L := 4 if far else 6
+	var H := 3 if far else 4
+	for j in H:
+		for i in L:
+			var q: Array = []
+			for e in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]:
+				var a: float = TAU * (e[0] + 0.5 * (e[1] % 2)) / L
+				var b: float = PI * e[1] / H
+				q.append(Vector3(sin(b) * cos(a), cos(b), sin(b) * sin(a)))
+			for t in [0, 1, 2, 0, 2, 3]:
+				_v(mid + q[t] * r * 0.56, (q[t] + Vector3(0, 0.2, 0)).normalized(), DENSO[quad], col, 0.40 + 0.32 * (q[t].y * 0.5 + 0.5))
+
+
 func _crown(mid: Vector3, r: Vector3, n: int, s: float, quad: int, col: Color) -> void:
+	_miolo(mid, r, quad, col)
+	n = maxi(roundi(n * 0.85), 2)
 	for i in n:
 		var y := 1.0 - 2.0 * (i + 0.5) / n
 		var a := i * 2.39996 + rng.randf() * 0.5
 		var d := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
-		var k := rng.randf_range(0.50, 0.92)
+		var k := rng.randf_range(0.66, 0.98)
 		_card(mid + d * r * k, (d + Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.3, 0.3), rng.randf_range(-0.4, 0.4))).normalized(), s * rng.randf_range(0.80, 1.2), quad, mid, (r.x + r.y) * 0.5, col.darkened(rng.randf() * 0.12))
 
 
@@ -109,6 +128,30 @@ func make(kind: int, leaf: Color, near: bool) -> ArrayMesh:
 				_crown(tip - Vector3(0, h * 0.18, 0), Vector3(0.75, h * 0.24, 0.75), 9 if near else 5, 1.25 if near else 2.0, 0, leaf.lightened(0.10).lerp(Color(0.40, 0.54, 0.24), 0.55))
 	st.index()
 	return st.commit()
+
+
+# de longe a árvore é uma foto dela mesma, virada para quem olha: dois triângulos no lugar de cem
+func lado(m: Mesh) -> float:
+	var b := m.get_aabb()
+	return maxf(b.end.y + 0.4, 2.0 * maxf(maxf(-b.position.x, b.end.x), maxf(-b.position.z, b.end.z))) * 1.04
+
+
+func vulto(kind: int, leaf: Color, perto: Mesh) -> ArrayMesh:
+	var s := lado(perto)
+	var c: Color = [leaf.lightened(0.04), leaf.darkened(0.06).lightened(0.03), Color(0.93, 0.72, 0.79), leaf.darkened(0.12).lerp(Color(0.24, 0.42, 0.27), 0.5), leaf.lightened(0.10).lerp(Color(0.40, 0.54, 0.24), 0.55)][kind]
+	c.a = 1.0
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]:
+		st.set_color(c)
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2((kind + 0.5 + q[0] * 0.49) / 5.0, 0.5 - q[1] * 0.49))
+		st.set_uv2(Vector2(s, 2.0))
+		st.add_vertex(Vector3(q[0] * s * 0.49, q[1] * s * 0.49, 0))
+	st.index()
+	var m := st.commit()
+	m.custom_aabb = AABB(Vector3(-s, -1.0, -s) * 0.75, Vector3(s * 1.5, s + 2.0, s * 1.5))
+	return m
 
 
 # touceira de capim: três cartões cruzados

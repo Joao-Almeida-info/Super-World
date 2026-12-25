@@ -373,6 +373,7 @@ var ritmo_t := 0.0
 var ritmo_n := 0
 var ritmo_ms := 0
 var lab
+var elenco
 var nitidez := 1.0            # fração da nitidez do modo escolhido
 var degrau := -1
 var veio := -1                # degrau de onde acabou de sair
@@ -673,6 +674,9 @@ func _build_ui() -> void:
 	buttons["caca"].visible = false
 
 	_build_map()
+	elenco = load("res://scripts/elenco.gd").new()
+	elenco.main = self
+	add_child(elenco)
 	lab = load("res://scripts/lab.gd").new()
 	lab.main = self
 	add_child(lab)
@@ -1654,6 +1658,9 @@ func _process(delta: float) -> void:
 	if pf:
 		lab.prof["_quadros"] = lab.prof.get("_quadros", 0) + 1
 		lab.marca("")
+	elenco.tick(delta)
+	if pf:
+		lab.marca("elenco")
 	_cinema(delta)
 	_mouths()
 	_barks(delta)
@@ -2107,8 +2114,12 @@ func _world_logic(delta: float) -> void:
 
 
 func _spawn_enemy(boss := {}) -> void:
-	enemy = CharacterBody3D.new()
-	enemy.set_script(load("res://scripts/enemy.gd"))
+	enemy = elenco.pega_cobrador() if boss.is_empty() else null
+	var pronto_e: bool = enemy != null
+	lab.nota("inimigo pronto" if pronto_e else "inimigo criado na hora")
+	if enemy == null:
+		enemy = CharacterBody3D.new()
+		enemy.set_script(load("res://scripts/enemy.gd"))
 	var lvl: float = world.planet
 	enemy.boss = boss
 	enemy.max_hp = 165.0 * (1.0 + 0.38 * lvl)
@@ -2120,8 +2131,13 @@ func _spawn_enemy(boss := {}) -> void:
 	else:
 		enemy.max_hp *= float(boss.get("hp", 3.4))
 		enemy.dmg *= 1.25
-	enemy.hp = enemy.max_hp
-	add_child(enemy)
+	if pronto_e:
+		enemy.max_hp *= float(enemy.sty.get("vida", 1.0))
+		enemy.hp = enemy.max_hp
+	else:
+		enemy.hp = enemy.max_hp
+		add_child(enemy)
+		elenco.segura(enemy)
 	var a := randf() * TAU
 	if not boss.is_empty():
 		a = atan2(-player.global_position.z + float(fight["at"].y - world.oz), -player.global_position.x + float(fight["at"].x - world.ox))

@@ -216,7 +216,7 @@ func _list(a: Vector2) -> void:
 	var sp: int = [3, 3, 3, 2, 1][w.planet]
 	for i in 2:
 		pines[i].multimesh.instance_count = 0
-		pines[i].multimesh.mesh = w.trees[sp][i]
+		pines[i].multimesh.mesh = w.trees[sp][i + 1]
 	for o in now:
 		var at := Vector3(o[0].x - a.x, o[1], o[0].y - a.y)
 		var d: float = a.distance_to(o[0])

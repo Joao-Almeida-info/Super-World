@@ -17,7 +17,8 @@ varying vec3 nw;
 varying vec2 sp;
 varying float wy;
 varying float slope;
-varying float sombra_n;          // sombra das nuvens e mancha grande: mudam devagar, a conta fica no vértice
+#include "res://shaders/nublado.gdshaderinc"
+varying float sombra_n;          // sombra das nuvens: muda devagar, a conta fica no vértice
 varying float mac_g;
 varying float via_d;             // distância até a estrada mais perto
 void vertex() {
@@ -27,7 +28,7 @@ void vertex() {
 	wy = w.y;
 	nw = normalize(NORMAL);
 	slope = nw.y;
-	sombra_n = smoothstep(0.38, 0.56, mix(textureLod(grain, wp * 0.0011 + vec2(TIME * 0.0016, TIME * 0.0007), 0.0).r, 0.53, calm));
+	sombra_n = nublado(w);
 	mac_g = textureLod(chao, vec2(wp.x * 0.81 - wp.y * 0.59, wp.x * 0.59 + wp.y * 0.81) * 0.0017, 0.0).a * 0.32;
 	via_d = 99.0;
 #ifndef LONGE
@@ -102,17 +103,14 @@ void fragment() {
 	// pedra: o tecido corre pela face, em pé, e não escorrido de cima; paredão, fenda e lasca em três tamanhos
 	float r_big = 0.5, r_mid = dr, r_fin = 0.5;
 	mediump vec3 rc = rocha * rocha;
-	if (rock > 0.01) {
-		float wt = smoothstep(0.72, 0.80, slope);        // laje deitada: visto de cima
-		float wx = smoothstep(-0.05, 0.05, abs(nw.x) - abs(nw.z)) * (1.0 - wt), wz = 1.0 - wt - wx;
-		vec2 a = vec2(wp.y, wy * 0.72 + wp.x * 0.22), b = vec2(wp.x, wy * 0.72 + wp.y * 0.22);
-		r_big = 0.0; r_mid = 0.0;
-		bool perto = cam < 1800.0;      // além disso o médio já virou cinza no mipmap
-		if (wx > 0.0) { r_big += wx * texture(chao, a * 0.0040).b; r_mid += wx * (perto ? texture(chao, a.yx * 0.0230).b : 0.5); }
-		if (wz > 0.0) { r_big += wz * texture(chao, b * 0.0040).b; r_mid += wz * (perto ? texture(chao, b.yx * 0.0230).b : 0.5); }
-		if (wt > 0.0) { r_big += wt * t3.b; r_mid += wt * (perto ? texture(chao, wp * 0.0230 + (t3.rg - 0.35) * 0.12).b : 0.5); }
+	if (rock > 0.05) {
+		// um lado só por ponto: a emenda segue o desenho da pedra e não aparece, e custa um terço
+		float gr = (t2.b - 0.5) * 0.24;
+		vec2 a = slope + gr * 0.5 > 0.76 ? wp : (abs(nw.x) - abs(nw.z) + gr > 0.0 ? vec2(wy * 0.72 + wp.x * 0.22, wp.y) : vec2(wy * 0.72 + wp.y * 0.22, wp.x));
+		r_big = texture(chao, a.yx * 0.0040).b;
+		r_mid = cam < 1800.0 ? texture(chao, a * 0.0230).b : 0.5;      // além disso o médio já virou cinza no mipmap
 #ifndef LONGE
-		if (cam < 150.0) r_fin = mix(texture(chao, (wt > 0.5 ? wp : (wx > 0.5 ? a : b)) * 0.145).b, 0.5, smoothstep(50.0, 150.0, cam));
+		if (cam < 150.0) r_fin = mix(texture(chao, a * 0.145).b, 0.5, smoothstep(50.0, 150.0, cam));
 #endif
 		dr = r_big * 0.34 + r_mid * 0.42 + r_fin * 0.24;
 		float bed = texture(grain, vec2(wy * 0.013 + r_big * 0.10, 0.37)).r;
@@ -131,7 +129,7 @@ void fragment() {
 	c *= mix(1.0, k, max(soft, rock * 0.85));
 	// manchas grandes: mais seco aqui, mais úmido ali
 	c *= mix(vec3(0.80, 0.90, 0.86), vec3(1.20, 1.10, 0.92), smoothstep(0.25, 0.75, mac));
-	c *= mix(vec3(0.62, 0.68, 0.78), vec3(1.0), sombra_n);
+	c *= mix(vec3(0.42, 0.48, 0.60), vec3(1.0), sombra_n);
 	vec3 n = normalize(NORMAL);
 #ifndef LONGE
 	if (fancy > 0.5 && near > 0.0) { n = bump(n, VERTEX, h, 0.16 * near * (1.0 - 0.6 * snow) * (1.0 - rock) * (1.0 - 0.6 * sand)); }

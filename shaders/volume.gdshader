@@ -29,45 +29,45 @@ float campo(vec3 p, vec4 w, float lump, float vida) {
 	// cúmulo: base reta, cabeça de couve-flor. A nova ainda está embaixo e não tem base nem cabeça: é um tufo
 	float novo = 1.0 - smoothstep(0.02, 0.42, vida);
 	float velho = smoothstep(0.70, 1.0, vida);
-	float hc = h + 150.0 * novo;
-	float r = w.r * 1.2 * smoothstep(0.0, 0.46, vida) * (1.0 - 0.85 * velho);
-	float e = min(r - max(hc, 0.0) / 235.0 + lump * 0.62 * smoothstep(0.02, 0.25, r) - velho * 0.18, (hc + 5.0 + lump * mix(16.0, 60.0, max(novo, velho))) / 26.0);
+	float hc = h + 45.0 * novo;
+	float r = w.r * 1.62 * smoothstep(0.0, 0.30, vida) * (1.0 - 0.70 * velho) - 0.16;      // nuvem baixinha é neblina: ou tem corpo, ou não tem nuvem
+	float e = min(r - max(hc, 0.0) / 270.0 + lump * 0.62 * smoothstep(0.02, 0.25, r) - velho * 0.18, (hc + 5.0 + lump * mix(16.0, 60.0, max(novo, velho))) / 26.0);
 	float chao = (h + 5.0 + lump * 16.0) / 26.0;
 	// tempestade: torre que abre em bigorna lá em cima
 	float k = h / 560.0;
 	float need = mix(mix(0.34, 0.60, smoothstep(0.0, 0.62, k)), 0.10, smoothstep(0.70, 0.86, k));
 	e = max(e, min(min((w.g - need) * 2.2 + lump * 0.75, (1.0 - k) * 7.0 + lump), chao));
 	// lençol em gomos
-	e = max(e, (w.b - 0.42) * 1.3 + lump * 0.95 - abs(h - 176.0) / 44.0);
+	e = max(e, (w.b - 0.46) * 1.7 + lump * 0.95 - abs(h - 176.0) / 58.0);
 	return e;
 }
 
-float denso(vec3 p, bool fino) {
+float denso(vec3 p, float fino) {
 	vec4 w = textureLod(tempo, (p.xz + off) / SPAN, 0.0) + clima;
 	float alto = abs(p.y - 352.0);
 	if (p.y < -5.0 && w.r < 0.02) return 0.0;
-	if (max(max(w.r, w.g), max(w.b - 0.2, alto < 22.0 ? w.a : 0.0)) < 0.02) return 0.0;
+	if (max(max(w.r, w.g), max(w.b - 0.2, alto < 36.0 ? w.a : 0.0)) < 0.02) return 0.0;
 	vec3 q = p + vec3(off.x, 0.0, off.y);
 	// o miolo ferve para cima, a beirada fica
 	vec2 n = textureLod(ruido, (q - vec3(0.0, idade * 1.6, 0.0)) / 235.0, 0.0).rg;
 	float vida = w.r > 0.02 ? fract(idade / 300.0 + textureLod(ruido, vec3(q.x / SPAN, 0.37, q.z / SPAN), 0.0).r * 1.6) : 0.5;
 	float e = campo(p, w, n.r - 0.5, vida);
-	if (alto < 22.0 && w.a > 0.25) {
+	if (alto < 36.0 && w.a > 0.25) {
 		// carneirinhos em fileira
 		vec2 r = vec2(q.x * 0.8 + q.z * 0.6, q.z * 0.8 - q.x * 0.6) / vec2(58.0, 44.0);
 		vec2 c = textureLod(ruido, vec3(q.xz / 330.0, 0.3), 0.0).rg - 0.5;
 		vec2 f = fract(r + c * 1.7) - 0.5;
-		e = max(e, (w.a - 0.66) * 1.5 + 0.34 + c.x * 0.7 - length(f) * 1.1 - alto / 30.0 + (n.g - 0.5) * 0.5);
+		e = max(e, (w.a - 0.66) * 1.5 + 0.46 + c.x * 0.7 - length(f) * 1.1 - alto / 52.0 + (n.g - 0.5) * 0.5);
 	}
 	if (e <= 0.0) return 0.0;
-	if (fino) {
+	if (fino > 0.01) {
 		float d = textureLod(ruido, q / 61.0 + vec3(0.0, -off.x * 0.0006, 0.0), 0.0).g;
-		e -= (1.0 - d) * 0.24 * (1.0 - clamp(e * 1.4, 0.0, 1.0));
+		e -= (1.0 - d) * 0.36 * fino * (1.0 - clamp(e * 1.4, 0.0, 1.0));
 	}
 	if (trail_n > 0 && distance(p, trail_c.xyz) < trail_c.w) {
 		for (int i = 0; i < trail_n; i++) e -= 0.9 * (1.0 - smoothstep(trail[i].w * 0.4, trail[i].w * 1.15, distance(p, trail[i].xyz) + (n.g - 0.5) * trail[i].w * 0.6));
 	}
-	return smoothstep(0.0, 0.62, e);
+	return smoothstep(0.03, 0.26, e);      // borda firme: macia demais, a nuvem parecia neblina
 }
 
 // fiapo de gelo a 960 m: fina demais para ter dentro
@@ -104,18 +104,30 @@ void fragment() {
 	if (t1 > t0) {
 		float t = t0 + gr * max(passo, t0 * 0.03);
 		float pula = 1.0;
+		float rel = -1.0, chuva = 0.0, gomo = 1.0;
 		for (int i = 0; i < voltas; i++) {
 			if (t > t1 || tr < 0.02) break;
 			float dt = max(passo, t * 0.055);
 			vec3 p = eye + d * t;
-			float den = denso(p, t < 1700.0);
+			float den = denso(p, 1.0 - smoothstep(500.0, 1700.0, t));
 			if (den > 0.0) {
 				// quanto do sol atravessa até aqui
-				float som = denso(p + sun * 20.0, false) * 26.0 + denso(p + sun * 62.0, false) * 62.0;
+				float som = denso(p + sun * 20.0, 0.0) * 26.0 + denso(p + sun * 62.0, 0.0) * 62.0;
 				float od = som * 0.020;
-				float sol = max(exp(-od), exp(-od * 0.25) * 0.42) * mix(0.72, 1.0, den);
-				float ceu = mix(0.74, 1.0, smoothstep(-30.0, 130.0, p.y)) * mix(1.0, 0.92, den);
-				float ab = 1.0 - exp(-den * 0.030 * dt);
+				float sol = max(exp(-od), exp(-od * 0.25) * 0.36) * mix(0.72, 1.0, den) * gomo * (1.0 - 0.55 * chuva * (1.0 - smoothstep(-40.0, 330.0, p.y)));
+				// relevo da barriga: sem isto a nuvem de tempestade, vista de baixo, era uma chapa cinza
+				if (rel < 0.0) {
+					vec3 q = p + vec3(off.x, -idade, off.y);
+					chuva = smoothstep(0.26, 0.62, textureLod(tempo, (p.xz + off) / SPAN, 0.0).g + clima.g);
+					rel = mix(1.0, rel, 0.25 + 0.75 * chuva);
+					// gomo por gomo: de perto a nuvem tem crista clara e fresta azul, e é isso que o olho segue quando ele voa por cima
+					float go = textureLod(ruido, q / 118.0, 0.0).g * 0.6 + textureLod(ruido, q / 47.0, 0.0).g * 0.4;
+					gomo = mix(1.0, 0.52 + 0.80 * smoothstep(0.30, 0.68, go), 1.0 - smoothstep(700.0, 2600.0, t));
+					rel = 0.60 + 0.80 * smoothstep(0.25, 0.75, textureLod(ruido, q / vec3(420.0, 320.0, 420.0), 0.0).r);
+				}
+				// nuvem de chuva é grossa: a luz não chega embaixo. Barriga de chumbo, topo claro
+				float ceu = rel * mix(1.0, gomo, 0.45) * mix(1.0, mix(0.40, 1.0, smoothstep(-40.0, 330.0, p.y)), chuva) * mix(0.74, 1.0, smoothstep(-30.0, 130.0, p.y)) * mix(1.0, 0.92, den);
+				float ab = 1.0 - exp(-den * 0.055 * dt);
 				ab *= 1.0 - smoothstep(LONGE * 0.62, LONGE, t);
 				float en = ab * tr;
 				o += vec4(sol, sqrt(t / 14000.0), ceu, 1.0) * en;

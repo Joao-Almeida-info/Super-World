@@ -9,7 +9,9 @@ uniform vec3 moss : source_color = vec3(0.26, 0.40, 0.16);
 uniform float fancy = 1.0;
 uniform float mist_top = 60.0;
 uniform float mist_k = 0.8;
+#include "res://shaders/nublado.gdshaderinc"
 varying vec3 wp;
+varying float sol_n;
 varying vec3 wn;
 varying float seed;
 varying float topo;
@@ -17,6 +19,7 @@ void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	seed = INSTANCE_CUSTOM.x * 40.0;
 	topo = VERTEX.y;
+	sol_n = nublado(w);
 	wp = vec3(VERTEX.x * length(MODEL_MATRIX[0]), w.y, VERTEX.z * length(MODEL_MATRIX[2]));
 	NORMAL = normalize(NORMAL / vec3(dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz), dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz), dot(MODEL_MATRIX[2].xyz, MODEL_MATRIX[2].xyz)));
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
@@ -26,16 +29,18 @@ void fragment() {
 	float cam = length(VERTEX);
 	float near = 1.0 - smoothstep(60.0, 240.0, cam);
 	vec3 n = normalize(NORMAL);
-	vec3 b = pow(abs(normalize(wn)), vec3(5.0));
-	b /= b.x + b.y + b.z;
-	b = max(b - 0.08, 0.0);
-	b /= b.x + b.y + b.z;
-	vec2 x = wp.zy + seed, z = wp.xy + seed * 1.7, y = wp.xz + seed;
-	float big = 0.0, mid = 0.0, fin = 0.0, junta = 0.0;
-	// quase toda face olha para um lado só: os outros planos nem são lidos
-	if (b.x > 0.0) { big += b.x * texture(chao, x * vec2(0.0125, 0.0048)).b; mid += b.x * texture(chao, x * vec2(0.042, 0.019)).b; junta += b.x * texture(grain, x * vec2(0.060, 0.0040)).r; if (near > 0.0) fin += b.x * texture(chao, x * 0.15).b; }
-	if (b.z > 0.0) { big += b.z * texture(chao, z * vec2(0.0125, 0.0048)).b; mid += b.z * texture(chao, z * vec2(0.042, 0.019)).b; junta += b.z * texture(grain, z * vec2(0.060, 0.0040)).r; if (near > 0.0) fin += b.z * texture(chao, z * 0.15).b; }
-	if (b.y > 0.0) { big += b.y * texture(chao, y * 0.0125).b; mid += b.y * texture(chao, y * 0.042).b; junta += b.y * 0.6; if (near > 0.0) fin += b.y * texture(chao, y * 0.15).b; }
+	vec3 b = abs(normalize(wn));
+	float big, mid, junta, fin = 0.5;
+	// uma face por ponto; a troca acontece em cima de uma fenda
+	if (b.y > 0.80) {
+		vec2 y = wp.xz + seed;
+		big = texture(chao, y * 0.0125).b; mid = texture(chao, y * 0.042).b; junta = 0.6;
+		if (near > 0.0) fin = texture(chao, y * 0.15).b;
+	} else {
+		vec2 q = b.x > b.z ? wp.zy + seed : wp.xy + seed * 1.7;
+		big = texture(chao, q * vec2(0.0125, 0.0048)).b; mid = texture(chao, q * vec2(0.042, 0.019)).b; junta = texture(grain, q * vec2(0.060, 0.0040)).r;
+		if (near > 0.0) fin = texture(chao, q * 0.15).b;
+	}
 	fin = mix(0.5, fin, near);
 	float racha = smoothstep(0.0, 0.055, abs(junta - 0.47));      // junta em pé, de cima a baixo
 	float h = big * 0.40 + mid * 0.38 + fin * 0.22;
@@ -57,6 +62,7 @@ void fragment() {
 	float fo = texture(chao, wp.xz * 0.11 + wp.y * vec2(0.07, 0.09)).r;
 	c = mix(c, relva(moss * moss) * (0.35 + 1.25 * fo) * (0.75 + 0.5 * mid), m);
 	n = normalize(mix(n, normalize(NORMAL), m * 0.5));
+	c *= mix(vec3(0.50, 0.56, 0.66), vec3(1.0), sol_n);
 	NORMAL = n;
 	vec3 wnn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	vec3 amb = mix(floor_light, sky_light, wnn.y * 0.5 + 0.5) * (0.66 + 0.75 * h) * 1.12;

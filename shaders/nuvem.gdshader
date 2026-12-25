@@ -8,6 +8,7 @@ uniform vec3 back : source_color = vec3(0.75, 0.88, 1.0);
 uniform vec3 sun_dir = vec3(0.3, 0.6, 0.4);
 uniform mat3 cam;           // câmera de quando o volume foi calculado: virar a cabeça não arrasta a nuvem
 uniform vec2 lens;
+uniform vec3 salto;         // quanto a câmera andou desde que o volume foi calculado
 uniform vec2 pixel;
 uniform float power = 1.0;
 varying vec3 vv;      // direção do olhar: é reta na tela, então a conta cabe no vértice
@@ -23,10 +24,19 @@ void vertex() {
 }
 void fragment() {
 	vec2 u = vo.xy / max(-vo.z, 0.03) / lens * vec2(0.5, -0.5) + 0.5;
-	u = clamp(u, vec2(0.002), vec2(0.998));
+	// girando rápido, a borda ainda não foi calculada: espelha a nuvem vizinha em vez de esticar o último ponto em riscos
+	u = clamp(1.0 - abs(1.0 - abs(u)), vec2(0.002), vec2(0.998));
 	// quatro toques em volta do ponto: desfazem o grão 2x2 da conta e o degrau da baixa resolução
-	if (textureLod(volume, u, 0.0).a < 0.003) discard;       // céu limpo sai na hora
 	vec2 m = pixel * 0.5;
+	vec4 t0 = (textureLod(volume, u + pixel * vec2(1.5, 0.5), 0.0) + textureLod(volume, u - pixel * vec2(1.5, 0.5), 0.0) + textureLod(volume, u + pixel * vec2(-0.5, 1.5), 0.0) + textureLod(volume, u + pixel * vec2(0.5, -1.5), 0.0)) * 0.25;      // distância média: a de um ponto só salpicava
+	// prende a nuvem no lugar dela no mundo: pela distância guardada, vê de que ponto do volume antigo ela veio.
+	// Sem isto ela andava grudada na câmera e pulava quando o céu novo ficava pronto
+	float longe = t0.a > 0.02 ? t0.g / t0.a : 1.0;
+	longe = max(longe * longe * 14000.0, 60.0);
+	vec3 vp = transpose(cam) * (normalize(vd) * longe + salto);
+	u = vp.xy / max(-vp.z, 0.03) / lens * vec2(0.5, -0.5) + 0.5;
+	u = clamp(1.0 - abs(1.0 - abs(u)), vec2(0.002), vec2(0.998));
+	if (t0.a < 0.003 && textureLod(volume, u, 0.0).a < 0.003) discard;       // céu limpo sai na hora
 	vec4 t = (textureLod(volume, u + m, 0.0) + textureLod(volume, u - m, 0.0) + textureLod(volume, u + vec2(m.x, -m.y), 0.0) + textureLod(volume, u + vec2(-m.x, m.y), 0.0)) * 0.25;
 	if (t.a < 0.006) discard;
 	vec3 view = normalize(vv);
@@ -36,7 +46,7 @@ void fragment() {
 	float s = dot(d, sun_dir);
 	float frente = pow(max(s, 0.0), 6.0);
 	float sol = q.r * (0.80 + 0.22 * s * s);
-	vec3 c = shade * q.b * 0.94 + lit * sol * 0.40;
+	vec3 c = shade * vec3(0.90, 0.95, 1.04) * q.b * 0.80 + lit * sol * 0.58;      // fresta azulada, gomo branco
 	c += lit * frente * (1.0 - smoothstep(0.10, 0.90, t.a)) * 0.75;      // beirada fina contra o sol
 	c = mix(c, back, smoothstep(900.0, 5600.0, far) * 0.72);
 	ALBEDO = min(c, vec3(1.08));

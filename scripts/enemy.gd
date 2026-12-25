@@ -70,9 +70,15 @@ var brilho := false          # já avisou que o golpe vai sair
 var finta := 0.0             # segurou o golpe para pegar quem defende cedo
 
 
+var reserva := false         # montado com antecedência, à espera da vez
 func _ready() -> void:
 	acts_on = not boss.is_empty()
 	build_body()
+	if not reserva:
+		veste()
+
+
+func veste() -> void:
 	if not boss.is_empty():
 		style = boss.get("style", "")
 		sty = STYLES[style]

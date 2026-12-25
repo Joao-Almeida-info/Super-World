@@ -44,9 +44,10 @@ func _ready() -> void:
 	envia.timeout = 10.0
 	add_child(envia)
 	envia.request_completed.connect(func(_r, code, _h, _b):
-		if code in [200, 201] and not fila.is_empty():
+		var feito: bool = code in [200, 201] or code >= 400 and code < 500      # recusado não adianta insistir: trancava a fila
+		if feito and not fila.is_empty():
 			fila.pop_front()
-		if code in [200, 201]:
+		if feito:
 			_solta())
 	pede = HTTPRequest.new()
 	pede.timeout = 8.0
@@ -60,13 +61,13 @@ func ligado() -> bool:
 
 func manda(tipo: String, d: Dictionary) -> void:
 	fila.append(JSON.stringify({"sessao": sessao, "tipo": tipo, "dados": d}))
-	if fila.size() > 12:
+	if fila.size() > 60:
 		fila.pop_front()
 	_solta()
 
 
 func _solta() -> void:
-	if fila.is_empty() or envia.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+	if envia == null or fila.is_empty() or envia.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
 		return
 	envia.request(URL + "sw_medidas", ["apikey: " + CHAVE, "Content-Type: application/json", "Prefer: return=minimal"], HTTPClient.METHOD_POST, fila[0])
 
@@ -92,18 +93,248 @@ func _ordem(_r: int, code: int, _h: PackedStringArray, b: PackedByteArray) -> vo
 var pico := {}
 var visto := {}
 func _picos() -> void:
+	quadro.clear()
 	for k in medindo:
 		if k == "_quadros":
 			continue
 		var d: int = medindo[k] - visto.get(k, 0)
 		visto[k] = medindo[k]
 		pico[k] = maxi(pico.get(k, 0), d)
+		if d > 0:
+			quadro[k] = d
 
 
+# ---------------------------------------------------------------- GRAVADOR: a pessoa joga normal e o celular anota tudo
+# Por segundo: tempo do quadro dividido em contas, envio e placa, onde ele está, o que está na tela.
+# Por travada: quanto durou, quem gastou, e o que tinha acabado de acontecer.
+var gravando := 0.0          # segundos que faltam
+var grav_total := 0.0
+var grav_ini := 0
+var seg := {}                # o segundo sendo somado
+var segs: Array = []
+var trav: Array = []
+var fita: Array = []         # acontecimentos com hora
+var geral := {}
+var media := 25.0
+var parte_n := 0
+var teste_t := 20.0          # de vez em quando meia nitidez por um instante: diz quanto do peso é da placa
+var teste := 0
+var teste_soma := [0.0, 0, 0.0, 0]
+var tag: Label
+var bloco_n := 0
+var gfx_era := -1
+
+
+func nota(n: String) -> void:
+	if gravando > 0.0:
+		fita.append([Time.get_ticks_msec() - grav_ini, n])
+		if fita.size() > 40:
+			fita.pop_front()
+
+
+func grava(minutos: float) -> void:
+	if rodando or gravando > 0.0:
+		return
+	gravando = minutos * 60.0
+	grav_total = gravando
+	grav_ini = Time.get_ticks_msec()
+	seg = {}
+	segs = []
+	trav = []
+	fita = []
+	geral = {"n": 0, "us": 0, "lentos": 0, "travas": 0, "pior": 0.0, "quem": {}, "onde": {}}
+	parte_n = 0
+	teste_t = 20.0
+	teste = 0
+	teste_soma = [0.0, 0, 0.0, 0]
+	media = 25.0
+	gfx_era = main.gfx
+	prof = {}
+	pico = {}
+	visto = {}
+	medindo = prof
+	soma = [0, 0, 0, 0]
+	if tag == null:
+		tag = Label.new()
+		tag.add_theme_font_size_override("font_size", 20)
+		tag.add_theme_constant_override("outline_size", 6)
+		tag.add_theme_color_override("font_outline_color", Color.BLACK)
+		tag.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
+		main.ui.add_child(tag)
+		tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		tag.offset_top = -34
+		tag.offset_left = 18
+	tag.visible = true
+	var w = main.world
+	manda("gravacao_ini", {"modelo": OS.get_model_name(), "build": Engine.get_meta("sw_build", 0), "tela": "%dx%d" % [get_viewport().size.x, get_viewport().size.y], "gfx": main.gfx, "escolhido": main.escolhido, "adapta": main.ajustes.v["adapta"], "planeta": w.planet, "minutos": minutos, "hz": DisplayServer.screen_get_refresh_rate()})
+
+
+func _onde() -> String:
+	var p = main.player
+	if main.talking or main.corte.kind != "":
+		return "cena"
+	if is_instance_valid(main.enemy):
+		return "luta voando" if p.flying else "luta"
+	if p.flying:
+		return "voo rápido" if p.velocity.length() > 60.0 else "voo"
+	if p.lua != null and p.lua.fase > 0:
+		return "salto"
+	return "correndo" if p.velocity.length() > 6.0 else ("andando" if p.velocity.length() > 0.6 else "parado")
+
+
+func _anota(us: int) -> void:
+	var ms := us / 1000.0
+	var contas: float = soma[0] / 1000.0
+	var envio: float = soma[1] / 1000.0
+	soma[0] = 0
+	soma[1] = 0
+	gravando -= us / 1000000.0
+	var p = main.player
+	# mudanças que explicam travada
+	if main.gfx != gfx_era:
+		nota("gráfico %d para %d" % [gfx_era, main.gfx])
+		gfx_era = main.gfx
+	var nb: int = main.world.chunks.size() + main.world.pending.size()
+	if nb != bloco_n:
+		nota("blocos %d" % nb)
+		bloco_n = nb
+	var o := _onde()
+	# o segundo
+	if seg.is_empty():
+		seg = {"n": 0, "ms": 0.0, "pior": 0.0, "c": 0.0, "e": 0.0, "m": {}}
+	seg["n"] += 1
+	seg["ms"] += ms
+	seg["pior"] = maxf(seg["pior"], ms)
+	seg["c"] += contas
+	seg["e"] += envio
+	for k in quadro:
+		seg["m"][k] = seg["m"].get(k, 0) + quadro[k]
+	geral["n"] += 1
+	geral["us"] += us
+	geral["pior"] = maxf(geral["pior"], ms)
+	if ms > 20.0:
+		geral["lentos"] += 1
+	var g: Array = geral["onde"].get(o, [0, 0.0])
+	geral["onde"][o] = [g[0] + 1, g[1] + ms]
+	# travada: muito acima do que vinha sendo
+	if ms > maxf(media * 1.8, 45.0) and geral["n"] > 20 and teste == 0:
+		var quem := {}
+		var maior := ""
+		var mv := 0.0
+		for k in quadro:
+			var v: float = quadro[k] / 1000.0
+			if v > 1.5:
+				quem[k] = snappedf(v, 0.1)
+			if v > mv:
+				mv = v
+				maior = k
+		var resto: float = ms - contas - envio
+		var culpa := "envio" if envio > maxf(contas, resto) else ("placa" if resto > contas else (maior if mv > contas * 0.4 else "contas soltas"))
+		geral["travas"] += 1
+		geral["quem"][culpa] = geral["quem"].get(culpa, 0.0) + ms - media
+		var t := Time.get_ticks_msec() - grav_ini
+		var antes: Array = []
+		for f in fita:
+			if t - f[0] < 1500:
+				if antes.size() < 8:
+				antes.append("%d ms antes: %s" % [t - f[0], f[1]])
+		if trav.size() < 60:
+			trav.append({"t": snappedf(t / 1000.0, 0.01), "ms": snappedf(ms, 0.1), "c": snappedf(contas, 0.1), "e": snappedf(envio, 0.1), "culpa": culpa, "quem": quem, "fita": antes, "onde": o, "nos": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "vid": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)})
+	media = lerpf(media, minf(ms, 120.0), 0.05)
+	# meia nitidez por meio segundo, a cada 25: a diferença é o peso da pintura
+	teste_t -= us / 1000000.0
+	if teste_t <= 0.0:
+		if teste == 0 and not main.talking:
+			teste = 1
+			teste_t = 0.6
+			teste_soma[0] += media
+			teste_soma[1] += 1
+			get_viewport().scaling_3d_scale = main.NITIDEZ[main.gfx] * main.nitidez * 0.6
+		else:
+			teste = 0
+			teste_t = 25.0
+			main._aplica_nitidez()
+	elif teste == 1 and teste_t < 0.45:
+		teste_soma[2] += ms
+		teste_soma[3] += 1
+	if seg["ms"] >= 1000.0:
+		var n: float = seg["n"]
+		var l: Array = []
+		for k in seg["m"]:
+			if k != "_quadros" and seg["m"][k] / n > 400.0:
+				l.append([k, snappedf(seg["m"][k] / n / 1000.0, 0.1)])
+		l.sort_custom(func(x, y): return x[1] > y[1])
+		var a: Vector2 = main.world.to_abs(p.global_position)
+		segs.append([int(n), snappedf(seg["ms"] / n, 0.1), snappedf(seg["pior"], 0.1), snappedf(seg["c"] / n, 0.1), snappedf(seg["e"] / n, 0.1), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0), o, int(p.velocity.length()), int(p.altitude()), main.gfx, snappedf(main.nitidez, 0.01), int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), int(a.x), int(a.y), l.slice(0, 5)])
+		seg = {}
+		tag.text = "● GRAVANDO  %d:%02d" % [int(maxf(gravando, 0.0)) / 60, int(maxf(gravando, 0.0)) % 60]
+		if segs.size() >= 15:
+			_despacha()
+	if gravando <= 0.0:
+		_fim_grava()
+
+
+func _despacha() -> void:
+	parte_n += 1
+	manda("gravacao", {"parte": parte_n, "col": "quadros,ms,pior,contas,envio,desenhos,mil_tri,onde,vel,alt,gfx,nitidez,video_mb,x,z,maiores", "seg": segs})
+	# a tabela só aceita 6 mil letras por linha: as travadas vão em punhados
+	var l: Array = []
+	for x in trav:
+		if not l.is_empty() and JSON.stringify(l).length() + JSON.stringify(x).length() > 4800:
+			manda("gravacao_trava", {"parte": parte_n, "trav": l})
+			l = []
+		l.append(x)
+	if not l.is_empty():
+		manda("gravacao_trava", {"parte": parte_n, "trav": l})
+	segs = []
+	trav = []
+
+
+func _fim_grava() -> void:
+	gravando = 0.0
+	if teste == 1:
+		teste = 0
+		main._aplica_nitidez()
+	_despacha()
+	prof = null
+	medindo = null
+	tag.visible = false
+	var fps: float = 1000000.0 * geral["n"] / maxf(geral["us"], 1.0)
+	var quem: Array = []
+	for k in geral["quem"]:
+		quem.append([k, int(geral["quem"][k])])
+	quem.sort_custom(func(x, y): return x[1] > y[1])
+	var onde := {}
+	for k in geral["onde"]:
+		onde[k] = snappedf(geral["onde"][k][1] / geral["onde"][k][0], 0.1)
+	var r := {"fps": snappedf(fps, 0.1), "travadas": geral["travas"], "pior": snappedf(geral["pior"], 0.1), "lentos": snappedf(100.0 * geral["lentos"] / maxf(geral["n"], 1), 0.1), "culpa_ms": quem, "onde_ms": onde, "normal_ms": snappedf(teste_soma[0] / maxf(teste_soma[1], 1), 0.1), "meia_nitidez_ms": snappedf(teste_soma[2] / maxf(teste_soma[3], 1), 0.1)}
+	manda("gravacao_fim", r)
+	var f := FileAccess.open("user://gravacao.json", FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(r))
+	var nomes := {"envio": "mandar desenhar", "placa": "a placa de vídeo", "corpo": "os corpos", "mundo": "montar o mapa", "f_lugares": "montar lugar novo", "f_gente": "gente da vila", "serra": "os pilares", "f_heroi": "o herói"}
+	painel_diz("GRAVADO E ENVIADO\nMédia %.0f FPS, %d travadas, a pior de %.0f ms%s" % [fps, geral["travas"], geral["pior"], "\nO que mais travou: " + nomes.get(quem[0][0], quem[0][0]) if not quem.is_empty() else ""], 10.0)
+
+
+func painel_diz(t: String, dura: float) -> void:
+	_painel()
+	painel.text = t
+	painel.visible = true
+	await get_tree().create_timer(dura, true, false, true).timeout
+	if not rodando:
+		painel.visible = false
+
+
+var quadro := {}             # quem gastou o quê neste quadro (microssegundos)
 func _process(_d: float) -> void:
 	if medindo != null:
 		_picos()
 	var agora := Time.get_ticks_usec()
+	if gravando > 0.0 and ult > 0:
+		if main.started and not rodando:
+			_anota(agora - ult)
+		ult = agora
+		return
 	if ult > 0:
 		soma[2] += agora - ult
 		pior = maxi(pior, agora - ult)
@@ -174,7 +405,7 @@ func parte(k: String, sim: bool, valor := 1.0) -> void:
 		"arvore":
 			for c in w.chunks.values():
 				for x in c.get_children():
-					if x is GeometryInstance3D and x.material_override == w.tree_mat:
+					if x is GeometryInstance3D and x.material_override in [w.tree_mat, w.mata_mat]:
 						x.visible = sim
 		"grama":
 			w.campo.visible = sim
@@ -220,7 +451,7 @@ func parte(k: String, sim: bool, valor := 1.0) -> void:
 		"p_serra":
 			_plano([main.serra.mat], sim)
 		"p_arvore":
-			_plano([w.tree_mat], sim)
+			_plano([w.tree_mat, w.mata_mat], sim)
 		"p_tufo":
 			_plano([w.tuft_mat, w.campo.mat], sim)
 		"p_ceu":
@@ -236,14 +467,7 @@ func _plano(l: Array, sim: bool) -> void:
 		m.shader = pintura[m] if sim else PLANO
 
 
-func raio_x() -> void:
-	if rodando:
-		return
-	rodando = true
-	var w = main.world
-	volta = {"p": w.to_abs(main.player.global_position), "g": main.escolhido, "f": main.player.flying}
-	main.locked = true
-	main.joy_vec = Vector2.ZERO
+func _painel() -> void:
 	if painel == null:
 		painel = Label.new()
 		painel.add_theme_font_size_override("font_size", 26)
@@ -255,6 +479,17 @@ func raio_x() -> void:
 		painel.offset_left = -600
 		painel.offset_right = 600
 		painel.offset_top = 230
+
+
+func raio_x() -> void:
+	if rodando or gravando > 0.0:
+		return
+	rodando = true
+	var w = main.world
+	volta = {"p": w.to_abs(main.player.global_position), "g": main.escolhido, "f": main.player.flying}
+	main.locked = true
+	main.joy_vec = Vector2.ZERO
+	_painel()
 	painel.visible = true
 	main.set_gfx(3)
 	var tudo := {"modelo": OS.get_model_name(), "placa": RenderingServer.get_video_adapter_name(), "versao": str(ProjectSettings.get_setting("application/config/version", "")), "build": Engine.get_meta("sw_build", 0), "tela": "%dx%d" % [get_viewport().size.x, get_viewport().size.y], "hz": DisplayServer.screen_get_refresh_rate(), "nucleos": OS.get_processor_count()}

@@ -107,6 +107,7 @@ func update(delta: float) -> void:
 		var k: String = q[1]
 		if want[k]["kind"] == "vila" and not _city_ready(want[k], a):
 			continue
+		main.lab.nota("lugar " + str(want[k]["kind"]))
 		live[k] = _build(want[k])
 		tick = 0.06 if k.begins_with("rb") else (0.2 if k.begins_with("r") else 0.4)
 		return  # um por vez, para não engasgar

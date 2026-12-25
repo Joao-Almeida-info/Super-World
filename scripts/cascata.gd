@@ -47,6 +47,7 @@ func tick(a: Vector2) -> void:
 func perto(a: Vector2) -> void:
 	for o in serra.now:
 		if o[6] == 3 and not feitos.has(o[7]) and a.distance_to(o[0]) < LONGE:
+			serra.main.lab.nota("cachoeira")
 			feitos[o[7]] = _faz(o)
 			return
 

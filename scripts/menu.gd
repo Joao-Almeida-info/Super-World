@@ -161,6 +161,16 @@ func _settings() -> void:
 		_choice("Vibração", ["Não", "Sim"], int(a.v["vibrar"]), func(i): _opt("vibrar", i))
 	_choice("Laboratório", ["Desligado", "Ligado"], int(a.v["lab"]), func(i): _opt("lab", i))
 	_choice("Mostrar FPS", ["Não", "Sim"], int(a.v["fps"]), func(i): _opt("fps", i))
+	var gr := HBoxContainer.new()
+	gr.add_theme_constant_override("separation", 12)
+	var gl := _text("Gravar enquanto jogo", 21)
+	gl.custom_minimum_size.x = 290
+	gr.add_child(gl)
+	for q in [2, 5, 10]:
+		gr.add_child(C.btn("%d minutos" % q, Vector2(170, 58), func():
+			main._begin(false)
+			main.lab.grava(q)))
+	body.add_child(gr)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	row.add_child(C.btn("Raio-X (2 minutos)", Vector2(250, 58), func():

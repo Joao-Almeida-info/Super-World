@@ -1759,6 +1759,13 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 		play("p/fly_up", 1.0, false, 0.25)
 	elif volta_t < 1.9 and anim.assigned_animation == "p/retoma" and foe == null and turbo < 0.5:
 		pass          # o corpo termina de se arrumar no ar
+	elif foe == null and stick <= 0.15 and volta_t > 1.3 and (sp > 14.0 and want.length() < 1.0 or anim.assigned_animation == "p/fly_brake" and anim.is_playing()):
+		if anim.assigned_animation != "p/fly_brake":
+			play("p/fly_brake", 1.0, true, 0.16)      # freio no ar: pés na frente, braços abertos
+			if sp > 45.0:
+				main.fx.sound("whoosh", 0.7, -5.0)
+				main.fx.ring_facing(global_position + Vector3(0, 1, 0), velocity.normalized(), Color(1, 1, 1, 0.45), 4.0)
+				main.ajustes.buzz(20)
 	elif foe == null and stick <= 0.3 and sp > 9.0:
 		if anim.assigned_animation != "p/plana":
 			play("p/plana", 1.0, false, 0.70)
@@ -1784,9 +1791,15 @@ func _plana(delta: float, want: Vector3, stick: float, j: Vector2, sp0: float) -
 	embalo = maxf(embalo, minf(sp0, want.length()))
 	embalo -= (1.4 + embalo * (0.085 + 0.12 * perto * (1.0 - minf(stick * 2.0, 1.0)))) * delta
 	embalo += clampf(-sobe, -1.0, 1.0) * 15.0 * delta
+	# soltou o dedo, ele para: abre o corpo e segura no ar. Quem acabou de retomar da queda ainda aproveita o embalo um instante
+	var solto: bool = stick <= 0.15 and want.length() < 1.0 and volta_t > 1.3
+	if solto:
+		embalo -= (20.0 + embalo * 1.35) * delta
+	elif stick > 0.15 and want.length() < embalo:
+		embalo -= (embalo - want.length()) * 0.7 * delta       # pediu mais devagar, vai mais devagar
 	# puxar para trás é o freio de ar: abre o peito e segura
 	if j.y > 0.5:
-		embalo -= 55.0 * delta
+		embalo -= (55.0 + embalo * 1.2) * delta
 	embalo = clampf(embalo, 0.0, 130.0)
 	var alvo := want
 	if j.y > 0.5 and embalo > 9.0:
@@ -1810,7 +1823,7 @@ func _plana(delta: float, want: Vector3, stick: float, j: Vector2, sp0: float) -
 		if j.y > 0.5:
 			dir = (rumo_h + Vector3(0, 0.22, 0)).normalized()
 	if dir == Vector3.ZERO:
-		velocity = velocity.lerp(want, 1.0 - exp(-2.4 * delta))
+		velocity = velocity.lerp(want, 1.0 - exp(-(5.0 if solto else 2.4) * delta))
 		return
 	# giro: solto do ar no começo, firme depois. Perto do chão a curva fecha antes
 	var de := velocity.normalized() if sp0 > 1.0 else dir
@@ -1828,7 +1841,7 @@ func _plana(delta: float, want: Vector3, stick: float, j: Vector2, sp0: float) -
 		if eixo.length() < 0.01:
 			eixo = Vector3.UP
 		de = de.rotated(eixo.normalized(), passo).normalized()
-	velocity = de * lerpf(sp0, tv, 1.0 - exp(-(3.4 if tv > sp0 else 1.9) * delta))
+	velocity = de * lerpf(sp0, tv, 1.0 - exp(-(3.4 if tv > sp0 else (7.0 if solto or j.y > 0.5 else 1.9)) * delta))
 	if altitude() < 2.2 and velocity.y < 0.0 and not get_parent().btn["blk"]:
 		velocity.y *= 0.6
 	var f := Vector3(velocity.x, 0, velocity.z)

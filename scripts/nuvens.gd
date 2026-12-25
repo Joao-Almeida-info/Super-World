@@ -6,6 +6,7 @@ extends Node3D
 var main
 const BASE := 300.0
 const SPAN := 5200.0
+const VENTO := 13.0             # metros por segundo: parado olhando para cima, dá para ver o céu andar
 # por planeta: quanto soma ao cúmulo, à tempestade, ao lençol e aos carneirinhos; e a força do fiapo de gelo
 const CLIMA := [[Vector4(0.0, 0.0, -0.06, 0.0), 1.0], [Vector4(-0.10, -0.6, -0.6, -0.12), 1.4], [Vector4(-0.06, -0.10, 0.16, -0.1), 0.8], [Vector4(0.03, -0.25, -0.12, 0.10), 1.2], [Vector4(0.0, 0.14, -0.24, -1.0), 0.45]]
 static var ruido: ImageTexture3D
@@ -16,7 +17,8 @@ var pronta: SubViewport         # a que aparece
 var faixa_r: Array = []
 var faixas := 3                 # em quantos quadros o céu se refaz: a conta fica igual em todos, sem quadro pesado no meio
 var faixa := 0
-var cam_n := [Basis.IDENTITY, Vector2.ONE]
+var cam_n := [Basis.IDENTITY, Vector2.ONE, Vector3.ZERO]
+var olho_era := Vector3.ZERO     # de onde foi vista a imagem que está na tela, andando com o vento
 var olhar := Vector3.ZERO
 var giro := 0.0
 var conta := ShaderMaterial.new()      # quem anda dentro do volume
@@ -84,7 +86,7 @@ func setup(m) -> void:
 func size(g: int) -> void:
 	gfx = g
 	faixas = [5, 4, 4, 4][g]
-	var t: Vector2i = [Vector2i(224, 100), Vector2i(288, 128), Vector2i(320, 144), Vector2i(352, 160)][g]
+	var t: Vector2i = [Vector2i(224, 100), Vector2i(320, 144), Vector2i(368, 166), Vector2i(384, 172)][g]
 	for sv in [vista, pronta]:
 		sv.size = t
 		sv.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
@@ -92,6 +94,28 @@ func size(g: int) -> void:
 	conta.set_shader_parameter("passo", [24.0, 20.0, 18.0, 16.0][g])
 	conta.set_shader_parameter("voltas", [24, 32, 36, 40][g])
 	mat.set_shader_parameter("pixel", Vector2.ONE / Vector2(t))
+
+
+# as mesmas nuvens fazem sombra no mundo: chão, mata, capim e pedra perguntam pelo mesmo céu
+var sombra_t := 0
+func _sombra(off: Vector2, base: float) -> void:
+	sombra_t += 1
+	if sombra_t % 3 != 1:
+		return
+	var w = main.world
+	var l: Array = [w.ground_mat, w.mid_mat, w.far_mat, w.tree_mat, w.mata_mat, w.tuft_mat, w.campo.mat, main.serra.mat]
+	var sd: Vector3 = Vector3(w.sun_dir.x, maxf(w.sun_dir.y, 0.22), w.sun_dir.z).normalized()
+	for m in l:
+		if not m.has_meta("nublado"):
+			m.set_meta("nublado", true)
+			m.set_shader_parameter("n_tempo", conta.get_shader_parameter("tempo"))
+			m.set_shader_parameter("n_ruido", ruido)
+		m.set_shader_parameter("n_off", off)
+		m.set_shader_parameter("n_sol", sd)
+		m.set_shader_parameter("n_clima", CLIMA[w.planet][0])
+		m.set_shader_parameter("n_base", base)
+		m.set_shader_parameter("n_idade", idade)
+		m.set_shader_parameter("n_liga", (1.0 - 0.75 * w.night) * smoothstep(0.02, 0.16, w.sun_dir.y))
 
 
 var cor_t := 0.0
@@ -104,7 +128,7 @@ func tick(delta: float) -> void:
 		return
 	if gfx != main.gfx:
 		size(main.gfx)
-	wind += delta * 5.0
+	wind += delta * VENTO
 	idade = fposmod(idade + delta, 44062.5)      # volta ao zero onde as duas contas emendam
 	var c := get_viewport().get_camera_3d()
 	if c == null:
@@ -128,12 +152,13 @@ func tick(delta: float) -> void:
 		mat.set_shader_parameter("volume", pronta.get_texture())
 		mat.set_shader_parameter("cam", cam_n[0])
 		mat.set_shader_parameter("lens", cam_n[1])
+		olho_era = cam_n[2]
 	if faixa == 0:
 		var cb := c.global_transform.basis.orthonormalized()
 		var vs := get_viewport().get_visible_rect().size
 		var th := tan(deg_to_rad(c.fov) * 0.5) * (1.10 + clampf(giro * delta * faixas * 1.5, 0.0, 0.55))
 		var l := Vector2(th * vs.x / maxf(vs.y, 1.0), th)
-		cam_n = [cb, l]
+		cam_n = [cb, l, c.global_position + Vector3(w.ox - wind, 0, w.oz)]
 		conta.set_shader_parameter("eye", c.global_position - Vector3(0, base, 0))
 		conta.set_shader_parameter("off", off)
 		conta.set_shader_parameter("cam", cb)
@@ -150,7 +175,10 @@ func tick(delta: float) -> void:
 	faixa_r[0].size = Vector2(vista.size.x, y1 - y0)
 	conta.set_shader_parameter("banda", Vector2(float(y0) / alt, float(y1 - y0) / alt))
 	vista.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_sombra(off, base)
 	faixa += 1
+	var salto: Vector3 = c.global_position + Vector3(w.ox - wind, 0, w.oz) - olho_era
+	mat.set_shader_parameter("salto", salto if salto.length() < 400.0 else Vector3.ZERO)
 	cor_t -= delta
 	if cor_t <= 0.0 or delta == 0.0:
 		cor_t = 0.15
@@ -222,7 +250,7 @@ func _tear(delta: float, base: float, _off: Vector2) -> void:
 	# buraco por onde ele passou: anda com o vento, fica uns segundos e fecha das beiradas para o meio
 	for q in path:
 		q[1] += delta
-		q[0].x += delta * 5.0
+		q[0].x += delta * VENTO
 	while not path.is_empty() and path[path.size() - 1][1] > FECHA:
 		path.pop_back()
 	if body > 0.02:
@@ -313,13 +341,13 @@ func _inside(at: Vector3) -> float:
 	var vida := fposmod(idade / 300.0 + ruido_i.get_pixel((qz % 8) * 64 + qx, qz / 8 * 64 + 23).r * 1.6, 1.0)
 	var novo := 1.0 - smoothstep(0.02, 0.42, vida)
 	var velho := smoothstep(0.70, 1.0, vida)
-	var hc := h + 150.0 * novo
-	var r := t.x * 1.2 * smoothstep(0.0, 0.46, vida) * (1.0 - 0.85 * velho)
-	var e := minf(r - maxf(hc, 0.0) / 235.0 + lump * 0.62 * smoothstep(0.02, 0.25, r) - velho * 0.18, (hc + 5.0 + lump * lerpf(16.0, 60.0, maxf(novo, velho))) / 26.0)
+	var hc := h + 45.0 * novo
+	var r := t.x * 1.62 * smoothstep(0.0, 0.30, vida) * (1.0 - 0.70 * velho) - 0.16
+	var e := minf(r - maxf(hc, 0.0) / 270.0 + lump * 0.62 * smoothstep(0.02, 0.25, r) - velho * 0.18, (hc + 5.0 + lump * lerpf(16.0, 60.0, maxf(novo, velho))) / 26.0)
 	var k := h / 560.0
 	var need := lerpf(lerpf(0.34, 0.60, smoothstep(0.0, 0.62, k)), 0.10, smoothstep(0.70, 0.86, k))
 	e = maxf(e, minf(minf((t.y - need) * 2.2 + lump * 0.75, (1.0 - k) * 7.0 + lump), chao))
-	e = maxf(e, (t.z - 0.42) * 1.3 + lump * 0.95 - absf(h - 176.0) / 44.0)
+	e = maxf(e, (t.z - 0.46) * 1.7 + lump * 0.95 - absf(h - 176.0) / 58.0)
 	return smoothstep(0.05, 0.50, e)
 
 

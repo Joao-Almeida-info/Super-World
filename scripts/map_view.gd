@@ -6,6 +6,7 @@ var main
 var mini := true
 var center := Vector2.ZERO
 var span := 1800.0
+var pedido := 0.0
 var target := Vector2(INF, INF)
 var tex: ImageTexture
 var tex_center := Vector2(INF, INF)
@@ -67,7 +68,11 @@ func _process(_d: float) -> void:
 		return
 	if mini and main.player:
 		center = world.to_abs(main.player.global_position)
-		span = 900.0 if main.player.velocity.length() < 40.0 else 3600.0
+		# só abre a escala quando a imagem nova chega: antes ficava um quadrado preto em volta
+		var quer := 900.0 if main.player.velocity.length() < 40.0 else 3600.0
+		if tex == null or tex_span >= quer * 1.4:
+			span = quer
+		pedido = quer
 	lock.lock()
 	var r := result
 	result = {}
@@ -81,12 +86,12 @@ func _process(_d: float) -> void:
 			tex_span = r["s"]
 			tex_planet = r["p"]
 	var grow := 1.5 if mini else 1.0
-	var stale: bool = tex == null or tex_planet != world.planet or absf(tex_span - span * grow) > 1.0
+	var stale: bool = tex == null or tex_planet != world.planet or absf(tex_span - (pedido if mini and pedido > 0.0 else span) * grow) > 1.0
 	if not stale:
 		stale = tex_center.distance_to(center) > span * (0.2 if mini else 0.002)
 	if stale and task < 0 and not pressing:
 		var px := 96 if mini else (360 if span > 150000.0 else 240)
-		task = WorkerThreadPool.add_task(_job.bind(center, span * grow, px, px if mini else int(px * size.y / size.x), world.planet))
+		task = WorkerThreadPool.add_task(_job.bind(center, (pedido if mini and pedido > 0.0 else span) * grow, px, px if mini else int(px * size.y / size.x), world.planet))
 	queue_redraw()
 
 
