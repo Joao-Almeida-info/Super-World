@@ -9,6 +9,7 @@ var guarda := {}             # malhas e tintas já lidas: enquanto alguém segur
 var tintas: Array = []       # pinturas que ainda não apareceram: a primeira vez de cada uma também trava
 var mostra: Array = []
 var respiro := 0.0
+var luz: OmniLight3D
 
 
 func _ready() -> void:
@@ -19,11 +20,23 @@ func _ready() -> void:
 
 
 func falta() -> int:
-	return tintas.size() + passos.size() + (0 if cobrador != null else 1) + (0 if voador != null else 1)
+	return mostra.size() + tintas.size() + passos.size() + (0 if cobrador != null else 1) + (0 if voador != null else 1)
 
 
 # um pedaço do trabalho. Chamado a cada quadro na tela de carregar, e de vez em quando com o jogo parado
 func adianta() -> void:
+	if not mostra.is_empty() and luz == null:
+		# a mesma pintura com uma luz por perto é outra pintura para a placa. Quando a primeira aura acendia,
+		# na decolagem, o celular montava todas de uma vez e parava 1,3 s: agora elas nascem na tela de carregar
+		luz = OmniLight3D.new()
+		luz.omni_range = 60.0
+		luz.light_energy = 0.02
+		main.add_child(luz)
+		luz.global_position = mostra[0].global_position
+		return
+	if luz != null:
+		luz.queue_free()
+		luz = null
 	for x in mostra:
 		x.queue_free()
 	mostra.clear()
@@ -49,6 +62,22 @@ func adianta() -> void:
 			main.add_child(m)
 			m.global_position = c.global_position - c.global_transform.basis.z * 2.0
 			mostra.append(m)
+			# e em bando (grama, árvore, chama) é outra ainda
+			var b := MultiMeshInstance3D.new()
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = q
+			mm.instance_count = 1
+			mm.set_instance_transform(0, Transform3D.IDENTITY)
+			mm.set_instance_color(0, Color.WHITE)
+			b.multimesh = mm
+			b.material_override = t
+			b.extra_cull_margin = 100.0
+			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			main.add_child(b)
+			b.global_position = m.global_position
+			mostra.append(b)
 		return
 	if passos.is_empty():
 		if cobrador == null:

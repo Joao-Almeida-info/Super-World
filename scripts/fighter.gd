@@ -40,6 +40,7 @@ var ki_color := Color(1.0, 0.8, 0.12)
 var cloth: Array = []       # casca da roupa: cima e baixo
 var extras: Array = []      # peças presas na pele
 var tails: Array = []       # caudas com mola
+var sem_pano := false
 var panos: Array = []       # panos soltos com física
 var pull := Vector3.DOWN    # para onde o vento, o peso e a inércia puxam tudo que é mole
 var pull_v := Vector3.ZERO
@@ -3179,6 +3180,8 @@ func _soft(delta: float) -> void:
 	for sd in ["l", "r"]:      # os braços também empurram a capa
 		chest_caps.append([at.call("upperarm_" + sd), at.call("lowerarm_" + sd), 0.052 * sc])
 	var hang := 0.55 if chao and (aura_size < 0.3 or sp > 1.5) else -9.0
+	if sem_pano:
+		return
 	for x in panos:
 		x.step(delta, chest_caps if x.chest else leg_caps, air, push, gust, floor_y, hang, gn)
 

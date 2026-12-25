@@ -31,6 +31,10 @@ void vertex() {
 	float alto = length(MODEL_MATRIX[1].xyz) * UV2.y;
 	alto *= smoothstep(raio.z, raio.z * 0.72, dh) * smoothstep(raio.x - 0.01, raio.y, dh);
 	alto *= smoothstep(0.5, 1.7, d);
+	if (alto < 0.004) {      // fio que não aparece (longe demais, ou quem cuida dele é a outra camada): nem faz o resto da conta
+		VERTEX = vec3(0.0, 0.0, 10.0);
+		cor = vec3(0.0); vn = vec3(0.0, 1.0, 0.0); up = 0.0; amb_k = 0.0;
+	} else {
 #ifndef SOLTA
 	for (int i = 0; i < trilhas; i++) {
 		vec2 ab = trilha[i].zw - trilha[i].xy;
@@ -87,6 +91,7 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 	vec3 n = normalize(vec3(frente.x * 0.35 + dir.x * ang * 0.4, 1.0, frente.y * 0.35 + dir.y * ang * 0.4));
 	vn = (VIEW_MATRIX * vec4(n, 0.0)).xyz;
+	}
 }
 void fragment() {
 	NORMAL = vn;

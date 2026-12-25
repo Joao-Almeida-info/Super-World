@@ -4,12 +4,18 @@ extends Node
 static var medindo = null      # o mesmo dicionário, visto de qualquer boneco
 const URL := "https://croemtmpeadihjgkjjgs.supabase.co/rest/v1/"
 const CHAVE := "sb_publishable_o8eZD9ySjgHkUJ4TLZlJMQ_ubh4E2or"      # chave pública: só deixa enviar medida e ler ajuste
-const PARTES := ["nitidez", "sombra", "nuvem", "serra", "arvore", "grama", "contorno", "gente", "lugar", "msaa", "tela", "chao_longe", "corpo", "fisica", "lente", "meio", "p_chao", "p_longe", "p_mar", "p_obra", "p_serra", "p_arvore", "p_tufo", "p_ceu"]
-# as do Raio-X: "p_" troca a pintura por cor chapada, e a diferença é o preço dela
-const RAIOX := ["nitidez", "msaa", "nuvem", "lente", "meio", "p_chao", "p_longe", "p_mar", "p_obra", "p_serra", "p_arvore", "p_tufo", "p_ceu", "gente", "corpo", "tela"]
-# paisagem e vila levam a bateria inteira; o resto mede o essencial, com tudo em movimento
-const CURTO := ["nitidez", "msaa", "nuvem", "meio"]
-const CENAS := [["vila", "a vila", true], ["paisagem", "a paisagem", true], ["mato", "o mato", false], ["voo", "o voo", false], ["luta", "a luta", false]]
+const PARTES := ["nitidez", "nitidez_70", "capim", "capim_perto", "mato", "p_capim", "serra_some", "mar_some", "panos", "vazio", "conta_gente", "conta_mundo", "sombra", "nuvem", "serra", "arvore", "grama", "contorno", "gente", "lugar", "msaa", "tela", "chao_longe", "corpo", "fisica", "lente", "meio", "p_chao", "p_longe", "p_mar", "p_obra", "p_serra", "p_arvore", "p_tufo", "p_ceu"]
+# RAIO-X. Cada teste liga e desliga a mesma coisa várias vezes no mesmo lugar (liga, desliga, desliga, liga) e fica com o quadro do meio.
+# "p_" troca a pintura por cor chapada: a diferença é o preço da pintura. Sem o "p_" a coisa some: é o preço dela inteira.
+const RAIOX := ["nitidez", "nitidez_70", "msaa", "sombra", "nuvem", "lente", "tela", "meio", "vazio",
+	"p_chao", "p_longe", "chao_longe", "p_mar", "mar_some", "p_serra", "serra_some", "p_obra", "lugar", "p_arvore", "arvore",
+	"p_capim", "capim", "capim_perto", "mato", "p_ceu", "contorno", "panos", "corpo", "gente", "conta_gente", "conta_mundo", "fisica"]
+# com tudo em movimento o lugar muda a cada instante: só o que pesa mais
+const CURTO := ["nitidez", "msaa", "nuvem", "capim", "arvore", "p_chao", "serra_some", "corpo"]
+const CENAS := [["paisagem", "o campo", true], ["vila", "a vila", true], ["corrida", "a corrida", false], ["voo", "o voo", false], ["luta", "a luta", false]]
+const NOMES := {"nitidez": "nitidez da imagem", "nitidez_70": "nitidez da imagem", "msaa": "suavizar serrilhado", "sombra": "sombra", "nuvem": "nuvens", "lente": "lente", "tela": "botões e mapa", "meio": "todo o 3D", "vazio": "tudo menos o céu",
+	"p_chao": "pintura do chão", "p_longe": "pintura do chão de longe", "chao_longe": "chão de longe", "p_mar": "pintura do mar", "mar_some": "mar", "p_serra": "pintura dos pilares", "serra_some": "pilares", "p_obra": "pintura das casas", "lugar": "casas e lugares", "p_arvore": "pintura das árvores", "arvore": "árvores",
+	"p_capim": "pintura da grama", "capim": "grama", "capim_perto": "grama de perto", "mato": "moitas soltas", "p_ceu": "céu", "contorno": "traço preto", "panos": "roupa e cabelo mexendo", "corpo": "o herói", "gente": "moradores", "conta_gente": "contas dos moradores", "conta_mundo": "contas do mapa", "fisica": "física"}
 var piloto := ""
 var golpe_t := 0
 const PLANO = preload("res://shaders/plano.gdshader")
@@ -133,6 +139,12 @@ func nota(n: String) -> void:
 
 
 var teste_q := 2
+var ab_l := {}               # teste -> lista de [sem o teste (antes e depois), com o teste, onde]
+var ab_n := 0
+var ab_soma := 0.0
+var ab_depois := 0.0
+var ab_dn := 0
+var ultimos: Array = []
 var ab := {}                 # teste -> [antes, durante, quadros]: quanto cada coisa pesa de verdade neste celular
 var ab_antes := 0.0
 func _fino(v: float) -> void:
@@ -156,6 +168,8 @@ func grava(minutos: float) -> void:
 	teste = 0
 	teste_soma = [0.0, 0, 0.0, 0]
 	ab = {}
+	ab_l = {}
+	ultimos = []
 	media = 25.0
 	gfx_era = main.gfx
 	prof = {}
@@ -253,15 +267,31 @@ func _anota(us: int) -> void:
 			trav.append({"t": snappedf(t / 1000.0, 0.01), "ms": snappedf(ms, 0.1), "c": snappedf(contas, 0.1), "e": snappedf(envio, 0.1), "culpa": culpa, "quem": quem, "fita": antes, "onde": o, "nos": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "vid": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)})
 	media = lerpf(media, minf(ms, 120.0), 0.05)
 	# meia nitidez por meio segundo, a cada 25: a diferença é o peso da pintura
+	if teste == 0:
+		ultimos.append(ms)
+		if ultimos.size() > 14:
+			ultimos.pop_front()
 	teste_t -= us / 1000000.0
 	if teste_t <= 0.0:
-		if teste == 0 and not main.talking:
+		if teste == 2:
+			teste = 0
+			teste_t = 7.0
+			if ab_n > 3 and ab_dn > 3:
+				var k4: String = ["meia_nitidez", "chao_simples", "sem_sombra"][teste_q]
+				var l4: Array = ab_l.get(k4, [])
+				l4.append([snappedf((ab_antes + ab_depois / ab_dn) * 0.5, 0.1), snappedf(ab_soma / ab_n, 0.1), _onde()])
+				ab_l[k4] = l4
+			ab_n = 0
+			ab_soma = 0.0
+		elif teste == 0 and not main.talking:
 			teste = 1
 			teste_t = 0.6
 			teste_q = (teste_q + 1) % 3
 			teste_soma[0] += media
 			teste_soma[1] += 1
-			ab_antes = media
+			ab_antes = 0.0
+			for x in ultimos:
+				ab_antes += x / maxf(ultimos.size(), 1)
 			match teste_q:
 				0:
 					get_viewport().scaling_3d_scale = main.NITIDEZ[main.gfx] * main.nitidez * 0.6
@@ -270,18 +300,25 @@ func _anota(us: int) -> void:
 				2:
 					main.world.sun.shadow_enabled = false
 		else:
-			teste = 0
-			teste_t = 12.0
+			teste = 2          # agora o depois: o mesmo trecho sem o teste
+			teste_t = 0.6
+			ab_depois = 0.0
+			ab_dn = 0
 			main._aplica_nitidez()
 			_fino(1.0)
 			main.world.sun.shadow_enabled = main.gfx > 0
+	elif teste == 2 and teste_t < 0.45:
+		ab_depois += ms
+		ab_dn += 1
 	elif teste == 1 and teste_t < 0.45:
 		if teste_q == 0:
 			teste_soma[2] += ms
 			teste_soma[3] += 1
 		var k3: String = ["meia_nitidez", "chao_simples", "sem_sombra"][teste_q]
 		var a3: Array = ab.get(k3, [0.0, 0.0, 0])
-		ab[k3] = [a3[0] + ab_antes, a3[1] + ms, a3[2] + 1]
+		ab[k3] = [a3[0], a3[1] + ms, a3[2] + 1]
+		ab_n += 1
+		ab_soma += ms
 	if seg["ms"] >= 1000.0:
 		var n: float = seg["n"]
 		var l: Array = []
@@ -333,8 +370,7 @@ func _fim_grava() -> void:
 	for k in geral["onde"]:
 		onde[k] = snappedf(geral["onde"][k][1] / geral["onde"][k][0], 0.1)
 	var testes := {}
-	for k in ab:
-		testes[k] = [snappedf(ab[k][0] / ab[k][2], 0.1), snappedf(ab[k][1] / ab[k][2], 0.1)]
+	testes = ab_l
 	_fino(1.0)
 	main.world.sun.shadow_enabled = main.gfx > 0
 	var r := {"ab": testes, "fps": snappedf(fps, 0.1), "travadas": geral["travas"], "pior": snappedf(geral["pior"], 0.1), "lentos": snappedf(100.0 * geral["lentos"] / maxf(geral["n"], 1), 0.1), "culpa_ms": quem, "onde_ms": onde, "normal_ms": snappedf(teste_soma[0] / maxf(teste_soma[1], 1), 0.1), "meia_nitidez_ms": snappedf(teste_soma[2] / maxf(teste_soma[3], 1), 0.1)}
@@ -355,6 +391,12 @@ func painel_diz(t: String, dura: float) -> void:
 		painel.visible = false
 
 
+var colhe := false
+var amostra: Array = []      # cada quadro da medida, para tirar o do meio: um engasgo não estraga a conta
+var amostra_c: Array = []
+var amostra_e: Array = []
+var amostra_g: Array = []
+var cont_era := [0, 0]
 var quadro := {}             # quem gastou o quê neste quadro (microssegundos)
 func _process(_d: float) -> void:
 	if medindo != null:
@@ -366,6 +408,13 @@ func _process(_d: float) -> void:
 		ult = agora
 		return
 	if ult > 0:
+		if colhe:
+			amostra.append(agora - ult)
+			amostra_c.append(soma[0] - cont_era[0])
+			amostra_e.append(soma[1] - cont_era[1])
+			var vp := get_viewport().get_viewport_rid()
+			amostra_g.append(int(RenderingServer.viewport_get_measured_render_time_gpu(vp) * 1000.0))
+		cont_era = [soma[0], soma[1]]
 		soma[2] += agora - ult
 		pior = maxi(pior, agora - ult)
 		soma[3] += 1
@@ -395,7 +444,9 @@ func _pilota() -> void:
 	p.hp = p.max_hp
 	p.ki = p.max_ki
 	p.stamina = p.max_stamina
-	if piloto == "voo":
+	if piloto == "corrida":
+		main.joy_vec = Vector2(0, -1)
+	elif piloto == "voo":
 		p.velocity = p.velocity.lerp(Vector3(-55, 0, 24), 0.08)
 		if p.altitude() < 45.0:
 			p.velocity.y = 14.0
@@ -427,6 +478,35 @@ func parte(k: String, sim: bool, valor := 1.0) -> void:
 		fora[k] = true
 	var w = main.world
 	match k:
+		"nitidez_70":
+			main.nitidez = 1.0 if sim else 0.7
+			main._aplica_nitidez()
+		"capim":
+			w.campo.some = not sim
+		"capim_perto":
+			_camadas(k, [w.campo.perto_i], sim)
+		"p_capim":
+			_plano([w.campo.mat, w.campo.perto_mat], sim)
+		"mato":
+			for c in w.chunks.values():
+				for x in c.get_children():
+					if x is GeometryInstance3D and x.material_override == w.tuft_mat:
+						x.visible = sim
+		"serra_some":
+			_camadas(k, main.serra.find_children("*", "GeometryInstance3D", true, false), sim)
+		"mar_some":
+			_camadas(k, [w.sea], sim)
+		"panos":
+			main.player.sem_pano = not sim
+		"vazio":
+			_camadas(k, main.find_children("*", "GeometryInstance3D", true, false), sim)
+		"conta_gente":
+			for c in main.places.find_children("*", "CharacterBody3D", true, false):
+				c.process_mode = Node.PROCESS_MODE_INHERIT if sim else Node.PROCESS_MODE_DISABLED
+				for a in c.find_children("*", "AnimationPlayer", true, false):
+					a.active = sim
+		"conta_mundo":
+			w.parado = not sim
 		"nitidez":
 			main.nitidez = clampf(valor, 0.35, 1.0) if valor > 0.0 else 0.5
 			main._aplica_nitidez()
@@ -490,6 +570,21 @@ func parte(k: String, sim: bool, valor := 1.0) -> void:
 			Engine.physics_ticks_per_second = 30 if sim else 15
 
 
+var some_l := {}
+func _camadas(k: String, l: Array, sim: bool) -> void:
+	if sim:
+		for x in some_l.get(k, []):
+			if is_instance_valid(x[0]):
+				x[0].layers = x[1]
+		some_l.erase(k)
+		return
+	var g: Array = []
+	for x in l:
+		g.append([x, x.layers])
+		x.layers = 0
+	some_l[k] = g
+
+
 func _plano(l: Array, sim: bool) -> void:
 	for m in l:
 		if not pintura.has(m):
@@ -511,105 +606,157 @@ func _painel() -> void:
 		painel.offset_top = 230
 
 
+var raio := []                # [nome, ganho em ms] de tudo que foi medido, somando as cenas
 func raio_x() -> void:
 	if rodando or gravando > 0.0:
 		return
 	rodando = true
+	raio = []
 	var w = main.world
-	volta = {"p": w.to_abs(main.player.global_position), "g": main.escolhido, "f": main.player.flying}
+	var g: int = main.gfx       # no gráfico em que a pessoa joga
+	volta = {"p": w.to_abs(main.player.global_position), "g": main.escolhido, "f": main.player.flying, "a": main.ajustes.v["adapta"]}
+	main.ajustes.v["adapta"] = 0.0
 	main.locked = true
 	main.joy_vec = Vector2.ZERO
 	_painel()
 	painel.visible = true
-	main.set_gfx(3)
-	var tudo := {"modelo": OS.get_model_name(), "placa": RenderingServer.get_video_adapter_name(), "versao": str(ProjectSettings.get_setting("application/config/version", "")), "build": Engine.get_meta("sw_build", 0), "tela": "%dx%d" % [get_viewport().size.x, get_viewport().size.y], "hz": DisplayServer.screen_get_refresh_rate(), "nucleos": OS.get_processor_count()}
-	var resumo := ""
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	var tudo := {"modelo": OS.get_model_name(), "placa": RenderingServer.get_video_adapter_name(), "build": Engine.get_meta("sw_build", 0), "tela": "%dx%d" % [get_viewport().size.x, get_viewport().size.y], "hz": DisplayServer.screen_get_refresh_rate(), "nucleos": OS.get_processor_count(), "gfx": g}
+	manda("raiox_ini", tudo)
 	var total := 0
 	for q in CENAS:
 		total += (RAIOX.size() if q[2] else CURTO.size())
 	var i := 0
+	var resumo := ""
+	var primeiro := 0.0
 	for q in CENAS:
 		var cena: String = q[0]
 		var lista: Array = RAIOX if q[2] else CURTO
 		piloto = ""
 		main._remove_enemy()
-		var alvo: Vector2 = w.nearest("vila", w.spawn)["pos"] + Vector2(-4.5, 12) if cena == "vila" else w.spawn + Vector2(700, 300)
-		main.travel(alvo)
-		main.player.flying = cena in ["paisagem", "voo"]
+		main.travel(w.nearest("vila", w.spawn)["pos"] + Vector2(-4.5, 12) if cena == "vila" else w.spawn + Vector2(230, 190))
+		main.player.flying = cena == "voo"
 		if main.player.flying:
 			main.player.global_position.y += 70.0
 		main.cam_yaw = 0.6
-		main.cam_pitch = -0.12
+		main.cam_pitch = 0.05 if cena == "paisagem" else -0.12
+		w.clock = 0.42
 		painel.text = "RAIO-X: preparando %s... pode largar o celular" % q[1]
 		if cena == "luta":
 			main.fight = {"kind": "emboscada", "left": 0, "id": ""}
 			main._spawn_enemy()
-		if cena in ["voo", "luta"]:
+		if not q[2]:
 			piloto = cena
-		await get_tree().create_timer(5.0 if q[2] else 4.0, true, false, true).timeout
-		var r := {"base": await _mede()}
+		await _espera(5.0 if q[2] else 3.5)
+		var r := {"base": await _colhe(1.0)}
+		if primeiro == 0.0:
+			primeiro = r["base"][0]
+		r["desenhos"] = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		r["mil_tri"] = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0)
+		var t := {}
 		for k in lista:
 			i += 1
-			painel.text = "RAIO-X %d de %d, %s: medindo sem %s" % [i, total, q[1], k.replace("_", " ")]
+			painel.text = "RAIO-X %d de %d, %s: %s" % [i, total, q[1], NOMES.get(k, k)]
+			w.clock = 0.42
+			# liga, desliga, desliga, liga: o que esquenta ou muda no caminho pesa igual dos dois lados
+			var a := await _colhe(0.35)
 			parte(k, false, 0.0)
-			r[k] = await _mede()
+			var b := await _colhe(0.35)
+			var c := await _colhe(0.35)
 			parte(k, true, 1.0)
-		r["base2"] = await _mede()
-		# no processador: quem gasta o quê, por quadro
-		prof = {}
-		pico = {}
-		visto = {}
-		medindo = prof
-		await get_tree().create_timer(1.5, true, false, true).timeout
-		var pp: Dictionary = prof
-		prof = null
-		medindo = null
-		var nq := maxf(pp.get("_quadros", 1), 1.0)
-		for k in pp:
-			pp[k] = snappedf(pp[k] / nq / 1000.0, 0.01) if k != "_quadros" else pp[k]
-		var pk := {}
-		for k in pico:
-			if pico[k] > 1500:
-				pk[k] = snappedf(pico[k] / 1000.0, 0.1)
-		pp["pico"] = pk
-		pp["fis"] = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
-		pp["passos"] = Engine.physics_ticks_per_second
-		r["prof"] = pp
-		# a mesma cena no Alto: é nele que a meta é 60
-		painel.text = "RAIO-X: %s no gráfico Alto" % q[1]
-		main.set_gfx(2)
-		await get_tree().create_timer(1.2, true, false, true).timeout
-		r["alto"] = await _mede()
-		parte("nitidez", false, 0.0)
-		r["alto_meia"] = await _mede()
-		parte("nitidez", true, 1.0)
-		main.set_gfx(3)
-		tudo[cena] = r
-		manda("raiox", {"cena": cena, "modelo": tudo["modelo"], "build": tudo["build"], "tela": tudo["tela"], "r": r})
-		resumo += "%s: %.0f FPS. " % [cena.capitalize(), 1000.0 / maxf(r["base"]["ms"], 1.0)]
+			var d := await _colhe(0.35)
+			var com: float = (a[0] + d[0]) * 0.5
+			var sem: float = (b[0] + c[0]) * 0.5
+			# ganho, quanto a própria medida balança (se for maior que o ganho, não vale), contas, envio e placa sem ela
+			t[k] = [snappedf(com - sem, 0.1), snappedf(maxf(absf(a[0] - d[0]), absf(b[0] - c[0])), 0.1), snappedf((a[1] + d[1] - b[1] - c[1]) * 0.5, 0.1), snappedf((a[2] + d[2] - b[2] - c[2]) * 0.5, 0.1), snappedf((a[3] + d[3] - b[3] - c[3]) * 0.5, 0.1), snappedf(com, 0.1)]
+			if not k in ["meio", "vazio", "nitidez_70"] and t[k][0] > t[k][1] * 0.7:
+				raio.append([k, t[k][0], q[1]])
+		r["t"] = t
+		r["fim"] = await _colhe(1.0)
+		r["prof"] = await _quem_gasta()
+		manda("raiox", {"cena": cena, "build": tudo["build"], "r": r})
+		resumo += "%s %.0f FPS   " % [str(q[1]).capitalize(), 1000.0 / maxf(r["base"][0], 1.0)]
 	piloto = ""
 	main._remove_enemy()
 	main.fight = {}
-	DisplayServer.clipboard_set("RAIOX " + JSON.stringify(tudo))
-	var f := FileAccess.open("user://raiox.json", FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(tudo))
-	painel.text = resumo + "\nPronto! Resultado enviado (e copiado, se a internet falhar)."
+	# aqueceu? A primeira cena de novo, no fim de tudo: se piorou, o celular freou por calor
+	painel.text = "RAIO-X: vendo se o celular esquentou"
+	main.player.flying = false
+	main.travel(w.spawn + Vector2(230, 190))
+	main.cam_yaw = 0.6
+	main.cam_pitch = 0.05
+	w.clock = 0.42
+	await _espera(4.0)
+	var quente: Array = await _colhe(1.5)
+	manda("raiox_fim", {"antes": primeiro, "depois": quente[0]})
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
+	raio.sort_custom(func(x, y): return x[1] > y[1])
+	var topo := ""
+	var ja := {}
+	for x in raio:
+		if ja.has(x[0]) or ja.size() >= 5:
+			continue
+		ja[x[0]] = true
+		topo += "\n%s: %.0f ms (%s)" % [NOMES.get(x[0], x[0]), x[1], x[2]]
+	painel.text = resumo + "\nO que mais pesa:" + topo + "\nPronto, enviado."
+	main.ajustes.v["adapta"] = volta["a"]
 	main.set_gfx(volta["g"])
 	main.travel(volta["p"])
 	main.player.flying = volta["f"]
 	main.locked = false
 	rodando = false
 	junta = 0.0
-	await get_tree().create_timer(7.0, true, false, true).timeout
+	await _espera(14.0)
 	painel.visible = false
 
 
-func _mede() -> Dictionary:
-	main.nitidez = main.nitidez if fora.has("nitidez") else 1.0
-	main._aplica_nitidez()
+func _espera(s: float) -> void:
+	await get_tree().create_timer(s, true, false, true).timeout
+
+
+static func _meio(l: Array) -> float:
+	if l.is_empty():
+		return 0.0
+	var q := l.duplicate()
+	q.sort()
+	# média do miolo: joga fora o quarto mais rápido e o quarto mais lento
+	var a := q.size() / 4
+	var n := 0.0
+	var m := 0.0
+	for i in range(a, q.size() - a):
+		m += q[i]
+		n += 1.0
+	return m / maxf(n, 1.0) / 1000.0
+
+
+# [quadro, contas, envio, placa] do miolo dos quadros, em milésimos
+func _colhe(dura: float) -> Array:
 	main.fight_wait = 99.0
-	await get_tree().create_timer(0.7, true, false, true).timeout
-	_tira()
-	await get_tree().create_timer(1.1, true, false, true).timeout
-	return _tira()
+	await _espera(0.15)         # deixa a mudança assentar
+	amostra = []
+	amostra_c = []
+	amostra_e = []
+	amostra_g = []
+	colhe = true
+	await _espera(dura)
+	colhe = false
+	return [snappedf(_meio(amostra), 0.01), snappedf(_meio(amostra_c), 0.01), snappedf(_meio(amostra_e), 0.01), snappedf(_meio(amostra_g), 0.01)]
+
+
+# no processador: quem gasta o quê, por quadro
+func _quem_gasta() -> Dictionary:
+	prof = {}
+	pico = {}
+	visto = {}
+	medindo = prof
+	await _espera(1.5)
+	var pp: Dictionary = prof
+	prof = null
+	medindo = null
+	var nq := maxf(pp.get("_quadros", 1), 1.0)
+	for k in pp.keys():
+		if k != "_quadros":
+			pp[k] = snappedf(pp[k] / nq / 1000.0, 0.01)
+			if pp[k] < 0.05:
+				pp.erase(k)
+	return pp

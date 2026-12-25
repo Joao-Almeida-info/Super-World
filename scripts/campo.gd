@@ -18,6 +18,9 @@ var perto_mm: MultiMesh
 var perto_i := MultiMeshInstance3D.new()
 var perto_mat := ShaderMaterial.new()
 var mancha: Image                # onde o capim cresce alto, onde é terra batida
+var manchas: PackedByteArray     # a mesma imagem, já em números
+var man_w := 1
+var man_h := 1
 var gfx := 0
 
 
@@ -26,6 +29,12 @@ func setup(w, grain: Texture2D) -> void:
 	mancha = (world.tex["chao"] as ImageTexture).get_image()
 	if mancha.is_compressed():
 		mancha.decompress()
+	mancha = mancha.duplicate()
+	mancha.clear_mipmaps()
+	mancha.convert(Image.FORMAT_RGBA8)
+	manchas = mancha.get_data()
+	man_w = mancha.get_width()
+	man_h = mancha.get_height()
 	for m in [mat, perto_mat]:
 		m.shader = load("res://shaders/fio.gdshader")
 		m.set_shader_parameter("grain", grain)
@@ -180,11 +189,12 @@ func update(pos: Vector3) -> void:
 	var v := pos.distance_to(era) / maxf(get_process_delta_time(), 0.004)
 	era = pos
 	rapido = lerpf(rapido, v if v < 2000.0 else 0.0, 0.2)
-	visible = high < 40.0 and DENS[world.planet] > 0.0 and rapido < (90.0 if visible else 60.0)
+	visible = not some and high < 40.0 and DENS[world.planet] > 0.0 and rapido < (90.0 if visible else 60.0)
 	if not visible:
 		return
 	if planet != world.planet:
 		planet = world.planet
+		poi_c = Vector2i(1 << 30, 0)
 		cell = Vector2i(1 << 30, 0)
 	var a: Vector2 = world.to_abs(pos)
 	var c := Vector2i(int(floor(a.x / CELL)), int(floor(a.y / CELL)))
@@ -252,44 +262,41 @@ func update(pos: Vector3) -> void:
 		_put(q)
 
 
-# valor do desenho do chão (canal alfa) num ponto: as mesmas manchas que o olho vê no terreno
-func _mancha(x: float, y: float) -> Color:
-	var w := mancha.get_width()
-	var h := mancha.get_height()
-	return mancha.get_pixel(int(fposmod(x, 1.0) * w) % w, int(fposmod(y, 1.0) * h) % h)
-
-
+const FORA := Transform3D(Vector3(0.001, 0, 0), Vector3(0, 0.001, 0), Vector3(0, 0, 0.001), Vector3(0, -500, 0))
+var poi_c := Vector2i(1 << 30, 0)
+var poi_p := Vector2.ZERO
 func _put(q: Vector2i) -> void:
-	var i := posmod(q.x, n) * n + posmod(q.y, n)
 	var hs := hash(q)
 	var r1 := float(hs & 1023) / 1023.0
 	var r2 := float((hs >> 10) & 1023) / 1023.0
 	var r3 := float((hs >> 20) & 1023) / 1023.0
 	var x := (q.x + 0.3 + 0.4 * r1) * CELL
 	var z := (q.y + 0.3 + 0.4 * r2) * CELL
-	var gx: float = x - world.ox
-	var gz: float = z - world.oz
-	var y: float = world.ground(gx, gz)
-	var ok: bool = y > 4.2 and y < 165.0 and r3 <= DENS[planet] and world.open_field(x, z)
-	var t := Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(x - base.x, -500, z - base.y))
+	# altura e ladeira saem da mesma conta: o chão ali é um triângulo só
+	var g: Vector3 = world.chao_e_ladeira(x, z)
+	var y := g.x
+	var t := FORA
 	var col := Color.WHITE
-	if ok:
-		var m3 := _mancha((x * 0.92 + z * 0.39) * 0.0067, (z * 0.92 - x * 0.39) * 0.0067)
-		var mac: float = m3.a * 0.40 + _mancha((x * 0.60 - z * 0.80) * 0.0571 + (m3.r - 0.35) * 0.2, (x * 0.80 + z * 0.60) * 0.0571 + (m3.g - 0.35) * 0.2).a * 0.28 + _mancha((x * 0.81 - z * 0.59) * 0.0017, (x * 0.59 + z * 0.81) * 0.0017).a * 0.32
+	if y > 4.2 and y < 165.0 and r3 <= DENS[planet] and _aberto(x, z):
+		var i := (posmod(int((z * 0.92 - x * 0.39) * 0.0067 * man_h), man_h) * man_w + posmod(int((x * 0.92 + z * 0.39) * 0.0067 * man_w), man_w)) * 4
+		var ma := manchas[i + 3] / 255.0
+		var px := (x * 0.60 - z * 0.80) * 0.0571 + (manchas[i] / 255.0 - 0.35) * 0.2
+		var pz := (x * 0.80 + z * 0.60) * 0.0571 + (manchas[i + 1] / 255.0 - 0.35) * 0.2
+		var mac := ma * 0.40 + manchas[(posmod(int(pz * man_h), man_h) * man_w + posmod(int(px * man_w), man_w)) * 4 + 3] * (0.28 / 255.0) + manchas[(posmod(int((x * 0.59 + z * 0.81) * 0.0017 * man_h), man_h) * man_w + posmod(int((x * 0.81 - z * 0.59) * 0.0017 * man_w), man_w)) * 4 + 3] * (0.32 / 255.0)
 		if mac < 0.80 or DENS[planet] < 1.0:
-			var s := (0.72 + 0.45 * r3) * lerpf(0.72, 1.30, smoothstep(0.34, 0.66, m3.a))
+			var s := (0.72 + 0.45 * r3) * lerpf(0.72, 1.30, smoothstep(0.34, 0.66, ma))
 			if DENS[planet] < 1.0:
 				s = 0.8 + r1 * 0.5
 			# a quadra deita na ladeira: cada fio nasce no chão dele, não no nível do primeiro
-			var sx: float = clampf((world.ground(gx + 0.5, gz) - y) * 2.0, -1.2, 1.2)
-			var sz: float = clampf((world.ground(gx, gz + 0.5) - y) * 2.0, -1.2, 1.2)
+			var sx := clampf(g.y, -1.2, 1.2)
+			var sz := clampf(g.z, -1.2, 1.2)
 			var c := cos(r1 * TAU)
 			var d := sin(r1 * TAU)
-			t = Transform3D(Basis(Vector3(c, c * sx + d * sz, d), Vector3(0, s, 0), Vector3(-d, -d * sx + c * sz, c)), Vector3(x - base.x, y - 0.03, z - base.y))
-			col = world.color_at(x, z, y, 1.0)
+			t = Transform3D(Vector3(c, c * sx + d * sz, d), Vector3(0, s, 0), Vector3(-d, -d * sx + c * sz, c), Vector3(x - base.x, y - 0.03, z - base.y))
+			col = world.color_at(x, z, y, 1.0, true)
 			var k := smoothstep(0.25, 0.75, mac)
-			col = Color(col.r * lerpf(0.89, 1.10, k), col.g * lerpf(0.95, 1.05, k), col.b * lerpf(0.93, 0.96, k))
-			col.a = 1.0 if (hs >> 5) % 19 == 0 else 0.0
+			col = Color(col.r * lerpf(0.89, 1.10, k), col.g * lerpf(0.95, 1.05, k), col.b * lerpf(0.93, 0.96, k), 1.0 if (hs >> 5) % 19 == 0 else 0.0)
+	var i := posmod(q.x, n) * n + posmod(q.y, n)
 	multimesh.set_instance_transform(i, t)
 	multimesh.set_instance_color(i, col)
 	if perto_n > 0 and absi(q.x - cell.x) <= perto_n / 2 and absi(q.y - cell.y) <= perto_n / 2:
@@ -304,3 +311,17 @@ func _perto_copia(q: Vector2i) -> void:
 	var j := posmod(q.x, perto_n) * perto_n + posmod(q.y, perto_n)
 	perto_mm.set_instance_transform(j, multimesh.get_instance_transform(i))
 	perto_mm.set_instance_color(j, multimesh.get_instance_color(i))
+
+
+var some := false                # o Raio-X mede o jogo sem ela
+# world.open_field sem refazer, a cada quadra, a conta de onde fica o lugar mais perto
+func _aberto(x: float, z: float) -> bool:
+	var tx: float = x - world.spawn.x
+	var tz: float = z - world.spawn.y
+	if absf(tx) < 80.0 and absf(tz) < 80.0:
+		return world.open_field(x, z)
+	var c := Vector2i(floori(x / world.POI), floori(z / world.POI))
+	if c != poi_c:
+		poi_c = c
+		poi_p = world._poi_pos(c)
+	return absf(x - poi_p.x) > 34.0 or absf(z - poi_p.y) > 34.0

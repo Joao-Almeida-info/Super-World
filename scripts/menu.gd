@@ -173,7 +173,7 @@ func _settings() -> void:
 	body.add_child(gr)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	row.add_child(C.btn("Raio-X (2 minutos)", Vector2(250, 58), func():
+	row.add_child(C.btn("Raio-X (4 minutos)", Vector2(250, 58), func():
 		main._begin(false)
 		main.lab.raio_x()))
 	row.add_child(C.btn("Teste de desempenho", Vector2(270, 58), func(): main._begin(true)))

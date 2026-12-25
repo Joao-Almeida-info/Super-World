@@ -505,9 +505,25 @@ func _climate(c: Color, x: float, z: float) -> Color:
 	return c.lerp(data["peak"], smoothstep(0.8, 0.86, absf(z) / HALF + k * 0.25))
 
 
-func color_at(x: float, z: float, h: float, flat: float) -> Color:
-	var b := n_biome.get_noise_2d(x, z)
-	var c := _climate(data["low"].lerp(data["alt"], smoothstep(-0.12, 0.12, b)), x, z)
+# a cor do lugar muda em quilômetros: uma conta serve para doze metros
+var cor_c := {}
+var cor_p := -1
+func _cor_base(x: float, z: float) -> Color:
+	if cor_p != planet or cor_c.size() > 800:
+		cor_c.clear()
+		cor_p = planet
+	var k := Vector2i(floori(x / 12.0), floori(z / 12.0))
+	if not cor_c.has(k):
+		var gx := (k.x + 0.5) * 12.0
+		var gz := (k.y + 0.5) * 12.0
+		cor_c[k] = _climate(data["low"].lerp(data["alt"], smoothstep(-0.12, 0.12, n_biome.get_noise_2d(gx, gz))), gx, gz)
+	return cor_c[k]
+
+
+func color_at(x: float, z: float, h: float, flat: float, rapido := false) -> Color:
+	var c := _cor_base(x, z) if rapido else _climate(data["low"].lerp(data["alt"], smoothstep(-0.12, 0.12, n_biome.get_noise_2d(x, z))), x, z)
+	if rapido and h > 5.0 and h < 7.0:
+		return c
 	if h > 7.0 and h < 120.0 and flat > 0.93:
 		# espelho d'água dos terraços
 		var tk := terrace(x, z)
@@ -560,6 +576,25 @@ func ground(x: float, z: float) -> float:
 		return -100000.0
 	var t := _terrain(x, z)
 	return t if dive else maxf(t, lerpf(-0.7, -1.22, smoothstep(-0.9, -3.0, t)))
+
+
+# posição absoluta -> altura e quanto sobe por metro para cada lado
+func chao_e_ladeira(x: float, z: float) -> Vector3:
+	if empty:
+		return Vector3(-100000.0, 0, 0)
+	var ax := x / CELL
+	var az := z / CELL
+	var ix := floori(ax)
+	var iz := floori(az)
+	var fx := ax - ix
+	var fz := az - iz
+	var h10 := _corner(ix + 1, iz)
+	var h01 := _corner(ix, iz + 1)
+	if fx + fz <= 1.0:
+		var h00 := _corner(ix, iz)
+		return Vector3(h00 + (h10 - h00) * fx + (h01 - h00) * fz, (h10 - h00) / CELL, (h01 - h00) / CELL)
+	var h11 := _corner(ix + 1, iz + 1)
+	return Vector3(h11 + (h01 - h11) * (1.0 - fx) + (h10 - h11) * (1.0 - fz), (h11 - h01) / CELL, (h11 - h10) / CELL)
 
 
 func _terrain(x: float, z: float) -> float:
@@ -850,8 +885,9 @@ func _exit_tree() -> void:
 
 # chamado a cada quadro com a posição do jogador
 const Lab = preload("res://scripts/lab.gd")
+var parado := false           # o Raio-X mede o jogo sem as contas do mapa
 func update(pos: Vector3) -> void:
-	if empty:
+	if empty or parado:
 		return
 	if Lab.medindo == null:
 		_atualiza(pos)
