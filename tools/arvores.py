@@ -4,7 +4,7 @@
 import numpy as np, sys, os
 from scipy.spatial import cKDTree
 OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)
-SO = [int(x) for x in os.environ.get("SO", "0,1,2,3,4").split(",")]
+SO = [int(x) for x in os.environ.get("SO", "0,1,2,3,4,5,6,7").split(",")]
 e_pontas = 4; PONTA = 0.02
 UP = np.array([0., 1., 0.])
 def un(v): return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
@@ -112,10 +112,16 @@ def folhas(M, rng, F, comp, larg, luz, meio, tri, forma):
     fl = np.where((f * bent).sum(1, keepdims=True) < 0, -f, f)
     N = un(bent * 0.62 + fl * 0.42 + UP * 0.10 + un(p - meio) * 0.18)
     ao = np.clip((ao - 0.08) / 0.66, 0, 1) ** 1.25
-    if tri == 1 and forma == "folha":
+    if forma == "petala" and tri < 2 or tri == 1 and forma in ("folha", "estrela"):
         V = np.stack([p, p + d * C * 0.42 + u * W * 0.5 + f * W * 0.12, p + d * C - f * C * 0.10, p + d * C * 0.42 - u * W * 0.5 + f * W * 0.12], 1); U = [[0, 0], [1, 0.42], [0, 1], [-1, 0.42]]; I = [0, 1, 2, 0, 2, 3]
     elif tri:
         V = np.stack([p - u * W * 0.5, p + d * C, p + u * W * 0.5], 1); U = [[-0.8, 0.15], [0, 1], [0.8, 0.15]]; I = [0, 1, 2]
+    elif forma == "estrela":      # cinco pontas finas abertas do cabo: a folhinha do bordo
+        V = []; I = []; U = []
+        for z, (g, c) in enumerate([(0.0, 1.0), (0.85, 0.86), (-0.85, 0.86), (1.65, 0.58), (-1.65, 0.58)]):
+            w = d * np.cos(g) + u * np.sin(g); x = np.cross(w, f)
+            V += [p + d * C * 0.10 - x * W * 0.5, p + d * C * 0.10 + w * C * c - f * C * 0.10, p + d * C * 0.10 + x * W * 0.5]; U += [[-0.6, 0.1], [0, 1], [0.6, 0.1]]; I += [z * 3, z * 3 + 1, z * 3 + 2]
+        V = np.stack(V, 1)
     elif forma == "agulha":
         V = np.stack([p - u * W * 0.5, p + d * C, p + u * W * 0.5], 1); U = [[-0.5, 0.1], [0, 1], [0.5, 0.1]]; I = [0, 1, 2]
     else:
@@ -137,6 +143,14 @@ def raminho(rng, P, pai, r, fino, por_no, jeito, abre, cai):
     for _ in range(5): g = np.maximum(pai[g], 0)
     tom = np.clip(0.5 + (galhoid[g][q] - 0.5) * 0.42 + rng.normal(size=n) * 0.13, 0, 1)
     return p, para, face, tom, (rng.random(n) < 0.02) * rng.uniform(0.5, 1, n)
+
+# em vez de folha solta, botões: q peças em volta do mesmo ponto
+def cacho(rng, F, n, q, r):
+    p, d, f, tom, idade = escolhe(rng, F, n); m = len(p); k = np.repeat(np.arange(m), q); a = np.tile(np.arange(q) / q * 2 * np.pi, m) + np.repeat(rng.random(m) * 6.28, q)
+    eixo = un(d[k] * 0.5 + f[k]); x = un(np.cross(eixo, [0.3, 0.2, 1.0])); y = np.cross(eixo, x); fora = np.cos(a)[:, None] * x + np.sin(a)[:, None] * y
+    ordem = np.argsort(np.tile(np.arange(q), m) * m + k, kind="stable") if False else rng.permutation(m * q)
+    G = [p[k] + fora * r * 0.15, un(fora + eixo * 0.35), un(eixo + fora * 0.2), np.clip(tom[k] + rng.normal(size=m * q) * 0.05, 0, 1), idade[k]]
+    return [g[ordem] for g in G]
 
 def escolhe(rng, F, n):
     i = rng.permutation(len(F[0]))[:n]; return [x[i] for x in F]
@@ -169,12 +183,36 @@ def especie(k):
         tr = tronco([[0, -0.4, 0], [0.08, 0.4, 0], [0.36, 1.1, 0.12], [0.30, 1.7, 0.05]]); meio = np.array([0, 3.6, 0])
         L = lobos_copa(rng, 17, 2.8, 4.9, 2.85, 0.50, 0.70, 1.15, lambda h: np.sqrt(max(1 - (h * 0.97) ** 2.0, 0.0))) + [(np.array([0.2, 3.9, 0.1]), np.array([1.5, 0.7, 1.5]))]
         P, pai = cresce(rng, tr, dentro(rng, L, 2600), 0.15, 2.4, 0.27, 0.0); r, fi = grossura(P, pai, 0.008, 2.2, 0.24)
-        F = raminho(rng, P, pai, r, PONTA, 13, (0.8, 0.4), 0.15, 0.10); dim = [(12500, 0.098, 0.100), (6400, 0.140, 0.150), (640, 0.48, 0.48)]; forma = "folha"; raiz = 0.7
+        F = raminho(rng, P, pai, r, PONTA, 13, (0.8, 0.4), 0.15, 0.10); F = cacho(rng, F, 5000, 5, 0.045); dim = [(21000, 0.052, 0.058), (6600, 0.120, 0.130), (640, 0.48, 0.48)]; forma = "petala"; raiz = 0.7
     elif k == 3:    # pinheiro japonês: tronco torto, bandejas
         tr = tronco([[0, -0.4, 0], [0.08, 0.5, 0], [0.62, 1.9, 0.10], [0.42, 3.3, -0.12], [0.80, 4.8, 0.10], [0.85, 6.1, 0]]); meio = np.array([0.6, 4.8, 0])
         L = [(np.array(c, float), np.array([q, 0.26, q])) for c, q in [((-1.15, 3.35, 0.5), 1.15), ((2.0, 3.9, -0.5), 1.25), ((0.3, 4.35, 1.5), 1.0), ((-0.5, 4.9, -0.9), 1.15), ((1.9, 5.5, 0.8), 1.05), ((0.1, 5.95, 0.4), 0.9), ((0.95, 6.7, -0.1), 1.1), ((-2.0, 3.65, -0.2), 0.7)]]
         P, pai = cresce(rng, tr, dentro(rng, L, 2200), 0.14, 2.0, 0.22, 0.03); r, fi = grossura(P, pai, 0.009, 2.2, 0.25)
         F = raminho(rng, P, pai, r, PONTA, 14, (0.75, 0.45), 0.09, 0.75); dim = [(15500, 0.22, 0.030), (4400, 0.33, 0.080), (640, 0.60, 0.34)]; forma = "agulha"; raiz = 0.75
+    elif k == 5:    # bordo japonês: tronco que se abre cedo, copa em camadas largas, folha em estrela
+        tr = tronco([[0, -0.4, 0], [0.05, 0.4, 0], [0.22, 1.0, 0.10], [0.12, 1.5, 0.15]]); meio = np.array([0, 3.2, 0])
+        L = [(l[0], l[1]) for l in lobos_copa(rng, 18, 2.0, 5.4, 2.55, 0.42, 0.75, 1.15, lambda h: np.sqrt(max(1 - (h * 0.96) ** 2.0, 0.0)))] + [(np.array([0.1, 3.4, 0]), np.array([1.5, 0.8, 1.5]))]
+        P, pai = cresce(rng, tr, dentro(rng, L, 2600), 0.15, 2.4, 0.27, 0.0); r, fi = grossura(P, pai, 0.007, 2.15, 0.21)
+        F = raminho(rng, P, pai, r, PONTA, 13, (0.85, 0.35), 0.20, -0.22); dim = [(9500, 0.115, 0.034), (6200, 0.150, 0.150), (640, 0.48, 0.46)]; forma = "estrela"; raiz = 0.8
+    elif k == 6:    # cedro japonês: mastro reto, copa em cone que desce em cortina
+        tr = tronco([[0, -0.4, 0], [0, 1, 0], [0.04, 6, 0], [-0.03, 12, 0.03], [0, 17.0, 0]], 0.22); meio = np.array([0, 11.0, 0])
+        L = []
+        for i in range(26):
+            h = (i + 0.5) / 26; a = i * 2.39996; q = 2.35 * (1 - h) ** 0.8 + 0.25; L.append((np.array([np.cos(a) * q * 0.62, 5.2 + 12.6 * h, np.sin(a) * q * 0.62]), np.array([0.45 + q * 0.38, 0.62, 0.45 + q * 0.38])))
+        P, pai = cresce(rng, tr, dentro(rng, L, 3000), 0.20, 1.7, 0.33, -0.03); r, fi = grossura(P, pai, 0.008, 2.3, 0.42)
+        F = raminho(rng, P, pai, r, PONTA, 16, (0.60, 0.55), 0.18, -0.30); dim = [(17000, 0.30, 0.060), (6000, 0.42, 0.150), (820, 0.85, 0.52)]; forma = "agulha"; raiz = 0.9
+    elif k == 7:    # bambuzal: três colmos altos e limpos, a folhagem só lá em cima, curvando na ponta
+        Ps = []; pais = []; rs = []; t = 0; meio = np.array([0, 10.0, 0])
+        for i in range(3):
+            a = i * 2.1 + 0.4; b = np.array([np.cos(a), 0, np.sin(a)]) * (0.45 + 0.42 * i); h = [13.2, 11.6, 12.4][i]; c0 = un(np.array([np.cos(a + 0.7), 0, np.sin(a + 0.7)]))
+            c = tronco([b - UP * 0.3, b + c0 * 0.10 + UP * h * 0.4, b + c0 * 0.55 + UP * h * 0.75, b + c0 * 1.25 + UP * h * 0.93, b + c0 * 2.1 + UP * h * 0.97], 0.30); n = len(c)
+            rr = 0.066 * (1 - 0.85 * np.linspace(0, 1, n) ** 1.7); Ps.append(c); pais.append(np.concatenate([[-1], np.arange(n - 1) + t])); rs.append(rr); base = t; t += n
+            for j in range(int(n * 0.50), n):
+                for s in range(3):
+                    d = un(np.array([rng.normal(), rng.uniform(-0.1, 0.45), rng.normal()])); m = 5; l = rng.uniform(0.6, 1.35) * (1.15 - 0.5 * j / n); q = c[j] + d * np.linspace(0.12, l, m)[:, None] - UP * (np.linspace(0, 1, m) ** 2)[:, None] * 0.35
+                    Ps.append(q); pais.append(np.concatenate([[base + j], np.arange(m - 1) + t])); rs.append(np.full(m, 0.008)); t += m
+        P = np.concatenate(Ps); pai = np.concatenate(pais).astype(int); r = np.concatenate(rs)
+        F = raminho(rng, P, pai, r, 0.0085, 11, (0.60, 0.50), 0.12, -0.60); dim = [(3000, 0.24, 0.048), (1150, 0.36, 0.095), (420, 0.72, 0.30)]; forma = "petala"; raiz = 0.0
     else:           # touceira de bambu
         Ps = []; pais = []; rs = []; t = 0; Fs = []; meio = np.array([0, 5.5, 0])
         for i in range(13):
@@ -189,7 +227,7 @@ def especie(k):
         F = raminho(rng, P, pai, r, 0.0085, 5, (0.55, 0.55), 0.08, -0.55); dim = [(7600, 0.23, 0.040), (2300, 0.34, 0.085), (480, 0.62, 0.24)]; forma = "folha"; raiz = 0.0
     print(k, "nos", len(P), "folhas possiveis", len(F[0]))
     F0 = escolhe(rng, F, dim[0][0]); luz = Luz(F0[0], (dim[0][1] * dim[0][2] * 0.55) * (len(F0[0]) * 0 + 1) * (2.4 if k == 3 else 1.0))
-    if k == 4:
+    if k in (4, 7):
         ch = []
         raizes = np.where(pai < 0)[0]; fim = np.concatenate([raizes[1:], [len(P)]])
         for a, b in zip(raizes, fim):
@@ -199,7 +237,7 @@ def especie(k):
     else: ch = cadeias(pai, r)
     for d, (n, comp, larg) in enumerate(dim):
         M = Malha(k)
-        galho(M, P, r, ch, [11, 7, 4][d] if k != 4 else [6, 4, 3][d], [0.016, 0.034, 0.075][d] if k != 4 else 0.0, [2, 3, 4][d], raiz, luz if d < 2 else None)
+        galho(M, P, r, ch, [11, 7, 4][d] if k not in (4, 7) else [7, 4, 3][d], [0.016, 0.034, 0.075][d] if k not in (4, 7) else [0.0, 0.010, 0.010][d], [2, 3, 4][d], raiz, luz if d < 2 else None)
         folhas(M, np.random.default_rng(7), F0 if d == 0 else [x[:n] for x in F0], comp, larg, luz, meio, d, forma)
         M.salva(f"a{k}_{d}")
 for k in SO: especie(k)

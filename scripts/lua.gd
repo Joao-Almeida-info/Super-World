@@ -299,6 +299,8 @@ func mira(voando := false, sobe := 0.0) -> bool:
 		var lista: Array = no.get_meta("props")[0]
 		for i in lista.size():
 			var tr: Transform3D = lista[i]
+			if kind == 7 and i % 3 != 0:
+				continue      # bambuzal tem colmo demais: um em três já dá onde cair
 			if tr.basis.y.length() < 0.7:
 				continue      # moita não aguenta ninguém
 			var at: Vector3 = no.global_position + tr.origin
@@ -326,7 +328,7 @@ func mira(voando := false, sobe := 0.0) -> bool:
 			var nota := absf(gg / r2 - G) * 0.6 + lado * 1.4 + longe * 0.05
 			if nota < melhor and mms[0].get_instance_transform(i).basis.x.length() > 0.01:
 				melhor = nota
-				alvo = {"mms": mms, "i": i, "tr": tr, "c": c, "alto": c.y - at.y, "t": t, "g": gg}
+				alvo = {"mms": mms, "i": i, "tr": tr, "c": c, "alto": c.y - at.y, "t": t, "g": gg, "kind": kind}
 	if alvo.is_empty():
 		return false
 	resta = alvo["t"]
@@ -551,9 +553,11 @@ func _solta(main) -> void:
 	alvo = {}
 	g = G
 	# segurando pular, ele emenda na próxima árvore
-	if main.btn["pulo"] and mira(false, COICE * ritmo) and alvo["mms"] == antes["mms"] and alvo["i"] == antes["i"]:
+	# colmo de bambu verga mais e devolve mais
+	var co := COICE * ritmo * (1.22 if int(antes.get("kind", -1)) == 7 else 1.0)
+	if main.btn["pulo"] and mira(false, co) and alvo["mms"] == antes["mms"] and alvo["i"] == antes["i"]:
 		alvo = {}
-	p.velocity = rumo * 10.0 * ritmo + Vector3(0, COICE * ritmo, 0)
+	p.velocity = rumo * 10.0 * ritmo + Vector3(0, co, 0)
 	main.fx.sound("whoosh", 0.9, -2.0)
 	main.fx.sound("pano", 0.7, -2.0)
 	main.fx.ring_facing(p.global_position + Vector3(0, 0.6, 0), (rumo + Vector3(0, 0.6, 0)).normalized(), Color(1, 1, 1, 0.5), 3.2)

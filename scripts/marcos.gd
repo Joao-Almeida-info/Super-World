@@ -29,6 +29,7 @@ const LINE := {
 }
 const FIRST := ["prato", "arcos", "monge", "lutadora", "guardiao"]
 var places
+const Jardins = preload("res://scripts/jardins.gd")
 var stone := {}
 var trimesh := {}
 
@@ -39,6 +40,8 @@ func pos_of(w, c: Vector2i) -> Vector2:
 
 
 func flat(w, p: Vector2, r: float) -> float:
+	if not Jardins.em(w, p.x, p.y, 60.0).is_empty():
+		return 500.0       # ali já tem um lago, um templo
 	var h: float = w.height(p.x, p.y)
 	var m := 0.0
 	for k in 6:
@@ -130,6 +133,7 @@ func wanted(w, a: Vector2, far: float) -> Array:
 	if a.distance_to(f["pos"]) < far:
 		out.append(f)
 	var c := Vector2i(int(floor(a.x / CELL)), int(floor(a.y / CELL)))
+	out.append_array(Jardins.perto(w, a, far))
 	for dz in range(-2, 3):
 		for dx in range(-2, 3):
 			var m := at_cell(w, c + Vector2i(dx, dz))
@@ -152,9 +156,13 @@ func arrive(a: Vector2) -> void:
 		main.aventura.add("marcos")
 		main._gain(60 + 25 * main.world.planet)
 		main.fx.sound("quest", 0.8, -2.0)
-		main._msg("%s\n%s" % [str(NAMES[d["tipo"]]).to_upper(), LINE[d["tipo"]]], 6.0)
+		main._msg("%s\n%s" % [nome(d["tipo"]).to_upper(), LINE.get(d["tipo"], Jardins.FALAS.get(d["tipo"], ""))], 6.0)
 		main.progress.save()
 		return
+
+
+func nome(t: String) -> String:
+	return NAMES.get(t, Jardins.NOMES.get(t, ""))
 
 
 func _stone(w) -> ShaderMaterial:
@@ -237,7 +245,10 @@ func build(pl: Dictionary) -> Node3D:
 	body.name = "corpo"
 	n.add_child(body)
 	var perto: bool = places.live.is_empty() or pl["pos"].distance_to(w.to_abs(main.player.global_position)) < 160.0
-	_ergue(n, body, pl, not perto)
+	if pl.has("sitio"):
+		Jardins.new().ergue(self, n, body, pl, not perto)
+	else:
+		_ergue(n, body, pl, not perto)
 	return n
 
 

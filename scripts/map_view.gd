@@ -133,7 +133,7 @@ func _draw() -> void:
 				if not Rect2(Vector2.ZERO, size).has_point(q):
 					continue
 				if known:
-					_dot(q, Color(0.72, 0.62, 1.0), main.places.marcos.NAMES[m["tipo"]] if not mini and span < 5000.0 else "")
+					_dot(q, Color(0.72, 0.62, 1.0), main.places.marcos.nome(m["tipo"]) if not mini and span < 5000.0 else "")
 				elif not mini or world.to_abs(main.player.global_position).distance_to(m["pos"]) < 700.0:
 					draw_circle(q, 9.0, Color(0, 0, 0, 0.7))
 					draw_string(font, q + Vector2(-5, 7), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1.0, 0.9, 0.5))

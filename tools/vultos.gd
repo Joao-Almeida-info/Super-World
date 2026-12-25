@@ -12,7 +12,7 @@ var mat := ShaderMaterial.new()
 func _process(_d):
 	f += 1
 	if f == 1:
-		out = Image.create(L * 10, L * 3, false, Image.FORMAT_RGBA8)
+		out = Image.create(L * 16, L * 3, false, Image.FORMAT_RGBA8)
 		vp = SubViewport.new()
 		vp.size = Vector2i(L * 4, L * 4)
 		vp.own_world_3d = true
@@ -47,9 +47,9 @@ func _process(_d):
 		im.fix_alpha_edges()
 		im.resize(L, L, Image.INTERPOLATE_LANCZOS)
 		im.fix_alpha_edges()
-		out.blit_rect(im, Rect2i(0, 0, L, L), Vector2i((esp + 5 * ((k % 6) / 3)) * L, (k % 3) * L))
+		out.blit_rect(im, Rect2i(0, 0, L, L), Vector2i((esp + 8 * ((k % 6) / 3)) * L, (k % 3) * L))
 		k += 1
-	if k >= 30:
+	if k >= 48:
 		out.save_png(OS.get_environment("OUT") + "vultos.png")
 		return true
 	return false

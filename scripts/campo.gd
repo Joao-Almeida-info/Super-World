@@ -172,7 +172,7 @@ func _petals(pos: Vector3) -> void:
 	petals.emitting = n > 0 and k >= 0 and pos.y - world.ground(pos.x, pos.z) < 22.0 and not world.empty
 	petals.global_position = pos + Vector3(-5, 4.5, -2)
 	var dim: float = lerpf(1.0, 0.35, world.night)
-	petals.color = ([Color(0.52, 0.56, 0.22), Color(0.62, 0.50, 0.20), Color(0.98, 0.72, 0.80), Color(0.44, 0.36, 0.20), Color(0.70, 0.74, 0.36)][k] if k >= 0 else Color.WHITE) * Color(dim, dim, dim, 1)
+	petals.color = ([Color(0.52, 0.56, 0.22), Color(0.62, 0.50, 0.20), Color(0.98, 0.72, 0.80), Color(0.44, 0.36, 0.20), Color(0.60, 0.72, 0.32), Color(0.86, 0.30, 0.14), Color(0.40, 0.34, 0.20), Color(0.66, 0.70, 0.34)][k] if k >= 0 else Color.WHITE) * Color(dim, dim, dim, 1)
 
 
 var vento := 0.8
@@ -233,6 +233,7 @@ func update(pos: Vector3) -> void:
 					for x2 in range(c.x - pm, c.x + pm + 1):
 						_perto_copia(Vector2i(x2, z2))
 		cell = c
+		sit = world.Jardins.em(world, a.x, a.y, 40.0)
 	position = Vector3(base.x - world.ox, 0, base.y - world.oz)
 	var pl = world.get_parent().player
 	var va: Vector3 = pl.velocity.limit_length(12.0) if pl else Vector3.ZERO
@@ -265,6 +266,7 @@ func update(pos: Vector3) -> void:
 const FORA := Transform3D(Vector3(0.001, 0, 0), Vector3(0, 0.001, 0), Vector3(0, 0, 0.001), Vector3(0, -500, 0))
 var poi_c := Vector2i(1 << 30, 0)
 var poi_p := Vector2.ZERO
+var sit := {}
 func _put(q: Vector2i) -> void:
 	var hs := hash(q)
 	var r1 := float(hs & 1023) / 1023.0
@@ -324,4 +326,6 @@ func _aberto(x: float, z: float) -> bool:
 	if c != poi_c:
 		poi_c = c
 		poi_p = world._poi_pos(c)
+	if not sit.is_empty() and (sit["tipo"] == "bambuzal" and Vector2(x, z).distance_to(sit["pos"]) < 106.0 or world.Jardins.limpo(sit, x, z)):
+		return false
 	return absf(x - poi_p.x) > 34.0 or absf(z - poi_p.y) > 34.0

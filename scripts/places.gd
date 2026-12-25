@@ -129,6 +129,7 @@ func update(delta: float) -> void:
 		return
 	fase = 0
 	tick = 0.4
+	marcos.Jardins.luz(main.world)
 	var want := quer
 	var w = main.world
 	var a: Vector2 = w.to_abs(main.player.global_position)

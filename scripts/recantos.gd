@@ -63,6 +63,8 @@ static func na_cela(w, c: Vector2i) -> Dictionary:
 		var p := Vector2((c.x + 0.14 + 0.72 * float(r % 997) / 997.0) * CELA, (c.y + 0.14 + 0.72 * float((r / 997) % 991) / 991.0) * CELA)
 		if p.distance_to(w.spawn) < 118.0 or p.distance_to(w._poi_pos(Vector2i(int(floor(p.x / w.POI)), int(floor(p.y / w.POI))))) < 96.0:
 			continue
+		if not w.Jardins.em(w, p.x, p.y, 8.0).is_empty():
+			continue
 		var y: float = w.height(p.x, p.y)
 		if y < 2.4 or y > 165.0:
 			continue

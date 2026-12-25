@@ -1,7 +1,7 @@
 extends SceneTree
 # transforma os .bin de tools/arvores.py em malhas do motor. uso: IN=pasta OUT=pasta
 func _init():
-	for k in 5:
+	for k in 8:
 		for d in 3:
 			var f := FileAccess.open(OS.get_environment("IN") + "/a%d_%d.bin" % [k, d], FileAccess.READ)
 			var nv := f.get_32(); var ni := f.get_32()

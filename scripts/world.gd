@@ -4,6 +4,8 @@ extends Node3D
 
 const Planets = preload("res://scripts/planets.gd")
 const Recantos = preload("res://scripts/recantos.gd")
+const Jardins = preload("res://scripts/jardins.gd")
+var sitios: Array = []       # os lugares bonitos perto da vila; só muda ao trocar de planeta
 const CELL := 8.0
 const N := 16
 const CHUNK := 128.0
@@ -232,6 +234,7 @@ func load_planet(i: int) -> void:
 		m.set_shader_parameter("soil", [Color(0.47, 0.39, 0.29), Color(0.66, 0.36, 0.22), Color(0.70, 0.78, 0.88), Color(0.40, 0.33, 0.30), Color(0.26, 0.20, 0.24)][planet])
 	_make_props()
 	# procura um lugar plano em terra firme para começar
+	sitios = []
 	spawn = Vector2(INF, INF)
 	fuji0 = Vector2(INF, INF)
 	for k in 9000:
@@ -249,6 +252,7 @@ func load_planet(i: int) -> void:
 		spawn_h = maxf(height(0, 0), 8.0)
 	# a montanha que se vê da vila, um pouco ao lado de onde o sol se põe
 	fuji0 = spawn + Vector2(sin(FUJI_YAW + planet * 0.5), cos(FUJI_YAW + planet * 0.5)) * 3000.0
+	sitios = Jardins.escolhe(self)
 	cache.clear()
 	go_to(spawn)
 
@@ -301,7 +305,7 @@ func height(x: float, z: float) -> float:
 		var base := _raw(p.x, p.y)
 		if base > 5.0 and base < 170.0:
 			h = lerpf(base, h, smoothstep(48.0, 130.0, d))
-	return h
+	return h if sitios.is_empty() else Jardins.molda(self, h, x, z)
 
 
 func _poi_pos(c: Vector2i) -> Vector2:
@@ -337,6 +341,9 @@ func trilhas(a: Vector2, raio: float) -> Array:
 				if not q.is_empty():
 					out.append([spawn + Vector2(v) * 44.0, q["pos"]])
 					break
+	for s in ([] if sitios.is_empty() else Jardins.perto(self, a, raio + 130.0)):
+		if s["tipo"] == "bambuzal":
+			out.append(Jardins.trilha(s))
 	# sem função anônima aqui: esta conta roda também em outras linhas, e o motor corrompe a memória quando
 	# uma função anônima nasce numa linha e morre em outra (era o que fechava o jogo nas viagens)
 	var fica: Array = []
@@ -530,11 +537,15 @@ func _cor_base(x: float, z: float) -> Color:
 		var gx := (k.x + 0.5) * 12.0
 		var gz := (k.y + 0.5) * 12.0
 		cor_c[k] = _climate(data["low"].lerp(data["alt"], smoothstep(-0.12, 0.12, n_biome.get_noise_2d(gx, gz))), gx, gz)
+		if not sitios.is_empty():
+			cor_c[k] = Jardins.tinge(self, cor_c[k], gx, gz)
 	return cor_c[k]
 
 
 func color_at(x: float, z: float, h: float, flat: float, rapido := false) -> Color:
 	var c := _cor_base(x, z) if rapido else _climate(data["low"].lerp(data["alt"], smoothstep(-0.12, 0.12, n_biome.get_noise_2d(x, z))), x, z)
+	if not rapido and not sitios.is_empty():
+		c = Jardins.tinge(self, c, x, z)
 	if rapido and h > 5.0 and h < 7.0:
 		return c
 	if h > 7.0 and h < 120.0 and flat > 0.93:
@@ -684,6 +695,25 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 	var esparsas := density
 	if planet != 4:
 		density += 74
+	var especie := species(k)
+	var sit: Dictionary = {} if sitios.is_empty() else Jardins.em(self, x0 + CHUNK * 0.5, z0 + CHUNK * 0.5, 96.0)
+	if especie == 7:
+		# bambuzal: fechado, com a trilha aberta no meio e a beira irregular
+		density = 0
+		var passo := 3.7
+		var minha: Array = Jardins.trilha(sit)
+		for gx in int(CHUNK / passo):
+			for gz in int(CHUNK / passo):
+				var px := (gx + 0.12 + rng.randf() * 0.76) * passo
+				var pz := (gz + 0.12 + rng.randf() * 0.76) * passo
+				var at := Vector2(x0 + px, z0 + pz)
+				var d: float = at.distance_to(sit["pos"])
+				if d > 104.0 + 16.0 * n_hill.get_noise_2d(at.x * 9.0, at.y * 9.0) or na_trilha(at, minha) < 2.5 + rng.randf() * 0.5 or d < 10.5 or _ocupa(livres, px, pz, 5.0) or _na_estrada(estr, at, 3.0):
+					continue
+				var o := (int(pz / CELL) + 1) * w + int(px / CELL) + 1
+				var y := minf(minf(hs[o], hs[o + 1]), minf(hs[o + w], hs[o + w + 1]))
+				var s := rng.randf_range(0.82, 1.12)
+				props[0].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.88, 1.1), s)), Vector3(px, y, pz)))
 	for q in density:
 		var px := rng.randf() * CHUNK
 		var pz := rng.randf() * CHUNK
@@ -699,6 +729,8 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 			continue
 		if Vector2(x0 + px - spawn.x, z0 + pz - spawn.y).length() < 62.0:
 			continue
+		if not sit.is_empty() and Jardins.limpo(sit, x0 + px, z0 + pz, 5.0):
+			continue
 		var pc := Vector2i(int(floor((x0 + px) / POI)), int(floor((z0 + pz) / POI)))
 		if _poi_pos(pc).distance_to(Vector2(x0 + px, z0 + pz)) < 44.0:
 			continue
@@ -712,13 +744,13 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 		var y := hs[o] + (hs[o + 1] - hs[o]) * fx + (hs[o + w] - hs[o]) * fz if fx + fz <= 1.0 else hs[o + w + 1] + (hs[o + w] - hs[o + w + 1]) * (1.0 - fx) + (hs[o + 1] - hs[o + w + 1]) * (1.0 - fz)
 		props[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.85, 1.25), s)), Vector3(px, y - 0.08 - minf((big - h) * (0.05 if kind == 0 else 0.09), 0.5), pz)))
 	# moitas: a mesma copa, pequena e enterrada até a folha encostar no chão. Bosque sem nada embaixo parece parque
-	if int(data["prop"]) < 2:
+	if int(data["prop"]) < 2 and especie != 7:
 		for q in 40:
 			var px := rng.randf() * CHUNK
 			var pz := rng.randf() * CHUNK
 			var at := Vector2(x0 + px, z0 + pz)
 			var kk := rng.randf()
-			if kk > _mata(at.x, at.y) + 0.10 or at.distance_to(spawn) < 62.0 or _ocupa(livres, px, pz, 5.0) or _na_estrada(estr, at, 3.2) or _poi_pos(Vector2i(int(floor(at.x / POI)), int(floor(at.y / POI)))).distance_to(at) < 44.0:
+			if not sit.is_empty() and Jardins.limpo(sit, at.x, at.y, 3.0) or kk > _mata(at.x, at.y) + 0.10 or at.distance_to(spawn) < 62.0 or _ocupa(livres, px, pz, 5.0) or _na_estrada(estr, at, 3.2) or _poi_pos(Vector2i(int(floor(at.x / POI)), int(floor(at.y / POI)))).distance_to(at) < 44.0:
 				continue
 			var i := int(px / CELL)
 			var j := int(pz / CELL)
@@ -742,24 +774,59 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 			var fz := pz / CELL - j
 			var o := (j + 1) * w + i + 1
 			var h := hs[o] + (hs[o + 1] - hs[o]) * fx + (hs[o + w] - hs[o]) * fz if fx + fz <= 1.0 else hs[o + w + 1] + (hs[o + w] - hs[o + w + 1]) * (1.0 - fx) + (hs[o + 1] - hs[o + w + 1]) * (1.0 - fz)
-			if h > 4.0 and h < 150.0 and not _ocupa(livres, px, pz, 3.4) and not _na_estrada(estr, Vector2(x0 + px, z0 + pz), 2.0):
+			if h > 4.0 and h < 150.0 and especie != 7 and (sit.is_empty() or not Jardins.limpo(sit, x0 + px, z0 + pz, 1.0)) and not _ocupa(livres, px, pz, 3.4) and not _na_estrada(estr, Vector2(x0 + px, z0 + pz), 2.0):
 				var s := rng.randf_range(0.7, 1.5)
 				tint.append(Color(color_at(x0 + px, z0 + pz, h, 1.0), 0.0))
 				props[2].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(px, h - 0.03, pz)))
 	# marcos soltos: ossada, círculo de pedras ou torre caída
-	if rng.randf() < 0.1:
+	if rng.randf() < 0.1 and sit.is_empty():
 		var i := rng.randi_range(4, N - 3)
 		var j := rng.randi_range(4, N - 3)
 		var h := hs[(j + 1) * w + i + 1]
 		var at := Vector2(x0 + i * CELL, z0 + j * CELL)
 		if h > 5.0 and h < 160.0 and at.distance_to(spawn) > 200.0 and at.distance_to(_poi_pos(Vector2i(int(floor(at.x / POI)), int(floor(at.y / POI))))) > 110.0:
 			props[3 + rng.randi() % 3].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(i * CELL, h - 0.3, j * CELL)))
+	# SUSUKI: nas colinas abertas, longe da mata. Quatro montes por bloco, para a placa esquecer o que ficou longe
+	var susu: Array = [[], [], [], []]
+	if planet in [0, 3] and especie != 7 and n_hill.get_noise_2d(x0 * 0.35 - 2100.0, z0 * 0.35 + 700.0) > 0.02:
+		for q in 900:
+			var px := rng.randf() * CHUNK
+			var pz := rng.randf() * CHUNK
+			var at := Vector2(x0 + px, z0 + pz)
+			var m := smoothstep(0.06, 0.24, n_hill.get_noise_2d(at.x * 0.35 - 2100.0, at.y * 0.35 + 700.0)) * smoothstep(0.38, 0.62, n_hill.get_noise_2d(at.x * 6.0, at.y * 6.0) * 0.5 + 0.62)
+			if rng.randf() > m or _mata(at.x, at.y) > 0.25 or at.distance_to(spawn) < 190.0 or _ocupa(livres, px, pz, 5.0) or _na_estrada(estr, at, 3.0) or not sit.is_empty() and Jardins.limpo(sit, at.x, at.y, 3.0):
+				continue
+			if _poi_pos(Vector2i(int(floor(at.x / POI)), int(floor(at.y / POI)))).distance_to(at) < 46.0:
+				continue
+			var i := int(px / CELL)
+			var j := int(pz / CELL)
+			var fx := px / CELL - i
+			var fz := pz / CELL - j
+			var o := (j + 1) * w + i + 1
+			var h := hs[o] + (hs[o + 1] - hs[o]) * fx + (hs[o + w] - hs[o]) * fz if fx + fz <= 1.0 else hs[o + w + 1] + (hs[o + w] - hs[o + w + 1]) * (1.0 - fx) + (hs[o + 1] - hs[o + w + 1]) * (1.0 - fz)
+			if h < 6.0 or h > 150.0:
+				continue
+			var s := rng.randf_range(0.75, 1.25)
+			var qd := (0 if px < 64.0 else 1) + (0 if pz < 64.0 else 2)
+			susu[qd].append(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)).scaled(Vector3(s, s, s)), Vector3(px - 32.0 - 64.0 * (qd & 1), h - 0.04, pz - 32.0 - 64.0 * (qd >> 1))))
+	r["susu"] = []
+	for q in 4:
+		r["susu"].append(_empacota(susu[q], []))
 	r["props"] = props
 	# a lista de árvores e pedras já sai pronta para a placa de vídeo: na linha principal é uma entrega só
 	var bufs: Array = []
 	for t in 6:
 		bufs.append(_empacota(props[t], tint if t == 2 else []))
 	r["bufs"] = bufs
+	# quem está em cada quadrado de 16 m: achar as árvores de perto não pode custar uma volta na lista inteira
+	var cel := {}
+	for i in props[0].size():
+		var o: Vector3 = props[0][i].origin
+		var kc := Vector2i(int(o.x / 16.0), int(o.z / 16.0))
+		if not cel.has(kc):
+			cel[kc] = []
+		cel[kc].append(i)
+	r["cel"] = cel
 	r["k"] = k
 	r["ep"] = ep
 	lock.lock()
@@ -932,6 +999,7 @@ func _atualiza(pos: Vector3) -> void:
 		for m in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, tuft_mat, far_mat, mid_mat]:
 			m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
 	tuft_mat.set_shader_parameter("who", pos)
+	mata_mat.set_shader_parameter("quem", pos)
 	var ol: Vector3 = eye.global_position if eye else pos
 	tree_mat.set_shader_parameter("olho", ol)
 	for m in [mata_mat, foto_mat, pino_mat]:
@@ -1074,7 +1142,7 @@ const PERTO := [6.0, 7.5, 13.0, 24.0]
 const MEIO := [22.0, 26.0, 40.0, 75.0]
 const SOMBRA := 30.0
 # as árvores inteiras são poucas e mudam de lugar com o jogador: uma lista por espécie e distância, em vez do bloco todo de 128 m.
-# 0-4 de perto, 5-9 do meio, 10-14 só a sombra. O que está atrás da câmera não entra
+# 0-7 de perto, 8-15 do meio, 16-23 só a sombra. O que está atrás da câmera não entra
 var perto_mm: Array = []
 var perto_t := 0.0
 var perto_c := Vector3.ZERO
@@ -1093,19 +1161,19 @@ func _arvores_perto(pos: Vector3, delta: float) -> void:
 	perto_c = pos
 	perto_d = h
 	if perto_mm.is_empty():
-		for i in 15:
+		for i in 24:
 			var x := MultiMeshInstance3D.new()
 			x.multimesh = MultiMesh.new()
 			x.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 			x.material_override = mata_mat
-			x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i < 10 else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i < 16 else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			x.custom_aabb = AABB(Vector3(-110, -60, -110), Vector3(220, 160, 220))
 			add_child(x)
 			perto_mm.append(x)
 	var R0: float = PERTO[quality]
 	var R1: float = MEIO[quality]
 	var l: Array = []
-	for i in 15:
+	for i in 24:
 		l.append([])
 	for k in chunks:
 		var no: Node3D = chunks[k]
@@ -1120,26 +1188,31 @@ func _arvores_perto(pos: Vector3, delta: float) -> void:
 			continue
 		var lista: Array = no.get_meta("props")[0]
 		var c := pos - no.position
-		for i in lista.size():
+		var cel: Dictionary = no.get_meta("cel")
+		var perto_i: Array = []
+		for cz in range(maxi(floori((c.z - R1) / 16.0), 0), mini(floori((c.z + R1) / 16.0), 7) + 1):
+			for cx in range(maxi(floori((c.x - R1) / 16.0), 0), mini(floori((c.x + R1) / 16.0), 7) + 1):
+				perto_i.append_array(cel.get(Vector2i(cx, cz), []))
+		for i in perto_i:
 			var o: Vector3 = (lista[i] as Transform3D).origin
 			var d2 := o.distance_squared_to(c)
-			if d2 >= R1 * R1:
+			if d2 >= R1 * R1 or kind == 7 and d2 > 484.0:
 				continue
 			var t: Transform3D = mms[0].get_instance_transform(i)
 			t.origin += no.position - pos
 			if quality > 0 and d2 < SOMBRA * SOMBRA:
-				l[10 + kind].append(t)
+				l[16 + kind].append(t)
 			var v := o - c
 			if tudo or d2 < 100.0 or v.x * h.x + v.z * h.z > sqrt(v.x * v.x + v.z * v.z) * 0.10:
 				# árvore grande tem folha grande: ela vira a de perto um pouco antes
-				var e := R0 * clampf(t.basis.y.length() * 0.8, 0.8, 1.4)
-				l[kind if d2 < e * e else 5 + kind].append(t)
-	for i in 15:
+				var e := R0 * clampf(t.basis.y.length() * 0.8, 0.8, 1.4) if kind != 7 else 7.0
+				l[kind if d2 < e * e else 8 + kind].append(t)
+	for i in 24:
 		var x: MultiMeshInstance3D = perto_mm[i]
 		x.visible = not l[i].is_empty()
 		x.position = pos
 		if x.visible:
-			var m: Mesh = trees[i % 5][i / 5]
+			var m: Mesh = trees[i % 8][i / 8]
 			if x.multimesh.mesh != m:
 				x.multimesh.instance_count = 0
 				x.multimesh.mesh = m
@@ -1150,15 +1223,15 @@ func _arvores_perto(pos: Vector3, delta: float) -> void:
 
 
 # árvore solta (praça, quintal): as mesmas três distâncias
-func arvore(kind: int) -> Node3D:
+func arvore(kind: int, k := 1.0) -> Node3D:
 	var n := Node3D.new()
 	for i in 4:
 		var x := MeshInstance3D.new()
 		x.mesh = trees[kind][mini(i, 2)]
 		x.material_override = tree_mat
 		x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i < 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		x.visibility_range_begin = [0.0, 16.0, 60.0, 0.0][i]
-		x.visibility_range_end = [16.0, 60.0, 0.0, 60.0][i]
+		x.visibility_range_begin = [0.0, 11.0 * k, 48.0 * k, 0.0][i]
+		x.visibility_range_end = [11.0 * k, 48.0 * k, 0.0, 48.0 * k][i]
 		n.add_child(x)
 	return n
 
@@ -1180,6 +1253,7 @@ func _commit(r: Dictionary) -> void:
 	node.set_meta("mms", mms)
 	var kind := species(k)
 	node.set_meta("kind", kind)
+	node.set_meta("cel", r["cel"])
 	for t in 6:
 		var list: Array = r["props"][t]
 		if list.is_empty():
@@ -1216,6 +1290,22 @@ func _commit(r: Dictionary) -> void:
 			node.add_child(lmi)
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(mmi)
+	for q in 4:
+		var bu: PackedFloat32Array = r["susu"][q]
+		if bu.is_empty():
+			continue
+		var sm := MultiMesh.new()
+		sm.transform_format = MultiMesh.TRANSFORM_3D
+		sm.mesh = Jardins._malha("susuki")
+		sm.instance_count = bu.size() / 12
+		sm.buffer = bu
+		var si := MultiMeshInstance3D.new()
+		si.multimesh = sm
+		si.material_override = Jardins.planta(self)
+		si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		si.position = Vector3(32.0 + 64.0 * (q & 1), 0, 32.0 + 64.0 * (q >> 1))
+		si.visibility_range_end = 125.0
+		node.add_child(si)
 	node.position = Vector3(k.x * CHUNK - ox, 0, k.y * CHUNK - oz)
 	add_child(node)
 	chunks[k] = node
@@ -1311,6 +1401,8 @@ func _solidify(node: Node3D) -> void:
 		body.collision_layer = 2 if t == 0 else 4      # 2 árvores, 4 pedras e marcos
 		body.collision_mask = 0
 		var mms: Array = node.get_meta("mms")[t]
+		if t == 0 and int(node.get_meta("kind", -1)) == 7:
+			continue      # o bambu cede para ele passar
 		for i in props[t].size():
 			var tr: Transform3D = props[t][i]
 			if mms[0].get_instance_transform(i).basis.x.length() < 0.01:
@@ -1460,8 +1552,8 @@ func _make_props() -> void:
 	_blob(tower, Vector3(5.5, 1.0, 1.5), Vector3(3.2, 1.3, 1.7), Color(data["rock"].lightened(0.14), 0.6), 10, 6)
 	_blob(tower, Vector3(9.4, 0.6, 2.8), Vector3(1.4, 0.9, 1.2), Color(data["rock"], 0.5), 9, 5)
 	trees = []
-	for i in 5:
-		if i in mata.WHERE[planet]:
+	for i in mata.N:
+		if i in mata.WHERE[planet] or planet in [0, 3]:
 			trees.append([mata.malha(i, 0), mata.malha(i, 1), mata.malha(i, 2), mata.vulto(i)])
 		else:
 			trees.append([null, null, null, null])
@@ -1636,7 +1728,11 @@ func paint_sky() -> void:
 
 # de que espécie é o bosque deste pedaço (-1: pedra ou cristal)
 func species(k: Vector2i) -> int:
-	var h := absi(hash(Vector3i(floori(k.x / 3.0), floori(k.y / 3.0), planet * 3 + 1)))
+	if not sitios.is_empty():
+		var s := Jardins.em(self, (k.x + 0.5) * CHUNK, (k.y + 0.5) * CHUNK)
+		if not s.is_empty() and s["tipo"] == "bambuzal":
+			return 7
+	var h := absi(hash(Vector3i(floori(k.x / 4.0), floori(k.y / 4.0), planet * 3 + 1)))
 	if int(data["prop"]) >= 2 and h % 10 < (5 if planet == 1 else 7):
 		return -1
 	var l: Array = mata.WHERE[planet]

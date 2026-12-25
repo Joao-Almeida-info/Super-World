@@ -105,7 +105,7 @@ func at_cell(c: Vector2i) -> Array:
 		var kind := rng.randi() % KINDS
 		var yaw := rng.randf() * TAU
 		var deco := rng.randf()
-		if p.distance_to(w.spawn) < 560.0:
+		if p.distance_to(w.spawn) < 560.0 or not w.Jardins.em(w, p.x, p.y, r + 25.0).is_empty():
 			continue
 		var g: float = w.height(p.x, p.y)
 		for q in 4:

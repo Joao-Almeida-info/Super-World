@@ -109,7 +109,7 @@ func _update() -> void:
 			label.text = "Baixando a versão %s..." % str(remote.get("name", ""))
 			bar.modulate.a = 1.0
 			loading = true
-			http.timeout = 180.0
+			http.timeout = 900.0
 			for i in 2:
 				await _fetch("index.pck?b=%d&n=%d" % [int(remote["build"]), i], TEMP)
 				if FileAccess.file_exists(TEMP):

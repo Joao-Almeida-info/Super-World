@@ -146,7 +146,8 @@ func _ready() -> void:
 	Engine.max_fps = 60          # a tela de 90 Hz pedia quadro à toa e esquentava o aparelho
 	# quem anda, anda no quadro (passo.gd); a física de fundo só guarda as paredes, e não precisa de pressa
 	Engine.physics_ticks_per_second = 30
-	Engine.max_physics_steps_per_frame = 1
+	# com 1 aqui, todo quadro mais lento que 33 ms perdia o tempo que sobrava: a 24 quadros o jogo andava em câmera lenta (79%)
+	Engine.max_physics_steps_per_frame = 6
 	var passo = load("res://scripts/passo.gd").new()
 	passo.main = self
 	add_child(passo)
@@ -159,30 +160,38 @@ func _ready() -> void:
 	world = World.new()
 	add_child(world)
 	world.set_quality(gfx)
+	if devagar: await _folego()
 	_reinicia_degrau()
 	_modo(gfx, 1.0, gfx == 3)
 	world.load_planet(clampi(int(progress.rest.get("planeta", progress.chapter)), 0, 4))
+	if devagar: await _folego()
 	fx = Fx.new()
 	fx.world = world
 	add_child(fx)
 	_build_world()
+	if devagar: await _folego()
 	player = CharacterBody3D.new()
 	player.set_script(load("res://scripts/player.gd"))
 	add_child(player)
+	if devagar: await _folego()
 	places = Places.new()
 	places.main = self
 	add_child(places)
+	if devagar: await _folego()
 	corte = load("res://scripts/corte.gd").new()
 	corte.main = self
 	add_child(corte)
+	if devagar: await _folego()
 	epilogo = load("res://scripts/epilogo.gd").new()
 	epilogo.main = self
 	add_child(epilogo)
 	espaco = load("res://scripts/espaco.gd").new()
 	espaco.main = self
 	add_child(espaco)
-	_build_ui()
+	if devagar: await _folego()
+	await _build_ui()
 	_to_spawn()
+	if devagar: await _folego()
 	if ajustes.v["legenda_cena"] < 0.0:
 		var e = load("res://scripts/escolha.gd").new()
 		e.main = self
@@ -191,6 +200,19 @@ func _ready() -> void:
 		e.pronto.connect(_first)
 	else:
 		_first()
+	montado = true
+	pronto.emit()
+
+
+# na tela de carregar, a montagem para um instante entre uma peça e outra: é o que deixa a paisagem se mexer
+signal pronto
+var montado := false
+var devagar := false
+var feito := 0.0            # de 0 a 1, para a barra
+func _folego() -> void:
+	feito = minf(feito + 0.045, 0.97)
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 
 func _first() -> void:
@@ -724,9 +746,11 @@ func _build_ui() -> void:
 	buttons["caca"].visible = false
 
 	_build_map()
+	if devagar: await _folego()
 	elenco = load("res://scripts/elenco.gd").new()
 	elenco.main = self
 	add_child(elenco)
+	if devagar: await _folego()
 	lab = load("res://scripts/lab.gd").new()
 	lab.main = self
 	add_child(lab)
@@ -736,44 +760,54 @@ func _build_ui() -> void:
 	creator.main = self
 	ui.add_child(creator)
 	ui.add_child(perf)
+	if devagar: await _folego()
 	treino = load("res://scripts/treino.gd").new()
 	treino.main = self
 	hud.add_child(treino)
+	if devagar: await _folego()
 	aventura = load("res://scripts/aventura.gd").new()
 	aventura.main = self
 	add_child(aventura)
 	saga = load("res://scripts/saga.gd").new()
 	saga.main = self
 	add_child(saga)
+	if devagar: await _folego()
 	voo = load("res://scripts/voo.gd").new()
 	voo.main = self
 	add_child(voo)
 	agua = load("res://scripts/agua.gd").new()
 	agua.main = self
 	add_child(agua)
+	if devagar: await _folego()
 	nuvens = load("res://scripts/nuvens.gd").new()
 	add_child(nuvens)
 	nuvens.setup(self)
+	if devagar: await _folego()
 	controle = load("res://scripts/controle.gd").new()
 	controle.main = self
 	add_child(controle)
 	serra = load("res://scripts/serra.gd").new()
 	add_child(serra)
 	serra.setup(self)
+	if devagar: await _folego()
 	places.marcos._castelo()      # pesado: melhor aqui, na tela de carregar, do que no meio do voo
+	if devagar: await _folego()
 	ceu = load("res://scripts/ceu.gd").new()
 	ceu.main = self
 	add_child(ceu)
+	if devagar: await _folego()
 	dia = load("res://scripts/dia.gd").new()
 	dia.main = self
 	vida = load("res://scripts/vida.gd").new()
 	vida.main = self
 	add_child(vida)
+	if devagar: await _folego()
 	corrida = load("res://scripts/corrida.gd").new()
 	corrida.main = self
 	add_child(corrida)
 	livro = load("res://scripts/livro.gd").new()
 	livro.main = self
+	if devagar: await _folego()
 	gestos = load("res://scripts/gestos.gd").new()
 	gestos.main = self
 	hud.add_child(gestos)
@@ -781,6 +815,7 @@ func _build_ui() -> void:
 	ficha.main = self
 	ui.add_child(ficha)
 	ui.add_child(livro)
+	if devagar: await _folego()
 	talk = Talk.new()
 	talk.main = self
 	ui.add_child(talk)
@@ -797,10 +832,12 @@ func _build_ui() -> void:
 	menu.main = self
 	menu.visible = false
 	ui.add_child(menu)
+	if devagar: await _folego()
 	ui.move_child(perf, -1)
 	intro = Intro.new()
 	intro.main = self
 	ui.add_child(intro)
+	if devagar: await _folego()
 	intro.ended.connect(func():
 		seen_intro = true
 		var f := FileAccess.open("user://viu_abertura_4.txt", FileAccess.WRITE)
@@ -2800,6 +2837,17 @@ func _use() -> void:
 				_gain(8 + 3 * world.planet)
 			if u["tipo"] in ["fogueira", "horta", "caldeirao"]:
 				player.hp = minf(player.max_hp, player.hp + player.max_hp * 0.25)
+		"lugar":
+			await _agir(u, "p/espia" if u["tipo"] == "contemplar" else "p/calm", 1.4)
+			var ch := "lg_" + str(u["id"])
+			if u["tipo"] == "rezar":
+				fx.sound("sino", 1.7, -12.0)
+				player.hp = player.max_hp
+				player.ki = player.max_ki
+			if not progress.n.has(ch):
+				progress.n[ch] = 1
+				_gain(50 + 20 * world.planet)
+			_msg({"lago": "Cai uma pétala. O anel se abre, encosta em outro, e some.", "alagado": "Tem uma rã em algum lugar. Parou de cantar quando você chegou.", "encosta": "Dá para ouvir a água descendo de um degrau para o outro.", "templo": "Você junta as mãos. O corpo descansa um pouco.", "bambuzal": "Você junta as mãos. Lá em cima, um colmo bate no outro."}.get(u["sitio"], ""), 5.0)
 		"arena":
 			await aventura.arena(places.inside(player.global_position, 60.0))
 		"sino":
