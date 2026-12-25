@@ -234,9 +234,9 @@ func _anota(us: int) -> void:
 		geral["quem"][culpa] = geral["quem"].get(culpa, 0.0) + ms - media
 		var t := Time.get_ticks_msec() - grav_ini
 		var antes: Array = []
-		for f in fita:
-			if t - f[0] < 1500:
-				if antes.size() < 8:
+		for i in range(fita.size() - 1, -1, -1):
+			var f: Array = fita[i]
+			if t - f[0] < 1500 and antes.size() < 8:
 				antes.append("%d ms antes: %s" % [t - f[0], f[1]])
 		if trav.size() < 60:
 			trav.append({"t": snappedf(t / 1000.0, 0.01), "ms": snappedf(ms, 0.1), "c": snappedf(contas, 0.1), "e": snappedf(envio, 0.1), "culpa": culpa, "quem": quem, "fita": antes, "onde": o, "nos": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "vid": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)})
