@@ -1609,10 +1609,11 @@ func face(dir: Vector3) -> void:
 		rotation.y = atan2(-dir.x, -dir.z)
 
 
-func turn(dir: Vector3, delta: float, rate := 14.0) -> void:
+func turn(dir: Vector3, delta: float, rate := 14.0, teto := 99.0) -> void:
 	dir.y = 0.0
 	if dir.length() > 0.05:
-		rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-rate * delta))
+		var falta := wrapf(atan2(-dir.x, -dir.z) - rotation.y, -PI, PI) * (1.0 - exp(-rate * delta))
+		rotation.y += clampf(falta, -teto * delta, teto * delta)      # corpo tem peso: ninguém vira de costas em um quadro
 
 
 # velocidade natural de cada passada (medida no pé que está no chão): evita escorregar
@@ -1870,10 +1871,37 @@ func _limpa() -> void:
 			osso_limpo[b] = q
 
 
+# quanto um osso está virado de lado em relação a outro, contado pelo corpo em pé
+func _vira(de: String, ate: String) -> float:
+	var a := skeleton.find_bone(de)
+	var b := skeleton.find_bone(ate)
+	var qa := skeleton.get_bone_global_pose(a).basis.orthonormalized() * skeleton.get_bone_global_rest(a).basis.orthonormalized().inverse()
+	var qb := skeleton.get_bone_global_pose(b).basis.orthonormalized() * skeleton.get_bone_global_rest(b).basis.orthonormalized().inverse()
+	var r := (qa.inverse() * qb).get_rotation_quaternion()
+	return wrapf(2.0 * atan2(r.y, r.w), -PI, PI)
+
+
+# coluna de gente: o peito vira uns 45 graus sobre o quadril, e a cabeça uns 60 sobre o peito. O que passar disso volta
+const VIRA_PEITO := 0.78
+const VIRA_CABECA := 1.05
+func _limite_coluna() -> void:
+	if not anim.assigned_animation in STRIDE or longe_da_camera():
+		return
+	var v := _vira("pelvis", "spine_03")
+	if absf(v) > VIRA_PEITO:
+		var x := -(v - signf(v) * VIRA_PEITO)
+		for b in ["spine_01", "spine_02", "spine_03"]:
+			_rot(b, Vector3(0, x / 3.0, 0))
+	v = _vira("spine_03", "Head")
+	if absf(v) > VIRA_CABECA:
+		var x := -(v - signf(v) * VIRA_CABECA)
+		_rot("neck_01", Vector3(0, x * 0.5, 0))
+		_rot("Head", Vector3(0, x * 0.5, 0))
+
+
 func _body_layers() -> void:
-	var soma := stoop > 0.0 or head_add != Vector3.ZERO or still_head > 0.0
-	if soma:
-		_limpa()
+	# sempre: a caminhada não grava a coluna, e a entrada na curva ia se somando até torcer a cintura meia volta
+	_limpa()
 	_ease(get_process_delta_time())
 	if stoop > 0.0 and not in_air():
 		# costas de quem carregou muita panela
@@ -1902,9 +1930,9 @@ func _body_layers() -> void:
 	_hands(get_process_delta_time())
 	_contact()
 	_galho()
-	if soma:
-		for b in COLUNA:
-			osso_nosso[b] = skeleton.get_bone_pose_rotation(skeleton.find_bone(b))
+	_limite_coluna()
+	for b in COLUNA:
+		osso_nosso[b] = skeleton.get_bone_pose_rotation(skeleton.find_bone(b))
 	_soft(get_process_delta_time())
 	# braços guardados depois do contato das mãos: a próxima pose sai de onde a mão está de verdade
 	if not shown.is_empty():

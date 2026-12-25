@@ -593,11 +593,14 @@ func _pisa(_lado: String, at: Vector3) -> void:
 # [pose, velocidade em que o vento segura o corpo, quanto dá para guiar, cara]
 const CAIR := [["p/sky", 58.0, 1.6, ""], ["p/q_cruza", 74.0, 1.0, "focus"], ["p/q_relaxa", 44.0, 1.0, "smile"], ["p/q_mergulho", 125.0, 3.2, "effort"], ["p/q_senta", 40.0, 1.0, "gone"], ["p/q_estrela", 48.0, 0.8, "happy"], ["p/q_mortal", 70.0, 1.2, "happy"], ["p/q_soneca", 46.0, 0.5, "gone"], ["p/q_trono", 52.0, 1.0, ""], ["p/q_piao", 90.0, 1.4, "effort"]]
 var cai := 0                 # jeito de cair desta vez
+const DE_COSTAS := [2, 4, 7, 8]      # estes caem de costas: o corpo ainda tem de virar
+var susto := 0.0
 var cai_t := 0.0             # há quanto tempo está caindo
 func _sorteia_queda() -> void:
 	var k := int(look.get("queda", 0))
 	cai = k if k < CAIR.size() else randi() % CAIR.size()
 	cai_t = 0.0
+	susto = 0.0
 
 
 # coragem paga: quanto mais perto do chão ele retoma o voo, mais ki ganha
@@ -1406,7 +1409,7 @@ func _passo_f(delta: float) -> void:
 		elif freia > 0.09:
 			pass         # ainda freando: o corpo só vira quando o pé já segurou
 		else:
-			turn(h, delta, lerpf(15.0, 8.0, clampf((velocity.length() - 5.0) / 6.0, 0.0, 1.0)))
+			turn(h, delta, lerpf(15.0, 8.0, clampf((velocity.length() - 5.0) / 6.0, 0.0, 1.0)), 11.0)
 		if main.agua.swim and not charging and not blocking and foe == null:
 			play("p/nada" if Vector2(velocity.x, velocity.z).length() > 1.4 else "p/boia", 1.0, false, 0.35)
 			rest_pick = ""
@@ -1416,16 +1419,17 @@ func _passo_f(delta: float) -> void:
 			play("p/block")
 		elif not grounded:
 			var high := altitude()
-			if velocity.y < (-15.0 if lua.fase == 0 else -27.0 * lua.ritmo) and high > 6.0 and not falling and lua.fase < 2:
+			if velocity.y < ((-4.0 if high > 9.0 else -15.0) if lua.fase == 0 else -27.0 * lua.ritmo) and high > 6.0 and not falling and lua.fase < 2:
 				lua.pousa()
 				falling = true
 				_sorteia_queda()
+				susto = 0.16      # aqui o chão faltou: um tranco de susto. Quem soltou o voo de propósito já cai na pose
 			if falling:
 				cai_t += delta
 				if high < maxf(-velocity.y * 0.34, 3.5):
 					play("p/drop", 1.0, false, 0.16)
 				else:
-					play("p/q_entra" if cai_t < 0.5 else CAIR[cai][0], 1.0, false, 0.34 if cai_t >= 0.5 else 0.14)
+					play("p/q_entra" if cai_t < susto else CAIR[cai][0], 1.0, false, 0.10 if cai_t < susto else (0.42 if cai in DE_COSTAS else 0.30))
 				if velocity.y < -20.0 and Engine.get_process_frames() % 3 == 0:
 					main.fx.streak(global_position, velocity)
 			elif (anim.assigned_animation == "Jump_Start" or lua.fase > 0 and not falling) and (lua.fase > 0 or anim.is_playing()):

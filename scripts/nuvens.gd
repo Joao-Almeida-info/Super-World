@@ -226,6 +226,7 @@ func tick(delta: float) -> void:
 var path: Array = []        # [posição no mapa, idade, abertura]
 var step := 0.0
 var wet := 0.0               # umidade: enche dentro da nuvem, seca do lado de fora
+var garoa := 0.0              # gotas na lente por causa da nuvem
 var lens: ColorRect
 var lens_m := ShaderMaterial.new()
 var ribbons: Array = []
@@ -316,7 +317,12 @@ func _tear(delta: float, base: float, _off: Vector2) -> void:
 			was_in = false
 	rib_m.set_shader_parameter("tint", Color(1, 1, 1).lerp(w.sun.light_color, 0.45).lerp(Color(0.40, 0.45, 0.66), w.night * 0.85))
 	# gotas na lente
-	var lw := maxf(wet if body <= 0.05 else wet * 0.7, main.agua.lens)
+	# nuvem é vapor, não balde: umas poucas gotinhas, e o vento da velocidade leva embora na saída
+	if body > 0.05:
+		garoa = move_toward(garoa, 0.24 * body, delta * 0.25)
+	else:
+		garoa = maxf(0.0, garoa - delta * (0.30 + sp * 0.012))
+	var lw := maxf(garoa, main.agua.lens)
 	lens.visible = lw > 0.03
 	if lens.visible:
 		lens_m.set_shader_parameter("wet", lw)

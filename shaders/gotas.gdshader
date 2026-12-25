@@ -17,9 +17,10 @@ void fragment() {
 		vec2 c = floor(u);
 		vec2 q = fract(u) - 0.5;
 		float r = h(c + float(k) * 31.0);
-		if (r < wet * (0.42 - 0.12 * float(k))) {
+		float cabe = wet * (0.42 - 0.12 * float(k));
+		if (r < cabe) {
 			vec2 o = (vec2(h(c + 3.0), h(c + 9.0)) - 0.5) * 0.5;
-			float rad = 0.08 + 0.17 * h(c + 21.0);
+			float rad = (0.08 + 0.17 * h(c + 21.0)) * smoothstep(0.0, 0.035, cabe - r);      // seca encolhendo, em vez de sumir num estalo
 			vec2 e = (q - o) / rad;
 			e.y *= 0.86;
 			float l = length(e);
@@ -32,5 +33,5 @@ void fragment() {
 			}
 		}
 	}
-	COLOR = vec4(vec3(lum), a * smoothstep(0.0, 0.25, wet));
+	COLOR = vec4(vec3(lum), a * smoothstep(0.0, 0.12, wet));
 }

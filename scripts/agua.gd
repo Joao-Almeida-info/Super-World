@@ -212,9 +212,10 @@ func tick(delta: float) -> void:
 	var r: Vector3 = f.cross(Vector3.UP).normalized()
 	run = fmod(run + sp * delta * 0.05, 100.0)
 	_track(delta, at, r, sp)
-	lens = maxf(0.0, lens - delta * 0.22)
 	if low > 0.45 and h < 3.0:
-		lens = minf(0.55, lens + delta * 0.5 * low)
+		lens = maxf(lens - delta * 0.22, minf(0.40, lens + delta * 0.3 * low))
+	else:
+		lens = maxf(0.0, lens - delta * (0.55 + sp * 0.012))      # saiu da água: escorre em menos de dois segundos
 	if under > 0.5:
 		lens = 1.0
 	for i in 3:
