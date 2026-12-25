@@ -138,7 +138,6 @@ func _ready() -> void:
 	# eram pintados inteiros para depois o chão cobrir
 	mid_mat.render_priority = 1
 	far_mat.render_priority = 2
-	sea_mat.render_priority = 3
 	var sky := Sky.new()
 	sky_sh.shader = load("res://shaders/ceu.gdshader")
 	sky_sh.set_shader_parameter("clouds", load("res://sky/nuvens.png"))

@@ -402,22 +402,37 @@ func _pisa(d: int, fps: float) -> void:
 	folga = 0.0
 	aperto = 0
 	var e: Array = ESCADA[d]
+	assenta = 1 if e[0] == gfx else 3
 	_modo(e[0], e[1] / NITIDEZ[e[0]], e[2])
 
 
+var ritmo_l := PackedFloat32Array()
+var ritmo_us := 0
+var assenta := 0
 func _ritmo(_delta: float) -> void:
 	ritmo_n += 1
 	var now := Time.get_ticks_msec()
+	var us := Time.get_ticks_usec()
+	ritmo_l.append(us - ritmo_us)
+	ritmo_us = us
 	if ritmo_ms == 0 or now - ritmo_ms > 4000:
 		ritmo_ms = now
 		ritmo_n = 0
+		ritmo_l.clear()
 		return
 	var s := (now - ritmo_ms) / 1000.0
 	if s < 1.2:
 		return
-	var fps := ritmo_n / s
+	# vale o quadro do meio, não a média: uma travada solta não diz que o gráfico está pesado
+	ritmo_l.sort()
+	var fps := 1000000.0 / maxf(ritmo_l[ritmo_l.size() / 2], 1.0)
+	ritmo_l.clear()
 	ritmo_ms = now
 	ritmo_n = 0
+	# trocar de modo refaz o mapa em volta. Medir no meio disso dava "não adiantou", e ele voltava para o modo pesado
+	if assenta > 0:
+		assenta -= 1
+		return
 	_escada(fps, s)
 
 
@@ -996,6 +1011,7 @@ func _begin(test: bool) -> void:
 		_to_spawn()
 	player.set_look(player.look)
 	elenco.termina()
+	places.termina()
 	if test:
 		locked = false
 		player.flying = true
@@ -1475,7 +1491,7 @@ func _passo(delta: float) -> void:
 		lab.marca("f_inicio")
 	if not testing and not espaco.on:
 		places.update(delta)
-		places.adianta(delta, talking or enemy == null and player.velocity.length() < 0.4 and joy_vec == Vector2.ZERO)
+		places.adianta(delta, talking)      # parado no ar olhando o céu, cada peça montada aqui era um tranco
 		if pf:
 			lab.marca("f_lugares")
 		_world_logic(delta)

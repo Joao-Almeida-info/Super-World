@@ -20,6 +20,8 @@ var faixa := 0
 var cam_n := [Basis.IDENTITY, Vector2.ONE, Vector3.ZERO]
 var olho_era := Vector3.ZERO     # de onde foi vista a imagem que está na tela, andando com o vento
 var olhar := Vector3.ZERO
+var volta := 0                   # quantas vezes o céu já foi refeito: cada vez olha um tiquinho ao lado
+var tem_antes := 0.0
 var giro := 0.0
 var conta := ShaderMaterial.new()      # quem anda dentro do volume
 var mat := ShaderMaterial.new()        # quem põe na tela
@@ -42,8 +44,20 @@ func setup(m) -> void:
 		var l: Array[Image] = []
 		for z in 64:
 			l.append(at.get_region(Rect2i((z % 8) * 64, z / 8 * 64, 64, 64)))
+		# versões menores do mesmo ruído: de longe, o detalhe que não cabe num ponto da tela virava pixel piscando
+		var mi: Image = (load("res://sky/ruido3d_mini.png") as Texture2D).get_image()
+		if mi.is_compressed():
+			mi.decompress()
+		mi.convert(Image.FORMAT_RG8)
+		var lado := 32
+		var alto := 0
+		while lado >= 1:
+			for z in lado:
+				l.append(mi.get_region(Rect2i(z * lado, alto, lado, lado)))
+			alto += lado
+			lado /= 2
 		ruido = ImageTexture3D.new()
-		ruido.create(Image.FORMAT_RG8, 64, 64, 64, false, l)
+		ruido.create(Image.FORMAT_RG8, 64, 64, 64, true, l)
 		tempo_i = (load("res://sky/tempo.png") as Texture2D).get_image()
 		if tempo_i.is_compressed():
 			tempo_i.decompress()
@@ -91,8 +105,10 @@ func size(g: int) -> void:
 		sv.size = t
 		sv.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
 	faixa = 0
+	tem_antes = 0.0
+	conta.set_shader_parameter("ponto", Vector2.ONE / Vector2(t))
 	conta.set_shader_parameter("passo", [24.0, 20.0, 18.0, 16.0][g])
-	conta.set_shader_parameter("voltas", [24, 32, 36, 40][g])
+	conta.set_shader_parameter("voltas", [29, 38, 42, 46][g])
 	mat.set_shader_parameter("pixel", Vector2.ONE / Vector2(t))
 
 
@@ -133,6 +149,7 @@ func tick(delta: float) -> void:
 	var c := get_viewport().get_camera_3d()
 	if c == null:
 		return
+	visible = c.global_position.y > -0.3      # de dentro da água quem manda é a água
 	var base: float = maxf(w.spawn_h, 0.0) + BASE
 	var off := Vector2(fposmod(w.ox - wind, SPAN * 47.0), fposmod(w.oz, SPAN * 47.0))
 	var hor: Color = w.sky_mat.sky_horizon_color
@@ -153,12 +170,22 @@ func tick(delta: float) -> void:
 		mat.set_shader_parameter("cam", cam_n[0])
 		mat.set_shader_parameter("lens", cam_n[1])
 		olho_era = cam_n[2]
+		# o próximo céu continua este em vez de começar do zero
+		conta.set_shader_parameter("antes", pronta.get_texture())
+		conta.set_shader_parameter("cam_a", cam_n[0])
+		conta.set_shader_parameter("lens_a", cam_n[1])
+		tem_antes = 1.0
 	if faixa == 0:
 		var cb := c.global_transform.basis.orthonormalized()
 		var vs := get_viewport().get_visible_rect().size
 		var th := tan(deg_to_rad(c.fov) * 0.5) * (1.10 + clampf(giro * delta * faixas * 1.5, 0.0, 0.55))
 		var l := Vector2(th * vs.x / maxf(vs.y, 1.0), th)
 		cam_n = [cb, l, c.global_position + Vector3(w.ox - wind, 0, w.oz)]
+		var pulo: Vector3 = cam_n[2] - olho_era
+		volta = (volta + 1) % 64
+		conta.set_shader_parameter("anda", pulo)
+		conta.set_shader_parameter("memoria", tem_antes if pulo.length() < 400.0 else 0.0)
+		conta.set_shader_parameter("vez", float(volta))
 		conta.set_shader_parameter("eye", c.global_position - Vector3(0, base, 0))
 		conta.set_shader_parameter("off", off)
 		conta.set_shader_parameter("cam", cb)

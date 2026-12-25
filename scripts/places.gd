@@ -38,6 +38,14 @@ func clear() -> void:
 var adia: Array = []
 var adia_t := 0.0
 var adia_p := -1
+# entrando no jogo: o que o menu não deu tempo de montar sai agora, junto com o resto da espera
+func termina() -> void:
+	var ate := Time.get_ticks_msec() + 2500
+	adianta(1.0, true)
+	while not adia.is_empty() and Time.get_ticks_msec() < ate:
+		adianta(1.0, true)
+
+
 func adianta(delta: float, folga: bool) -> void:
 	var w = main.world
 	if adia_p != w.planet:
@@ -56,7 +64,7 @@ func adianta(delta: float, folga: bool) -> void:
 	adia_t -= delta
 	if adia.is_empty() or adia_t > 0.0 or not folga:
 		return
-	adia_t = 0.12
+	adia_t = 0.05
 	while not adia.is_empty():
 		var q: Array = adia.pop_front()
 		if meshes.has(q[0]):
