@@ -1468,6 +1468,8 @@ var boceja_t := 0.0
 
 
 func play(n: String, speed := 1.0, restart := false, blend := 0.16) -> void:
+	if anim.assigned_animation.begins_with("p/pulo_") and n != anim.assigned_animation:
+		anim.speed_scale = 1.0      # o passo do pulo era da física
 	if restart:
 		anim.stop(true)
 	if restart or anim.assigned_animation != n or not anim.is_playing():
@@ -1505,6 +1507,8 @@ var ease_lag: PackedFloat32Array = []
 func emenda(n: String, dur: float) -> void:
 	if anim.assigned_animation == n and anim.is_playing():
 		return
+	if anim.assigned_animation.begins_with("p/pulo_"):
+		anim.speed_scale = 1.0
 	var tem := not shown.is_empty()
 	if tem:
 		ease_from = shown.duplicate()
@@ -3062,6 +3066,7 @@ func _volta(sd: String, k: Array) -> Vector3:
 
 
 # tudo que é mole: vento, peso e inércia numa mola; roupa, cabelo e panos leem daqui
+var cara_d := 0.0
 func _soft(delta: float) -> void:
 	if delta <= 0.0 or not is_inside_tree():
 		return
@@ -3076,7 +3081,11 @@ func _soft(delta: float) -> void:
 		vento_falso = Vector3.ZERO
 	var vel := velocity + vento_falso
 	if far < 22.0:
-		_face(delta)
+		# a cara muda trinta vezes por segundo no máximo; de rosto colado na câmera, todo quadro
+		cara_d += delta
+		if far < 2.6 or cara_d > 0.030:
+			_face(cara_d)
+			cara_d = 0.0
 	var acc := ((vel - last_vel) * 14.0).limit_length(45.0)
 	last_vel = last_vel.lerp(vel, 1.0 - exp(-14.0 * delta))
 	var sp := last_vel.length()

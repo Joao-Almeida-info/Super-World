@@ -12,6 +12,8 @@ uniform vec3 centro;           // em volta de onde foi feita a lista das árvore
 uniform vec2 lod = vec2(-1.0, 1e9);     // até onde vai a árvore de perto, e até onde a do meio
 uniform float fancy = 0.0;
 uniform float calm = 0.0;
+uniform float rajada = 0.8;                 // o mesmo vento do capim
+uniform vec2 sopro = vec2(0.89, 0.45);
 uniform vec2 offset;
 #include "res://shaders/nublado.gdshaderinc"
 varying float foto;
@@ -54,10 +56,25 @@ void vertex() {
 	} else {
 	if (lod.x >= 0.0 && UV2.y > 0.5 && (distance(o, centro) < lod.x || dist >= lod.y)) VERTEX = vec3(0.0);
 	float k = max(VERTEX.y - 1.0, 0.0) * sway;
-	float gust = texture(grain, ab * 0.004 - vec2(TIME * 0.02, TIME * 0.009)).r;
-	VERTEX.x += (sin(TIME * 1.2 + ab.x * 0.13 + VERTEX.y * 0.3) + gust * 1.6 - 0.6) * k * 0.022;
-	VERTEX.z += cos(TIME * 1.0 + ab.y * 0.11 + VERTEX.y * 0.3) * k * 0.014;
-	VERTEX += leaf * sway * (0.3 + gust) * 0.05 * vec3(sin(TIME * 4.3 + VERTEX.x * 2.0 + VERTEX.y * 3.0), cos(TIME * 5.1 + VERTEX.z * 2.0), sin(TIME * 3.7 + VERTEX.y * 2.0));
+	// VENTO em três tempos: a rajada que atravessa o campo (a mesma que deita o capim) verga a copa; o galho responde balançando;
+	// e a folha treme depressa, cada cacho no seu ritmo, mais forte quando a rajada passa e mais na beira da copa que no miolo
+	float onda = smoothstep(0.34, 0.66, textureLod(grain, ab * 0.011 - sopro * TIME * 0.055, 0.0).r);
+	float forca = (0.22 + 0.95 * onda) * rajada;
+	mat3 mm = mat3(MODEL_MATRIX);
+	vec3 so = normalize(vec3(sopro.x, 0.0, sopro.y) * mm);      // para onde sopra, na conta desta árvore (cada uma está virada para um lado)
+	float fase = ab.x * 0.13 + ab.y * 0.11;
+	float curva = k * k / (k + 2.5);
+	VERTEX += so * curva * 0.058 * (forca * 0.75 + forca * 0.55 * sin(TIME * 1.45 + fase));
+	VERTEX += vec3(-so.z, 0.0, so.x) * curva * 0.022 * forca * sin(TIME * 1.05 + fase * 1.7);
+	if (leaf > 0.5) {
+		// galho: cachos inteiros sobem e descem
+		vec3 ca = floor(VERTEX * 0.55 + 0.5);
+		float f2 = dot(ca, vec3(2.1, 3.7, 1.3)) + fase;
+		float beira = 0.35 + 0.65 * UV2.x;
+		VERTEX += (vec3(0.0, 1.0, 0.0) * sin(TIME * 2.3 + f2) + so * 0.8 * sin(TIME * 1.9 + f2 * 1.3)) * 0.085 * forca * beira * sway;
+		// folha
+		VERTEX += vec3(sin(TIME * 8.5 + VERTEX.x * 5.0 + VERTEX.y * 4.0), cos(TIME * 9.7 + VERTEX.z * 5.0), sin(TIME * 7.9 + VERTEX.y * 6.0)) * (0.016 + 0.040 * forca) * beira * sway;
+	}
 	}
 }
 void fragment() {

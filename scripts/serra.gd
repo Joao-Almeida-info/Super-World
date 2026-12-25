@@ -196,18 +196,19 @@ func tick(delta: float) -> void:
 		var cl: Color = Color.WHITE.lerp(w.sun.light_color, 0.5) * Color(dia, dia, lerpf(1.0, 0.42, w.night))
 		(fall.material_override as ShaderMaterial).set_shader_parameter("claro", cl)
 		cascata.pinta(cl, w.sky_mat.sky_horizon_color.lerp(w.sky_mat.sky_top_color, 0.35))
-	var hor: Color = w.env.fog_light_color.lerp(w.sky_mat.sky_horizon_color, 0.5)
-	mat.set_shader_parameter("mist", hor)
-	for q in [mat]:
-		q.set_shader_parameter("sky_light", w.sky_mat.sky_horizon_color.lerp(w.sky_mat.sky_top_color, 0.45))
-	mat.set_shader_parameter("mist_top", 46.0 + maxf(w.spawn_h, 0.0))
-	mat.set_shader_parameter("mist_k", 0.62)
-	mat.set_shader_parameter("fancy", 1.0 if main.gfx > 0 else 0.0)
+		# cor de céu muda devagar: três vezes por segundo
+		var hor: Color = w.env.fog_light_color.lerp(w.sky_mat.sky_horizon_color, 0.5)
+		mat.set_shader_parameter("mist", hor)
+		for q in [mat]:
+			q.set_shader_parameter("sky_light", w.sky_mat.sky_horizon_color.lerp(w.sky_mat.sky_top_color, 0.45))
+		mat.set_shader_parameter("mist_top", 46.0 + maxf(w.spawn_h, 0.0))
+		mat.set_shader_parameter("mist_k", 0.62)
+		mat.set_shader_parameter("fancy", 1.0 if main.gfx > 0 else 0.0)
+		for k in ["lit", "shade", "back", "sun_dir"]:
+			haze_mat.set_shader_parameter(k, main.nuvens.mat.get_shader_parameter(k))
+		haze_mat.set_shader_parameter("power", 0.62)
 	_push()
 	cascata.tick(a)
-	for k in ["lit", "shade", "back", "sun_dir"]:
-		haze_mat.set_shader_parameter(k, main.nuvens.mat.get_shader_parameter(k))
-	haze_mat.set_shader_parameter("power", 0.62)
 
 
 var lista_c := Vector2(INF, INF)      # onde a lista foi feita; o centro das contas muda bem menos

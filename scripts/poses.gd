@@ -1011,7 +1011,9 @@ static func _add(sk: Skeleton3D, anim_name: String, keys: Array, loop := false) 
 		var key := n if LAG.has(n) else n.get_slice("_", 0)
 		lag[i] = LAG.get(key, 0.05 if key in FINGERS or key == "thumb" else 0.0)
 		# correndo, o molejo é o atraso: o quadril manda, o peito responde depois, o braço depois dele, a mão por último
-		if anim_name.begins_with("lua_"):
+		if anim_name.begins_with("pulo_"):
+			lag[i] = 0.0
+		elif anim_name.begins_with("lua_"):
 			# no sonho o braço é mole: o antebraço chega depois, a mão por último. Nos movimentos de corpo inteiro ninguém atrasa
 			lag[i] = lag[i] * (3.0 if key in ["lowerarm", "hand", "thumb"] or key in FINGERS else 1.4) if anim_name.begins_with("lua_ar") else 0.0
 		if anim_name in ["trote", "run", "rush", "fuga"] and not key in ["thigh", "calf", "foot", "ball"]:

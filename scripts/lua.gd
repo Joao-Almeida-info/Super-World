@@ -144,6 +144,12 @@ static func poses(sk: Skeleton3D) -> void:
 			Poses.cache.add_animation(n, lib.get_animation(n))
 	else:
 		load("res://scripts/molas.gd").assa(sk)
+	if ResourceLoader.exists("res://models/pulos.res"):
+		var lp: AnimationLibrary = load("res://models/pulos.res")
+		for n in lp.get_animation_list():
+			Poses.cache.add_animation(n, lp.get_animation(n))
+	else:
+		load("res://scripts/pulos.gd").assa(sk)
 
 
 # ------------------------------------------------------------------ voo
@@ -251,8 +257,11 @@ func comeca() -> void:
 		p.velocity = Vector3(p.velocity.x, 10.0 * ritmo, p.velocity.z)
 	_outro_jeito()
 	pe = randf() < 0.5
-	saida_ = _tira(saco_sai, SAI, saida_)
-	p.emenda("p/lua_sai" + saida_, 0.12)
+	if alvo.is_empty():
+		p.pulo_novo("c")      # sem árvore no caminho o pulo é um movimento só, do chão ao chão
+	else:
+		saida_ = _tira(saco_sai, SAI, saida_)
+		p.emenda("p/lua_sai" + saida_, 0.12)
 	main.fx.sound("pano", 0.8, -4.0)
 	main.fx.sound("whoosh", 0.7, -7.0)
 	main.fx.dust(p.global_position, 5, 1.8)
@@ -353,10 +362,13 @@ func anda(delta: float, stick: float) -> void:
 		p.velocity.y -= G * ritmo * ritmo * (1.9 if p.velocity.y > 0.0 and not main.btn["pulo"] else 1.0) * delta
 		var a: String = p.anim.assigned_animation
 		var chao: float = p.altitude()
+		if a.begins_with("p/pulo_"):
+			p.pulo_anda(G * ritmo * ritmo * (1.9 if p.velocity.y > 0.0 and not main.btn["pulo"] else 1.0), G * ritmo * ritmo, chao)
+			return
 		if p.velocity.y < 0.0 and chao < -p.velocity.y * 0.36 / ritmo + 0.3:
 			if not a.begins_with("p/lua_chega"):
 				p.emenda("p/lua_chega" + ("e" if pe else ""), 0.24 / ritmo)
-		elif (a.begins_with("p/lua_sai") or a.begins_with("p/lua_mola")) and p.anim.is_playing():
+		elif (a.begins_with("p/lua_sai") and p.anim.current_animation_position < 0.36 or a.begins_with("p/lua_mola")) and p.anim.is_playing():
 			pass
 		elif not a.begins_with("p/lua_chega"):
 			_boiando(delta, a, true)
@@ -404,7 +416,7 @@ func anda(delta: float, stick: float) -> void:
 			varia[i] = randf_range(-1.0, 1.0)
 		p.emenda("p/lua_vira" + _nome(), 0.30 / ritmo)
 		main.fx.sound("pano", 1.1, -5.0)
-	elif fase == 1 and not p.anim.is_playing() or fase == 1 and p.anim.assigned_animation.begins_with("p/lua_ar"):
+	elif fase == 1 and (not p.anim.is_playing() or p.anim.assigned_animation.begins_with("p/lua_ar") or p.anim.assigned_animation.begins_with("p/pulo_") or p.anim.assigned_animation.begins_with("p/lua_sai") and p.anim.current_animation_position > 0.36):
 		_boiando(delta, p.anim.assigned_animation, resta > (VIRA + 0.55) / ritmo)
 	mao_w = smoothstep(0.16 / ritmo, 0.0, resta) if fase == 2 else 0.0
 	if resta <= 0.0:
@@ -495,6 +507,13 @@ func _corpo(t: float, sobra := 0.0) -> Vector2:
 # palmas no galho: o corpo desce na mola dos braços, a árvore verga junto, e os dois devolvem
 func apoia(delta: float) -> void:
 	var main = p.get_parent()
+	if alvo.is_empty():      # tocou o chão no meio da mola: não há mais galho para empurrar
+		p.larga_bracos(0.20)
+		p.action = ""
+		p.collision_mask = bate if p.collision_mask == 0 else p.collision_mask
+		fase = 0
+		mao_w = 0.0
+		return
 	ta += delta * ritmo
 	p.anim.speed_scale = ritmo
 	# chegou mais rápido do que a conta previa: o corpo passa um pouco do ponto antes de assentar

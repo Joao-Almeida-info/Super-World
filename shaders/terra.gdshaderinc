@@ -1,5 +1,7 @@
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform sampler2D chao : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D chao_l : filter_linear_mipmap, repeat_enable;      // o mesmo desenho, com a leitura simples: a caprichada (várias amostras no chão rasante) fica para onde o olho vê o miúdo
+uniform float fino = 1.0;
 uniform float calm = 0.0;
 uniform float fancy = 0.0;
 uniform vec2 offset;
@@ -51,8 +53,15 @@ void fragment() {
 	float cam = length(VERTEX);
 	float near = 1.0 - smoothstep(8.0, 60.0, cam);
 	// cada tamanho girado num ângulo, e de longe o miúdo dá lugar ao graúdo: some a trama de azulejo
-	mediump vec4 t3 = texture(chao, vec2(wp.x * 0.92 + wp.y * 0.39, wp.y * 0.92 - wp.x * 0.39) * 0.0067);
-	mediump vec4 t2 = texture(chao, vec2(wp.x * 0.60 - wp.y * 0.80, wp.x * 0.80 + wp.y * 0.60) * 0.0571 + (t3.rg - 0.35) * 0.20);
+	mediump vec4 t3 = texture(chao_l, vec2(wp.x * 0.92 + wp.y * 0.39, wp.y * 0.92 - wp.x * 0.39) * 0.0067);
+	vec2 u2 = vec2(wp.x * 0.60 - wp.y * 0.80, wp.x * 0.80 + wp.y * 0.60) * 0.0571 + (t3.rg - 0.35) * 0.20;
+#ifdef LONGE
+	mediump vec4 t2 = texture(chao_l, u2);
+#else
+	mediump vec4 t2;
+	if (fino > 0.5) t2 = texture(chao, u2);
+	else t2 = texture(chao_l, u2);
+#endif
 	mediump vec4 t1 = t2;
 #ifndef LONGE
 	// o miúdo só existe de perto: longe ele já tinha dado lugar ao graúdo
@@ -107,7 +116,7 @@ void fragment() {
 		// um lado só por ponto: a emenda segue o desenho da pedra e não aparece, e custa um terço
 		float gr = (t2.b - 0.5) * 0.24;
 		vec2 a = slope + gr * 0.5 > 0.76 ? wp : (abs(nw.x) - abs(nw.z) + gr > 0.0 ? vec2(wy * 0.72 + wp.x * 0.22, wp.y) : vec2(wy * 0.72 + wp.y * 0.22, wp.x));
-		r_big = texture(chao, a.yx * 0.0040).b;
+		r_big = texture(chao_l, a.yx * 0.0040).b;
 		r_mid = cam < 1800.0 ? texture(chao, a * 0.0230).b : 0.5;      // além disso o médio já virou cinza no mipmap
 #ifndef LONGE
 		if (cam < 150.0) r_fin = mix(texture(chao, a * 0.145).b, 0.5, smoothstep(50.0, 150.0, cam));

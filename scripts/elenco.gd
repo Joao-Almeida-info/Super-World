@@ -12,7 +12,7 @@ var respiro := 0.0
 
 
 func _ready() -> void:
-	for q in ["ki_chama", "ki_bolha", "ki_chao", "estouro", "onda", "crater", "poeira", "vapor", "queda", "corrego", "dragao", "bicho", "passaros", "pedra", "grama", "arvore", "obra", "serra", "sea", "tempo", "fire", "pano", "cabelo", "cabelo_traco", "roupa", "roupa_traco", "body", "face", "outline", "plain", "anime_boca", "anime_cabelo", "anime_fio", "anime_olho", "anime_pele", "anime_roupa", "anime_traco", "cauda", "cauda_traco", "manpu", "traco_solto"]:
+	for q in ["ki_chama", "ki_bolha", "ki_chao", "estouro", "onda", "crater", "poeira", "vapor", "queda", "corrego", "dragao", "bicho", "passaros", "pedra", "fio", "fio_solto", "arvore", "obra", "serra", "sea", "tempo", "fire", "pano", "cabelo", "cabelo_traco", "roupa", "roupa_traco", "body", "face", "outline", "plain", "anime_boca", "anime_cabelo", "anime_fio", "anime_olho", "anime_pele", "anime_roupa", "anime_traco", "cauda", "cauda_traco", "manpu", "traco_solto"]:
 		if ResourceLoader.exists("res://shaders/%s.gdshader" % q):
 			tintas.append(q)
 	_pastas()

@@ -27,6 +27,7 @@ var cup_n := Vector3.ZERO        # de onde a que está sendo feita foi vista
 var cup_era := Vector3.ZERO
 var conta_c := ShaderMaterial.new()
 var fatia := -1
+var cup_v := 0
 const CUP := 110
 const FATIAS := 5
 var volta := 0                   # quantas vezes o céu já foi refeito: cada vez olha um tiquinho ao lado
@@ -151,7 +152,7 @@ func _sombra(off: Vector2, base: float) -> void:
 	if sombra_t % 3 != 1:
 		return
 	var w = main.world
-	var l: Array = [w.ground_mat, w.mid_mat, w.far_mat, w.tree_mat, w.mata_mat, w.tuft_mat, w.campo.mat, main.serra.mat]
+	var l: Array = [w.ground_mat, w.mid_mat, w.far_mat, w.tree_mat, w.mata_mat, w.tuft_mat, main.serra.mat]
 	var sd: Vector3 = Vector3(w.sun_dir.x, maxf(w.sun_dir.y, 0.22), w.sun_dir.z).normalized()
 	for m in l:
 		if not m.has_meta("nublado"):
@@ -252,14 +253,18 @@ func tick(delta: float) -> void:
 		conta_c.set_shader_parameter("eye", c.global_position - Vector3(0, base, 0))
 		conta_c.set_shader_parameter("off", off)
 	# chegando num lugar novo ela sai inteira de uma vez
+	# parado e sem girar ninguém vê a cúpula: uma fatia a cada três quadros basta
+	cup_v = (cup_v + 1) % 3
+	var parada: bool = giro < 0.25 and main.player.velocity.length() < 25.0 and cup_v != 0
 	var toda: bool = aqui.distance_to(cup_era) > 500.0 and fatia == 0
 	var h: int = CUP if toda else CUP / FATIAS
 	var y: int = 0 if toda else fatia * h
 	cup_r[0].position = Vector2(0, y)
 	cup_r[0].size = Vector2(CUP, h)
 	conta_c.set_shader_parameter("banda", Vector2(float(y) / CUP, float(h) / CUP))
-	cup.render_target_update_mode = SubViewport.UPDATE_ONCE
-	fatia = FATIAS if toda else fatia + 1
+	if toda or not parada:
+		cup.render_target_update_mode = SubViewport.UPDATE_ONCE
+		fatia = FATIAS if toda else fatia + 1
 	var sc: Vector3 = aqui - cup_era
 	mat.set_shader_parameter("salto_c", sc if sc.length() < 400.0 else Vector3.ZERO)
 	_sombra(off, base)
@@ -415,6 +420,27 @@ func _tempo(x: float, z: float) -> Vector4:
 	var b := tempo_i.get_pixel(posmod(i, 256), posmod(j + 1, 256)).lerp(tempo_i.get_pixel(posmod(i + 1, 256), posmod(j + 1, 256)), u - i)
 	var c := a.lerp(b, v - j)
 	return Vector4(c.r, c.g, c.b, c.a)
+
+
+# quanto sol chega num ponto do chão: a conta da sombra dos shaders, uma vez só
+func sol_em(at: Vector3) -> float:
+	var w = main.world
+	var liga: float = (1.0 - 0.75 * w.night) * smoothstep(0.02, 0.16, w.sun_dir.y)
+	if liga < 0.01 or not on:
+		return 1.0
+	var sd: Vector3 = Vector3(w.sun_dir.x, maxf(w.sun_dir.y, 0.22), w.sun_dir.z).normalized()
+	var sobe: float = maxf(maxf(w.spawn_h, 0.0) + BASE + 40.0 - at.y, 0.0)
+	var x: float = at.x + sd.x / sd.y * sobe + w.ox - wind
+	var z: float = at.z + sd.z / sd.y * sobe + w.oz
+	var t: Vector4 = _tempo(x, z) + CLIMA[w.planet][0]
+	var qx := posmod(int(floor(x / SPAN * 64.0)), 64)
+	var qz := posmod(int(floor(z / SPAN * 64.0)), 64)
+	var vida := fposmod(idade / 300.0 + ruido_i.get_pixel((qz % 8) * 64 + qx, qz / 8 * 64 + 23).r * 1.6, 1.0)
+	var q := Vector3i(posmod(int(floor(x / 235.0 * 64.0)), 64), posmod(int(floor((40.0 - idade * 1.6) / 235.0 * 64.0)), 64), posmod(int(floor(z / 235.0 * 64.0)), 64))
+	var lump: float = ruido_i.get_pixel((q.z % 8) * 64 + q.x, q.z / 8 * 64 + q.y).r - 0.5
+	var r := t.x * 1.62 * smoothstep(0.0, 0.30, vida) * (1.0 - 0.70 * smoothstep(0.70, 1.0, vida)) - 0.16
+	var e := maxf(r - 0.17 + lump * 0.62, (t.z - 0.46) * 1.7 + lump * 0.95)
+	return 1.0 - liga * maxf(0.48 * smoothstep(0.0, 0.30, e), 0.68 * smoothstep(0.0, 0.35, (t.y - 0.36) * 2.2 + lump * 0.75))
 
 
 func _inside(at: Vector3) -> float:

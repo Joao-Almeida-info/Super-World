@@ -1,6 +1,7 @@
 extends Control
 # Plano do mapa: pequeno no canto (mini) ou tela cheia (arrasta, aproxima, escolhe destino).
 
+const HudButton = preload("res://scripts/hud_button.gd")
 var world
 var main
 var mini := true
@@ -21,6 +22,7 @@ var pressing := false
 
 func _ready() -> void:
 	clip_contents = true
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = MOUSE_FILTER_IGNORE if mini else MOUSE_FILTER_STOP
 
 
@@ -92,9 +94,14 @@ func _process(_d: float) -> void:
 	if stale and task < 0 and not pressing:
 		var px := 96 if mini else (360 if span > 150000.0 else 240)
 		task = WorkerThreadPool.add_task(_job.bind(center, (pedido if mini and pedido > 0.0 else span) * grow, px, px if mini else int(px * size.y / size.x), world.planet))
-	queue_redraw()
+	# o do canto muda devagar: quinze vezes por segundo o olho não nota, e perguntar todos os lugares em volta a cada quadro pesava
+	pinta_t -= _d
+	if not mini or pinta_t <= 0.0:
+		pinta_t = 0.066
+		queue_redraw()
 
 
+var pinta_t := 0.0
 func _to_px(a: Vector2) -> Vector2:
 	return size * 0.5 + (a - center) * size.x / span
 
@@ -158,8 +165,13 @@ func _draw() -> void:
 
 func _dot(p: Vector2, c: Color, text: String) -> void:
 	p = p.clamp(Vector2(7, 7), size - Vector2(7, 7))
-	draw_circle(p, 7.0, Color.BLACK)
-	draw_circle(p, 5.0, c)
+	if HudButton.folha:
+		# tirados da mesma folha dos botões: todos os pontos vão num desenho só
+		draw_texture_rect_region(HudButton.folha, Rect2(p - Vector2(7, 7), Vector2(14, 14)), Rect2(0, 0, HudButton.CEL, HudButton.CEL), Color.BLACK)
+		draw_texture_rect_region(HudButton.folha, Rect2(p - Vector2(5, 5), Vector2(10, 10)), Rect2(0, 0, HudButton.CEL, HudButton.CEL), c)
+	else:
+		draw_circle(p, 7.0, Color.BLACK)
+		draw_circle(p, 5.0, c)
 	if text != "":
 		var font := get_theme_default_font()
 		draw_string_outline(font, p + Vector2(11, 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color.BLACK)

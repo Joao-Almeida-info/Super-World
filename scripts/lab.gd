@@ -132,6 +132,14 @@ func nota(n: String) -> void:
 			fita.pop_front()
 
 
+var teste_q := 2
+var ab := {}                 # teste -> [antes, durante, quadros]: quanto cada coisa pesa de verdade neste celular
+var ab_antes := 0.0
+func _fino(v: float) -> void:
+	for m in [main.world.ground_mat, main.world.mid_mat, main.world.far_mat]:
+		m.set_shader_parameter("fino", v)
+
+
 func grava(minutos: float) -> void:
 	if rodando or gravando > 0.0:
 		return
@@ -147,6 +155,7 @@ func grava(minutos: float) -> void:
 	teste_t = 20.0
 	teste = 0
 	teste_soma = [0.0, 0, 0.0, 0]
+	ab = {}
 	media = 25.0
 	gfx_era = main.gfx
 	prof = {}
@@ -249,16 +258,30 @@ func _anota(us: int) -> void:
 		if teste == 0 and not main.talking:
 			teste = 1
 			teste_t = 0.6
+			teste_q = (teste_q + 1) % 3
 			teste_soma[0] += media
 			teste_soma[1] += 1
-			get_viewport().scaling_3d_scale = main.NITIDEZ[main.gfx] * main.nitidez * 0.6
+			ab_antes = media
+			match teste_q:
+				0:
+					get_viewport().scaling_3d_scale = main.NITIDEZ[main.gfx] * main.nitidez * 0.6
+				1:
+					_fino(0.0)
+				2:
+					main.world.sun.shadow_enabled = false
 		else:
 			teste = 0
-			teste_t = 25.0
+			teste_t = 12.0
 			main._aplica_nitidez()
+			_fino(1.0)
+			main.world.sun.shadow_enabled = main.gfx > 0
 	elif teste == 1 and teste_t < 0.45:
-		teste_soma[2] += ms
-		teste_soma[3] += 1
+		if teste_q == 0:
+			teste_soma[2] += ms
+			teste_soma[3] += 1
+		var k3: String = ["meia_nitidez", "chao_simples", "sem_sombra"][teste_q]
+		var a3: Array = ab.get(k3, [0.0, 0.0, 0])
+		ab[k3] = [a3[0] + ab_antes, a3[1] + ms, a3[2] + 1]
 	if seg["ms"] >= 1000.0:
 		var n: float = seg["n"]
 		var l: Array = []
@@ -309,7 +332,12 @@ func _fim_grava() -> void:
 	var onde := {}
 	for k in geral["onde"]:
 		onde[k] = snappedf(geral["onde"][k][1] / geral["onde"][k][0], 0.1)
-	var r := {"fps": snappedf(fps, 0.1), "travadas": geral["travas"], "pior": snappedf(geral["pior"], 0.1), "lentos": snappedf(100.0 * geral["lentos"] / maxf(geral["n"], 1), 0.1), "culpa_ms": quem, "onde_ms": onde, "normal_ms": snappedf(teste_soma[0] / maxf(teste_soma[1], 1), 0.1), "meia_nitidez_ms": snappedf(teste_soma[2] / maxf(teste_soma[3], 1), 0.1)}
+	var testes := {}
+	for k in ab:
+		testes[k] = [snappedf(ab[k][0] / ab[k][2], 0.1), snappedf(ab[k][1] / ab[k][2], 0.1)]
+	_fino(1.0)
+	main.world.sun.shadow_enabled = main.gfx > 0
+	var r := {"ab": testes, "fps": snappedf(fps, 0.1), "travadas": geral["travas"], "pior": snappedf(geral["pior"], 0.1), "lentos": snappedf(100.0 * geral["lentos"] / maxf(geral["n"], 1), 0.1), "culpa_ms": quem, "onde_ms": onde, "normal_ms": snappedf(teste_soma[0] / maxf(teste_soma[1], 1), 0.1), "meia_nitidez_ms": snappedf(teste_soma[2] / maxf(teste_soma[3], 1), 0.1)}
 	manda("gravacao_fim", r)
 	var f := FileAccess.open("user://gravacao.json", FileAccess.WRITE)
 	if f:
@@ -455,7 +483,7 @@ func parte(k: String, sim: bool, valor := 1.0) -> void:
 		"p_arvore":
 			_plano([w.tree_mat, w.mata_mat], sim)
 		"p_tufo":
-			_plano([w.tuft_mat, w.campo.mat], sim)
+			_plano([w.tuft_mat, w.campo.mat, w.campo.perto_mat], sim)
 		"p_ceu":
 			w.env.background_mode = Environment.BG_SKY if sim else Environment.BG_COLOR
 		"fisica":

@@ -154,6 +154,7 @@ func _jump(d: Vector2) -> void:
 	moved = true
 
 
+var on_era := false
 func tick(delta: float) -> void:
 	var menu := in_menu()
 	if menu != was_menu:
@@ -162,11 +163,13 @@ func tick(delta: float) -> void:
 		at = get_viewport().get_visible_rect().size * Vector2(0.5, 0.5)
 		if menu:
 			_let_go()
-	for k in main.buttons:
-		var b: Control = main.buttons[k]
-		b.modulate.a = 0.0 if on and k != "use" else 1.0
-	main.joy_base.visible = not on
-	main.joy_knob.visible = not on
+	if on != on_era:
+		on_era = on
+		for k in main.buttons:
+			var b: Control = main.buttons[k]
+			b.modulate.a = 0.0 if on and k != "use" else 1.0
+		main.joy_base.visible = not on
+		main.joy_knob.visible = not on
 	if on and main.buttons["use"].visible and not str(main.buttons["use"].caption).begins_with("Cima"):
 		main.buttons["use"].set_caption("Cima: " + str(main.buttons["use"].caption))
 	dot.visible = on and menu and moved

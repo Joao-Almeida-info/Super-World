@@ -540,6 +540,36 @@ func no_vento() -> bool:
 
 
 var lua = preload("res://scripts/lua.gd").new(self)
+# um pulo de cada vez sai do saco, sem repetir até acabar
+const Pulos = preload("res://scripts/pulos.gd")
+var saco_pulo := {"p": [], "a": [], "c": []}
+var pulo_era := ""
+func pulo_novo(tipo: String) -> void:
+	var s: Array = saco_pulo[tipo]
+	if s.is_empty():
+		s.append_array({"p": Pulos.P, "a": Pulos.A, "c": Pulos.C}[tipo])
+		s.shuffle()
+		if String(s[-1]).left(2) == pulo_era:
+			s.push_front(s.pop_back())
+	var n: String = s.pop_back()
+	pulo_era = n.left(2)
+	emenda("p/pulo_" + n, 0.09)
+
+
+# quem toca o pulo é a física: calcula quanto falta para o chão e acerta o passo do clipe para acabar junto
+func pulo_anda(g_sobe: float, g_desce: float, alto: float) -> void:
+	var v := velocity.y
+	var falta := 0.0
+	var h := maxf(alto, 0.0)
+	if v > 0.0:
+		falta = v / g_sobe
+		h += v * v / (2.0 * g_sobe)
+		v = 0.0
+	falta += (v + sqrt(v * v + 2.0 * g_desce * h)) / g_desce
+	var pos: float = anim.current_animation_position if anim.is_playing() else 1.0
+	anim.speed_scale = clampf((1.0 - pos) / maxf(falta, 0.03), 0.30, 3.2)
+
+
 func _pula() -> void:
 	var main = get_parent()
 	pulo_t = 9.0
@@ -554,8 +584,7 @@ func _pula() -> void:
 	if corre > 5.5 and gravity_mult < 1.05 and _target(20.0) == null and not main.agua.swim:
 		lua.comeca()          # correndo, o pulo é de lua; e se houver árvore no caminho, ela vira mola
 	else:
-		play("Jump_Start", 1.7, true, 0.07)
-		anim.seek(0.28, true)
+		pulo_novo("a" if corre > 1.0 else "p")
 
 
 # cada chão tem o seu som
@@ -1446,10 +1475,12 @@ func _passo_f(delta: float) -> void:
 					_poe_queda()
 				if velocity.y < -20.0 and Engine.get_process_frames() % 3 == 0:
 					main.fx.streak(global_position, velocity)
-			elif (anim.assigned_animation == "Jump_Start" or lua.fase > 0 and not falling) and (lua.fase > 0 or anim.is_playing()):
+			elif lua.fase > 0:
 				pass          # no salto de lua quem escolhe a pose é o voo
-			else:
-				play("Jump_Loop", 1.0, false, 0.25)
+			elif anim.assigned_animation.begins_with("p/pulo_") and (anim.is_playing() or high < 3.0):
+				pulo_anda(GRAV * (1.0 if main.btn["pulo"] else 2.3), GRAV * 1.36, high)
+			elif chao_t > 0.10:
+				play("p/q_solta", 1.0, false, 0.25)      # saiu da beirada: o corpo cai vivo, não numa pose parada
 		elif yell_t > 0.0:
 			pass
 		elif gesto != "" and not foe and stick < 0.15:
@@ -1577,7 +1608,7 @@ func _passo_f(delta: float) -> void:
 				main.fx.dust(global_position, 3, 1.1)
 				som_passo(global_position, 0.85, -5.0)
 				if stick < 0.15 and free:
-					play("p/settle_" + ("l" if foot_ahead() else "r"), 1.0, true, 0.10)
+					emenda("p/settle_" + ("l" if foot_ahead() else "r"), 0.20)      # o joelho recebe e o corpo sobe, sem trocar de pose num quadro
 		if fall < racha:
 			main.fx.smash_ground(global_position, 1.3 if fall > -35.0 else 2.4)
 			anim.stop(true)

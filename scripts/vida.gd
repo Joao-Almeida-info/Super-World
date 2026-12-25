@@ -54,6 +54,7 @@ func shift(by: Vector3) -> void:
 		b[1] += by
 
 
+var ceu_d := 0.0
 func tick(delta: float) -> void:
 	var on: bool = main.started and not main.testing and main.corte.kind == "" and main.mode == "jogo" and main.epilogo.kind == ""
 	visible = on
@@ -64,8 +65,11 @@ func tick(delta: float) -> void:
 	_dog(delta)
 	_hens(delta)
 	_birds(delta)
-	_sky(delta)
-	_ambient(delta, true)
+	ceu_d += delta
+	if ceu_d > 0.05 or fall.visible:
+		_sky(ceu_d)
+		_ambient(ceu_d, true)
+		ceu_d = 0.0
 
 
 # ---------- caramelo ----------

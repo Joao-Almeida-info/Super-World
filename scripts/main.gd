@@ -1411,6 +1411,11 @@ func _guarda_camera() -> void:
 		camera.global_transform = Transform3D(Basis.IDENTITY, cam_focus + Vector3(0, 0.6, 4.7))
 
 
+# o que muda devagar não precisa de conta a cada quadro: junta o tempo e faz de vez em quando
+var logica_d := 0.0
+var sol_d := 0.0
+var sol_n := 0
+var saga_d := 0.0
 func _passo(delta: float) -> void:
 	if lab.prof != null:
 		lab.marca("")
@@ -1495,10 +1500,17 @@ func _passo(delta: float) -> void:
 		places.adianta(delta, talking)      # parado no ar olhando o céu, cada peça montada aqui era um tranco
 		if pf:
 			lab.marca("f_lugares")
-		_world_logic(delta)
+		logica_d += delta
+		if logica_d >= 0.045 or is_instance_valid(enemy) or not fight.is_empty():
+			_world_logic(logica_d)
+			logica_d = 0.0
 		if pf:
 			lab.marca("f_logica")
-	world.advance(delta)
+	sol_d += delta
+	sol_n += 1
+	if sol_n % 3 == 0 or nuvens.inside > 0.005 or agua.under > 0.0 or espaco.on or player.altitude() > 500.0:
+		world.advance(sol_d)
+		sol_d = 0.0
 	if pf:
 		lab.marca("f_avanca")
 	if espaco.on:
@@ -1717,7 +1729,10 @@ func _process(delta: float) -> void:
 	vida.tick(delta)
 	if pf:
 		lab.marca("vida")
-	saga.tick(delta)
+	saga_d += delta
+	if saga_d >= 0.12:
+		saga.tick(saga_d)
+		saga_d = 0.0
 	if pf:
 		lab.marca("saga")
 	voo.tick(delta)

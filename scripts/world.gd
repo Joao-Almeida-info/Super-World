@@ -83,6 +83,7 @@ func _ready() -> void:
 		ti.generate_mipmaps()
 		tex[q] = ImageTexture.create_from_image(ti)
 	ground_mat.set_shader_parameter("chao", tex["chao"])
+	ground_mat.set_shader_parameter("chao_l", tex["chao"])
 	ground_mat.set_shader_parameter("grain", grain)
 	sea_mat.shader = load("res://shaders/sea.gdshader")
 	sea_mat.set_shader_parameter("grain", grain)
@@ -95,11 +96,9 @@ func _ready() -> void:
 	tree_mat.shader = load("res://shaders/arvore.gdshader")
 	tree_mat.set_shader_parameter("chao", tex["chao"])
 	tree_mat.set_shader_parameter("folhas", tex["folhas"])
-	tuft_mat.shader = load("res://shaders/grama.gdshader")
+	tuft_mat.shader = load("res://shaders/fio_solto.gdshader")
 	tuft_mat.set_shader_parameter("grain", grain)
-	tuft_mat.set_shader_parameter("chao", tex["chao"])
-	tuft_mat.set_shader_parameter("folhas", tex["folhas"])
-	tuft_mat.set_shader_parameter("reach", 150.0)
+	tuft_mat.set_shader_parameter("raio", Vector3(-1.0, 0.0, 150.0))
 	tree_mat.set_shader_parameter("grain", grain)
 	tree_mat.set_shader_parameter("sway", 1.0)
 	var vi: Image = (load("res://texturas/vultos.png") as Texture2D).get_image()
@@ -126,6 +125,7 @@ func _ready() -> void:
 	for m in [far_mat, mid_mat]:
 		m.shader = load("res://shaders/terra_longe.gdshader")
 		m.set_shader_parameter("chao", tex["chao"])
+		m.set_shader_parameter("chao_l", tex["chao"])
 		m.set_shader_parameter("grain", grain)
 	mid_mesh.material_override = mid_mat
 	mid_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -170,7 +170,7 @@ func set_quality(q: int) -> void:
 	grass = q > 0
 	sun.shadow_enabled = q > 0
 	get_viewport().scaling_3d_scale = [0.62, 0.68, 0.72, 0.82][q]
-	campo.size([22, 34, 44, 60][q])
+	campo.size([22, 34, 44, 60][q], q)
 	mata_mat.set_shader_parameter("lod", Vector2(PERTO[q], MEIO[q]))
 	for m in [ground_mat, prop_mat, tree_mat, mata_mat, tuft_mat, sea_mat, far_mat, mid_mat]:
 		m.set_shader_parameter("fancy", 1.0 if q > 0 else 0.0)
@@ -210,7 +210,7 @@ func load_planet(i: int) -> void:
 	sky_mat.ground_horizon_color = data["hor"]
 	sky_mat.ground_bottom_color = data["hor"].darkened(0.3)
 	sea_mat.set_shader_parameter("color", data["sea"])
-	for m in [ground_mat, far_mat, mid_mat, tuft_mat, campo.mat]:
+	for m in [ground_mat, far_mat, mid_mat, tuft_mat, campo.mat, campo.perto_mat]:
 		m.set_shader_parameter("snow", 1.0 if planet == 2 else 0.0)
 		m.set_shader_parameter("green", [1.0, 0.0, 0.0, 0.75, 0.0][planet])
 		m.set_shader_parameter("rocha", data["rock"])
@@ -389,7 +389,7 @@ func _pinta_trilhas(a: Vector2) -> void:
 			v.append(Vector4(0, 0, 0, 0))
 	ground_mat.set_shader_parameter("trilha", v)
 	ground_mat.set_shader_parameter("trilhas", mini(l.size(), 6))
-	for m in [tuft_mat, campo.mat]:
+	for m in [campo.mat, campo.perto_mat]:
 		m.set_shader_parameter("trilha", v.slice(0, 2))
 		m.set_shader_parameter("trilhas", mini(l.size(), 2))
 
@@ -870,6 +870,7 @@ func _mede(n: String, f: Callable) -> void:
 	Lab.medindo[n] = Lab.medindo.get(n, 0) + Time.get_ticks_usec() - t0
 
 
+var off_era := Vector2(INF, INF)
 func _atualiza(pos: Vector3) -> void:
 	var a := to_abs(pos)
 	var c := Vector2i(int(floor(a.x / CHUNK)), int(floor(a.y / CHUNK)))
@@ -877,8 +878,10 @@ func _atualiza(pos: Vector3) -> void:
 	sea.position = Vector3(eye.global_position.x, 0, eye.global_position.z) if eye else Vector3(pos.x, 0, pos.z)
 	_mede("m_fundo", _deep.bind(a))
 	sea_mat.set_shader_parameter("offset", Vector2(fposmod(ox, 100000.0), fposmod(oz, 100000.0)))
-	for m in [ground_mat, prop_mat, tree_mat, mata_mat, tuft_mat, far_mat, mid_mat]:
-		m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
+	if off_era != Vector2(ox, oz):
+		off_era = Vector2(ox, oz)
+		for m in [ground_mat, prop_mat, tree_mat, mata_mat, tuft_mat, far_mat, mid_mat]:
+			m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
 	tuft_mat.set_shader_parameter("who", pos)
 	var ol: Vector3 = eye.global_position if eye else pos
 	tree_mat.set_shader_parameter("olho", ol)
@@ -1372,7 +1375,7 @@ func _make_props() -> void:
 			trees.append([pt, mata.make(i, leaf, false), mata.vulto(i, leaf, pt)])
 		else:
 			trees.append([null, null, null])
-	var tm: ArrayMesh = mata.tuft(1.5, 0.85)
+	var tm: ArrayMesh = campo.moita(40, 2, 0.42, 5, 0.72, 40)
 	# vértice repetido vira um só: a mesma imagem com bem menos conta na placa de vídeo
 	for q in [st, rock, bone, ring, tower]:
 		q.index()
@@ -1553,7 +1556,7 @@ func paint_mats() -> void:
 	if planet == 4:
 		sl = sl.lerp(Color(0.78, 0.60, 0.86), 0.75)
 	var fl: Color = (data["low"] as Color).darkened(0.55).lerp(sun.light_color * 0.3, 0.3) * lerpf(1.0, 0.45, night)
-	for m in [ground_mat, prop_mat, tree_mat, mata_mat, tuft_mat, far_mat, mid_mat, campo.mat]:
+	for m in [ground_mat, prop_mat, tree_mat, mata_mat, tuft_mat, far_mat, mid_mat, campo.mat, campo.perto_mat]:
 		m.set_shader_parameter("sky_light", sl)
 		m.set_shader_parameter("floor_light", fl)
 

@@ -12,40 +12,109 @@ var mat := ShaderMaterial.new()
 var blades := 4
 
 
+const FIOS := [[10, 0, 0], [12, 13, 32], [15, 17, 44], [18, 23, 52]]      # por gráfico: fios por quadra ao longe; quadras de perto; fios em cada uma
+var perto_n := 0                 # a camada de perto, com fio de três dobras, num quadrado menor
+var perto_mm: MultiMesh
+var perto_i := MultiMeshInstance3D.new()
+var perto_mat := ShaderMaterial.new()
+var mancha: Image                # onde o capim cresce alto, onde é terra batida
+var gfx := 0
+
+
 func setup(w, grain: Texture2D) -> void:
 	world = w
-	mat.shader = load("res://shaders/grama.gdshader")
-	mat.set_shader_parameter("grain", grain)
-	mat.set_shader_parameter("chao", world.tex["chao"])
-	mat.set_shader_parameter("folhas", world.tex["folhas"])
+	mancha = (world.tex["chao"] as ImageTexture).get_image()
+	if mancha.is_compressed():
+		mancha.decompress()
+	for m in [mat, perto_mat]:
+		m.shader = load("res://shaders/fio.gdshader")
+		m.set_shader_parameter("grain", grain)
 	material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-4000, -600, -4000), Vector3(8000, 1600, 8000))
+	perto_i.material_override = perto_mat
+	perto_i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	perto_i.custom_aabb = custom_aabb
+	add_child(perto_i)
 
 
-func size(count: int) -> void:
-	if count == n:
+func _novo_mm(malha: Mesh, quantos: int) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = malha
+	mm.instance_count = quantos
+	for i in quantos:
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -500, 0)))
+	return mm
+
+
+func size(count: int, q := 1) -> void:
+	if count == n and q == gfx:
 		return
 	n = count
+	gfx = q
 	visible = n > 0
 	cell = Vector2i(1 << 30, 0)
 	queue.clear()
 	if n == 0:
 		multimesh = null
 		return
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = _tuft()
-	mm.instance_count = n * n
-	for i in n * n:
-		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -500, 0)))
-	multimesh = mm
-	mat.set_shader_parameter("reach", n * CELL * 0.5)
+	var f: Array = FIOS[q]
+	multimesh = _novo_mm(moita(f[0], 1, 1.12, 77, 0.34, 2), n * n)
+	perto_n = f[1]
+	perto_i.visible = perto_n > 0
+	perto_mm = _novo_mm(moita(f[2], 2, 1.05, 31), perto_n * perto_n) if perto_n > 0 else null
+	perto_i.multimesh = perto_mm
+	var rp := perto_n * CELL * 0.5 - 0.4
+	var rl := n * CELL * 0.5
+	mat.set_shader_parameter("raio", Vector3(rp * 0.70, rp, rl) if perto_n > 0 else Vector3(-1.0, 0.0, rl))
+	perto_mat.set_shader_parameter("raio", Vector3(-1.0, 0.0, rp))
 
 
-func _tuft() -> ArrayMesh:
-	return world.mata.tuft(1.15, 0.44)
+# a malha de uma quadra de capim. Cada fio: dobras (1 = um triângulo só), onde nasce, para onde cai, sorteio e altura
+static func moita(fios: int, dobras: int, largura: float, semente: int, altura := 0.36, junto := 5) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = semente
+	var v := PackedVector3Array()
+	var no := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var u2 := PackedVector2Array()
+	var ix := PackedInt32Array()
+	for i in fios:
+		# espalhados por igual, com um empurrão: o acaso puro deixava buraco e tufo
+		# capim nasce em pé de moita: cinco, seis fios do mesmo lugar, cada um caindo para um lado
+		var pe := i / junto
+		var a := pe * 2.39996 + 0.4 * sin(pe * 5.0)
+		var r := sqrt((pe + 0.5) / ceilf(float(fios) / junto)) * largura * 0.56
+		var g := rng.randf() * TAU
+		var o := Vector3(cos(a) * r + cos(g) * 0.035 * rng.randf(), 0, sin(a) * r + sin(g) * 0.035 * rng.randf())
+		var s := rng.randf()
+		var h := altura * rng.randf_range(0.55, 1.15)
+		var b := v.size()
+		for k in dobras + 1:
+			var t := float(k) / dobras
+			for l in ([-1.0, 1.0] if k < dobras else [0.0]):
+				v.append(o)
+				no.append(Vector3(cos(g), 0, sin(g)))
+				uv.append(Vector2(l, t))
+				u2.append(Vector2(s, h))
+		for k in dobras:
+			var c := b + k * 2
+			if k < dobras - 1:
+				ix.append_array([c, c + 1, c + 3, c, c + 3, c + 2])
+			else:
+				ix.append_array([c, c + 1, c + 2])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = no
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_TEX_UV2] = u2
+	arr[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 # pétala, folha seca ou cinza no vento, conforme o bosque em volta
@@ -97,6 +166,10 @@ func _petals(pos: Vector3) -> void:
 	petals.color = ([Color(0.52, 0.56, 0.22), Color(0.62, 0.50, 0.20), Color(0.98, 0.72, 0.80), Color(0.44, 0.36, 0.20), Color(0.70, 0.74, 0.36)][k] if k >= 0 else Color.WHITE) * Color(dim, dim, dim, 1)
 
 
+var vento := 0.8
+var sol := 1.0
+var sol_v := 1.0
+var sol_t := 0.0
 var era := Vector3.ZERO
 var rapido := 0.0
 func update(pos: Vector3) -> void:
@@ -139,10 +212,35 @@ func update(pos: Vector3) -> void:
 				var z := c.y + h - 1 - k if d.y > 0 else c.y - h + k
 				for x in range(c.x - h, c.x + h):
 					queue.append(Vector2i(x, z))
+			if perto_n > 0:
+				var pm := perto_n / 2
+				for k in absi(d.x):
+					var x2 := c.x + pm - k if d.x > 0 else c.x - pm + k
+					for z2 in range(c.y - pm, c.y + pm + 1):
+						_perto_copia(Vector2i(x2, z2))
+				for k in absi(d.y):
+					var z2 := c.y + pm - k if d.y > 0 else c.y - pm + k
+					for x2 in range(c.x - pm, c.x + pm + 1):
+						_perto_copia(Vector2i(x2, z2))
 		cell = c
 	position = Vector3(base.x - world.ox, 0, base.y - world.oz)
-	mat.set_shader_parameter("who", pos)
-	mat.set_shader_parameter("offset", Vector2(fposmod(world.ox, 12800.0), fposmod(world.oz, 12800.0)))
+	var pl = world.get_parent().player
+	var va: Vector3 = pl.velocity.limit_length(12.0) if pl else Vector3.ZERO
+	# o vento do campo é o do céu: fechou o tempo, o capim deita
+	vento = lerpf(vento, 0.72 + 1.0 * world.gray, 0.02)
+	for m in [world.tree_mat, world.mata_mat, world.tuft_mat]:
+		m.set_shader_parameter("rajada" if m != world.tuft_mat else "gust", vento)
+	sol_t -= get_process_delta_time()
+	if sol_t <= 0.0:
+		sol_t = 0.25
+		sol = world.get_parent().nuvens.sol_em(pos)
+	sol_v = lerpf(sol_v, sol, 0.06)
+	for m in [mat, perto_mat] if perto_n > 0 else [mat]:
+		m.set_shader_parameter("who", pos)
+		m.set_shader_parameter("anda", va)
+		m.set_shader_parameter("gust", vento)
+		m.set_shader_parameter("n_aqui", sol_v)
+		m.set_shader_parameter("offset", Vector2(fposmod(world.ox, 12800.0), fposmod(world.oz, 12800.0)))
 	var left := 110 if queue.size() < 1200 else 260
 	var h := n / 2
 	var ate := Time.get_ticks_usec() + 3500      # nunca mais que isto por quadro: no voo rasante passava de 60 ms
@@ -154,22 +252,55 @@ func update(pos: Vector3) -> void:
 		_put(q)
 
 
+# valor do desenho do chão (canal alfa) num ponto: as mesmas manchas que o olho vê no terreno
+func _mancha(x: float, y: float) -> Color:
+	var w := mancha.get_width()
+	var h := mancha.get_height()
+	return mancha.get_pixel(int(fposmod(x, 1.0) * w) % w, int(fposmod(y, 1.0) * h) % h)
+
+
 func _put(q: Vector2i) -> void:
 	var i := posmod(q.x, n) * n + posmod(q.y, n)
 	var hs := hash(q)
 	var r1 := float(hs & 1023) / 1023.0
 	var r2 := float((hs >> 10) & 1023) / 1023.0
 	var r3 := float((hs >> 20) & 1023) / 1023.0
-	var x := (q.x + r1) * CELL
-	var z := (q.y + r2) * CELL
-	var y: float = world.ground(x - world.ox, z - world.oz)
+	var x := (q.x + 0.3 + 0.4 * r1) * CELL
+	var z := (q.y + 0.3 + 0.4 * r2) * CELL
+	var gx: float = x - world.ox
+	var gz: float = z - world.oz
+	var y: float = world.ground(gx, gz)
 	var ok: bool = y > 4.2 and y < 165.0 and r3 <= DENS[planet] and world.open_field(x, z)
+	var t := Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(x - base.x, -500, z - base.y))
+	var col := Color.WHITE
 	if ok:
-		var s := 0.62 + 0.75 * r3 if DENS[planet] >= 1.0 else 0.8 + r1 * 0.5
-		var nor: Vector3 = Vector3.UP
-		multimesh.set_instance_transform(i, Transform3D(Basis(nor, r1 * TAU).scaled(Vector3(s, s * (0.8 + 0.5 * r2), s)), Vector3(x - base.x, y - 0.05, z - base.y)))
-		var col: Color = world.color_at(x, z, y, 1.0)
-		col.a = 1.0 if (hs >> 5) % 23 == 0 else 0.0
-		multimesh.set_instance_color(i, col)
-	else:
-		multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(x - base.x, -500, z - base.y)))
+		var m3 := _mancha((x * 0.92 + z * 0.39) * 0.0067, (z * 0.92 - x * 0.39) * 0.0067)
+		var mac: float = m3.a * 0.40 + _mancha((x * 0.60 - z * 0.80) * 0.0571 + (m3.r - 0.35) * 0.2, (x * 0.80 + z * 0.60) * 0.0571 + (m3.g - 0.35) * 0.2).a * 0.28 + _mancha((x * 0.81 - z * 0.59) * 0.0017, (x * 0.59 + z * 0.81) * 0.0017).a * 0.32
+		if mac < 0.80 or DENS[planet] < 1.0:
+			var s := (0.72 + 0.45 * r3) * lerpf(0.72, 1.30, smoothstep(0.34, 0.66, m3.a))
+			if DENS[planet] < 1.0:
+				s = 0.8 + r1 * 0.5
+			# a quadra deita na ladeira: cada fio nasce no chão dele, não no nível do primeiro
+			var sx: float = clampf((world.ground(gx + 0.5, gz) - y) * 2.0, -1.2, 1.2)
+			var sz: float = clampf((world.ground(gx, gz + 0.5) - y) * 2.0, -1.2, 1.2)
+			var c := cos(r1 * TAU)
+			var d := sin(r1 * TAU)
+			t = Transform3D(Basis(Vector3(c, c * sx + d * sz, d), Vector3(0, s, 0), Vector3(-d, -d * sx + c * sz, c)), Vector3(x - base.x, y - 0.03, z - base.y))
+			col = world.color_at(x, z, y, 1.0)
+			var k := smoothstep(0.25, 0.75, mac)
+			col = Color(col.r * lerpf(0.89, 1.10, k), col.g * lerpf(0.95, 1.05, k), col.b * lerpf(0.93, 0.96, k))
+			col.a = 1.0 if (hs >> 5) % 19 == 0 else 0.0
+	multimesh.set_instance_transform(i, t)
+	multimesh.set_instance_color(i, col)
+	if perto_n > 0 and absi(q.x - cell.x) <= perto_n / 2 and absi(q.y - cell.y) <= perto_n / 2:
+		var j := posmod(q.x, perto_n) * perto_n + posmod(q.y, perto_n)
+		perto_mm.set_instance_transform(j, t)
+		perto_mm.set_instance_color(j, col)
+
+
+# a de perto copia da de longe, que já fez as contas
+func _perto_copia(q: Vector2i) -> void:
+	var i := posmod(q.x, n) * n + posmod(q.y, n)
+	var j := posmod(q.x, perto_n) * perto_n + posmod(q.y, perto_n)
+	perto_mm.set_instance_transform(j, multimesh.get_instance_transform(i))
+	perto_mm.set_instance_color(j, multimesh.get_instance_color(i))
