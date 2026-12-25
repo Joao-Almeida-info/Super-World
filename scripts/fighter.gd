@@ -1684,7 +1684,7 @@ func play_guard_step() -> void:
 func move_on_world(world) -> void:
 	var before := velocity
 	# o motor anda pelo tempo do quadro; aqui o quadro pode estar dividido em pedaços
-	var pedaco := Passo.dt / maxf(get_process_delta_time(), 0.0001)
+	var pedaco := maxf(Passo.dt / maxf(get_process_delta_time(), 0.0001), 0.0001)
 	var estava := global_position
 	velocity *= pedaco
 	move_and_slide()

@@ -152,7 +152,7 @@ func _sombra(off: Vector2, base: float) -> void:
 	if sombra_t % 3 != 1:
 		return
 	var w = main.world
-	var l: Array = [w.ground_mat, w.mid_mat, w.far_mat, w.tree_mat, w.mata_mat, w.tuft_mat, main.serra.mat]
+	var l: Array = [w.ground_mat, w.mid_mat, w.far_mat, w.tree_mat, w.mata_mat, w.foto_mat, w.pino_mat, w.tuft_mat, main.serra.mat]
 	var sd: Vector3 = Vector3(w.sun_dir.x, maxf(w.sun_dir.y, 0.22), w.sun_dir.z).normalized()
 	for m in l:
 		if not m.has_meta("nublado"):

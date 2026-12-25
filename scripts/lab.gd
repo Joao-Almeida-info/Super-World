@@ -296,7 +296,7 @@ func _anota(us: int) -> void:
 				ab_antes += x / maxf(ultimos.size(), 1)
 			match teste_q:
 				0:
-					get_viewport().scaling_3d_scale = main.NITIDEZ[main.gfx] * main.nitidez * 0.6
+					get_viewport().scaling_3d_scale = main.escala() * 0.6
 				1:
 					_fino(0.0)
 				2:
@@ -526,7 +526,7 @@ func parte(k: String, sim: bool, valor := 1.0) -> void:
 		"arvore":
 			for c in w.chunks.values():
 				for x in c.get_children():
-					if x is GeometryInstance3D and x.material_override in [w.tree_mat, w.mata_mat]:
+					if x is GeometryInstance3D and x.material_override in [w.tree_mat, w.mata_mat, w.foto_mat]:
 						x.visible = sim
 		"grama":
 			w.campo.visible = sim
@@ -572,7 +572,7 @@ func parte(k: String, sim: bool, valor := 1.0) -> void:
 		"p_serra":
 			_plano([main.serra.mat], sim)
 		"p_arvore":
-			_plano([w.tree_mat, w.mata_mat], sim)
+			_plano([w.tree_mat, w.mata_mat, w.foto_mat], sim)
 		"p_tufo":
 			_plano([w.tuft_mat, w.campo.mat, w.campo.perto_mat], sim)
 		"p_ceu":
@@ -735,7 +735,7 @@ func raio_x() -> void:
 	_painel()
 	painel.visible = true
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-	var tudo := {"modelo": OS.get_model_name(), "placa": RenderingServer.get_video_adapter_name(), "build": Engine.get_meta("sw_build", 0), "tela": "%dx%d" % [get_viewport().size.x, get_viewport().size.y], "hz": DisplayServer.screen_get_refresh_rate(), "nucleos": OS.get_processor_count(), "gfx": g}
+	var tudo := {"modelo": OS.get_model_name(), "placa": RenderingServer.get_video_adapter_name(), "build": Engine.get_meta("sw_build", 0), "tela": "%dx%d" % [get_viewport().size.x, get_viewport().size.y], "hz": DisplayServer.screen_get_refresh_rate(), "nucleos": OS.get_processor_count(), "gfx": g, "escala": main.escala()}
 	manda("raiox_ini", tudo)
 	var total := 0
 	for q in CENAS:

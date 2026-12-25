@@ -59,6 +59,8 @@ var mata_mat := ShaderMaterial.new()   # a mesma pintura, nas árvores soltas do
 var tuft_mat := ShaderMaterial.new()
 var tex := {}
 var mata = preload("res://scripts/mata.gd").new()
+var foto_mat := ShaderMaterial.new()   # o retrato das árvores muito longe
+var pino_mat := ShaderMaterial.new()   # o mesmo retrato, nos pinheiros do alto dos pilares
 var trees: Array = []      # por espécie: [de perto, de longe]
 var campo = preload("res://scripts/campo.gd").new()
 var quality := 1
@@ -78,7 +80,7 @@ func _ready() -> void:
 	gimg.generate_mipmaps()
 	var grain := ImageTexture.create_from_image(gimg)
 	ground_mat.shader = load("res://shaders/terra.gdshader")
-	for q in ["chao", "obra", "folhas"]:
+	for q in ["chao", "obra"]:
 		var ti: Image = (load("res://texturas/%s.png" % q) as Texture2D).get_image()
 		ti.generate_mipmaps()
 		tex[q] = ImageTexture.create_from_image(ti)
@@ -95,7 +97,6 @@ func _ready() -> void:
 	prop_mat.set_shader_parameter("grain", grain)
 	tree_mat.shader = load("res://shaders/arvore.gdshader")
 	tree_mat.set_shader_parameter("chao", tex["chao"])
-	tree_mat.set_shader_parameter("folhas", tex["folhas"])
 	tuft_mat.shader = load("res://shaders/fio_solto.gdshader")
 	tuft_mat.set_shader_parameter("grain", grain)
 	tuft_mat.set_shader_parameter("raio", Vector3(-1.0, 0.0, 150.0))
@@ -105,10 +106,11 @@ func _ready() -> void:
 	vi.generate_mipmaps()
 	tex["vultos"] = ImageTexture.create_from_image(vi)
 	mata_mat.shader = tree_mat.shader
-	for m in [tree_mat, mata_mat]:
+	for q in ["chao", "grain", "sway"]:
+		mata_mat.set_shader_parameter(q, tree_mat.get_shader_parameter(q))
+	for m in [foto_mat, pino_mat]:
+		m.shader = load("res://shaders/arvore_foto.gdshader")
 		m.set_shader_parameter("vultos", tex["vultos"])
-		for q in ["chao", "folhas", "grain", "sway"]:
-			m.set_shader_parameter(q, tree_mat.get_shader_parameter(q))
 	campo.setup(self, grain)
 	add_child(campo)
 
@@ -171,8 +173,9 @@ func set_quality(q: int) -> void:
 	sun.shadow_enabled = q > 0
 	get_viewport().scaling_3d_scale = [0.62, 0.68, 0.72, 0.82][q]
 	campo.size([22, 34, 44, 60][q], q)
-	mata_mat.set_shader_parameter("lod", Vector2(PERTO[q], MEIO[q]))
-	for m in [ground_mat, prop_mat, tree_mat, mata_mat, tuft_mat, sea_mat, far_mat, mid_mat]:
+	for m in [mata_mat, foto_mat]:
+		m.set_shader_parameter("lod", Vector2(PERTO[q], MEIO[q]))
+	for m in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, tuft_mat, sea_mat, far_mat, mid_mat]:
 		m.set_shader_parameter("fancy", 1.0 if q > 0 else 0.0)
 	# brilho estourado só no modo Anime
 	env.glow_enabled = false   # pesava demais no celular; a lente faz o papel
@@ -916,12 +919,13 @@ func _atualiza(pos: Vector3) -> void:
 	sea_mat.set_shader_parameter("offset", Vector2(fposmod(ox, 100000.0), fposmod(oz, 100000.0)))
 	if off_era != Vector2(ox, oz):
 		off_era = Vector2(ox, oz)
-		for m in [ground_mat, prop_mat, tree_mat, mata_mat, tuft_mat, far_mat, mid_mat]:
+		for m in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, tuft_mat, far_mat, mid_mat]:
 			m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
 	tuft_mat.set_shader_parameter("who", pos)
 	var ol: Vector3 = eye.global_position if eye else pos
 	tree_mat.set_shader_parameter("olho", ol)
-	mata_mat.set_shader_parameter("olho", ol)
+	for m in [mata_mat, foto_mat, pino_mat]:
+		m.set_shader_parameter("olho", ol)
 	_arvores_perto(ol, get_process_delta_time())
 	_mede("m_trilha", _pinta_trilhas.bind(a))
 	_mede("m_capim", campo.update.bind(pos))
@@ -1056,7 +1060,7 @@ static func _empacota(l: Array, cores: Array) -> PackedFloat32Array:
 
 
 # em metros: a árvore inteira, a simplificada, e daí em diante a foto
-const PERTO := [0.0, 30.0, 40.0, 60.0]
+const PERTO := [0.0, 22.0, 30.0, 50.0]
 const MEIO := [50.0, 70.0, 85.0, 130.0]
 # as árvores inteiras são poucas e mudam de lugar com o jogador: uma lista só por espécie, em vez do bloco todo de 128 m
 var perto_mm: Array = []
@@ -1075,6 +1079,15 @@ func _arvores_perto(pos: Vector3, delta: float) -> void:
 			x.multimesh = MultiMesh.new()
 			x.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 			x.material_override = mata_mat
+			x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# a sombra sai da árvore simples: no chão ninguém conta as folhas
+			var so := MultiMeshInstance3D.new()
+			so.multimesh = MultiMesh.new()
+			so.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			so.material_override = tree_mat
+			so.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			so.custom_aabb = AABB(Vector3(-90, -60, -90), Vector3(180, 160, 180))
+			x.add_child(so)
 			x.custom_aabb = AABB(Vector3(-90, -60, -90), Vector3(180, 160, 180))
 			add_child(x)
 			perto_mm.append(x)
@@ -1106,8 +1119,13 @@ func _arvores_perto(pos: Vector3, delta: float) -> void:
 			if x.multimesh.mesh != trees[i][0]:
 				x.multimesh.instance_count = 0
 				x.multimesh.mesh = trees[i][0]
+				x.get_child(0).multimesh.instance_count = 0
+				x.get_child(0).multimesh.mesh = trees[i][1]
 			x.multimesh.instance_count = l[i].size()
 			x.multimesh.buffer = _empacota(l[i], [])
+			var sm: MultiMesh = x.get_child(0).multimesh
+			sm.instance_count = l[i].size()
+			sm.buffer = x.multimesh.buffer
 	mata_mat.set_shader_parameter("centro", pos)
 
 
@@ -1154,7 +1172,7 @@ func _commit(r: Dictionary) -> void:
 			mms[t].append(vm)
 			var vmi := MultiMeshInstance3D.new()
 			vmi.multimesh = vm
-			vmi.material_override = mata_mat
+			vmi.material_override = foto_mat
 			vmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			vmi.visibility_range_begin = maxf(MEIO[quality] - 98.0, 0.0)
 			node.add_child(vmi)
@@ -1609,7 +1627,7 @@ func paint_mats() -> void:
 	if planet == 4:
 		sl = sl.lerp(Color(0.78, 0.60, 0.86), 0.75)
 	var fl: Color = (data["low"] as Color).darkened(0.55).lerp(sun.light_color * 0.3, 0.3) * lerpf(1.0, 0.45, night)
-	for m in [ground_mat, prop_mat, tree_mat, mata_mat, tuft_mat, far_mat, mid_mat, campo.mat, campo.perto_mat]:
+	for m in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, tuft_mat, far_mat, mid_mat, campo.mat, campo.perto_mat]:
 		m.set_shader_parameter("sky_light", sl)
 		m.set_shader_parameter("floor_light", fl)
 

@@ -487,7 +487,21 @@ func _escada(fps: float, s: float) -> void:
 
 
 func _aplica_nitidez() -> void:
-	get_viewport().scaling_3d_scale = NITIDEZ[gfx] * nitidez
+	get_viewport().scaling_3d_scale = escala()
+
+
+# O custo da placa é ponto pintado. O mesmo gráfico numa tela de 1080 linhas pintava 2,3 vezes mais que numa de 720:
+# em placa simples a conta é a mesma em qualquer tela. Placa forte continua com a tela inteira
+var linhas_k := -1.0
+func escala() -> float:
+	if linhas_k < 0.0:
+		var g := RenderingServer.get_video_adapter_name()
+		var fraca := false
+		for x in ["Mali-T", "Mali-G3", "Mali-G5", "PowerVR", "Adreno (TM) 5", "Adreno (TM) 60", "Adreno (TM) 61"]:
+			fraca = fraca or g.contains(x)
+		var alt: float = minf(get_viewport().size.x, get_viewport().size.y)
+		linhas_k = clampf(720.0 / maxf(alt, 1.0), 0.5, 1.0) if fraca and alt > 100.0 else 1.0
+	return NITIDEZ[gfx] * nitidez * linhas_k
 
 
 # sol na lente (some atrás de morro) e proteção: se o modo Anime pesar, volta para o Médio

@@ -41,20 +41,61 @@ func _limb(pts: Array, rad: Array, col: Color, sides: int) -> void:
 				_v(v[0], v[1], Vector2.ZERO, col)
 
 
-# cartão de folhagem: quadro do atlas, virado para fora, com a luz da copa inteira
+# FOLHA DE VERDADE: quatro pontos dobrados na nervura. Sem figura e sem recorte: a placa pinta só o que é folha.
+# UV: x de -1 a 1 (beira a beira), y do cabo à ponta
+func _folha(at: Vector3, para: Vector3, cara: Vector3, comp: float, larg: float, mid: Vector3, r: float, col: Color) -> void:
+	var u := para.cross(cara)
+	u = u.normalized() if u.length() > 0.01 else para.cross(Vector3.RIGHT).normalized()
+	var f := u.cross(para).normalized()
+	var meio := at + para * comp * 0.42
+	var a := meio + u * larg * 0.5 + f * larg * 0.16
+	var b := meio - u * larg * 0.5 + f * larg * 0.16
+	var ponta := at + para * comp - f * comp * 0.10
+	var no: Vector3 = ((meio - mid).normalized() * 0.70 + f * 0.25 + Vector3(0, 0.38, 0)).normalized()
+	var dentro: float = clampf((meio - mid).length() / r, 0.0, 1.0) * 0.55 + clampf((meio.y - mid.y) / r * 0.5 + 0.5, 0.0, 1.0) * 0.45
+	if far:      # do meio para longe a dobra não se vê: um triângulo por folha
+		for q in [[at + u * larg * 0.5, Vector2(0.8, 0.1)], [ponta, Vector2(0.3, 1)], [at - u * larg * 0.5, Vector2(-0.8, 0.1)]]:
+			_v(q[0], no, q[1], col, dentro)
+		return
+	for q in [[at, Vector2(0, 0)], [a, Vector2(1, 0.45)], [ponta, Vector2(0, 1)], [at, Vector2(0, 0)], [ponta, Vector2(0, 1)], [b, Vector2(-1, 0.45)]]:
+		_v(q[0], no, q[1], col, dentro)
+
+
+# ramo: um punhado de folhas no lugar de um cartão. jeito 0: folha larga; 1: agulha de pinheiro; 3: flor de cerejeira
+var copa := Vector3.ONE        # tamanho do tufo em que o ramo está
 func _card(at: Vector3, d: Vector3, s: float, quad: int, mid: Vector3, r: float, col: Color) -> void:
 	col.a = 1.0
-	var u := d.cross(Vector3.UP if absf(d.y) < 0.92 else Vector3.RIGHT).normalized().rotated(d, rng.randf() * TAU)
+	var u := d.cross(Vector3.UP if absf(d.y) < 0.92 else Vector3.RIGHT).normalized()
 	var v := d.cross(u)
-	var base := Vector2(quad % 2, quad / 2) * 0.5
-	for q in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]:
-		var p: Vector3 = at + (u * q[0] + v * q[1]) * s * 0.5
-		var n: Vector3 = ((p - mid).normalized() * 0.85 + d * 0.15 + Vector3(0, 0.18, 0)).normalized()
-		_v(p, n, base + Vector2(0.01 + (q[0] + 1) * 0.24, 0.01 + (q[1] + 1) * 0.24), col, clampf((p - mid).length() / r, 0.0, 1.0) * 0.55 + clampf((p.y - mid.y) / r * 0.5 + 0.5, 0.0, 1.0) * 0.45)
+	var n: int = ({0: 12, 1: 13, 3: 10} if far else {0: 21, 1: 21, 3: 17})[quad]
+	var giro := rng.randf() * TAU
+	for i in n:
+		var a := giro + i * 2.39996
+		var k := sqrt((i + 0.5) / n) * s * 0.50
+		var p := at + (u * cos(a) + v * sin(a)) * k
+		# a folha nasce na casca da copa, não solta no ar: volta para a superfície do tufo
+		var e := Vector3((p.x - mid.x) / copa.x, (p.y - mid.y) / copa.y, (p.z - mid.z) / copa.z)
+		e = e.normalized() * rng.randf_range(0.66, 0.96 if quad != 1 else 0.90)
+		p = mid + e * copa
+		var fora := (u * cos(a) + v * sin(a))
+		var c := col.darkened(rng.randf() * 0.16)
+		if rng.randf() < 0.022 and quad == 0:
+			c = col.lerp(Color(0.62, 0.56, 0.26), 0.6)       # folha velha
+		c.a = 1.0
+		var g := rng.randf_range(0.8, 1.25) * (1.62 if far else 1.0)
+		match quad:
+			1:      # agulhas em leque, apontando para cima e para fora
+				var pa := (fora * 0.75 + Vector3(0, 0.55, 0) + (e * copa).normalized() * 0.35 + Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))).normalized()
+				_folha(p, pa, d, 0.54 * g, 0.17 * g, mid, r, c)
+			3:
+				var pf := (fora * 0.6 + d * 0.5 + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.5, 0.4), rng.randf_range(-0.6, 0.6))).normalized()
+				_folha(p, pf, (d + Vector3(0, 0.6, 0)).normalized(), 0.34 * g, 0.34 * g, mid, r, c.lightened(rng.randf() * 0.35))
+			_:      # a folha cai um pouco e olha para fora
+				var pl := (fora * 0.70 + d * 0.35 + Vector3(rng.randf_range(-0.45, 0.45), rng.randf_range(-0.75, 0.10), rng.randf_range(-0.45, 0.45))).normalized()
+				_folha(p, pl, (d + Vector3(0, 0.5, 0)).normalized(), 0.37 * g, 0.25 * g, mid, r, c)
 
 
 # miolo: um caroço de sombra dentro do tufo. Tapa o que ficaria atrás dele (a placa nem pinta) e a copa fecha com menos folha
-const DENSO := {0: Vector2(0.1689, 0.2461), 1: Vector2(0.6357, 0.2891), 3: Vector2(0.6104, 0.8496)}
 func _miolo(mid: Vector3, r: Vector3, quad: int, col: Color) -> void:
 	col.a = 1.0
 	var L := 4 if far else 6
@@ -67,10 +108,13 @@ func _miolo(mid: Vector3, r: Vector3, quad: int, col: Color) -> void:
 				var b: float = PI * e[1] / H
 				q.append(Vector3(sin(b) * cos(a), cos(b), sin(b) * sin(a)))
 			for t in [0, 1, 2, 0, 2, 3]:
-				_v(mid + q[t] * r * 0.56, (q[t] + Vector3(0, 0.2, 0)).normalized(), DENSO[quad], col, 0.40 + 0.32 * (q[t].y * 0.5 + 0.5))
+				# caroço irregular: o contorno não é bola
+				var w: float = 0.74 + 0.13 * sin(q[t].x * 7.0 + mid.x * 5.0) * cos(q[t].z * 6.0 + mid.y * 3.0) - 0.06 * absf(q[t].y)
+				_v(mid + q[t] * r * w, (q[t] + Vector3(0, 0.2, 0)).normalized(), Vector2(0, 2), col, 0.36 + 0.34 * (q[t].y * 0.5 + 0.5))
 
 
 func _crown(mid: Vector3, r: Vector3, n: int, s: float, quad: int, col: Color) -> void:
+	copa = r
 	_miolo(mid, r, quad, col)
 	n = maxi(roundi(n * 0.85), 2)
 	for i in n:

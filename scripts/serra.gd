@@ -44,7 +44,7 @@ func setup(m) -> void:
 		var x := MultiMeshInstance3D.new()
 		x.multimesh = MultiMesh.new()
 		x.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		x.material_override = main.world.tree_mat
+		x.material_override = main.world.tree_mat if i == 0 else main.world.pino_mat
 		x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		x.extra_cull_margin = 16000.0
 		add_child(x)
