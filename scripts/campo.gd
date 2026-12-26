@@ -126,55 +126,6 @@ static func moita(fios: int, dobras: int, largura: float, semente: int, altura :
 	return m
 
 
-# pétala, folha seca ou cinza no vento, conforme o bosque em volta
-var petals: CPUParticles3D
-var petal_t := 0.0
-
-func _petals(pos: Vector3) -> void:
-	if petals == null:
-		petals = CPUParticles3D.new()
-		petals.amount = 46
-		petals.lifetime = 7.0
-		petals.local_coords = false
-		petals.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		petals.emission_box_extents = Vector3(16, 5, 16)
-		petals.gravity = Vector3(0, -0.35, 0)
-		petals.direction = Vector3(1, -0.15, 0.4)
-		petals.spread = 25.0
-		petals.initial_velocity_min = 0.8
-		petals.initial_velocity_max = 2.2
-		petals.angular_velocity_min = -160.0
-		petals.angular_velocity_max = 160.0
-		petals.angle_max = 360.0
-		petals.scale_amount_min = 0.6
-		petals.scale_amount_max = 1.3
-		var q := QuadMesh.new()
-		q.size = Vector2(0.085, 0.085)
-		petals.mesh = q
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		m.billboard_keep_scale = true
-		m.vertex_color_use_as_albedo = true
-		m.albedo_texture = load("res://sky/petala.png")
-		petals.material_override = m
-		petals.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		petals.emitting = false
-		petals.extra_cull_margin = 40.0
-		world.add_child(petals)
-	petal_t -= get_process_delta_time()
-	if petal_t > 0.0:
-		return
-	petal_t = 0.5
-	var a: Vector2 = world.to_abs(pos)
-	var k: int = world.species(Vector2i(int(floor(a.x / 128.0)), int(floor(a.y / 128.0))))
-	petals.emitting = n > 0 and k >= 0 and pos.y - world.ground(pos.x, pos.z) < 22.0 and not world.empty
-	petals.global_position = pos + Vector3(-5, 4.5, -2)
-	var dim: float = lerpf(1.0, 0.35, world.night)
-	petals.color = ([Color(0.52, 0.56, 0.22), Color(0.62, 0.50, 0.20), Color(0.98, 0.72, 0.80), Color(0.44, 0.36, 0.20), Color(0.60, 0.72, 0.32), Color(0.86, 0.30, 0.14), Color(0.40, 0.34, 0.20), Color(0.66, 0.70, 0.34)][k] if k >= 0 else Color.WHITE) * Color(dim, dim, dim, 1)
-
-
 var vento := 0.8
 var sol := 1.0
 var sol_v := 1.0
@@ -182,7 +133,6 @@ var sol_t := 0.0
 var era := Vector3.ZERO
 var rapido := 0.0
 func update(pos: Vector3) -> void:
-	_petals(pos)
 	if n == 0:
 		return
 	var high: float = pos.y - world.ground(pos.x, pos.z)

@@ -19,7 +19,7 @@ const DICAS := ["No terceiro golpe, segure o direcional: frente empurra, trás j
 const CADA := 5.2            # segundos de cada paisagem
 const TROCA := 1.3
 # o que o jogo pede ao disco enquanto se monta: chega antes, por outra linha, um de cada vez
-const PESADO := ["scenes/jogo.tscn", "models/arvores/a0_0.res", "texturas/cascas.png", "texturas/chao.png", "texturas/obra.png", "texturas/vultos.png", "sky/nuvens.png", "sky/ruido3d.png", "sky/ruido3d_mini.png", "sky/ondas.png", "sky/espuma.png", "sky/respingo.png", "sky/tempo.png", "sky/petala.png", "models/passos.res"]
+const PESADO := ["scenes/jogo.tscn", "models/arvores/a0_0.res", "texturas/cascas.png", "texturas/chao.png", "texturas/obra.png", "texturas/vultos.png", "sky/nuvens.png", "sky/ruido3d.png", "sky/ruido3d_mini.png", "sky/ondas.png", "sky/espuma.png", "sky/respingo.png", "sky/tempo.png", "models/passos.res"]
 const PASTAS := ["scripts", "shaders", "models/arvores", "models/anime", "texturas/anime", "models/roupas", "icons", "sounds"]
 const FORA := ["scripts/boot.gd", "scripts/carrega.gd"]
 const S_VIVA = preload("res://shaders/abertura.gdshader")

@@ -459,7 +459,6 @@ func encosta() -> void:
 	main.fx.sound("crack", 0.45, -15.0)
 	main.fx.shake(0.12)
 	main.ajustes.buzz(25)
-	folhas(alvo["c"], 16)
 
 
 # A CONTA DA MOLA. O corpo passa por cima das mãos: chega a 15,5 m/s, os braços absorvem, seguram, e a árvore devolve a 14 m/s para cima.
@@ -562,7 +561,6 @@ func _solta(main) -> void:
 	main.fx.sound("pano", 0.7, -2.0)
 	main.fx.ring_facing(p.global_position + Vector3(0, 0.6, 0), (rumo + Vector3(0, 0.6, 0)).normalized(), Color(1, 1, 1, 0.5), 3.2)
 	main.ajustes.buzz(35)
-	folhas(antes["c"], 26)
 	p.kick = 0.8
 
 
@@ -621,43 +619,3 @@ func arvores(delta: float) -> void:
 		for mm in v["mms"]:
 			if is_instance_valid(mm) and v["i"] < mm.instance_count:
 				mm.set_instance_transform(v["i"], Transform3D(bs, tr.origin))
-
-
-func folhas(at: Vector3, n: int) -> void:
-	var main = p.get_parent()
-	var c := CPUParticles3D.new()
-	c.one_shot = true
-	c.explosiveness = 0.85
-	c.amount = n
-	c.lifetime = 2.6
-	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	c.emission_sphere_radius = 0.9
-	c.direction = Vector3(0, 0.6, 0) - rumo * 0.4
-	c.spread = 75.0
-	c.initial_velocity_min = 1.0
-	c.initial_velocity_max = 4.2
-	c.gravity = Vector3(0, -2.4, 0)
-	c.damping_min = 0.8
-	c.damping_max = 1.8
-	c.angular_velocity_min = -260.0
-	c.angular_velocity_max = 260.0
-	c.angle_max = 360.0
-	c.scale_amount_min = 0.7
-	c.scale_amount_max = 1.7
-	var q := QuadMesh.new()
-	q.size = Vector2(0.13, 0.13)
-	c.mesh = q
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.billboard_keep_scale = true
-	m.vertex_color_use_as_albedo = true
-	m.albedo_texture = load("res://sky/petala.png")
-	c.material_override = m
-	c.color = Color(0.92, 0.96, 1.0) if main.world.planet == 2 else Color(0.40, 0.52, 0.22)
-	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	main.add_child(c)
-	c.global_position = at
-	c.emitting = true
-	main.get_tree().create_timer(3.4).timeout.connect(c.queue_free)
