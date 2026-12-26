@@ -2347,8 +2347,11 @@ func _feet(delta: float) -> void:
 	var on: bool = grounded and absf(pitch_extra) < 0.15 and not (anim.assigned_animation in ["Death01", "Hit_Knockback"]) and (cam == null or cam.global_position.distance_to(global_position) < 26.0)
 	foot_w = move_toward(foot_w, 1.0 if on else 0.0, delta * 7.0)
 	# mola do corpo: aterrissagem, freada e arranque dobram o joelho de verdade
-	mola_v += (-mola * 260.0 - mola_v * 23.0) * delta
-	mola = clampf(mola + mola_v * delta, -0.06, 0.34)
+	# em passos curtos: com o jogo a 12 quadros, um passo só passava do ponto e a perna dobrava e esticava sem parar
+	var nm := clampi(ceili(delta / 0.016), 1, 12)
+	for _k in nm:
+		mola_v += (-mola * 260.0 - mola_v * 23.0) * delta / nm
+		mola = clampf(mola + mola_v * delta / nm, -0.06, 0.34)
 	var andando: bool = anim.assigned_animation in STRIDE and anim.is_playing()
 	passada_v = lerpf(passada_v, passada if andando else 1.0, 1.0 - exp(-10.0 * delta))
 	var rumo := Vector3(velocity.x, 0, velocity.z)
