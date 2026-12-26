@@ -11,7 +11,9 @@ const RAIOX := ["nitidez", "nitidez_70", "msaa", "sombra", "nuvem", "lente", "te
 	"p_chao", "p_longe", "chao_longe", "p_mar", "mar_some", "p_serra", "serra_some", "p_obra", "lugar", "p_arvore", "arvore",
 	"p_capim", "capim", "capim_perto", "mato", "p_ceu", "contorno", "panos", "corpo", "gente", "conta_gente", "conta_mundo", "fisica"]
 # com tudo em movimento o lugar muda a cada instante: só o que pesa mais
-const CURTO := ["nitidez", "msaa", "nuvem", "capim", "arvore", "p_chao", "serra_some", "corpo"]
+# trocar o tamanho da imagem no meio da corrida travou o Note 70: nitidez e bordas só se medem parado
+const CURTO := ["nuvem", "sombra", "capim", "arvore", "p_chao", "serra_some", "corpo"]
+const SOZINHO := false
 const CENAS := [["paisagem", "o campo", true], ["vila", "a vila", true], ["corrida", "a corrida", false], ["voo", "o voo", false], ["luta", "a luta", false]]
 const NOMES := {"nitidez": "nitidez da imagem", "nitidez_70": "nitidez da imagem", "msaa": "suavizar serrilhado", "sombra": "sombra", "nuvem": "nuvens", "lente": "lente", "tela": "botões e mapa", "meio": "todo o 3D", "vazio": "tudo menos o céu",
 	"p_chao": "pintura do chão", "p_longe": "pintura do chão de longe", "chao_longe": "chão de longe", "p_mar": "pintura do mar", "mar_some": "mar", "p_serra": "pintura dos pilares", "serra_some": "pilares", "p_obra": "pintura das casas", "lugar": "casas e lugares", "p_arvore": "pintura das árvores", "arvore": "árvores",
@@ -313,7 +315,7 @@ func _anota(us: int) -> void:
 		if trav.size() < 60:
 			trav.append({"t": snappedf(t / 1000.0, 0.01), "ms": snappedf(ms, 0.1), "c": snappedf(contas, 0.1), "e": snappedf(envio, 0.1), "culpa": culpa, "quem": quem, "fita": antes, "onde": o, "nos": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "vid": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)})
 	media = lerpf(media, minf(ms, 120.0), 0.05)
-	# meia nitidez por meio segundo, a cada 25: a diferença é o peso da pintura
+	# desligado: mexer na imagem de quem está jogando dava um tranco a cada oito segundos. Isso agora é só do Raio-X
 	if teste == 0:
 		ultimos.append(ms)
 		if ultimos.size() > 14:
@@ -330,7 +332,7 @@ func _anota(us: int) -> void:
 				ab_l[k4] = l4
 			ab_n = 0
 			ab_soma = 0.0
-		elif teste == 0 and not main.talking:
+		elif teste == 0 and not main.talking and SOZINHO:
 			teste = 1
 			teste_t = 0.6
 			teste_q = (teste_q + 1) % 3

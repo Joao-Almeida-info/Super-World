@@ -28,6 +28,7 @@ uniform float memoria = 0.0;
 uniform float vez = 0.0;
 uniform vec2 ponto = vec2(0.003, 0.006);
 uniform bool redonda = false;      // calculando a cúpula: o céu inteiro num quadrado, sem depender de para onde a câmera olha
+uniform bool metade = false;       // o céu visto do chão: não depende de para onde a câmera olha, então girar não custa nada
 uniform sampler2D cupula : filter_linear, repeat_disable;
 #include "res://shaders/cupula.gdshaderinc"
 const float FUNDO = -165.0;
@@ -101,7 +102,7 @@ void fragment() {
 	vec2 uv = vec2(UV.x, banda.x + UV.y * banda.y);
 	vec2 mexe = (fract(vec2(0.7549, 0.5698) * (vez + 1.0)) - 0.5) * ponto;
 	vec2 s = ((uv + mexe) * 2.0 - 1.0) * vec2(1.0, -1.0) * lens;
-	vec3 d = redonda ? dobra_volta(uv) : normalize(cam * vec3(s, -1.0));
+	vec3 d = metade ? meia_volta(uv + mexe) : (redonda ? dobra_volta(uv) : normalize(cam * vec3(s, -1.0)));
 	float dy = abs(d.y) < 0.0004 ? 0.0004 : d.y;
 	float ta = (FUNDO - eye.y) / dy, tb = (TOPO - eye.y) / dy;
 	float t0 = max(min(ta, tb), 0.0), t1 = min(max(ta, tb), LONGE);
@@ -109,7 +110,7 @@ void fragment() {
 	int bx = int(FRAGCOORD.x), by = int(FRAGCOORD.y);
 	int g1 = ((bx ^ by) & 1) * 2 + (by & 1), g2 = (((bx >> 1) ^ (by >> 1)) & 1) * 2 + ((by >> 1) & 1);
 	float gr = fract((float(g1 * 4 + g2) + 0.5) / 16.0 + vez * 0.618034);
-	float olho = redonda ? 2.6 * ponto.y : 2.0 * lens.y * ponto.y;      // tamanho de um ponto da imagem a um metro
+	float olho = redonda ? (metade ? 1.9 : 2.6) * ponto.y : 2.0 * lens.y * ponto.y;      // tamanho de um ponto da imagem a um metro
 	vec4 o = vec4(0.0);
 	vec2 g = gelo(vec3(d.x, dy, d.z));
 	bool por_cima = eye.y > 660.0;
@@ -155,7 +156,17 @@ void fragment() {
 		}
 	}
 	if (!por_cima && g.x > 0.0) o += vec4(0.92, sqrt(g.y / 14000.0), 1.0, 1.0) * g.x * tr;
-	if (memoria > 0.0) {
+	if (metade) {
+		if (memoria > 0.0) {
+			// o céu da volta passada, posto no lugar de agora: o grão some na soma e a troca não aparece
+			vec3 dc = meia_volta(uv);
+			// a distância já somada das voltas passadas é lisa; a de uma volta só rasgava a beirada
+			vec4 h = textureLod(antes, uv + ponto * vec2(1.5, 0.5), 0.0) + textureLod(antes, uv - ponto * vec2(1.5, 0.5), 0.0) + textureLod(antes, uv + ponto * vec2(-0.5, 1.5), 0.0) + textureLod(antes, uv + ponto * vec2(0.5, -1.5), 0.0);
+			float r = h.a > 0.08 ? h.g / h.a : (o.a > 0.02 ? o.g / o.a : 0.6);
+			vec3 v = dc * max(r * r * 14000.0, 220.0) + anda;
+			if (v.y > 0.0) o = mix(textureLod(antes, meia(v), 0.0), o, 0.26);
+		}
+	} else if (memoria > 0.0) {
 		vec3 dc = normalize(cam * vec3((uv * 2.0 - 1.0) * vec2(1.0, -1.0) * lens, -1.0));      // o centro do ponto, sem o tiquinho para o lado
 		float r = o.a > 0.02 ? o.g / o.a : 0.6;
 		if (o.a <= 0.02) {

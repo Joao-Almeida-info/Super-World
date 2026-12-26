@@ -23,6 +23,11 @@ vec4 olha_cupula(vec3 dd) {
 	k = dobra(dd * max(r * r * 14000.0, 220.0) + salto_c);      // a câmera andou desde então: acerta o lugar da nuvem
 	return (textureLod(cupula, k + vec2(e, e * 0.4), 0.0) + textureLod(cupula, k - vec2(e, e * 0.4), 0.0) + textureLod(cupula, k + vec2(-e * 0.4, e), 0.0) + textureLod(cupula, k + vec2(e * 0.4, -e), 0.0)) * 0.25;
 }
+uniform sampler2D ceu_t : filter_linear, repeat_disable;       // o céu do chão, preso ao mundo
+uniform vec2 ceu_p = vec2(0.002);
+uniform vec3 ceu_s;
+uniform float inteiro = 0.0;
+vec4 le_ceu(vec2 u) { return textureLod(ceu_t, u, 0.0); }
 varying vec3 vv;      // direção do olhar: é reta na tela, então a conta cabe no vértice
 varying vec3 vd;
 varying vec3 vo;
@@ -35,6 +40,23 @@ void vertex() {
 	vo /= length(vv);
 }
 void fragment() {
+	vec4 t, t0;
+	if (inteiro > 0.5) {
+		vec3 dn = normalize(vd);
+		if (dn.y < 0.002) discard;
+		vec2 k = meia(dn), e = ceu_p;
+		t0 = (le_ceu(k + e * vec2(2.5, 0.8)) + le_ceu(k - e * vec2(2.5, 0.8)) + le_ceu(k + e * vec2(-0.8, 2.5)) + le_ceu(k + e * vec2(0.8, -2.5))) * 0.25;
+		float lo = t0.a > 0.02 ? t0.g / t0.a : 1.0;
+		vec3 dr = dn * max(lo * lo * 14000.0, 220.0) + ceu_s;
+		k = meia(dr);
+		vec2 g = k / e - 0.5, f = fract(g);
+		g = floor(g) + 0.5;
+		vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w3 = f * f * f / 6.0;
+		vec2 w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w2 = 1.0 - w0 - w1 - w3, a = w0 + w1, b = w2 + w3;
+		vec2 p0 = (g - 1.0 + w1 / a) * e, p1 = (g + 1.0 + w3 / b) * e;
+		t = (le_ceu(p0) * a.x + le_ceu(vec2(p1.x, p0.y)) * b.x) * a.y + (le_ceu(vec2(p0.x, p1.y)) * a.x + le_ceu(p1) * b.x) * b.y;
+		t = mix(t, t0, 0.22) * smoothstep(0.002, 0.03, dn.y);
+	} else {
 	vec2 u = vo.xy / max(-vo.z, 0.03) / lens * vec2(0.5, -0.5) + 0.5;
 	// girando rápido, a borda ainda não foi calculada: ali entra a cúpula, que tem o céu inteiro. Nada de espelhar nem esticar
 	vec3 dd = normalize(vd);
@@ -45,7 +67,7 @@ void fragment() {
 	}
 	u = clamp(u, vec2(0.002), vec2(0.998));
 	// quatro toques em volta do ponto: desfazem o grão 2x2 da conta e o degrau da baixa resolução
-	vec4 t0 = (textureLod(volume, u + pixel * vec2(2.5, 0.5), 0.0) + textureLod(volume, u - pixel * vec2(1.5, 0.5), 0.0) + textureLod(volume, u + pixel * vec2(-0.5, 2.5), 0.0) + textureLod(volume, u + pixel * vec2(0.5, -1.5), 0.0)) * 0.25;      // distância média: a de um ponto só salpicava
+	t0 = (textureLod(volume, u + pixel * vec2(2.5, 0.5), 0.0) + textureLod(volume, u - pixel * vec2(1.5, 0.5), 0.0) + textureLod(volume, u + pixel * vec2(-0.5, 2.5), 0.0) + textureLod(volume, u + pixel * vec2(0.5, -1.5), 0.0)) * 0.25;      // distância média: a de um ponto só salpicava
 	// prende a nuvem no lugar dela no mundo: pela distância guardada, vê de que ponto do volume antigo ela veio.
 	// Sem isto ela andava grudada na câmera e pulava quando o céu novo ficava pronto
 	t0 = mix(geral, t0, tem);
@@ -67,9 +89,10 @@ void fragment() {
 	vec2 w2 = 1.0 - w0 - w1 - w3;
 	vec2 a = w0 + w1, b = w2 + w3;
 	vec2 p0 = (g - 1.0 + w1 / a) * pixel, p1 = (g + 1.0 + w3 / b) * pixel;
-	vec4 t = (textureLod(volume, p0, 0.0) * a.x + textureLod(volume, vec2(p1.x, p0.y), 0.0) * b.x) * a.y + (textureLod(volume, vec2(p0.x, p1.y), 0.0) * a.x + textureLod(volume, p1, 0.0) * b.x) * b.y;
+	t = (textureLod(volume, p0, 0.0) * a.x + textureLod(volume, vec2(p1.x, p0.y), 0.0) * b.x) * a.y + (textureLod(volume, vec2(p0.x, p1.y), 0.0) * a.x + textureLod(volume, p1, 0.0) * b.x) * b.y;
 	t = mix(geral, t, tem);
 	t = mix(t, t0, 0.70 * (1.0 - smoothstep(230.0, 650.0, longe)));      // vapor colado no rosto não tem contorno
+	}
 	if (t.a < 0.006) discard;
 	vec3 view = normalize(vv);
 	vec3 d = normalize(vd);

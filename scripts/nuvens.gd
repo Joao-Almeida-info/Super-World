@@ -30,6 +30,20 @@ var fatia := -1
 var cup_v := 0
 const CUP := 110
 const FATIAS := 5
+# O CÉU DO CHÃO: as nuvens numa imagem presa ao mundo, refeita aos poucos, sempre a mesma conta por quadro. Girar a câmera só escolhe
+# outro pedaço dela: não refaz nada e não atrasa. Perto da altura das nuvens entra o volume da vista, que tem profundidade
+var ceu: SubViewport
+var ceu_p: SubViewport
+var ceu_r: Array = []
+var ceu_c := ShaderMaterial.new()
+var ceu_y := 0
+var ceu_de := Vector3.ZERO
+var ceu_era := Vector3.ZERO
+var ceu_ok := 0                 # quantas vezes ficou pronto desde que entrou
+var vista_ok := 0
+var chao := true                # qual dos dois aparece
+var volta_c := 0
+var ceu_tem := false
 var volta := 0                   # quantas vezes o céu já foi refeito: cada vez olha um tiquinho ao lado
 var tem_antes := 0.0
 var giro := 0.0
@@ -113,6 +127,26 @@ func setup(m) -> void:
 			cup = cv
 		else:
 			cup_p = cv
+	ceu_c.shader = conta.shader
+	for k in ["ruido", "tempo", "trail"]:
+		ceu_c.set_shader_parameter(k, conta.get_shader_parameter(k))
+	ceu_c.set_shader_parameter("redonda", true)
+	ceu_c.set_shader_parameter("metade", true)
+	for i in 2:
+		var ev := SubViewport.new()
+		ev.disable_3d = true
+		ev.transparent_bg = true
+		ev.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+		ev.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		add_child(ev)
+		var er := ColorRect.new()
+		er.material = ceu_c
+		ev.add_child(er)
+		ceu_r.append(er)
+		if i == 0:
+			ceu = ev
+		else:
+			ceu_p = ev
 	mat.shader = load("res://shaders/nuvem.gdshader")
 	mat.set_shader_parameter("volume", pronta.get_texture())
 	mat.render_priority = -15       # depois do mar e do sol, antes de aura, rastro e poeira
@@ -139,6 +173,18 @@ func size(g: int) -> void:
 		sv.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
 	faixa = 0
 	tem_antes = 0.0
+	var lc: int = [384, 512, 576, 640][g]
+	for sv in [ceu, ceu_p]:
+		sv.size = Vector2i(lc, lc)
+		sv.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+	ceu_y = 0
+	ceu_ok = 0
+	vista_ok = 0
+	ceu_c.set_shader_parameter("memoria", 0.0)
+	ceu_c.set_shader_parameter("ponto", Vector2.ONE / lc)
+	ceu_c.set_shader_parameter("passo", [26.0, 22.0, 20.0, 18.0][g])
+	ceu_c.set_shader_parameter("voltas", [27, 36, 40, 44][g])
+	mat.set_shader_parameter("ceu_p", Vector2.ONE / lc)
 	conta.set_shader_parameter("ponto", Vector2.ONE / Vector2(t))
 	conta.set_shader_parameter("passo", [24.0, 20.0, 18.0, 16.0][g])
 	conta.set_shader_parameter("voltas", [29, 38, 42, 46][g])
@@ -188,6 +234,93 @@ func tick(delta: float) -> void:
 	var hor: Color = w.sky_mat.sky_horizon_color
 	var day: Color = w.sun.light_color
 	var dark: float = w.night
+	# do chão até perto da base das nuvens, o céu preso ao mundo; lá em cima, o volume da vista. Só troca quando o outro está pronto
+	var alto_c: float = c.global_position.y - base
+	var quer_chao: bool = alto_c < (-190.0 if chao else -215.0) and trail_vazio()
+	if quer_chao:
+		vista_ok = 0
+		_ceu(c, base, off)
+		if not chao and ceu_ok >= 2:
+			chao = true
+	else:
+		if ceu_ok > 0 or ceu_y > 0:          # a vista estava parada: recomeça limpa
+			faixa = 0
+			tem_antes = 0.0
+		ceu_ok = 0
+		ceu_y = 0
+		if chao and vista_ok >= 3:
+			chao = false
+	if not quer_chao or not chao:
+		_vista(delta, c, base, off)
+	mat.set_shader_parameter("inteiro", 1.0 if chao else 0.0)
+	var cs: Vector3 = c.global_position + Vector3(w.ox - wind, 0, w.oz) - ceu_era
+	mat.set_shader_parameter("ceu_s", cs if cs.length() < 400.0 else Vector3.ZERO)
+	visible = visible and (not chao or ceu_tem)
+	_sombra(off, base)
+	cor_t -= delta
+	if cor_t <= 0.0 or delta == 0.0:
+		cor_t = 0.15
+		mat.set_shader_parameter("sun_dir", w.sun_dir)
+		mat.set_shader_parameter("lit", Color(1.0, 1.0, 1.0).lerp(day, 0.50).lerp(Color(0.34, 0.38, 0.58), dark * 0.9))
+		mat.set_shader_parameter("shade", hor.lerp(Color(0.95, 0.97, 1.0), 0.72).lerp(Color(0.12, 0.14, 0.27), dark * 0.9))
+		mat.set_shader_parameter("back", hor)
+		mat.set_shader_parameter("power", 1.0 if w.planet != 4 else 0.85)
+	inside = lerpf(inside, _inside(c.global_position), 1.0 - exp(-5.0 * delta))
+	_tear(delta, base, off)
+	# dentro da nuvem o chão some no branco e volta
+	if inside > 0.01:
+		w.env.fog_density = maxf(w.env.fog_density, lerpf(0.0003, 0.022, inside * inside))
+		w.env.fog_light_color = w.env.fog_light_color.lerp(Color(1, 1, 1).lerp(day, 0.35).lerp(Color(0.2, 0.22, 0.36), dark), inside * 0.85)
+
+
+func trail_vazio() -> bool:
+	return path.is_empty() and inside < 0.01
+
+
+# um tanto certo de linhas por quadro, girando ou parado. Lugar novo: sai em oito quadros
+func _ceu(c: Camera3D, base: float, off: Vector2) -> void:
+	var w = main.world
+	var lado: int = ceu.size.x
+	var aqui: Vector3 = c.global_position + Vector3(w.ox - wind, 0, w.oz)
+	if ceu_y >= lado:
+		ceu_y = 0
+		ceu_ok += 1
+		var x := ceu
+		ceu = ceu_p
+		ceu_p = x
+		ceu_r.reverse()
+		ceu_era = ceu_de
+		ceu_tem = true
+		mat.set_shader_parameter("ceu_t", ceu_p.get_texture())
+		ceu_c.set_shader_parameter("antes", ceu_p.get_texture())
+	if ceu_y == 0:
+		var pulo := aqui - ceu_era
+		if pulo.length() > 400.0:
+			ceu_ok = 0
+		ceu_de = aqui
+		volta_c = (volta_c + 1) % 64
+		ceu_c.set_shader_parameter("anda", pulo)
+		ceu_c.set_shader_parameter("memoria", 1.0 if ceu_ok > 0 else 0.0)
+		ceu_c.set_shader_parameter("vez", float(volta_c))
+		ceu_c.set_shader_parameter("eye", c.global_position - Vector3(0, base, 0))
+		ceu_c.set_shader_parameter("off", off)
+		var sd: Vector3 = w.sun_dir
+		ceu_c.set_shader_parameter("sun", Vector3(sd.x, maxf(sd.y, 0.12), sd.z).normalized())
+		ceu_c.set_shader_parameter("clima", CLIMA[w.planet][0])
+		ceu_c.set_shader_parameter("idade", idade)
+		ceu_c.set_shader_parameter("cirro", CLIMA[w.planet][1])
+	var n: int = lado / 8 if ceu_ok == 0 else [10, 14, 16, 18][gfx]
+	n = mini(n, lado - ceu_y)
+	ceu_r[0].position = Vector2(0, ceu_y)
+	ceu_r[0].size = Vector2(lado, n)
+	ceu_c.set_shader_parameter("banda", Vector2(float(ceu_y) / lado, float(n) / lado))
+	ceu.render_target_update_mode = SubViewport.UPDATE_ONCE
+	ceu_y += n
+
+
+# perto e dentro das nuvens: o volume do que a câmera vê
+func _vista(delta: float, c: Camera3D, base: float, off: Vector2) -> void:
+	var w = main.world
 	# virada rápida pede mais folga na beira, para a borda não aparecer
 	var fw := -c.global_transform.basis.z
 	giro = lerpf(giro, fw.angle_to(olhar) / maxf(delta, 0.004), 0.3) if olhar != Vector3.ZERO else 0.0
@@ -208,6 +341,7 @@ func tick(delta: float) -> void:
 		conta.set_shader_parameter("cam_a", cam_n[0])
 		conta.set_shader_parameter("lens_a", cam_n[1])
 		tem_antes = 1.0
+		vista_ok += 1
 	if faixa == 0:
 		var cb := c.global_transform.basis.orthonormalized()
 		var vs := get_viewport().get_visible_rect().size
@@ -255,7 +389,7 @@ func tick(delta: float) -> void:
 	# chegando num lugar novo ela sai inteira de uma vez
 	# parado e sem girar ninguém vê a cúpula: uma fatia a cada três quadros basta
 	cup_v = (cup_v + 1) % 3
-	var parada: bool = giro < 0.25 and main.player.velocity.length() < 25.0 and cup_v != 0
+	var parada: bool = main.player.velocity.length() < 25.0 and cup_v != 0       # girar não pode custar mais do que ficar parado
 	var toda: bool = aqui.distance_to(cup_era) > 500.0 and fatia == 0
 	var h: int = CUP if toda else CUP / FATIAS
 	var y: int = 0 if toda else fatia * h
@@ -267,24 +401,9 @@ func tick(delta: float) -> void:
 		fatia = FATIAS if toda else fatia + 1
 	var sc: Vector3 = aqui - cup_era
 	mat.set_shader_parameter("salto_c", sc if sc.length() < 400.0 else Vector3.ZERO)
-	_sombra(off, base)
 	faixa += 1
 	var salto: Vector3 = c.global_position + Vector3(w.ox - wind, 0, w.oz) - olho_era
 	mat.set_shader_parameter("salto", salto if salto.length() < 400.0 else Vector3.ZERO)
-	cor_t -= delta
-	if cor_t <= 0.0 or delta == 0.0:
-		cor_t = 0.15
-		mat.set_shader_parameter("sun_dir", w.sun_dir)
-		mat.set_shader_parameter("lit", Color(1.0, 1.0, 1.0).lerp(day, 0.50).lerp(Color(0.34, 0.38, 0.58), dark * 0.9))
-		mat.set_shader_parameter("shade", hor.lerp(Color(0.95, 0.97, 1.0), 0.72).lerp(Color(0.12, 0.14, 0.27), dark * 0.9))
-		mat.set_shader_parameter("back", hor)
-		mat.set_shader_parameter("power", 1.0 if w.planet != 4 else 0.85)
-	inside = lerpf(inside, _inside(c.global_position), 1.0 - exp(-5.0 * delta))
-	_tear(delta, base, off)
-	# dentro da nuvem o chão some no branco e volta
-	if inside > 0.01:
-		w.env.fog_density = maxf(w.env.fog_density, lerpf(0.0003, 0.022, inside * inside))
-		w.env.fog_light_color = w.env.fog_light_color.lerp(Color(1, 1, 1).lerp(day, 0.35).lerp(Color(0.2, 0.22, 0.36), dark), inside * 0.85)
 
 
 # ---------------------------------------------------------------- abrir caminho, molhar e deixar rastro
