@@ -609,9 +609,8 @@ func _pisa(_lado: String, at: Vector3) -> void:
 	mola_v = maxf(mola_v, 0.0) + clampf((sp - 2.0) * 0.07, 0.0, 0.62)
 	get_parent().cam_passo += clampf((sp - 4.0) * 0.012, 0.0, 0.085)
 	if anim.assigned_animation == "p/fuga" and lua.fase == 0 and main_joy() > 0.5:
-		# na última velocidade cada passo é um salto: a perna empurra, o corpo dispara, e no ar ele gasta o que ganhou
+		# na última velocidade o pé rasga o chão: poeira e pano, sem tranco de velocidade a cada passo
 		var d := Vector3(velocity.x, 0, velocity.z).normalized()
-		velocity += d * sp * lerpf(0.17, 0.09, smoothstep(16.0, 44.0, sp))
 		get_parent().fx.sound("pano", randf_range(1.15, 1.4), -13.0)
 		get_parent().fx.dust(at - d * 0.4, 3, 1.5)
 	if sp > 5.5:

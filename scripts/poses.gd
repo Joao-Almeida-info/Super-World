@@ -386,12 +386,12 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 				po[q[0]] = [Vector3(fora * q[1], -cos(up), sin(up)).normalized(), Vector3(lerpf(0.10, -0.22, s2 * 0.5 + 0.5) * q[1], -cos(up + dobra), sin(up + dobra)).normalized()]
 			rk.append([ph * float(J[1]), po])
 		_add(sk, kind, rk, true)
-	# A ÚLTIMA VELOCIDADE: correr vira saltar. Cada passo: o pé belisca o chão, a perna EMPURRA até a ponta do dedo e o corpo voa para a frente numa
-	# passada aberta: um joelho lá em cima, a outra perna comprida atrás. A pose do voo fica, e só no fim ele procura o chão.
-	# [instante, coxa, joelho, pé]; o ciclo tem dois saltos
+	# A ÚLTIMA VELOCIDADE: ele corre rente ao chão, tronco deitado, cabeça firme, e REMA o ar com os braços.
+	# Passada comprida, com só um voo curto entre um pé e outro (nada de quicar a cada passo).
+	# [instante, coxa, joelho, pé]; o ciclo tem dois passos
 	var SALTO := [[0.0, 30, 22, 2], [0.045, 10, 35, 10], [0.10, -30, 7, 46], [0.16, -42, 24, 50], [0.27, -40, 58, 44], [0.38, -20, 92, 34], [0.48, 16, 112, 22], [0.58, 68, 104, 8], [0.68, 84, 82, 4], [0.80, 76, 58, 0], [0.91, 50, 26, -3]]
-	# amplitude da perna, duração do ciclo, tronco, altura do salto, giro do peito, ombro atrás e na frente, mão fechada
-	var FEITIO := {"fuga": [1.0, 0.90, 18.0, 0.50, 34.0, -92.0, 118.0, 0.22]}
+	# amplitude da perna, duração do ciclo, tronco, voo entre os pés, giro do peito, (sem uso), (sem uso), mão aberta
+	var FEITIO := {"fuga": [0.84, 0.90, 26.0, 0.10, 16.0, 0.0, 0.0, 0.08]}
 	for kind in FEITIO:
 		var J: Array = FEITIO[kind]
 		var amp: float = J[0]
@@ -402,30 +402,26 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 			var ph := float(n) / N
 			var L := _passada(SALTO, ph)
 			var R := _passada(SALTO, ph + 0.5)
-			# a passada aberta SEGURA no ar: vai depressa, demora no extremo, volta depressa
-			var c0 := cos((ph - 0.80) * TAU)
-			var c1 := cos((ph - 0.84) * TAU)
-			var c2 := cos((ph - 0.88) * TAU)
-			var fr := signf(c0) * pow(absf(c0), 0.65)      # 1 = perna esquerda na frente
-			var fr1 := signf(c1) * pow(absf(c1), 0.65)
-			var fr2 := signf(c2) * pow(absf(c2), 0.65)
-			var toca := cos((ph * 2.0 - 0.09) * TAU)       # 1 = pé no chão, corpo recolhido; -1 = alto do salto, peito aberto
-			var po := {"fist": J[7], "y": 0.0, "salto": float(J[3]), "hip": Vector3(pitch + 5.0 * toca, -0.34 * float(J[4]) * fr, 3.0 * sin(ph * TAU)),
-				"ginga": Vector3(0.022 * cos((ph - 0.05) * TAU), 0, 0.035 * cos((ph * 2.0 - 0.24) * TAU)),
-				"spine": Vector3(0.10 * pitch + 11.0 * toca, float(J[4]) * fr1, -5.0 * sin((ph - 0.04) * TAU)),
-				"head": Vector3(-1.05 * pitch - 8.0 * toca, -0.60 * float(J[4]) * fr1, 0)}
+			var fr1 := cos((ph - 0.84) * TAU)      # 1 = perna esquerda na frente
+			var toca := cos((ph * 2.0 - 0.09) * TAU)       # 1 = pé no chão, corpo recolhido
+			# o peito gira com a puxada do braço, pouco: a força vem do corpo, mas ele não torce
+			var po := {"fist": J[7], "y": 0.0, "salto": float(J[3]), "hip": Vector3(pitch + 2.5 * toca, -0.30 * float(J[4]) * fr1, 2.0 * sin(ph * TAU)),
+				"ginga": Vector3(0.016 * cos((ph - 0.05) * TAU), 0, 0.018 * cos((ph * 2.0 - 0.24) * TAU)),
+				"spine": Vector3(0.12 * pitch + 4.0 * toca, float(J[4]) * fr1, -3.0 * sin((ph - 0.04) * TAU)),
+				# cabeça firme, olhando para onde vai
+				"head": Vector3(-1.10 * pitch - 2.0 * toca, -0.85 * float(J[4]) * fr1, 0)}
 			for q in [["ll", "fl", L, 1.0], ["lr", "fr", R, -1.0]]:
 				var a := deg_to_rad(q[2][0] * amp + pitch)
 				var b := deg_to_rad(q[2][0] * amp + pitch - q[2][1] * lerpf(1.0, amp, 0.6))
 				var abre := 0.045 + 0.05 * maxf(0.0, q[2][0] / 60.0)
 				po[q[0]] = [Vector3(abre * q[3], -cos(a), sin(a)).normalized(), Vector3(-0.025 * q[3], -cos(b), sin(b)).normalized()]
 				po[q[1]] = q[2][2]
-			for q in [["al", 1.0, -1.0], ["ar", -1.0, 1.0]]:
-				var s: float = fr1 * float(q[2]) * 0.5 + 0.5       # 1 = braço na frente, contra a perna
-				var s2: float = fr2 * float(q[2]) * 0.5 + 0.5
-				var up := deg_to_rad(lerpf(J[5], J[6], s) * (1.08 if q[0] == "ar" else 1.0) - 0.3 * pitch)
-				var dobra := deg_to_rad(lerpf(44.0, 66.0, s2) + 26.0 * (1.0 - absf(s2 * 2.0 - 1.0)))
-				po[q[0]] = [Vector3(lerpf(0.42, 0.26, s) * q[1], -cos(up), sin(up)).normalized(), Vector3(lerpf(0.26, -0.06, s2) * q[1], -cos(up + dobra), sin(up + dobra)).normalized()]
+			# cada braço junto com a perna contrária: o esquerdo vem à frente quando a perna direita está na frente
+			for q in [["al", 1.0, 0.34], ["ar", -1.0, 0.84]]:
+				var r := _rema(fposmod(ph - float(q[2]), 1.0))
+				var up := deg_to_rad(r[0] * (1.05 if q[0] == "ar" else 1.0) - 0.3 * pitch)
+				var dobra := deg_to_rad(r[1])
+				po[q[0]] = [Vector3(r[2] * q[1], -cos(up), sin(up)).normalized(), Vector3(r[3] * q[1], -cos(up + dobra), sin(up + dobra)).normalized()]
 			rk.append([ph * float(J[1]), po])
 		_add(sk, kind, rk, true)
 	# partida no ar: encolhe, dispara esticado e assenta no cruzeiro
@@ -1116,6 +1112,21 @@ static func _where(keys: Array, time: float) -> Array:
 
 # jeitos de cair: cada um segura o vento de um modo. O tecido e o cabelo sobem sozinhos com a velocidade
 # curva fechada e macia que passa por todos os pontos: perna de gente não anda de quina
+# O BRAÇO QUE REMA. [instante, ombro, cotovelo, braço para fora, antebraço para fora]; o ombro conta a partir do peito, que já vai deitado
+# Na frente: braço dobrado, a mão aberta na altura do peito. A PUXADA para trás é curta e forte, passa do quadril
+# com o cotovelo abrindo (nunca estica). A volta é solta e mais lenta, o cotovelo dobra e a mão passa rente ao quadril.
+const REMA := [[0.0, 88.0, 64.0, 0.20, -0.12], [0.07, 90.0, 62.0, 0.19, -0.12], [0.40, -15.0, 35.0, 0.24, 0.06], [0.47, -18.0, 38.0, 0.25, 0.06], [0.74, 27.0, 88.0, 0.22, 0.0], [1.0, 88.0, 64.0, 0.20, -0.12]]
+static func _rema(u: float) -> Array:
+	var i := 0
+	while i < REMA.size() - 2 and REMA[i + 1][0] <= u:
+		i += 1
+	var f := smoothstep(float(REMA[i][0]), float(REMA[i + 1][0]), u)
+	var out: Array = []
+	for c in [1, 2, 3, 4]:
+		out.append(lerpf(REMA[i][c], REMA[i + 1][c], f))
+	return out
+
+
 static func _passada(k: Array, ph: float) -> Array:
 	var t := fposmod(ph, 1.0)
 	var n := k.size()
