@@ -331,9 +331,31 @@ func _monta(d: float) -> void:
 					capa.queue_free()
 					pega.clear()
 					Engine.max_fps = fps_jogo
+					_anota("ok", true)          # o mundo abriu inteiro: esta versão está boa
+					fim = true
 					set_process(false)
 
 
+# Quem fecha ou troca de aplicativo enquanto carrega não derrubou nada: sem isto, a versão nova era tida por estragada
+# e o jogo voltava para a antiga. Queda de verdade não avisa ninguém, e continua valendo como queda.
+func _notification(o: int) -> void:
+	if o in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST]:
+		_anota("tried", false)
+
+
+func _anota(k: String, v: bool) -> void:
+	const INFO := "user://atualizacao.json"
+	if fim or not Engine.has_meta("sw_build") or not FileAccess.file_exists(INFO):
+		return
+	var u = JSON.parse_string(FileAccess.get_file_as_string(INFO))
+	if u is Dictionary and u.has("build"):
+		u[k] = v
+		var f := FileAccess.open(INFO, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(u))
+
+
+var fim := false
 func _le_tudo() -> void:
 	for q in fila:
 		if ResourceLoader.exists("res://" + q):
