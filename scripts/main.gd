@@ -342,6 +342,10 @@ func _warm() -> void:
 	d["cut"] = 1
 	x.apply_look(d)
 	x.set_aura(true, Color(0.7, 0.2, 1.0))
+	while get_viewport().disable_3d:          # na abertura o mundo ainda não é desenhado: espera a vez
+		await get_tree().process_frame
+		if not is_instance_valid(x):
+			return
 	for i in 6:
 		await get_tree().process_frame
 		if not is_instance_valid(x):
@@ -709,6 +713,7 @@ func _build_ui() -> void:
 	bark_l.bleep.connect(func(): fx.sound("bipe", 1.0, -9.0))
 	hud.add_child(bark_l)
 
+	if devagar: await _folego()
 	joy_base = Panel.new()
 	joy_base.custom_minimum_size = Vector2(180, 180)
 	joy_base.size = Vector2(180, 180)
@@ -745,6 +750,7 @@ func _build_ui() -> void:
 	buttons["use"].visible = false
 	buttons["caca"].visible = false
 
+	if devagar: await _folego()
 	_build_map()
 	if devagar: await _folego()
 	elenco = load("res://scripts/elenco.gd").new()
@@ -754,11 +760,16 @@ func _build_ui() -> void:
 	lab = load("res://scripts/lab.gd").new()
 	lab.main = self
 	add_child(lab)
+	if devagar: await _folego()
 	perf = Perf.new()
 	perf.main = self
 	creator = Creator.new()
 	creator.main = self
+	if devagar: await _folego()
 	ui.add_child(creator)
+	while not creator.montada:
+		await get_tree().process_frame
+	if devagar: await _folego()
 	ui.add_child(perf)
 	if devagar: await _folego()
 	treino = load("res://scripts/treino.gd").new()

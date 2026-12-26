@@ -105,6 +105,9 @@ func _ready() -> void:
 			if linha.get_parent() == null:
 				page.add_child(linha)
 			linhas_n.append([linha, tipo.substr(1)])
+			if main and main.devagar and Time.get_ticks_usec() - relogio > 2500:      # na abertura, um punhado de botões por quadro
+				await get_tree().process_frame
+				relogio = Time.get_ticks_usec()
 		if t[0] in ["ROSTO", "OLHOS"]:
 			var z := btn("Zerar ajustes", Vector2(486, 54), func():
 				for k in Look.AJUSTE:
@@ -135,6 +138,11 @@ func _ready() -> void:
 	_mix_painel()
 	_tab(0)
 	_refresh(false)
+	montada = true
+
+
+var montada := false
+var relogio := 0
 
 
 # visual que veio só com a roupa antiga ganha a nova de vez, para poder mexer peça por peça
