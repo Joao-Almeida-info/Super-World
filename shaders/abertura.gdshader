@@ -5,6 +5,7 @@ render_mode unshaded;
 #include "res://shaders/gota.gdshaderinc"
 uniform sampler2D cor : filter_linear, repeat_disable;
 uniform sampler2D fundo : filter_linear, repeat_disable;
+uniform sampler2D pano : filter_linear, repeat_disable;       // a capa, solta do corpo
 uniform sampler2D mapa : filter_linear, repeat_disable;
 uniform sampler2D ruido : filter_linear, repeat_enable;
 uniform float agora = 0.0;
@@ -36,9 +37,16 @@ void fragment() {
 	vec2 d = vec2(0.0);
 	// rajada que atravessa a cena, e o tremor de cada folha por cima
 	float raj = texture(ruido, vec2(uv.x * 0.55 - agora * 0.085, uv.y * 0.22 + agora * 0.013)).r;
+	vec4 tecido = vec4(0.0);
 	if (capa > 0.0) {
-		float o = agora * 4.6 - uv.y * 26.0;
-		d = vec2(sin(o + uv.x * 9.0) + 0.45 * sin(o * 1.7 + 1.0) + (raj - 0.35) * 2.4, 0.22 * cos(o)) * m.g * capa;
+		// só o tecido e a ponta do cabelo mexem; braço, perna e pé ficam inteiros
+		uv.y += 0.0030 * sin(agora * 1.15);
+		m = texture(mapa, uv).rgb;
+		float o = agora * 4.4 - uv.y * 24.0;
+		vec2 ab = vec2(sin(o + uv.x * 9.0) * 0.8 + 0.35 * sin(o * 1.7 + 1.0) + (raj - 0.30) * 2.2, 0.35 * sin(o * 0.8)) * m.g * capa;
+		tecido = texture(pano, uv + ab);
+		tecido.rgb *= 1.0 + 0.16 * cos(o + uv.x * 60.0) * m.g;      // a dobra pega e perde a luz
+		d = vec2(sin(agora * 3.1) + 0.5 * sin(agora * 5.3 + 1.0), 0.0) * m.b * 0.0028;
 	} else {
 		float fino = sin(agora * 2.7 + uv.x * 41.0 + uv.y * 13.0) * 0.30 + sin(agora * 4.3 + uv.x * 87.0 - uv.y * 29.0) * 0.14;
 		d = vec2((raj - 0.42) * 3.2 + fino * tremor, 0.16 * sin(agora * 3.1 + uv.x * 63.0)) * m.g * vento;
@@ -70,6 +78,7 @@ void fragment() {
 		brilho = pow(clamp(a.x + b.y + 0.55, 0.0, 1.0), 9.0) * 0.9 * m.b * smoothstep(60.0, 12.0, Z);
 	}
 	vec4 c = texture(cor, uv + d);
+	if (capa > 0.0) c = vec4(mix(c.rgb, tecido.rgb, tecido.a), max(c.a, tecido.a));
 	// o fundo corre sem emendar: duas cópias que se revezam
 	vec2 s = vec2(q.x, q.y / corte), ande = ceu + (q - voo.xy) * voo.z;
 	float f = fract(agora * 0.055), g = fract(f + 0.5);

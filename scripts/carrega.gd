@@ -6,7 +6,7 @@ extends Node
 const CENAS := [
 	{"f": "lagoa", "nome": "O Lago da Cerejeira", "cam": Vector2(0.034, 0.008), "zoom": Vector2(0.92, 0.84), "ceu": Vector2(0.050, 0.004), "vento": 0.011, "agua": Vector3(2.12, 0.01313, 1.0),
 		"solta": {"n": 0, "forma": 0, "a": Color(1.0, 0.70, 0.80), "b": Color(0.96, 0.52, 0.66)}},
-	{"f": "nuvens", "nome": "Acima das Nuvens", "cam": Vector2(-0.030, 0.012), "zoom": Vector2(0.92, 0.86), "corte": 1.0, "ceu": Vector2.ZERO, "voo": Vector3(0.742, 0.40, 0.20), "capa": 0.0050, "sol": Vector3(0.742, 0.27, 0.50),
+	{"f": "nuvens", "nome": "Acima das Nuvens", "cam": Vector2(-0.030, 0.012), "zoom": Vector2(0.92, 0.86), "corte": 1.0, "ceu": Vector2.ZERO, "voo": Vector3(0.742, 0.40, 0.20), "capa": 0.0085, "sol": Vector3(0.742, 0.27, 0.50),
 		"bruma": Color(1.0, 0.84, 0.76, 0.42), "bruma_v": Vector2(-0.10, 0.035), "bruma_y": 0.84},
 	{"f": "bambuzal", "nome": "O Bambuzal", "cam": Vector2(0.045, 0.008), "zoom": Vector2(0.94, 0.84), "ceu": Vector2(0.040, 0.0), "vento": 0.018, "tremor": 0.25, "raios": Color(1.0, 0.93, 0.62, 0.34), "bruma": Color(0.86, 0.92, 0.74, 0.20), "bruma_y": 0.55,
 		"solta": {"n": 46, "forma": 1, "a": Color(0.72, 0.80, 0.26), "b": Color(0.46, 0.62, 0.16), "tam": 0.050, "rumo": Vector2(0.045, 0.085)}},
@@ -133,8 +133,7 @@ func _ready() -> void:
 	if gv:
 		gv.store_string(str(i))
 		gv.close()
-	var n0: String = CENAS[i].f
-	_veste(0, i, [_abre(n0), _abre(n0 + "_f"), _abre(n0 + "_m")])
+	_veste(0, i, _fotos(i))
 	lados[0].q.visible = true
 	_escreve(i)
 	_pede_foto((i + 1) % CENAS.size())
@@ -155,12 +154,19 @@ static func _abre(n: String) -> Image:
 	return im
 
 
+static func _fotos(k: int) -> Array:
+	var f: String = CENAS[k].f
+	var l := [_abre(f), _abre(f + "_f"), _abre(f + "_m")]
+	if CENAS[k].has("capa"):
+		l.append(_abre(f + "_c"))
+	return l
+
+
 # abrir uma imagem custa caro: outra linha abre a próxima paisagem com folga
 func _pede_foto(k: int) -> void:
-	var f: String = CENAS[k].f
 	lido = []
 	linha = Thread.new()
-	linha.start(func(): return [_abre(f), _abre(f + "_f"), _abre(f + "_m")])
+	linha.start(_fotos.bind(k))
 
 
 func _veste(l: int, k: int, fotos: Array) -> void:
@@ -168,8 +174,8 @@ func _veste(l: int, k: int, fotos: Array) -> void:
 	var x: Dictionary = lados[l]
 	x.k = k
 	var m: ShaderMaterial = x.m
-	for n in 3:
-		m.set_shader_parameter(["cor", "fundo", "mapa"][n], ImageTexture.create_from_image(fotos[n]))
+	for n in fotos.size():
+		m.set_shader_parameter(["cor", "fundo", "mapa", "pano"][n], ImageTexture.create_from_image(fotos[n]))
 	m.set_shader_parameter("corte", c.get("corte", 0.62))
 	for p in [["ceu", Vector2(0.05, 0.0)], ["voo", Vector3.ZERO], ["vento", 0.0], ["tremor", 1.0], ["capa", 0.0], ["agua", Vector3.ZERO], ["bruma_v", Vector2(0.02, 0.0)], ["bruma_y", 0.6], ["sol", Vector3.ZERO], ["chama", 0.0]]:
 		m.set_shader_parameter(p[0], c.get(p[0], p[1]))

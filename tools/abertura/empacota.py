@@ -19,15 +19,22 @@ for n in ['lagoa','bambuzal','temploa','susuki','nuvens']:
         # o fundo sem ele, e ele com a borda macia
         fundo=le(n,'cor2'); dif=np.abs(cor.astype(int)-fundo).max(2)
         a=cv2.dilate(heroi,np.ones((5,5),np.uint8)); a=(a>0)&(dif>10)|(heroi>0); a=cv2.GaussianBlur(a.astype(np.float32),(0,0),0.8); a=np.clip((a-0.25)/0.6,0,1)
-        # um fiapo da roupa furava a capa: pinta com a cor vizinha
-        ys,xs=np.where(heroi>0); x0,x1,y0,y1=xs.min(),xs.max(),ys.min(),ys.max(); print('heroi',x0,x1,y0,y1)
-        cen=(slice(y0+int((y1-y0)*.40),y0+int((y1-y0)*.52)),slice(x0+int((x1-x0)*.30),x0+int((x1-x0)*.55)))
-        r=cor[cen].copy(); hsv=cv2.cvtColor(r,cv2.COLOR_BGR2HSV); m=((r[:,:,2].astype(int)-r[:,:,1]<25)).astype(np.uint8)*255; m=cv2.dilate(m,np.ones((3,3),np.uint8)); cor[cen]=cv2.inpaint(r,m,4,cv2.INPAINT_TELEA); print('furo',int((m>0).sum()))
-        t=np.clip((yy-y0)/(y1-y0),0,1); capa=((cor[:,:,2].astype(int)-np.maximum(cor[:,:,1],cor[:,:,0]))>28)&(heroi>0)&(t>.14)&(t<.86)
-        v=capa*np.clip((t-.18)/.6,0,1)**1.3
-        cab=((xx-(x0+x1)/2)/(x1-x0)); v=np.maximum(v,((t>.05)&(t<.24)&(heroi>0)&(cor.max(2)<70))*np.clip((t-.05)/.16,0,1)*0.55)
-        v=cv2.GaussianBlur(v.astype(np.float32),(0,0),9)*1.25
-        par=np.ones((H,W),np.float32); agua=np.zeros((H,W),np.float32)
+        # a capa e uma folha separada: o corpo vem da mesma foto sem ela, e nao mexe quando ela mexe
+        sem=le('sem/'+n,'cor'); capa=(np.abs(cor.astype(int)-sem).max(2)>5).astype(np.uint8)
+        ys,xs=np.where(capa>0); x0,x1,y0,y1=xs.min(),xs.max(),ys.min(),ys.max(); print('capa',x0,x1,y0,y1)
+        baixo=(yy>y0+(y1-y0)*.22); ch=cv2.morphologyEx(capa,cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(41,41))); capa=np.where(baixo,ch,cv2.morphologyEx(capa,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))).astype(np.uint8)
+        capa&=((np.abs(cor.astype(int)-fundo).max(2)>8)|(cv2.erode(capa,np.ones((7,7)))>0)).astype(np.uint8)
+        pano=cor.copy(); r=pano[:,:,2].astype(int)-pano[:,:,1]; furo=((r<25)&(capa>0)&(yy>y0+(y1-y0)*.35)&(yy<y0+(y1-y0)*.60)&(xx>x0+(x1-x0)*.35)&(xx<x0+(x1-x0)*.65)).astype(np.uint8)*255
+        pano=cv2.inpaint(pano,cv2.dilate(furo,np.ones((3,3),np.uint8)),4,cv2.INPAINT_TELEA)
+        ca=np.clip((cv2.GaussianBlur(capa.astype(np.float32),(0,0),0.8)-0.25)/0.6,0,1)
+        solo=cv2.dilate(capa,np.ones((9,9)))-capa; w=cv2.blur(capa.astype(np.float32),(9,9)); bl=np.stack([cv2.blur(pano[:,:,k]*capa.astype(np.float32),(9,9))/np.maximum(w,1e-3) for k in range(3)],2); pano[solo>0]=np.clip(bl[solo>0],0,255); pano[(ca<.02)&(solo==0)]=0
+        salva(n+'_c',np.dstack([pano,(ca*255).astype(np.uint8)]),90)
+        d_s=np.abs(sem.astype(int)-fundo).max(2); ds=dist('sem/'+n,'dist'); heroi=((ds<9)&(d2>30)).astype(np.uint8); cor=sem
+        a=cv2.dilate(heroi,np.ones((5,5),np.uint8)); a=(a>0)&(d_s>10)|(heroi>0); a=cv2.GaussianBlur(a.astype(np.float32),(0,0),0.8); a=np.clip((a-0.25)/0.6,0,1)
+        # G: quanto a capa voa, so pela altura; B: a ponta do cabelo, que mexe no corpo
+        v=np.clip((yy-(y0+(y1-y0)*.10))/((y1-y0)*.90),0,1)**1.35
+        hx,hy=x0+(x1-x0)*.40,y0+(y1-y0)*.045; cab=np.exp(-((xx-hx)/26)**2-((yy-hy)/24)**2)
+        par=np.ones((H,W),np.float32); agua=cab.astype(np.float32)
     else:
         fundo=le(n,'ceu'); ceu=(d>9000)
         a=1-ceu.astype(np.float32); a=cv2.GaussianBlur(a,(0,0),0.7)
