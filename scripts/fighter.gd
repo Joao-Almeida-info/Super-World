@@ -134,6 +134,7 @@ func build_body() -> void:
 		l.shader = S_CLOTH_LINE
 		m.next_pass = l
 		c.material_override = m
+		c.visible = false          # presa ao esqueleto e sem malha, ela não pode aparecer: estraga a lista de peças do motor e o jogo fecha
 		body.get_parent().add_child(c)
 		c.skeleton = c.get_path_to(skeleton)
 		cloth.append(c)
@@ -296,6 +297,7 @@ func apply_look(d: Dictionary) -> void:
 	for i in 2:
 		if i == 1 or d["cut"] != 5:
 			cloth[i].mesh = load("res://models/roupas/%d_%s.res" % [d["cut"], ["cima", "baixo"][i]])
+			cloth[i].visible = true
 		var m: ShaderMaterial = cloth[i].material_override
 		for x in [m, m.next_pass]:
 			if x == null:
