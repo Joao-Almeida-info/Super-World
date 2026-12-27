@@ -112,7 +112,7 @@ for i in range(4): f.add(f.path([((.86-.06*i,-1.05-.16*i,1.2+.95*i),.19),((1.10-
 f.cut(f.path([((0,-.20,.2),.72),((0,-.62,2.0),.64),((0,-.82,3.6),.56),((0,-.92,4.6),.36)],.2),.10)
 def jc(P,N):
     ax=np.abs(P[:,0]); y,z=P[:,1],P[:,2]; C=np.ones((len(P),4)); C[:,:3]*=relevo(f,P)[:,None]
-    linha=-.28-.125*z; inn=(N[:,1]>.05)&(ax<.98)&(z>.2)&(z<4.95)&(y<linha+.12)&(y>linha-.75); C[inn]=[.42,.09,.11,0]
+    linha=-.28-.125*z; labio=np.interp(z,[q[0][2] for q in bl],[q[0][0] for q in bl]); inn=(N[:,1]>.05)&(ax<labio-.14)&(z>.2)&(z<4.95)&(y<linha+.12)&(y>linha-.75)      # gengiva só do lado de dentro do beiço; C[inn]=[.42,.09,.11,0]
     lab=np.min([np.linalg.norm(np.stack([ax-q[0][0],y-q[0][1],(z-q[0][2])*.5],1),axis=1) for q in bl],0); w=ss(.42,.12,lab)*(~inn); C[:,:3]*=1-w[:,None]*np.array([.42,.50,.46])
     low=ss(-.35,-.75,N[:,1])*ss(.75,.35,ax); alvo=np.array([1.15,3.4,2.6]); C[:,:3]*=1+(alvo-1)*low[:,None]*.8
     return C

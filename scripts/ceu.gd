@@ -47,8 +47,8 @@ func _v(p: Vector3, n: Vector3, col: Color, back: float, lay := 0.0, uv := Vecto
 	st.set_normal(n)
 	st.set_uv(uv)
 	st.set_uv2(Vector2(back, lay))
-	# num número só (1 mandíbula, 2 e 4 pálpebras, 8 olho, 16 lado): os formatos de vários canais chegavam pela metade na placa
-	st.set_custom(0, Color(tag.r + (4.0 if tag.g > 0.8 else (2.0 if tag.g > 0.2 else 0.0)) + tag.b * 8.0 + tag.a * 16.0, 0, 0))
+	# num número só (1 mandíbula, 2 e 4 pálpebras, 8 olho, 16 lado, 32 orelha): os formatos de vários canais chegavam pela metade na placa
+	st.set_custom(0, Color(tag.r + (4.0 if tag.g > 0.8 else (2.0 if tag.g > 0.2 else 0.0)) + tag.b * 8.0 + tag.a * 16.0 + (32.0 if na_orelha else 0.0), 0, 0))
 	st.add_vertex(p)
 
 
@@ -56,6 +56,85 @@ func _v(p: Vector3, n: Vector3, col: Color, back: float, lay := 0.0, uv := Vecto
 var tag := Color(0, 0, 0, 0)
 const OLHO := Vector3(1.36, 1.42, 2.40)
 const RAIO := 0.40
+var na_orelha := false
+
+
+# orelha de bicho: folha comprida enrolada em concha, aberta para a frente, com pelo saindo de dentro
+func _orelha(sg: float, hide: Color, mane: Color, rng: RandomNumberGenerator) -> void:
+	na_orelha = true
+	tag = Color(0, 0, 0, 1.0 if sg > 0.0 else 0.0)
+	var esp := [Vector3(1.38, 1.22, 0.10), Vector3(2.15, 1.62, 0.10), Vector3(3.15, 2.05, -0.55), Vector3(3.95, 2.45, -1.75)]
+	const N := 14
+	const M := 12
+	var fora: Array = []
+	var dentro: Array = []
+	var eixo: Array = []
+	for i in N + 1:
+		var t := float(i) / N
+		var k := 1.0 - t
+		var c: Vector3 = esp[0] * k * k * k + esp[1] * 3.0 * k * k * t + esp[2] * 3.0 * k * t * t + esp[3] * t * t * t
+		var d: Vector3 = ((esp[1] - esp[0]) * k * k + (esp[2] - esp[1]) * 2.0 * k * t + (esp[3] - esp[2]) * t * t).normalized()
+		var abre := Vector3(0.35, 0.10, 1.0)
+		abre = (abre - d * abre.dot(d)).normalized()          # para onde a concha se abre
+		var lado := abre.cross(d).normalized()
+		var larg := 0.02 + 0.70 * pow(sin(PI * pow(lerpf(0.10, 1.0, t), 0.72)), 0.85) if i < N else 0.015
+		var volta := deg_to_rad(lerpf(150.0, 96.0, smoothstep(0.0, 0.45, t)))      # fechada na raiz, aberta na folha
+		var ra: Array = []
+		var rb: Array = []
+		for j in M + 1:
+			var a := (float(j) / M * 2.0 - 1.0) * volta
+			var o := lado * sin(a) - abre * cos(a) * 0.62
+			ra.append(c + o * larg)
+			rb.append(c + o * larg * 0.84 + abre * 0.03)
+		fora.append(ra)
+		dentro.append(rb)
+		eixo.append([c, d, abre, lado, larg])
+	var m := Vector3(sg, 1, 1)
+	for face in 2:
+		var g: Array = fora if face == 0 else dentro
+		for i in N:
+			for j in M:
+				for q in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
+					var y: int = i + q[0]
+					var x: int = j + q[1]
+					var du: Vector3 = g[mini(y + 1, N)][x] - g[maxi(y - 1, 0)][x]
+					var dv: Vector3 = g[y][mini(x + 1, M)] - g[y][maxi(x - 1, 0)]
+					var n := du.cross(dv).normalized()
+					if (n.dot(eixo[y][2]) > 0.0) == (face == 0) and absf(x - M * 0.5) < M * 0.36 or n == Vector3.ZERO:
+						n = -n if n != Vector3.ZERO else (eixo[y][2] as Vector3)
+					var beira := absf(float(x) / M * 2.0 - 1.0)
+					var t := float(y) / N
+					var cor: Color
+					if face == 0:
+						cor = hide.darkened(0.10 + 0.40 * smoothstep(0.65, 1.0, t))
+						cor.a = 0.6
+					else:
+						cor = hide.lerp(Color(0.95, 0.62, 0.50), 0.62).darkened(0.42 - 0.36 * beira)
+						cor.a = 0.5
+					_v((g[y][x] as Vector3) * m, n * m, cor, 0.0)
+	# a borda, para não acabar em papel
+	for i in N:
+		for x in [0, M]:
+			for q in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				var g: Array = fora if q[1] == 0 else dentro
+				var cor := hide.darkened(0.45)
+				cor.a = 0.6
+				_v((g[i + q[0]][x] as Vector3) * m, (eixo[i + q[0]][2] as Vector3) * m, cor, 0.0)
+	# pelo de dentro, nascendo no fundo e saindo pela abertura
+	for i in 16:
+		var t := rng.randf_range(0.04, 0.34)
+		var e: Array = eixo[int(t * N)]
+		var x := rng.randf_range(-0.85, 0.35)
+		var p: Vector3 = (e[0] as Vector3) + (e[3] as Vector3) * x * float(e[4]) * 0.9 - (e[2] as Vector3) * float(e[4]) * 0.30 * (1.0 - x * x)
+		var l := rng.randf_range(0.7, 1.35)
+		var v: Array = []
+		for q in [p, p + (e[2] as Vector3) * l * 0.16 + (e[1] as Vector3) * l * 0.25, p + (e[2] as Vector3) * l * 0.20 + (e[1] as Vector3) * l * 0.65, p + (e[2] as Vector3) * l * 0.10 + (e[1] as Vector3) * l]:
+			v.append((q as Vector3) * m)
+		_lock(v, (e[3] as Vector3) * m, 0.075, mane.darkened(rng.randf() * 0.15), 0.0, Vector3(sg * 0.5, 0.9, 0.3))
+	na_orelha = false
+	tag = Color(0, 0, 0, 0)
+
+
 func _comeca() -> void:
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -118,7 +197,7 @@ func _horn(pts: Array, r0: float, col: Color, back := 0.0, lay0 := 0.0, lay1 := 
 
 
 # mecha de pelo: fita curva e macia, com fios desenhados pelo shader. pts são 4 pontos de controle
-func _lock(pts: Array, x: Vector3, w: float, col: Color, back := 0.0, out := Vector3.ZERO) -> void:
+func _lock(pts: Array, x: Vector3, w: float, col: Color, back := 0.0, out := Vector3.ZERO, luz := Vector3.ZERO) -> void:
 	var seg := 5
 	var hair := Color(col.r, col.g, col.b, 0.3)
 	var prev: Array = []
@@ -131,6 +210,8 @@ func _lock(pts: Array, x: Vector3, w: float, col: Color, back := 0.0, out := Vec
 		var n := side.cross(d).normalized()
 		if n.dot(out if out != Vector3.ZERO else Vector3(p.x, p.y, 0)) < 0.0:
 			n = -n
+		if luz != Vector3.ZERO:
+			n = n.lerp(luz.normalized(), 0.75).normalized()      # pelo de baixo pega a luz de quem está em volta, não a do próprio avesso
 		var ww := w * (0.62 + 0.5 * sin(t * PI * 0.8)) * (1.0 - t * t * 0.55)
 		var row := [[p - side * ww, (n * 0.72 - side * 0.7).normalized(), 0.0], [p + n * ww * 0.34, n, 0.5], [p + side * ww, (n * 0.72 + side * 0.7).normalized(), 1.0]]
 		if i > 0:
@@ -311,27 +392,7 @@ func _dragon(c: Array) -> ArrayMesh:
 		_tube([Vector3(sg * 2.05, 3.50, -2.5), Vector3(sg * 2.75, 4.2, -2.8), Vector3(sg * 2.85, 5.2, -3.8)], [0.21, 0.15, 0.02], horn, 0.0, 0.0, 0.0, 8, 7, 0.12)
 		# bigodes que não acabam mais, saindo de trás da venta
 		_tube([Vector3(sg * 0.88, 0.92, 4.90), Vector3(sg * 1.7, 0.80, 5.5), Vector3(sg * 3.0, 0.50, 5.0), Vector3(sg * 4.1, 0.1, 2.9), Vector3(sg * 4.6, 0.8, 0.0), Vector3(sg * 4.2, 1.9, -3.4), Vector3(sg * 4.5, 1.3, -7.2), Vector3(sg * 3.8, 2.1, -11.0)], [0.19, 0.15, 0.12, 0.10, 0.08, 0.06, 0.04, 0.004], hide.lerp(mane, 0.35).darkened(0.12) * Color(1, 1, 1, 0), 0.0, 0.0, 1.35, 8, 6)
-		# leque da orelha: varas de osso com pele esticada no meio
-		var vara: Array = []
-		for q in 5:
-			var t := q / 4.0
-			vara.append([Vector3(sg * 1.42, lerpf(1.55, 0.55, t), lerpf(0.15, 0.35, t)), Vector3(sg * lerpf(2.45, 2.75, t), lerpf(2.55, 0.75, t), lerpf(-0.75, -0.55, t)), Vector3(sg * lerpf(2.95, 3.55, sin(t * PI * 0.8)), lerpf(3.15, 0.75, t), lerpf(-2.1, -1.9, t))])
-		for q in 5:
-			var v: Array = vara[q]
-			_tube(v, [0.11, 0.075, 0.01], Color(hide.r, hide.g, hide.b, 0.0).lerp(Color(0.95, 0.80, 0.52, 0.0), 0.25), 0.0, 0.0, 0.25, 6, 4)
-			if q < 4:
-				var w: Array = vara[q + 1]
-				for i in 6:
-					var pa: Array = []
-					for t in [i / 6.0, (i + 1) / 6.0]:
-						for vv in [v, w]:
-							pa.append((vv[0] as Vector3).lerp(vv[1], t).lerp((vv[1] as Vector3).lerp(vv[2], t), t))
-						# a pele entre as varas é recuada na ponta
-						pa.append(((pa[-1] as Vector3) + pa[-2]) * 0.5 - Vector3(sg * 0.10, 0, -0.55) * t * t)
-					var cor := Color(hide.r, hide.g, hide.b, 0.0).darkened(0.45).lerp(Color(0.98, 0.45, 0.16, 0.0), 0.5 * (i / 6.0))
-					var la := 0.25 * i / 6.0
-					for k in [[0, 3, 5], [0, 5, 2], [2, 5, 4], [2, 4, 1]]:
-						_t(pa[k[0]], pa[k[1]], pa[k[2]], cor, 0.0, la, la, la)
+		_orelha(sg, hide, mane, rng)
 		# sobrancelha de pelo, em chama, por cima do cenho
 		for q in 22:
 			var t := q / 21.0
@@ -345,14 +406,14 @@ func _dragon(c: Array) -> ArrayMesh:
 			var z := lerpf(4.5, 0.0, t)
 			var p := Vector3(sg * lerpf(0.50, 1.22, t), lerpf(-1.80, -0.75, t), z)
 			var l := rng.randf_range(1.6, 3.2)
-			_lock([p, p + Vector3(sg * 0.25, -0.75, -l * 0.15), p + Vector3(sg * 0.45, -1.25, -l * 0.6), p + Vector3(sg * 0.35, -1.25 - rng.randf() * 0.6, -l)], Vector3(0.2, 0.5, 0.8).normalized(), 0.20, mane.darkened(rng.randf() * 0.22), 0.0, Vector3(sg, -0.2, 0.2))
+			_lock([p, p + Vector3(sg * 0.25, -0.75, -l * 0.15), p + Vector3(sg * 0.45, -1.25, -l * 0.6), p + Vector3(sg * 0.35, -1.25 - rng.randf() * 0.6, -l)], Vector3(0.2, 0.5, 0.8).normalized(), 0.20, mane.darkened(rng.randf() * 0.22), 0.0, Vector3(sg, -0.2, 0.2), Vector3(sg * 0.8, 0.6, 0.2))
 		tag.r = 0.0
 	# cavanhaque
 	tag.r = 1.0
 	for i in 26:
 		var p := Vector3(rng.randf_range(-0.45, 0.45), -2.15, rng.randf_range(4.3, 5.15))
 		var l := rng.randf_range(1.6, 3.4)
-		_lock([p, p + Vector3(0, -l * 0.4, 0.1), p + Vector3(p.x * 0.6, -l * 0.8, -l * 0.35), p + Vector3(p.x * 0.4, -l, -l * 0.95)], Vector3.RIGHT, 0.18, mane.darkened(rng.randf() * 0.2), 0.0, Vector3.BACK)
+		_lock([p, p + Vector3(0, -l * 0.4, 0.1), p + Vector3(p.x * 0.6, -l * 0.8, -l * 0.35), p + Vector3(p.x * 0.4, -l, -l * 0.95)], Vector3.RIGHT, 0.18, mane.darkened(rng.randf() * 0.2), 0.0, Vector3.BACK, Vector3(signf(p.x) * 0.5, 0.65, 0.55))
 	tag.r = 0.0
 	# juba: camadas de fios que nascem em volta do crânio e escorrem pelo pescoço
 	for lyr in 8:
@@ -504,6 +565,9 @@ var fecha := 0.0
 var de_novo := false
 var boca := 0.2
 var ruge := 0.0
+var orelha := 0.0
+var sacode := 0.0
+var sacode_t := 4.0
 var olha := Vector3(0, 0, 30)
 func _cara(delta: float, p) -> void:
 	pisca_t -= delta
@@ -530,6 +594,14 @@ func _cara(delta: float, p) -> void:
 	# rugindo ele franze: o olho aperta sem fechar
 	mat.set_shader_parameter("pisca", maxf(pisca, 0.42 * clampf(ruge * 2.0, 0.0, 1.0)))
 	mat.set_shader_parameter("boca", boca)
+	# orelha: deita no rugido e no voo ligeiro, e calma dá uma sacudida de vez em quando
+	sacode_t -= delta
+	if sacode_t < 0.0:
+		sacode_t = randf_range(3.5, 9.0)
+		sacode = 1.0
+	sacode = maxf(0.0, sacode - delta * 2.2)
+	orelha = lerpf(orelha, 1.0 if ruge > 0.0 else (0.45 if ride else 0.0), 1.0 - exp(-7.0 * delta))
+	mat.set_shader_parameter("orelha", orelha + 0.30 * sin(sacode * 19.0) * sacode)
 	mat.set_shader_parameter("olha", olha)
 
 

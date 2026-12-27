@@ -7,6 +7,7 @@ uniform vec3 mist : source_color = vec3(0.8, 0.9, 1.0);
 uniform vec3 sky_light : source_color = vec3(0.45, 0.55, 0.75);
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform float pisca = 0.0;                 // 0 aberto, 1 fechado
+uniform float orelha = 0.0;                // 0 em pé, 1 deitada para trás
 uniform float boca = 0.25;                 // 0 fechada, 1 rugido
 uniform vec3 olha = vec3(0.0, 0.0, 30.0);  // o que ele está olhando, no espaço da cabeça
 const vec3 OLHO = vec3(1.36, 1.42, 2.40);
@@ -41,6 +42,15 @@ void vertex() {
 		vec2 j = vec2(-0.35, 0.55), d = V0.yz - j;
 		V0.yz = j + vec2(d.x * cos(g) - d.y * sin(g), d.x * sin(g) + d.y * cos(g));
 		N0.yz = vec2(N0.y * cos(g) - N0.z * sin(g), N0.y * sin(g) + N0.z * cos(g));
+	}
+	if ((cod & 32) > 0) {
+		// gira na raiz, levando a ponta para trás e para baixo
+		float sg = parte.a > 0.5 ? 1.0 : -1.0;
+		vec3 raiz = vec3(sg * 1.38, 1.22, 0.10), e = normalize(cross(vec3(sg * 0.76, 0.36, -0.54), vec3(0.0, -0.35, -1.0)));
+		float g = orelha * 0.62, cs = cos(g), sn = sin(g);
+		vec3 d = V0 - raiz;
+		V0 = raiz + d * cs + cross(e, d) * sn + e * dot(e, d) * (1.0 - cs);
+		N0 = N0 * cs + cross(e, N0) * sn + e * dot(e, N0) * (1.0 - cs);
 	}
 	if (parte.g > 0.2 || parte.b > 0.5) {
 		float sg = parte.a > 0.5 ? 1.0 : -1.0;
@@ -145,7 +155,7 @@ void fragment() {
 		vec2 q = vec2(atan(lp.x, lp.y + 0.3) * gr + lp.x * 0.8, lp.z * gr * 0.85 + lp.y * 1.2);
 		float e;
 		float id;
-		float h = scale_h(q, e, id);
+		float h = scale_h(q, e, id) * step(0.55, kind) + 0.6 * step(kind, 0.55);      // dentro da orelha é liso
 		float g1 = texture(grain, lp.xz * 0.35 + lp.y * 0.21).r;
 		c *= (0.78 + 0.26 * h * near + 0.10 * (1.0 - near)) * (0.80 + 0.40 * g1);
 		vec3 px = dFdx(VERTEX);
@@ -157,6 +167,7 @@ void fragment() {
 		rough = 0.88;
 		spec = 0.08;
 	} else if (kind > 0.15) {
+		if (!FRONT_FACING) n = -n;      // mecha vista pelo avesso: a placa vira a luz sozinha e um lado do pelo saía escuro
 		// pelo: fios ao longo da mecha, raiz escura
 		float st = texture(grain, vec2(UV.x * 1.4 + back * 0.013, UV.y * 0.10 + back * 0.07)).r;
 		float st2 = texture(grain, vec2(UV.x * 3.6 + back * 0.03, UV.y * 0.05)).r;
