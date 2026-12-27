@@ -2262,6 +2262,7 @@ func _prato() -> void:
 	_set_tears(who, 0.8)
 	_ball(self, Vector3(0.09, 0.12, 0.09), Vector3(0.9, 2.05, 0.3), Color(1.0, 0.72, 0.30)).material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var l := OmniLight3D.new()
+	l.add_to_group("lampada")
 	l.light_color = Color(1.0, 0.72, 0.40)
 	l.light_energy = 1.6
 	l.omni_range = 4.5
@@ -2351,6 +2352,7 @@ func _louca() -> void:
 		tr.scale = Vector3.ONE * float(q[1])
 		add_child(tr)
 	var l := OmniLight3D.new()
+	l.add_to_group("lampada")
 	l.light_color = Color(1.0, 0.74, 0.44)
 	l.light_energy = 0.55
 	l.omni_range = 4.5

@@ -82,6 +82,7 @@ const KINDS := ["vila", "acampamento", "acampamento", "santuario", "ruina", "are
 
 
 func _ready() -> void:
+	RenderingServer.frame_pre_draw.connect(_luz_chao)      # por último: sol, nuvem e água já mexeram na luz deste quadro
 	var gn := FastNoiseLite.new()
 	gn.frequency = 0.035
 	var gimg := gn.get_seamless_image(128, 128)
@@ -188,9 +189,48 @@ func _ready() -> void:
 
 
 # placa simples: o chão era o que mais pesava (6 dos 23 ms do quadro). A mesma cara, com metade da conta
-func pinta_chao(leve: bool) -> void:
-	ground_mat.shader = load("res://shaders/terra_leve.gdshader" if leve else "res://shaders/terra.gdshader")
-	liso_mat.shader = load("res://shaders/terra_campo.gdshader" if leve else "res://shaders/terra.gdshader")
+var chao_u := false          # o chão resolve a própria luz: precisa receber sol, névoa e lâmpadas daqui
+func pinta_chao(leve: bool, luz := true) -> void:
+	chao_u = leve and luz
+	var u := "_u" if luz else ""
+	ground_mat.shader = load("res://shaders/terra_leve%s.gdshader" % u if leve else "res://shaders/terra.gdshader")
+	liso_mat.shader = load("res://shaders/terra_campo%s.gdshader" % u if leve else "res://shaders/terra.gdshader")
+
+
+# sol, névoa e até duas lâmpadas (aura, lanterna) para o chão que faz a própria luz
+const SOL_K := PI            # o motor multiplica toda luz por isto
+func _luz_chao() -> void:
+	if not chao_u or not is_inside_tree() or empty:
+		return
+	var sc: Color = sun.light_color.srgb_to_linear() * (sun.light_energy if sun.visible else 0.0)
+	var sv := Vector3(sc.r, sc.g, sc.b)
+	var nc: Color = env.fog_light_color.srgb_to_linear() * env.fog_light_energy
+	var ps: Array = []
+	var cs: Array = []
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		var l: Array = []
+		for x in get_tree().get_nodes_in_group("lampada"):
+			if x.light_energy > 0.01 and x.is_visible_in_tree():
+				var d: float = x.global_position.distance_to(cam.global_position)
+				if d < 60.0:
+					l.append([d, x])
+		l.sort_custom(func(a, b): return a[0] < b[0])
+		for q in l.slice(0, 2):
+			var x: OmniLight3D = q[1]
+			var c: Color = x.light_color.srgb_to_linear() * x.light_energy * SOL_K * 0.92
+			ps.append(Vector4(x.global_position.x, x.global_position.y, x.global_position.z, x.omni_range))
+			cs.append(Vector4(c.r, c.g, c.b, x.omni_attenuation))
+	for m in [ground_mat, liso_mat]:
+		Tinta.poe(m, "sol_dir", sun.global_transform.basis.z.normalized().snapped(Vector3.ONE * 0.002))
+		Tinta.poe(m, "sol_cor", (sv * SOL_K * 0.92).snapped(Vector3.ONE * 0.004))
+		Tinta.poe(m, "nev_cor", Vector3(nc.r, nc.g, nc.b).snapped(Vector3.ONE * 0.004))
+		Tinta.poe(m, "nev", Vector4(snappedf(env.fog_density, 0.000004) if env.fog_enabled else 0.0, snappedf(env.fog_height, 0.05), snappedf(env.fog_height_density, 0.00005) if env.fog_enabled else 0.0, 0.0))
+		Tinta.poe(m, "nev_sol", (sv * SOL_K * env.fog_sun_scatter).snapped(Vector3.ONE * 0.004))
+		if not ps.is_empty():
+			m.set_shader_parameter("luz_p", ps)
+			m.set_shader_parameter("luz_c", cs)
+		Tinta.poe(m, "luz_n", ps.size())
 
 
 func set_quality(q: int) -> void:

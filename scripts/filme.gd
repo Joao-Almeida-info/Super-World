@@ -203,6 +203,7 @@ func roda(r: Dictionary, at: Vector3, yaw: float) -> void:
 	layer.add_child(pular)
 	for i in 2:
 		var l := OmniLight3D.new()
+		l.add_to_group("lampada")
 		l.omni_range = 5.5
 		l.omni_attenuation = 0.8
 		add_child(l)

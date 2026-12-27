@@ -15,6 +15,38 @@ uniform int trilhas = 0;
 uniform vec3 rocha : source_color = vec3(0.56, 0.46, 0.38);
 uniform vec3 pico : source_color = vec3(0.96, 0.97, 1.0);
 uniform vec3 copa : source_color = vec3(0.20, 0.45, 0.20);
+#ifdef SEMLUZ
+// O motor refaz a luz e a névoa em cada ponto da tela. No chão as duas mudam devagar: aqui o vértice resolve,
+// com a mesma conta, e no ponto só entra a lâmpada de quem estiver perto (aura, lanterna)
+uniform vec3 sol_dir = vec3(0.0, 1.0, 0.0);
+uniform vec3 sol_cor = vec3(1.0);           // já com a força, em luz linear
+uniform vec3 nev_cor = vec3(0.7);
+uniform vec4 nev = vec4(0.0003, 0.0, 0.0, 0.0);    // densidade, altura, densidade da altura, clarão do sol
+uniform vec3 nev_sol = vec3(0.0);
+uniform int luz_n = 0;
+uniform vec4 luz_p[2];
+uniform vec4 luz_c[2];                      // cor, e a queda com a distância
+varying mediump vec4 nevoa;
+varying mediump vec3 sol_v;
+varying vec3 pos_w;
+// o motor lê a cor como "de tela" e soma a luz em conta linear: aqui a soma é a mesma, e a volta também
+vec3 reta(vec3 x) { return x * (x * (x * 0.305306 + 0.682171) + 0.0125229); }
+vec3 junta(vec3 sombra, vec3 c, vec3 sol) {
+	return max(1.055 * pow(max(reta(sombra) + reta(c) * sol, vec3(0.0)), vec3(0.416667)) - 0.055, vec3(0.0));
+}
+vec3 lampadas(vec3 n) {
+	vec3 r = vec3(0.0);
+	for (int i = 0; i < luz_n; i++) {
+		vec3 d = luz_p[i].xyz - pos_w;
+		float l = length(d), a = l / luz_p[i].w;
+		a *= a; a *= a;
+		a = max(1.0 - a, 0.0);
+		a = a * a * pow(max(l, 0.0001), -luz_c[i].w);
+		r += luz_c[i].rgb * clamp(dot(n, d / max(l, 0.001)) * 0.9 + 0.1, 0.0, 1.0) * smoothstep(0.02, 0.9, a);
+	}
+	return r;
+}
+#endif
 varying vec2 wp;
 varying vec3 nw;
 varying vec2 sp;
@@ -71,6 +103,14 @@ void vertex() {
 #ifdef SIMPLES
 	if (snow > 0.0) mato = mix(mato, mix(mato, vec3(0.80, 0.85, 0.92), 0.55) * 0.50, snow);
 #endif
+#ifdef SEMLUZ
+	pos_w = w;
+	sol_v = sol_cor * clamp(dot(nw, sol_dir) * 0.9 + 0.1, 0.0, 1.0);
+	vec3 vv = (w - CAMERA_POSITION_WORLD) / max(cam, 0.01);
+	float fa = 1.0 - exp(min(0.0, -cam * nev.x));
+	if (abs(nev.z) >= 0.0001) fa = max(fa, 1.0 - exp(min(0.0, (w.y - nev.y) * nev.z)));
+	nevoa = vec4(nev_cor + nev_sol * pow(max(dot(vv, sol_dir), 0.0), 8.0), fa);
+#endif
 }
 #ifdef SIMPLES
 // campo comum: longe de estrada, praia, serra e barranco. Aqui a conta é a de cima com esses trechos valendo zero
@@ -93,9 +133,16 @@ void fragment() {
 	c = mix(c, pedra_v * (0.30 + 1.45 * mix(t2.b, t1.b, 0.30 + 0.30 * longe_v.x)), rock);
 	c *= mix(vec3(0.80, 0.90, 0.86), vec3(1.20, 1.10, 0.92), smoothstep(0.25, 0.75, mac));
 	c *= sombra_c;
+#ifdef SEMLUZ
+	mediump vec3 sol = sol_v;
+	if (luz_n > 0) sol += lampadas(nw);
+	ALBEDO = junta(c * amb_v * (0.85 + 0.45 * h), c, sol);
+	FOG = nevoa;
+#else
 	ALBEDO = c;
 	EMISSION = c * amb_v * (0.85 + 0.45 * h);
 	ROUGHNESS = 1.0;
+#endif
 }
 #else
 void fragment() {
@@ -193,12 +240,21 @@ void fragment() {
 		NORMAL = n;
 		wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	}
+#ifdef SEMLUZ
+	vec3 sol = sol_cor * clamp(dot(wn, sol_dir) * 0.9 + 0.1, 0.0, 1.0);
+	if (luz_n > 0) sol += lampadas(wn);
+	ALBEDO = junta(c * ambient(wn.y) * (0.85 + 0.45 * h), c, sol);
+	FOG = nevoa;
+#else
 	ALBEDO = c;
 	EMISSION = c * ambient(wn.y) * (0.85 + 0.45 * h);
 	ROUGHNESS = 1.0;
+#endif
 }
 #endif
+#ifndef SEMLUZ
 void light() {
 	float k = clamp(dot(NORMAL, LIGHT) * 0.9 + 0.1, 0.0, 1.0) * mix(0.12, 1.0, smoothstep(0.1, 0.9, ATTENUATION));
 	DIFFUSE_LIGHT += LIGHT_COLOR * k * 0.92;
 }
+#endif

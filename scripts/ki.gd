@@ -83,6 +83,7 @@ func setup(fighter) -> void:
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pool)
 	lamp.omni_range = 5.0
+	lamp.add_to_group("lampada")
 	lamp.omni_attenuation = 1.4
 	lamp.position = Vector3(0, 1.1, 0)
 	add_child(lamp)

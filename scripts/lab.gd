@@ -4,7 +4,7 @@ extends Node
 static var medindo = null      # o mesmo dicionário, visto de qualquer boneco
 const URL := "https://croemtmpeadihjgkjjgs.supabase.co/rest/v1/"
 const CHAVE := "sb_publishable_o8eZD9ySjgHkUJ4TLZlJMQ_ubh4E2or"      # chave pública: só deixa enviar medida e ler ajuste
-const PARTES := ["nitidez", "nitidez_70", "capim", "capim_perto", "mato", "p_capim", "serra_some", "mar_some", "panos", "vazio", "conta_gente", "conta_mundo", "sombra", "nuvem", "serra", "arvore", "grama", "contorno", "gente", "lugar", "msaa", "tela", "chao_longe", "corpo", "fisica", "lente", "meio", "p_chao", "p_longe", "p_mar", "p_obra", "p_serra", "p_arvore", "p_tufo", "p_ceu", "chao_velho", "nuvem_conta"]
+const PARTES := ["nitidez", "nitidez_70", "capim", "capim_perto", "mato", "p_capim", "serra_some", "mar_some", "panos", "vazio", "conta_gente", "conta_mundo", "sombra", "nuvem", "serra", "arvore", "grama", "contorno", "gente", "lugar", "msaa", "tela", "chao_longe", "corpo", "fisica", "lente", "meio", "p_chao", "p_longe", "p_mar", "p_obra", "p_serra", "p_arvore", "p_tufo", "p_ceu", "chao_velho", "chao_luz", "nuvem_conta"]
 # RAIO-X. Cada teste liga e desliga a mesma coisa várias vezes no mesmo lugar (liga, desliga, desliga, liga) e fica com o quadro do meio.
 # "p_" troca a pintura por cor chapada: a diferença é o preço da pintura. Sem o "p_" a coisa some: é o preço dela inteira.
 const RAIOX := ["nitidez", "nitidez_70", "msaa", "sombra", "nuvem", "lente", "tela", "meio", "vazio",
@@ -617,6 +617,8 @@ func parte(k: String, sim: bool, valor := 1.0) -> void:
 			_plano([w.ground_mat, w.liso_mat], sim)
 		"chao_velho":
 			w.pinta_chao(sim)
+		"chao_luz":
+			w.pinta_chao(true, sim)
 		"p_longe":
 			_plano([w.mid_mat, w.far_mat], sim)
 		"p_mar":

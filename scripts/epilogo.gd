@@ -161,6 +161,7 @@ func _room() -> void:
 	_box(Vector3(3.7, 0.45, 0.75), Vector3(0.8, 0.9, 1.3), Color(0.70, 0.72, 0.75))
 	bits["cloth2"] = _ball(self, Vector3(0.13, 0.025, 0.10), Vector3(-1.2, 1.0, 0.72), Color(0.45, 0.65, 0.85))
 	warm = OmniLight3D.new()
+	warm.add_to_group("lampada")
 	warm.light_color = Color(1.0, 0.72, 0.42)
 	warm.light_energy = 0.0
 	warm.omni_range = 6.0

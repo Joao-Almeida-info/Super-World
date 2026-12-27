@@ -306,6 +306,7 @@ func monta(F) -> void:
 		pilar.append([pb, 11.75 + (4 - q) * 0.16, Vector3.ZERO])
 	fresta = _cx(set_n, Vector3(0, 2.4, -0.38), Vector3(0.05, 4.8, 0.02), Color(0.85, 0.65, 1.0), true)
 	luz = OmniLight3D.new()
+	luz.add_to_group("lampada")
 	luz.light_color = Color(0.78, 0.58, 1.0)
 	luz.omni_range = 9.0
 	luz.position = Vector3(0, 2.6, -2.6)

@@ -13,7 +13,7 @@ var luz: OmniLight3D
 
 
 func _ready() -> void:
-	for q in ["ki_chama", "ki_bolha", "ki_chao", "estouro", "onda", "crater", "poeira", "vapor", "queda", "estouro_agua", "pingos", "terra_leve", "terra_campo", "corrego", "dragao", "bicho", "passaros", "pedra", "fio", "fio_solto", "arvore", "arvore_foto", "planta", "lago", "petala", "obra", "serra", "sea", "tempo", "fire", "pano", "cabelo", "cabelo_traco", "roupa", "roupa_traco", "body", "face", "outline", "plain", "anime_boca", "anime_cabelo", "anime_fio", "anime_olho", "anime_pele", "anime_roupa", "anime_traco", "cauda", "cauda_traco", "manpu", "traco_solto"]:
+	for q in ["ki_chama", "ki_bolha", "ki_chao", "estouro", "onda", "crater", "poeira", "vapor", "queda", "estouro_agua", "pingos", "terra_leve_u", "terra_campo_u", "corrego", "dragao", "bicho", "passaros", "pedra", "fio", "fio_solto", "arvore", "arvore_foto", "planta", "lago", "petala", "obra", "serra", "sea", "tempo", "fire", "pano", "cabelo", "cabelo_traco", "roupa", "roupa_traco", "body", "face", "outline", "plain", "anime_boca", "anime_cabelo", "anime_fio", "anime_olho", "anime_pele", "anime_roupa", "anime_traco", "cauda", "cauda_traco", "manpu", "traco_solto"]:
 		if ResourceLoader.exists("res://shaders/%s.gdshader" % q):
 			tintas.append(q)
 	_pastas()
@@ -29,6 +29,7 @@ func adianta() -> void:
 		# a mesma pintura com uma luz por perto é outra pintura para a placa. Quando a primeira aura acendia,
 		# na decolagem, o celular montava todas de uma vez e parava 1,3 s: agora elas nascem na tela de carregar
 		luz = OmniLight3D.new()
+		luz.add_to_group("lampada")
 		luz.omni_range = 60.0
 		luz.light_energy = 0.02
 		main.add_child(luz)

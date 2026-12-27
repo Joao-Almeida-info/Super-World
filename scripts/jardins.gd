@@ -722,6 +722,7 @@ func _templo(p: bool) -> void:
 		_luz(B.call(x, 4.7, z0 + 2.0), Vector3(0.7, 1.0, 0.7), yaw)      # lanternas de papel penduradas
 		_c(B.call(x, 5.25, z0 + 2.0), Vector3(0.5, 0.12, 0.5), MADEIRA.darkened(0.3), yaw)
 	var la := OmniLight3D.new()
+	la.add_to_group("lampada")
 	la.light_color = Color(1.0, 0.72, 0.42)
 	la.omni_range = 9.0
 	la.light_energy = 0.30
