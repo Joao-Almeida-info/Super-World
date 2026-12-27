@@ -16,7 +16,7 @@ var jeito_anda := "c/calma"
 static func face_of(rng: RandomNumberGenerator, who: String) -> Dictionary:
 	var d: Dictionary = Look.preset(Look.RACES[rng.randi() % Look.RACES.size()])
 	for k in ["hair", "hairc", "cut", "c1", "c2", "c3", "iris", "height", "beard", "brows", "nose", "mouth"]:
-		d[k] = rng.randi() % int(Look.SIZES[k])
+		d[k] = rng.randi() % (13 if k == "brows" else int(Look.SIZES[k]))      # raio, farpada e as outras chamativas ficam para quem escolhe
 	d["build"] = rng.randi() % 2
 	d["eyes"] = [0, 3, 6, 7][rng.randi() % 4]
 	d["mood"] = [0, 0, 1, 3, 6][rng.randi() % 5]

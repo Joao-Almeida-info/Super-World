@@ -286,7 +286,7 @@ func apply_look(d: Dictionary) -> void:
 	base_iris2 = Look.cor(d, "iris2", base_iris)
 	face_mat.set_shader_parameter("iris2", base_iris2)
 	base_tip = Look.cor(d, "tipc", Color(0, 0, 0, 0))
-	face_mat.set_shader_parameter("brow_a", Look.BROW_SHAPE[d["brows"]] * (Vector4(0.74, 1.0, 1.03, 0.96) if woman else Vector4.ONE))
+	face_mat.set_shader_parameter("brow_a", Look.BROW_SHAPE[mini(d["brows"], 6)] * (Vector4(0.74, 1.0, 1.03, 0.96) if woman else Vector4.ONE))
 	face_mat.set_shader_parameter("nose", float(d["nose"]))
 	body_mat.set_shader_parameter("larga", 1.14 if d["mouth"] == 3 else (0.86 if d["mouth"] == 2 else 1.0))
 	face_mat.set_shader_parameter("lips", 1.0 if woman and d["mouth"] == 0 else float(d["mouth"]))

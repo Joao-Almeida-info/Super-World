@@ -242,7 +242,7 @@ func veste(d: Dictionary) -> void:
 				m = _mat(S_FIO, false)
 				m.set_shader_parameter("tex", _tex(n + "_" + sx))
 				m.set_shader_parameter("cor", Look.cor(d, "sobcor").darkened(0.15) if n == "sobrancelha" and Look.tem(d, "sobcor") else (hairc.darkened(0.42) if n == "sobrancelha" else Color(0.09, 0.05, 0.07).lerp(hairc.darkened(0.7), 0.35)))
-				m.set_shader_parameter("grossura", [0.0, 0.8, -0.35, 0.1, 0.4, 0.2, 1.4][d["brows"]] if n == "sobrancelha" else 0.35)
+				m.set_shader_parameter("grossura", [0.0, 0.8, -0.35, 0.1, 0.4, 0.2, 1.4][mini(d["brows"], 6)] if n == "sobrancelha" else 0.35)
 				m.render_priority = 1
 				fios.append(m)
 		rosto.set_surface_override_material(i, m)
@@ -278,7 +278,15 @@ func veste(d: Dictionary) -> void:
 		fios[-1].set_shader_parameter("por_cima", 1.0)
 		if sx == "m":
 			fios[-1].set_shader_parameter("grossura", 1.6)
-		sobra_m = Vector3([0.8 if sx == "f" else 0.7, 1.0, -0.4, 0.1, 0.3, 0.5, 1.8][d["brows"]] + 0.8 * fi.call("s_g"), 0.006 * fi.call("s_a"), [0.0, 0.0, 0.05, 0.12, -0.10, 0.0, -0.15][d["brows"]] + 0.25 * fi.call("s_i"))
+		sobra_m = Vector3((0.8 if sx == "f" else 0.7) + 0.8 * fi.call("s_g"), 0.006 * fi.call("s_a"), 0.25 * fi.call("s_i"))
+		var tr: Array = Look.BROW_TRACO[int(d["brows"])]
+		fios[-1].set_shader_parameter("traco", int(tr[0]) if tr.size() > 0 else 0)
+		sobra_reta = int(d["brows"]) in [4, 7, 8]
+		if tr.size() > 0:
+			var gr: float = (1.0 + 0.55 * fi.call("s_g")) * (0.85 if sx == "f" else 1.0) * 0.001
+			fios[-1].set_shader_parameter("t_a", Vector4(tr[1], tr[2], tr[3], tr[4]) * 0.001)
+			fios[-1].set_shader_parameter("t_b", Vector4(tr[5], tr[6] * gr, tr[7] * gr, tr[8] * gr))
+			sobra_m.x = 0.0
 		fios[-1].set_shader_parameter("sobe", sobra_m)
 		fios[-1].set_shader_parameter("meio_y", {"m1": 1.673, "m2": 1.6765}.get(qual, 1.690))
 	# ---- corpo e roupa
@@ -657,6 +665,7 @@ func _bs(n: String, v: float) -> void:
 var olho_m := Vector4(1, 1, 0, 0)
 var boca_m := Vector4(1, 0, 0, 0)
 var sobra_m := Vector3.ZERO
+var sobra_reta := false      # a reta não entorta com o jeito da pessoa, só com raiva de verdade
 var visto := {}
 func _se(n: String, v, lista: Array) -> void:
 	# só conversa com a placa de vídeo quando muda de verdade
@@ -692,8 +701,10 @@ func expressao(n: Array, pisca: float, olhar: Vector2, junto: float, presa: floa
 	_bs("EYE_Surprised", susto * 0.6)
 	_bs("EYE_Angry", bravo * 0.95 * pisca * (1.0 - feliz) * (1.0 - susto * 0.5))
 	_bs("EYE_Sorrow", triste * 0.35 * pisca * (1.0 - feliz) * (1.0 - susto))
-	_bs("BRW_Angry", bravo * 1.0)
-	_bs("BRW_Sorrow", triste)
+	var br_s: float = smoothstep(0.60, 1.0, bravo) if sobra_reta else bravo
+	var tr_s: float = smoothstep(0.45, 1.0, triste) if sobra_reta else triste
+	_bs("BRW_Angry", br_s)
+	_bs("BRW_Sorrow", tr_s)
 	_bs("BRW_Surprised", clampf(n[3], 0.0, 1.0) * (1.0 - 0.6 * bravo))
 	_bs("BRW_Joy", feliz * 0.8)
 	var fala: float = clampf(ab, 0.0, 1.25) * (1.0 - junto)
@@ -717,7 +728,7 @@ func expressao(n: Array, pisca: float, olhar: Vector2, junto: float, presa: floa
 	_se("m_olho", Vector4(olho_m.x * (1.0 + 0.06 * susto), olho_m.y * (1.0 + 0.36 * susto - 0.10 * bravo * (1.0 - susto)), olho_m.z + 0.10 * bravo - 0.08 * triste, olho_m.w), mats)
 	_se("m_boca", Vector4(boca_m.x * (1.0 + 0.22 * forca), boca_m.y, boca_m.z, 0.0), mats)
 	if fios.size() > 0:
-		_se("sobe", sobra_m + Vector3(0.7 * bravo + 0.3 * triste, 0.0065 * clampf(n[3], -0.8, 1.0) - 0.0030 * bravo + 0.003 * susto, 0.24 * bravo - 0.26 * triste), [fios[-1]])
+		_se("sobe", sobra_m + Vector3(0.7 * br_s + 0.3 * tr_s, 0.0065 * clampf(n[3], -0.8, 1.0) - 0.0030 * bravo + 0.003 * susto, 0.24 * br_s - 0.26 * tr_s), [fios[-1]])
 	_se("blush", float(n[11]), [pele_r])
 	# lágrima, sangue, pavor, corado e força: o cinema manda no material antigo e o rosto novo acompanha
 	for q in [["tears", f.face_mat, "tears"], ["blood", f.face_mat, "blood"], ["esforco", f.face_mat, "esforco"], ["pavor", f.body_mat, "pavor"], ["corado", f.body_mat, "corado"]]:

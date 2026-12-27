@@ -45,7 +45,11 @@ const EYE_SHAPE := [
 	[Vector4(0.0236, 0.0118, 0.0090, 0.46), Vector4(0.0098, 0.0118, 1, 1.45)],
 	[Vector4(0.0205, 0.0168, 0.0132, 0.18), Vector4(0.0118, 0.0150, 2, 1.0)],
 ]
-const BROWS := ["Natural", "Grossa", "Fina", "Arqueada", "Reta", "Curta", "Pesada"]
+const BROWS := ["Natural", "Grossa", "Fina", "Arqueada", "Reta", "Curta", "Pesada", "Reta grossa", "Reta fina", "Espada", "Cortada", "Arco alto", "Caída", "Brava", "Raio", "Farpada", "Redonda", "Sem sobrancelha"]
+# desenho de cada uma: jeito do traço, [começo, fim, inclinação, arco] e [topo do arco, meia grossura no começo, meio e ponta], em milímetros
+const BROW_TRACO := [[], [1, 15, 60, 5, 3.0, 0.62, 2.0, 2.3, 0.9], [1, 16, 60, 5, 3.2, 0.62, 0.55, 0.75, 0.3], [1, 15, 61, 3, 7.0, 0.66, 1.0, 1.45, 0.4], [1, 14, 60, 0, 0.0, 0.5, 1.6, 1.6, 1.2], [1, 15, 38, 2, 1.0, 0.5, 1.8, 2.0, 1.2], [1, 12, 62, -1, 1.0, 0.5, 3.0, 3.1, 1.7],
+	[1, 13, 61, 0, 0.0, 0.5, 2.5, 2.5, 2.0], [1, 15, 61, 0, 0.0, 0.5, 0.85, 0.85, 0.6], [1, 13, 64, 13, 0.5, 0.7, 0.7, 2.3, 0.2], [2, 14, 60, 4, 2.0, 0.6, 1.6, 1.7, 0.7], [1, 17, 60, 1, 11.0, 0.52, 0.8, 1.2, 0.4], [1, 14, 60, -9, 2.0, 0.4, 1.2, 1.6, 0.6], [1, 11, 60, 12, 0.0, 0.5, 2.2, 1.7, 0.5],
+	[3, 14, 61, 6, 0.0, 0.5, 1.2, 1.3, 0.5], [4, 14, 61, 7, 1.5, 0.6, 1.9, 2.4, 1.0], [5, 22, 42, 0, 0.0, 0.5, 4.2, 4.2, 4.2], [6, 14, 60, 0, 0.0, 0.5, 1.0, 1.0, 1.0]]
 # grossura, arco, distância do olho, comprimento
 const BROW_SHAPE := [Vector4(0.0038, 0.35, 0.0255, 1.0), Vector4(0.0060, 0.25, 0.0262, 1.02), Vector4(0.0023, 0.7, 0.0268, 1.0), Vector4(0.0034, 0.85, 0.0262, 0.98), Vector4(0.0046, -0.25, 0.0240, 1.05), Vector4(0.0056, 0.2, 0.0262, 0.6), Vector4(0.0070, 0.0, 0.0232, 1.12)]
 const NOSES := ["Sutil", "Reto", "Largo", "Anguloso", "Quebrado"]
@@ -124,7 +128,7 @@ const EMBS := 3          # camadas do emblema
 const MEDIDA := ["b_b", "b_p", "b_c", "b_n", "b_o", "b_m", "tom"]     # braço, peito, cintura, perna, ombro, mão, tom da voz
 # as chaves de cada tatuagem (t1..t5) e de cada camada do emblema (e1..e3): desenho, lugar, cor, tamanho, giro
 static func _tinta_chaves() -> Dictionary:
-	var r := {"el": 6, "acess2": 28}
+	var r := {"el": 6, "acess2": 28, "sob_v": 2}
 	for i in TATUS:
 		r.merge({"t%d" % (i + 1): 65, "t%dl" % (i + 1): 15, "t%dc" % (i + 1): 41, "t%dt" % (i + 1): 11, "t%dg" % (i + 1): 25})
 	for i in EMBS:
@@ -139,7 +143,7 @@ static func tinta_padrao(k: String) -> int:
 	return 12 if k.length() == 3 and k.ends_with("g") else 0
 const AJUSTE := ["o_l", "o_a", "o_g", "o_d", "o_y", "r_b", "r_m", "r_q", "r_l", "n_l", "n_c", "n_p", "b_l", "b_a", "s_g", "s_a", "s_i"]      # 0 a 10, 5 no meio
 const BATOM := [Color(0.80, 0.40, 0.40), Color(0.85, 0.20, 0.26), Color(0.90, 0.42, 0.55), Color(0.55, 0.10, 0.22), Color(0.72, 0.36, 0.26), Color(0.45, 0.16, 0.50), Color(0.12, 0.10, 0.16), Color(0.20, 0.45, 0.80), Color(0.95, 0.70, 0.30)]
-const SIZES := {"corpo": 6, "alt": 211, "peso": 181, "luta": 4, "parado": 5, "voo": 4, "queda": 11, "festa": 8, "acess": 28, "aura2": 19, "aurat": 3, "iris2": 21, "sex": 2, "face": 8, "build": 4, "height": 3, "hair": 41, "tipc": 31, "hairc": 30, "skin": 22, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 20, "marks": 15, "beard": 5, "extra": 15, "cut": 8, "c1": 40, "c2": 40, "c3": 40, "tail": 7, "acc": 14, "aura": 18, "voice": 3, "base": 2, "rosto": 6, "cabeca": 4, "faixa": 2, "aba": 3, "luva": 6, "luvac": 41, "cinto": 4, "orelha": 3, "o_l": 11, "o_a": 11, "o_g": 11, "o_d": 11, "o_y": 11, "r_b": 11, "r_m": 11, "r_q": 11, "r_l": 11, "n_l": 11, "n_c": 11, "n_p": 11, "b_l": 11, "b_a": 11, "s_g": 11, "s_a": 11, "s_i": 11, "cima": 18, "baixo": 9, "pes": 4, "pescoco": 3, "est": 18, "est2": 18, "b1": 41, "b2": 41, "s1": 41, "sobcor": 31, "mechas": 31, "pupila": 8, "batom": 9, "sombra": 9}
+const SIZES := {"corpo": 6, "alt": 211, "peso": 181, "luta": 4, "parado": 5, "voo": 4, "queda": 11, "festa": 8, "acess": 28, "aura2": 19, "aurat": 3, "iris2": 21, "sex": 2, "face": 8, "build": 4, "height": 3, "hair": 41, "tipc": 31, "hairc": 30, "skin": 22, "eyes": 10, "brows": 18, "nose": 5, "mouth": 4, "mood": 8, "iris": 20, "marks": 15, "beard": 5, "extra": 15, "cut": 8, "c1": 40, "c2": 40, "c3": 40, "tail": 7, "acc": 14, "aura": 18, "voice": 3, "base": 2, "rosto": 6, "cabeca": 4, "faixa": 2, "aba": 3, "luva": 6, "luvac": 41, "cinto": 4, "orelha": 3, "o_l": 11, "o_a": 11, "o_g": 11, "o_d": 11, "o_y": 11, "r_b": 11, "r_m": 11, "r_q": 11, "r_l": 11, "n_l": 11, "n_c": 11, "n_p": 11, "b_l": 11, "b_a": 11, "s_g": 11, "s_a": 11, "s_i": 11, "cima": 18, "baixo": 9, "pes": 4, "pescoco": 3, "est": 18, "est2": 18, "b1": 41, "b2": 41, "s1": 41, "sobcor": 31, "mechas": 31, "pupila": 8, "batom": 9, "sombra": 9}
 
 
 # nomes das peças do criador
@@ -505,8 +509,12 @@ static func full(d: Dictionary) -> Dictionary:
 
 static func load_saved() -> Dictionary:
 	if FileAccess.file_exists("user://personagem.json"):
-		var out := limpo(JSON.parse_string(FileAccess.get_file_as_string("user://personagem.json")))
+		var cru = JSON.parse_string(FileAccess.get_file_as_string("user://personagem.json"))
+		var out := limpo(cru)
 		if not out.is_empty():
+			if not cru.has("sob_v"):
+				out["brows"] = 4      # pedido dele: o personagem que já existia passa para a sobrancelha reta, uma vez só
+			out["sob_v"] = 1
 			return out
 	return preset("Humano")
 
