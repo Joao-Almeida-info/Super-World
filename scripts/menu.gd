@@ -177,6 +177,11 @@ func _settings() -> void:
 	body.add_child(gr)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
+	var curto := HBoxContainer.new()
+	curto.add_child(C.btn("Raio-X curto (1 minuto)", Vector2(330, 58), func():
+		main._begin(false)
+		main.lab.raio_curto()))
+	body.add_child(curto)
 	row.add_child(C.btn("Raio-X (6 minutos)", Vector2(250, 58), func():
 		main._begin(false)
 		main.lab.raio_x()))

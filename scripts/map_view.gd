@@ -98,10 +98,21 @@ func _process(_d: float) -> void:
 	pinta_t -= _d
 	if not mini or pinta_t <= 0.0:
 		pinta_t = 0.066
+		parado_t += 1
+		if mini and main.player:
+			# parado, olhando para o mesmo lado e sem inimigo: o mapa é o mesmo desenho, só confere duas vezes por segundo
+			var f: Vector3 = main.player.global_transform.basis.z
+			var k := [center.snapped(Vector2.ONE * span / size.x), snappedf(atan2(f.x, f.z), 0.03), tex, span]
+			if k == pinta_k and parado_t < 8 and not is_instance_valid(main.enemy):
+				return
+			pinta_k = k
+			parado_t = 0
 		queue_redraw()
 
 
 var pinta_t := 0.0
+var pinta_k: Array = []
+var parado_t := 0
 func _to_px(a: Vector2) -> Vector2:
 	return size * 0.5 + (a - center) * size.x / span
 

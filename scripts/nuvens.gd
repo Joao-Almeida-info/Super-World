@@ -1,4 +1,5 @@
 extends Node3D
+const Tinta = preload("res://scripts/tinta.gd")
 # Nuvens de vapor: um volume calculado a cada quadro, em resolução baixa, e posto na cena com profundidade.
 # Dá para voar no meio. Quem passa abre um buraco, que o vento vai fechando.
 # Tipos, cada um na sua altura (metros acima da vila; o céu do jogo é comprimido: o espaço começa perto de 1200):
@@ -195,12 +196,14 @@ func size(g: int) -> void:
 var sombra_t := 0
 func _sombra(off: Vector2, base: float) -> void:
 	sombra_t += 1
-	if sombra_t % 3 != 1:
-		return
 	var w = main.world
 	var l: Array = [w.ground_mat, w.mid_mat, w.far_mat, w.tree_mat, w.mata_mat, w.foto_mat, w.pino_mat, w.bosque_mat, w.tuft_mat, main.serra.mat]
 	var sd: Vector3 = Vector3(w.sun_dir.x, maxf(w.sun_dir.y, 0.22), w.sun_dir.z).normalized()
-	for m in l:
+	for i in l.size():
+		var m: ShaderMaterial = l[i]
+		# a sombra da nuvem anda devagar: duas pinturas por quadro, em roda, em vez de todas juntas de tempo em tempo
+		if i % 5 != sombra_t % 5 and m.has_meta("nublado"):
+			continue
 		if not m.has_meta("nublado"):
 			m.set_meta("nublado", true)
 			m.set_shader_parameter("n_tempo", conta.get_shader_parameter("tempo"))
@@ -220,6 +223,8 @@ func tick(delta: float) -> void:
 	visible = on
 	if not on:
 		inside = 0.0
+		return
+	if para:
 		return
 	if gfx != main.nivel("g_nuv"):
 		size(main.nivel("g_nuv"))
@@ -252,19 +257,19 @@ func tick(delta: float) -> void:
 			chao = false
 	if not quer_chao or not chao:
 		_vista(delta, c, base, off)
-	mat.set_shader_parameter("inteiro", 1.0 if chao else 0.0)
+	Tinta.poe(mat, "inteiro", 1.0 if chao else 0.0)
 	var cs: Vector3 = c.global_position + Vector3(w.ox - wind, 0, w.oz) - ceu_era
-	mat.set_shader_parameter("ceu_s", cs if cs.length() < 400.0 else Vector3.ZERO)
+	Tinta.poe(mat, "ceu_s", cs if cs.length() < 400.0 else Vector3.ZERO)
 	visible = visible and (not chao or ceu_tem)
 	_sombra(off, base)
 	cor_t -= delta
 	if cor_t <= 0.0 or delta == 0.0:
 		cor_t = 0.15
-		mat.set_shader_parameter("sun_dir", w.sun_dir)
-		mat.set_shader_parameter("lit", Color(1.0, 1.0, 1.0).lerp(day, 0.50).lerp(Color(0.34, 0.38, 0.58), dark * 0.9))
-		mat.set_shader_parameter("shade", hor.lerp(Color(0.95, 0.97, 1.0), 0.72).lerp(Color(0.12, 0.14, 0.27), dark * 0.9))
-		mat.set_shader_parameter("back", hor)
-		mat.set_shader_parameter("power", 1.0 if w.planet != 4 else 0.85)
+		Tinta.poe(mat, "sun_dir", w.sun_dir)
+		Tinta.poe(mat, "lit", Color(1.0, 1.0, 1.0).lerp(day, 0.50).lerp(Color(0.34, 0.38, 0.58), dark * 0.9))
+		Tinta.poe(mat, "shade", hor.lerp(Color(0.95, 0.97, 1.0), 0.72).lerp(Color(0.12, 0.14, 0.27), dark * 0.9))
+		Tinta.poe(mat, "back", hor)
+		Tinta.poe(mat, "power", 1.0 if w.planet != 4 else 0.85)
 	inside = lerpf(inside, _inside(c.global_position), 1.0 - exp(-5.0 * delta))
 	_tear(delta, base, off)
 	# dentro da nuvem o chão some no branco e volta
@@ -449,6 +454,8 @@ func _rest() -> void:
 	lens.visible = false
 
 
+var trilha_n := -1
+var para := false              # o Raio-X mede sem as contas daqui
 func _tear(delta: float, base: float, _off: Vector2) -> void:
 	if lens.get_parent() == null:
 		main.hud.get_parent().add_child(lens)
@@ -484,9 +491,11 @@ func _tear(delta: float, base: float, _off: Vector2) -> void:
 	var raio := 0.0
 	for i in path.size():
 		raio = maxf(raio, Vector3(h[i].x, h[i].y, h[i].z).distance_to(mid) + h[i].w * 1.6)
-	conta.set_shader_parameter("trail", h)
-	conta.set_shader_parameter("trail_n", path.size())
-	conta.set_shader_parameter("trail_c", Vector4(mid.x, mid.y, mid.z, raio))
+	if not path.is_empty() or trilha_n != 0:
+		trilha_n = path.size()
+		conta.set_shader_parameter("trail", h)
+		conta.set_shader_parameter("trail_n", path.size())
+		conta.set_shader_parameter("trail_c", Vector4(mid.x, mid.y, mid.z, raio))
 	# umidade
 	if body > 0.05:
 		wet = minf(1.0, wet + delta * (0.5 + 1.2 * body))
@@ -499,7 +508,7 @@ func _tear(delta: float, base: float, _off: Vector2) -> void:
 		wet = maxf(0.0, wet - delta * 0.16)
 		if was_in and body <= 0.0:
 			was_in = false
-	rib_m.set_shader_parameter("tint", Color(1, 1, 1).lerp(w.sun.light_color, 0.45).lerp(Color(0.40, 0.45, 0.66), w.night * 0.85))
+	Tinta.poe(rib_m, "tint", Color(1, 1, 1).lerp(w.sun.light_color, 0.45).lerp(Color(0.40, 0.45, 0.66), w.night * 0.85))
 	# gotas na lente
 	# nuvem é vapor, não balde: umas poucas gotinhas, e o vento da velocidade leva embora na saída
 	if body > 0.05:

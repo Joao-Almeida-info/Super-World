@@ -2864,8 +2864,7 @@ var novo_cruz := true
 func _cruza(delta: float) -> void:
 	cruz = move_toward(cruz, 1.0 if String(anim.assigned_animation) in CRUZA else 0.0, delta * 4.5)
 	if cruz <= 0.0:
-		if cedendo:
-			_pano_cede(0.0, Vector3.FORWARD)
+		# quem desmancha a dobra da roupa é a conta de contato, logo adiante: desmanchar aqui e refazer lá mandava tudo duas vezes por quadro
 		novo_cruz = true
 		return
 	if novo_cruz:
@@ -3517,6 +3516,12 @@ func _dedo(sd: String, n: int, js: Array) -> void:
 
 # diz à roupa onde estão os antebraços: ela afunda ali em vez de ser atravessada
 var cedendo := false
+var cede_n := -1
+var cede_q := 0
+var cede_de := -1
+var cede_a: Array = []
+var cede_b: Array = []
+var cede_f: Array = []
 func _pano_cede(w: float, fw: Vector3) -> void:
 	if an == null:
 		return
@@ -3535,9 +3540,26 @@ func _pano_cede(w: float, fw: Vector3) -> void:
 		# cruzado, o peito olha para a frente; nas outras poses, o lado de fora é o lado em que a mão está
 		var eixo := (e + hh) * 0.5 - Geometry3D.get_closest_point_to_segment((e + hh) * 0.5, _ponto("pelvis"), _ponto("neck_01"))
 		dirs.append(fw if cruz > 0.0 else eixo.normalized())
-	for m in an.mats + an.linhas:
-		m.set_shader_parameter("toca_n", 2 if w > 0.35 and (cruz > 0.0 or not barrigudo) else 0)      # barriga grande não afunda: o braço é que se apoia nela
-		if w > 0.35:
+	var n: int = 2 if w > 0.35 and (cruz > 0.0 or not barrigudo) else 0      # barriga grande não afunda: o braço é que se apoia nela
+	# cada pintura mexida é um pacote inteiro mandado de novo à placa: só corpo e roupa afundam, e só quando o braço andou
+	if cede_de == an.tocados().size() and n == cede_n:
+		if n == 0:
+			return
+		var andou := 0.0
+		for i in 2:
+			andou = maxf(andou, maxf((cede_a[i] as Vector4).distance_to(a[i]), maxf((cede_b[i] as Vector3).distance_to(b[i]), (cede_f[i] as Vector3).distance_to(dirs[i]) * 0.03)))
+		cede_q += 1
+		if andou < 0.0022 or cede_q < 3 and andou < 0.012:
+			return
+	cede_q = 0
+	cede_n = n
+	cede_de = an.tocados().size()
+	cede_a = a
+	cede_b = b
+	cede_f = dirs
+	for m in an.tocados():
+		m.set_shader_parameter("toca_n", n)
+		if n > 0:
 			m.set_shader_parameter("toca_a", a)
 			m.set_shader_parameter("toca_b", b)
 			m.set_shader_parameter("toca_f", dirs)
@@ -3924,7 +3946,8 @@ func _soft(delta: float) -> void:
 	var far := cam.global_position.distance_to(global_position) if cam else 0.0
 	if far > 45.0:
 		return
-	_move_palito(delta)
+	if an == null or an.rosto_todo == null:      # de longe o rosto é o simplificado, sem lábio para segurar o palito
+		_move_palito(delta)
 	# velocidade da física: pela posição na tela ela tremia quando o FPS oscilava
 	# na vitrine ele está parado, mas a queda é queda: o ar passa por ele do mesmo jeito
 	if vento_de != "" and anim.assigned_animation != vento_de:

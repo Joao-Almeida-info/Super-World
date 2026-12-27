@@ -1,4 +1,5 @@
 extends Node3D
+const Tinta = preload("res://scripts/tinta.gd")
 # Quem mais mora no céu: dragões compridos que serpenteiam entre os pilares, e lutadores de passagem.
 var main
 
@@ -521,9 +522,9 @@ func _dragon_tick(delta: float, p) -> void:
 	at += pace * delta
 	body.global_position = Vector3(home.x - w.ox, alt, home.y - w.oz)
 	mat.set_shader_parameter("at", at)
-	mat.set_shader_parameter("orbit", orbit)
-	mat.set_shader_parameter("mist", w.sky_mat.sky_horizon_color)
-	mat.set_shader_parameter("sky_light", w.sky_mat.sky_horizon_color.lerp(w.sky_mat.sky_top_color, 0.45))
+	Tinta.poe(mat, "orbit", orbit)
+	Tinta.poe(mat, "mist", w.sky_mat.sky_horizon_color)
+	Tinta.poe(mat, "sky_light", w.sky_mat.sky_horizon_color.lerp(w.sky_mat.sky_top_color, 0.45))
 	_cara(delta, p)
 	var f := frame(1.2)
 	var seat := body.global_position + f.origin + f.basis.y * 1.95

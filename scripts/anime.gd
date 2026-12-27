@@ -71,16 +71,33 @@ func limpa() -> void:
 			n.queue_free()
 	nos.clear()
 	mats.clear()
+	toca_de = -1
 	linhas.clear()
 	olhos.clear()
 	fios.clear()
 	soltos.clear()
+	f.cede_n = -1
 	vestidas.clear()
 	cinto_v = Vector4.ZERO
 	rosto = null
 	rosto_todo = null
 	perto = -1
 	trk.clear()
+
+
+# o que um braço encostado pode amassar: pele, roupa e cabelo comprido, com o traço de cada um. Olho, boca e sobrancelha não
+var toca_l: Array = []
+var toca_de := -1
+func tocados() -> Array:
+	if toca_de != mats.size():
+		toca_de = mats.size()
+		toca_l = []
+		for m in mats:
+			if m.shader in [S_PELE, S_ROUPA, S_CABELO]:
+				toca_l.append(m)
+				if m.next_pass in linhas:
+					toca_l.append(m.next_pass)
+	return toca_l
 
 
 func _mat(s: Shader, traco := true) -> ShaderMaterial:

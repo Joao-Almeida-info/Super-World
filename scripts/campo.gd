@@ -1,4 +1,5 @@
 extends MultiMeshInstance3D
+const Tinta = preload("res://scripts/tinta.gd")
 # Campo de grama em volta do jogador. Os tufos são reaproveitados: quem fica para trás nasce na frente.
 const CELL := 0.78
 const DENS := [1.0, 0.16, 0.0, 1.0, 0.14]
@@ -189,19 +190,21 @@ func update(pos: Vector3) -> void:
 	var va: Vector3 = pl.velocity.limit_length(12.0) if pl else Vector3.ZERO
 	# o vento do campo é o do céu: fechou o tempo, o capim deita
 	vento = lerpf(vento, 0.72 + 1.0 * world.gray, 0.02)
-	for m in [world.tree_mat, world.mata_mat, world.tuft_mat]:
-		m.set_shader_parameter("rajada" if m != world.tuft_mat else "gust", vento)
+	if absf(vento - vento_era) > 0.004:      # pintura mexida é pacote novo para a placa: só quando muda de verdade
+		vento_era = vento
+		for m in [world.tree_mat, world.mata_mat, world.tuft_mat]:
+			m.set_shader_parameter("rajada" if m != world.tuft_mat else "gust", vento)
 	sol_t -= get_process_delta_time()
 	if sol_t <= 0.0:
 		sol_t = 0.25
 		sol = world.get_parent().nuvens.sol_em(pos)
 	sol_v = lerpf(sol_v, sol, 0.06)
 	for m in [mat, perto_mat] if perto_n > 0 else [mat]:
-		m.set_shader_parameter("who", pos)
-		m.set_shader_parameter("anda", va)
-		m.set_shader_parameter("gust", vento)
-		m.set_shader_parameter("n_aqui", sol_v)
-		m.set_shader_parameter("offset", Vector2(fposmod(world.ox, 12800.0), fposmod(world.oz, 12800.0)))
+		Tinta.poe(m, "who", pos)
+		Tinta.poe(m, "anda", va)
+		Tinta.poe(m, "gust", vento)
+		Tinta.poe(m, "n_aqui", sol_v)
+		Tinta.poe(m, "offset", Vector2(fposmod(world.ox, 12800.0), fposmod(world.oz, 12800.0)))
 	var left := 110 if queue.size() < 1200 else 260
 	var h := n / 2
 	var ate := Time.get_ticks_usec() + 3500      # nunca mais que isto por quadro: no voo rasante passava de 60 ms
@@ -265,6 +268,7 @@ func _perto_copia(q: Vector2i) -> void:
 	perto_mm.set_instance_color(j, multimesh.get_instance_color(i))
 
 
+var vento_era := -9.0
 var some := false                # o Raio-X mede o jogo sem ela
 # world.open_field sem refazer, a cada quadra, a conta de onde fica o lugar mais perto
 func _aberto(x: float, z: float) -> bool:

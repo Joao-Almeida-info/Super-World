@@ -1,4 +1,5 @@
 extends Node3D
+const Tinta = preload("res://scripts/tinta.gd")
 # Água de verdade: voo raso levanta cortina, corpo cai e afunda, boia, nada e mergulha.
 var main
 var queda
@@ -257,8 +258,8 @@ func _track(delta: float, at: Vector3, r: Vector3, sp: float) -> void:
 	var im: ImmediateMesh = wake.mesh
 	im.clear_surfaces()
 	wake.global_transform = Transform3D.IDENTITY
-	wake_m.set_shader_parameter("grain", w.ground_mat.get_shader_parameter("grain"))
-	wake_m.set_shader_parameter("tint", Color(1, 1, 1).lerp(w.sun.light_color, 0.5).lerp(Color(0.40, 0.47, 0.68), w.night * 0.85))
+	Tinta.poe(wake_m, "grain", w.ground_mat.get_shader_parameter("grain"))
+	Tinta.poe(wake_m, "tint", Color(1, 1, 1).lerp(w.sun.light_color, 0.5).lerp(Color(0.40, 0.47, 0.68), w.night * 0.85))
 	if track.size() < 3:
 		return
 	# em alta velocidade o que conta é a distância atrás dele, senão tudo aconteceria fora da tela
@@ -287,8 +288,8 @@ func _wall(off: Vector3, me: Vector3) -> void:
 	var im: ImmediateMesh = wall.mesh
 	im.clear_surfaces()
 	wall.global_transform = Transform3D.IDENTITY
-	wall_m.set_shader_parameter("grain", w.ground_mat.get_shader_parameter("grain"))
-	wall_m.set_shader_parameter("tint", wake_m.get_shader_parameter("tint"))
+	Tinta.poe(wall_m, "grain", w.ground_mat.get_shader_parameter("grain"))
+	Tinta.poe(wall_m, "tint", wake_m.get_shader_parameter("tint"))
 	if swim:
 		return
 	for s in [-1.0, 1.0]:

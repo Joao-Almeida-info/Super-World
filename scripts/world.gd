@@ -1,4 +1,5 @@
 extends Node3D
+const Tinta = preload("res://scripts/tinta.gd")
 # Mundo gigante gerado por fórmula. Só existe na memória o que está perto do jogador.
 # Coordenadas "abs" são do planeta; a cena é reposicionada para não perder precisão longe do centro.
 
@@ -278,6 +279,7 @@ func _noise(n: FastNoiseLite, s: int, f: float, o: int, type: int) -> void:
 # centraliza a cena num ponto do planeta
 func go_to(p: Vector2) -> void:
 	ox = snappedf(clampf(p.x, -HALF, HALF), CHUNK)
+	g_q = -1
 	oz = snappedf(clampf(p.y, -HALF, HALF), CHUNK)
 	_place_all()
 	far_center = Vector2(INF, INF)
@@ -287,6 +289,7 @@ func go_to(p: Vector2) -> void:
 
 func shift(dx: float, dz: float) -> void:
 	ox += dx
+	g_q = -1
 	oz += dz
 	_place_all()
 
@@ -606,7 +609,24 @@ func _corner(ix: int, iz: int) -> float:
 var empty := false       # no espaço não existe chão
 var dive := false        # mergulhando: o chão é o fundo do mar
 
+# no mesmo quadro, meia dúzia de gente pergunta pelo mesmo ponto: a última resposta fica guardada
+var g_x := INF
+var g_z := INF
+var g_y := 0.0
+var g_q := -1
 func ground(x: float, z: float) -> float:
+	if x == g_x and z == g_z and g_q == Engine.get_process_frames():
+		return g_y
+	var y := _ground(x, z)
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		g_x = x
+		g_z = z
+		g_y = y
+		g_q = Engine.get_process_frames()
+	return y
+
+
+func _ground(x: float, z: float) -> float:
 	if empty:
 		return -100000.0
 	var t := _terrain(x, z)
@@ -1078,6 +1098,9 @@ func _mede(n: String, f: Callable) -> void:
 	Lab.medindo[n] = Lab.medindo.get(n, 0) + Time.get_ticks_usec() - t0
 
 
+var quem_era := Vector3.INF
+var olho_era := Vector3.INF
+var olho_l := Vector3.INF
 var off_era := Vector2(INF, INF)
 func _atualiza(pos: Vector3) -> void:
 	var a := to_abs(pos)
@@ -1085,20 +1108,28 @@ func _atualiza(pos: Vector3) -> void:
 	var eye := get_viewport().get_camera_3d()
 	sea.position = Vector3(eye.global_position.x, 0, eye.global_position.z) if eye else Vector3(pos.x, 0, pos.z)
 	_mede("m_fundo", _deep.bind(a))
-	sea_mat.set_shader_parameter("offset", Vector2(fposmod(ox, 100000.0), fposmod(oz, 100000.0)))
+	Tinta.poe(sea_mat, "offset", Vector2(fposmod(ox, 100000.0), fposmod(oz, 100000.0)))
 	if off_era != Vector2(ox, oz):
 		off_era = Vector2(ox, oz)
 		for m in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat, tuft_mat, far_mat, mid_mat]:
 			m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
-	tuft_mat.set_shader_parameter("who", pos)
-	mata_mat.set_shader_parameter("quem", pos)
-	if Jardins.mat_planta:
-		Jardins.mat_planta.set_shader_parameter("quem", pos)
+	if pos.distance_squared_to(quem_era) > 0.0009:
+		quem_era = pos
+		tuft_mat.set_shader_parameter("who", pos)
+		mata_mat.set_shader_parameter("quem", pos)
+		if Jardins.mat_planta:
+			Jardins.mat_planta.set_shader_parameter("quem", pos)
 	_sacode_tudo(get_process_delta_time())
 	var ol: Vector3 = eye.global_position if eye else pos
-	tree_mat.set_shader_parameter("olho", ol)
-	for m in [mata_mat, foto_mat, pino_mat, bosque_mat]:
-		m.set_shader_parameter("olho", ol)
+	# o retrato da árvore longe vira para a câmera: um palmo de câmera não muda o ângulo dele
+	if ol.distance_squared_to(olho_era) > 0.0025:
+		olho_era = ol
+		tree_mat.set_shader_parameter("olho", ol)
+		mata_mat.set_shader_parameter("olho", ol)
+	if ol.distance_squared_to(olho_l) > 0.09:
+		olho_l = ol
+		for m in [foto_mat, pino_mat, bosque_mat]:
+			m.set_shader_parameter("olho", ol)
 	_arvores_perto(ol, get_process_delta_time())
 	_mede("m_trilha", _pinta_trilhas.bind(a))
 	_mede("m_capim", campo.update.bind(pos))
@@ -1191,9 +1222,9 @@ var quadra := Vector2i(1 << 30, 0)
 func _furo(c: Vector2i) -> void:
 	var mm := mid_center + Vector2.ONE * MID_CELL * MID_N * 0.5
 	var half := MID_CELL * MID_N * 0.5
-	mid_mat.set_shader_parameter("hole", Vector3((c.x + 0.5) * CHUNK - ox, (c.y + 0.5) * CHUNK - oz, (full + 0.5) * CHUNK - 3.0 if full >= 0 else -1.0))
-	bosque_mat.set_shader_parameter("vazio", Vector3((c.x + 0.5) * CHUNK - ox, (c.y + 0.5) * CHUNK - oz, (full + 0.5) * CHUNK if full >= 0 else 60.0))
-	far_mat.set_shader_parameter("hole", Vector3(mm.x - ox, mm.y - oz, half - 20.0) if mid_mesh.mesh else Vector3(0, 0, -1))
+	Tinta.poe(mid_mat, "hole", Vector3((c.x + 0.5) * CHUNK - ox, (c.y + 0.5) * CHUNK - oz, (full + 0.5) * CHUNK - 3.0 if full >= 0 else -1.0))
+	Tinta.poe(bosque_mat, "vazio", Vector3((c.x + 0.5) * CHUNK - ox, (c.y + 0.5) * CHUNK - oz, (full + 0.5) * CHUNK if full >= 0 else 60.0))
+	Tinta.poe(far_mat, "hole", Vector3(mm.x - ox, mm.y - oz, half - 20.0) if mid_mesh.mesh else Vector3(0, 0, -1))
 
 
 func _to_mesh(arr: Array) -> ArrayMesh:
@@ -1735,16 +1766,16 @@ func advance(delta: float) -> void:
 	_big_sun(dusk * (1.0 - gray))
 	if not _pinta_agora(delta):
 		return
-	sea_mat.set_shader_parameter("dusk", dusk * (1.0 - gray))
-	sea_mat.set_shader_parameter("sky", hor)
-	sea_mat.set_shader_parameter("night", night)
-	sea_mat.set_shader_parameter("swell", 1.0 + 0.7 * gray)
-	sea_mat.set_shader_parameter("zenith", top)
-	sea_mat.set_shader_parameter("cover", sky_mat.sky_cover_modulate)
-	sea_mat.set_shader_parameter("turn", -env.sky_rotation.y / TAU)
-	sea_mat.set_shader_parameter("sun_dir", sun_dir)
-	sea_mat.set_shader_parameter("sun_color", sun.light_color)
-	sea_mat.set_shader_parameter("color", data["sea"].darkened(night * 0.6) if planet != 4 else data["sea"])
+	Tinta.poe(sea_mat, "dusk", dusk * (1.0 - gray))
+	Tinta.poe(sea_mat, "sky", hor)
+	Tinta.poe(sea_mat, "night", night)
+	Tinta.poe(sea_mat, "swell", 1.0 + 0.7 * gray)
+	Tinta.poe(sea_mat, "zenith", top)
+	Tinta.poe(sea_mat, "cover", sky_mat.sky_cover_modulate)
+	Tinta.poe(sea_mat, "turn", -env.sky_rotation.y / TAU)
+	Tinta.poe(sea_mat, "sun_dir", sun_dir)
+	Tinta.poe(sea_mat, "sun_color", sun.light_color)
+	Tinta.poe(sea_mat, "color", data["sea"].darkened(night * 0.6) if planet != 4 else data["sea"])
 
 
 # disco grande do sol, longe, atrás das montanhas; só aparece quando o dia vira
@@ -1811,7 +1842,7 @@ func _deep(a: Vector2) -> void:
 		deep_new = Vector2(snappedf(a.x - DEEP_SIZE * 0.5, 20.0), snappedf(a.y - DEEP_SIZE * 0.5, 20.0))
 		deep_task = WorkerThreadPool.add_task(_deep_job.bind(deep_new))
 	if deep_at.x != INF:
-		sea_mat.set_shader_parameter("fundo_at", Vector3(deep_at.x - ox, deep_at.y - oz, DEEP_SIZE))
+		Tinta.poe(sea_mat, "fundo_at", Vector3(deep_at.x - ox, deep_at.y - oz, DEEP_SIZE))
 
 
 # altura da onda num ponto: o corpo que boia sobe e desce com ela
@@ -1872,8 +1903,8 @@ func paint_mats() -> void:
 		sl = sl.lerp(Color(0.78, 0.60, 0.86), 0.75)
 	var fl: Color = (data["low"] as Color).darkened(0.55).lerp(sun.light_color * 0.3, 0.3) * lerpf(1.0, 0.45, night)
 	for m in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat, tuft_mat, far_mat, mid_mat, campo.mat, campo.perto_mat]:
-		m.set_shader_parameter("sky_light", sl)
-		m.set_shader_parameter("floor_light", fl)
+		Tinta.poe(m, "sky_light", sl)
+		Tinta.poe(m, "floor_light", fl)
 
 
 func wave_at(x: float, z: float, shore := -1.0) -> float:
