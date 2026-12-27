@@ -763,6 +763,8 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 
 static func _ease(x: float, kind: String) -> float:
 	match kind:
+		"lin":
+			return x      # curva já desenhada ponto a ponto: não pode parar em cada um
 		"settle":
 			# chega, passa um pouco do ponto e assenta
 			return 1.0 - exp(-5.5 * x) * cos(6.2 * x) * (1.0 - x * x * x)
@@ -1025,7 +1027,7 @@ static func _add(sk: Skeleton3D, anim_name: String, keys: Array, loop := false) 
 		if anim_name in ["trote", "run", "rush"] and not key in ["thigh", "calf", "foot", "ball"]:
 			lag[i] *= 1.7
 	# movimento comprido e macio não precisa de trinta quadros gravados por segundo
-	var fps := 12.0 if loop and length > 6.5 and anim_name.begins_with("q_") or anim_name in ["sky", "plana"] else (60.0 if anim_name.begins_with("lua_") or anim_name == "fuga" else 30.0)
+	var fps := 12.0 if loop and length > 6.5 and anim_name.begins_with("q_") and anim_name != "q_estrela" or anim_name in ["sky", "plana"] else (60.0 if anim_name.begins_with("lua_") or anim_name == "fuga" else 30.0)
 	var steps := int(ceil(length * fps))
 	var anchor := -1
 	var held := Vector3.ZERO   # onde o pé de apoio está cravado
@@ -1254,11 +1256,11 @@ static func _acoes(sk: Skeleton3D) -> void:
 	var le := p(stand, {"spine": Vector3(5, 0, 0), "head": Vector3(-4, -8, 0), "ar": [Vector3(-0.34, -0.16, 0.92), Vector3(-0.02, 0.44, 0.90)]})
 	var le2 := p(le, {"head": Vector3(-4, 12, 0), "ar": [Vector3(0.10, -0.16, 0.97), Vector3(0.24, 0.44, 0.86)]})
 	_add(sk, "le", [[0.0, stand], [0.4, le, "io"], [1.1, le2, "io"], [1.4, p(le, {"head": Vector3(2, -8, 0)}), "io"], [2.1, p(le2, {"head": Vector3(2, 12, 0)}), "io"], [2.7, stand, "io"]])
-	# PROVOCAR: abre a base, oferece a mão, chama com os quatro dedos duas vezes, inclina a cabeça e limpa o nariz com o polegar
+	# PROVOCAR: abre a base, oferece a mão, chama com os quatro dedos duas vezes e inclina a cabeça com um sorriso torto
 	var pv := p(stand, {"hip": Vector3(3, -24, 0), "spine": Vector3(2, -8, 0), "head": Vector3(6, 26, -7), "al": [Vector3(0.36, -0.86, -0.20), Vector3(0.05, -0.62, 0.70)], "ar": [Vector3(-0.20, -0.62, 0.74), Vector3(0.05, 0.10, 0.99)],
 		"ll": [Vector3(0.20, -0.95, 0.22), Vector3(0.06, -0.98, -0.16)], "lr": [Vector3(-0.24, -0.95, -0.14), Vector3(-0.10, -0.96, -0.24)]})
 	_add(sk, "provoca", [[0.0, stand], [0.45, pv, "io"], [0.80, p(pv, {"spine": Vector3(5, -10, 0), "head": Vector3(2, 26, -10)}), "io"], [1.15, p(pv, {"spine": Vector3(0, -6, 0), "head": Vector3(8, 26, -6)}), "io"], [1.55, p(pv, {"spine": Vector3(-5, -4, 0), "head": Vector3(-8, 24, -12)}), "io"],
-		[2.05, p(pv, {"spine": Vector3(-3, 10, 0), "head": Vector3(-2, 14, 6), "ar": [Vector3(-0.40, -0.70, 0.58), Vector3(0.45, 0.72, 0.52)]}), "io"], [2.45, p(pv, {"spine": Vector3(0, 0, 0), "head": Vector3(2, 24, -8), "ar": [Vector3(-0.44, -0.60, 0.66), Vector3(0.10, 0.62, 0.77)]}), "io"], [3.1, stand, "io"]])
+		[2.00, p(pv, {"spine": Vector3(-4, -5, 0), "head": Vector3(-7, 24, -14)}), "io"], [2.55, p(stand, {"spine": Vector3(-2, -4, 0), "head": Vector3(-4, 16, -8)}), "io"], [3.1, stand, "io"]])
 	# VITÓRIA: encolhe, salta com o punho no alto, cai amassando o joelho, puxa o punho no "é isso!", e ri sem graça com a mão na nuca
 	var enc := p(stand, {"hip": Vector3(24, 0, 0), "spine": Vector3(20, 6, 0), "head": Vector3(-6, 0, 0), "fist": 0.9, "al": [Vector3(0.34, -0.82, -0.46), Vector3(0.10, -0.80, -0.20)], "ar": [Vector3(-0.34, -0.82, -0.46), Vector3(-0.05, -0.60, 0.60)],
 		"ll": [Vector3(0.22, -0.72, 0.66), Vector3(0.06, -0.82, -0.56)], "lr": [Vector3(-0.22, -0.72, 0.66), Vector3(-0.06, -0.82, -0.56)]})
@@ -1364,13 +1366,16 @@ static func _quedas(sk: Skeleton3D) -> void:
 	var lado := [Vector3(0.95, 0.10, -0.26), Vector3(0.62, 0.72, -0.10)]
 	var volta := [cima, lado, baixo, frente]
 	var X := Vector3(-1, 1, 1)
-	for i in 9:
-		var a: Array = volta[i % 4]
-		var b: Array = volta[(i + 2) % 4]
-		var ch := 0.20 if i % 2 == 0 else -0.20
-		ek.append([3.5 + i * 0.32, p(es, {"head": Vector3(6, 0, 0), "spine": Vector3(0, 0, 10.0 * [1, 0, -1, 0][i % 4]), "al": a, "ar": [b[0] * X, b[1] * X],
-			"ll": [Vector3(0.10, -0.96, 0.10 + ch), Vector3(0.04, -0.98, -0.12)], "lr": [Vector3(-0.10, -0.96, 0.10 - ch), Vector3(-0.04, -0.98, -0.12)], "fl": 30.0, "fr": 30.0})])
-	ek.append_array([[6.9, p(es, {"hip": Vector3(-80, 0, 0), "head": Vector3(-24, 0, 0)}), "io"], [8.0, es, "io"]])
+	# braçada redonda: a curva passa pelas quatro posições sem fazer quina
+	var gira := func(u: float, k: int) -> Vector3:
+		var n := int(floor(u))
+		return (volta[posmod(n, 4)][k] as Vector3).cubic_interpolate(volta[posmod(n + 1, 4)][k], volta[posmod(n - 1, 4)][k], volta[posmod(n + 2, 4)][k], u - n).normalized()
+	for i in 33:
+		var u := i * 0.25
+		var ch := 0.20 * cos(u * PI)
+		ek.append([3.5 + u * 0.38, p(es, {"head": Vector3(6, 0, 0), "spine": Vector3(0, 0, 10.0 * cos(u * PI * 0.5)), "al": [gira.call(u, 0), gira.call(u, 1)], "ar": [gira.call(u + 2.0, 0) * X, gira.call(u + 2.0, 1) * X],
+			"ll": [Vector3(0.10, -0.96, 0.10 + ch), Vector3(0.04, -0.98, -0.12)], "lr": [Vector3(-0.10, -0.96, 0.10 - ch), Vector3(-0.04, -0.98, -0.12)], "fl": 30.0, "fr": 30.0}), "io" if i == 0 else "lin"])
+	ek.append_array([[7.3, p(es, {"hip": Vector3(-80, 0, 0), "head": Vector3(-24, 0, 0)}), "io"], [8.4, es, "io"]])
 	_add(sk, "q_estrela", ek, true)
 
 	# CAMBALHOTA: abraça as canelas e roda; abre no ar, estica; encolhe e roda de novo

@@ -26,7 +26,7 @@ func _ready() -> void:
 	label.anchor_right = 0.5
 	label.offset_left = -240
 	label.offset_right = 240
-	label.offset_top = 150
+	label.offset_top = 232      # abaixo dos avisos do jogo: os dois se escreviam um em cima do outro
 	label.pivot_offset = Vector2(240, 40)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.visible = false

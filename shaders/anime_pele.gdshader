@@ -115,7 +115,7 @@ void fragment() {
 		l += 0.6 * seg(q, vec2(0.020, 1.452), vec2(0.130, 1.466), 0.0048);
 		// costas: escápula e coluna
 		float co = smoothstep(-0.06, -0.10, rp.z) * (1.0 - smoothstep(0.17, 0.20, ax));
-		float lc = 0.9 * smoothstep(0.0050, 0.0018, ax) * step(1.02, y) + 0.8 * seg(q, vec2(0.050, 1.400), vec2(0.105, 1.290), 0.0060);
+		float lc = 0.9 * smoothstep(0.0050, 0.0018, ax) * step(1.02, y) * smoothstep(1.50, 1.45, y) + 0.8 * seg(q, vec2(0.050, 1.400), vec2(0.105, 1.290), 0.0060);
 		c = mix(c, c * vec3(0.72, 0.52, 0.50), clamp(l * fr + lc * co, 0.0, 1.0) * 0.55 * musc);
 	}
 	if (tinta_n > 0) c = tinta(c, rp, 1.0);

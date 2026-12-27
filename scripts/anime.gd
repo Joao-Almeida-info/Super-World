@@ -193,6 +193,7 @@ func veste(d: Dictionary) -> void:
 		x.visible = false
 	# ---- rosto
 	var nr: int = int(d.get("rosto", 0))
+	qual_r = nr % (3 if sx == "f" else 2)
 	var qual: String = ["f1", "f2", "f3"][nr % 3] if sx == "f" else ["m1", "m2"][nr % 2]
 	var h: Node3D = f._holder("Head", true)
 	rosto = MeshInstance3D.new()
@@ -668,6 +669,7 @@ func _bs(n: String, v: float) -> void:
 # molde de repouso, para a expressão puxar a partir dele
 var olho_m := Vector4(1, 1, 0, 0)
 var boca_m := Vector4(1, 0, 0, 0)
+var qual_r := 0
 var sobra_m := Vector3.ZERO
 var sobra_reta := false      # a reta não entorta com o jeito da pessoa, só com raiva de verdade
 var visto := {}
@@ -682,12 +684,23 @@ func _se(n: String, v, lista: Array) -> void:
 			m.next_pass.set_shader_parameter(n, v)
 
 
+# igual ao _se, para coisa de milímetro
+func _se3(n: String, v: Vector3, lista: Array) -> void:
+	if visto.has(n) and (visto[n] as Vector3).distance_to(v) < 0.00008:
+		return
+	visto[n] = v
+	for m in lista:
+		m.set_shader_parameter(n, v)
+		if m.next_pass:
+			m.next_pass.set_shader_parameter(n, v)
+
+
 # traduz a expressão do jogo (pálpebra E e D, aperto, sobrancelha x3, boca x4, dentes, corado) para a malha.
 # É cara de anime: arregala, afina a íris, levanta e inclina a sobrancelha, abre a boca; não é careta de gente
 func expressao(n: Array, pisca: float, olhar: Vector2, junto: float, presa: float) -> void:
 	if rosto == null or not is_instance_valid(rosto):
 		return
-	var ab: float = maxf(n[8], 0.0)
+	var ab: float = maxf(maxf(n[8], 0.0), f.pal_abre)
 	var lid: float = (n[0] + n[1]) * 0.5
 	var larga: float = clampf((n[6] - 1.0) * 1.9, -1.0, 1.0)
 	var susto: float = clampf((lid - 1.02) / 0.28, 0.0, 1.0) * pisca
@@ -731,6 +744,7 @@ func expressao(n: Array, pisca: float, olhar: Vector2, junto: float, presa: floa
 	var forca: float = clampf(maxf(susto, maxf(bravo, triste) * 0.6) + absf(n[7]) * 0.3, 0.0, 1.0)
 	_se("m_olho", Vector4(olho_m.x * (1.0 + 0.06 * susto), olho_m.y * (1.0 + 0.36 * susto - 0.10 * bravo * (1.0 - susto)), olho_m.z + 0.10 * bravo - 0.08 * triste, olho_m.w), mats)
 	_se("m_boca", Vector4(boca_m.x * (1.0 + 0.22 * forca), boca_m.y, boca_m.z, 0.0), mats)
+	_se3("m_torta", f.torta, mats)
 	if fios.size() > 0:
 		_se("sobe", sobra_m + Vector3(0.7 * br_s + 0.3 * tr_s, 0.0065 * clampf(n[3], -0.8, 1.0) - 0.0030 * bravo + 0.003 * susto, 0.24 * br_s - 0.26 * tr_s), [fios[-1]])
 	_se("blush", float(n[11]), [pele_r])

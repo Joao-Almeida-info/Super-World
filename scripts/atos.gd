@@ -51,7 +51,7 @@ static func _monta() -> void:
 	# contatos que se repetem
 	var nuca := [0.0, "Head", Vector3(0.118, 0.010, -0.120), Vector3(-0.72, 0.66, -0.12), Vector3(0.12, 0.1, -1), [0.20, 0.24, 0.28, 0.32, 0.10]]
 	var coxa := [0.0, "thigh_l", Vector3(0.112, 0.015, 0.02), Vector3(-0.10, -1, 0.06), Vector3(1, 0, 0.1), RETA, 0.0, 0.0, Vector3(0.6, 0.0, -1)]
-	var joelho := [0.0, "thigh_l", Vector3(-0.114, -0.24, 0.055), Vector3(-0.14, -1, 0.14), Vector3(0.95, 0.1, -0.35), MUDRA, 0.0, 0.0, Vector3(1, -0.2, -0.6)]
+	var joelho := [0.0, "joelho_l", Vector3(-0.114, -0.24, 0.055), Vector3(-0.14, -1, 0.14), Vector3(0.95, 0.1, -0.35), MUDRA, 0.0, 0.0, Vector3(1, -0.2, -0.6)]
 	var prece := [0.0, "spine_03", Vector3(0.024, -0.010, 0.225), Vector3(-0.05, 1, 0.30), Vector3(1, 0.05, 0), RETA, 0.0, 0.0, Vector3(0.8, -1, 0.1)]
 	var canela := [0.0, "calf_l", Vector3(0.050, 0.035, 0.105), Vector3(-0.85, -0.45, 0.02), Vector3(0.25, 0, 1), [0.30, 0.34, 0.38, 0.42, 0.2]]
 	var braco := [0.0, "spine_03", Vector3(-0.095, 0.085, 0.120), Vector3(-0.78, 0.48, -0.42), Vector3(-0.30, 0.25, 1), PEGA]
@@ -67,11 +67,13 @@ static func _monta() -> void:
 		"p/q_relaxa": {"vento": 0.5, "l": [nuca, _livre(7.2, ABERTA), _e(_e(nuca, 0), 12.2)],
 			"r": [_e(nuca, 0.0), [3.4, "spine_01", Vector3(-0.045, 0.02, 0.165), Vector3(0.92, -0.28, 0), Vector3(0, 0.05, 1), MEIA, 0.022], _e(nuca, 5.6), _livre(7.2, ABERTA), _e(nuca, 12.2)],
 			"cara": [[0.0, "smile"], [3.6, "dorme"], [5.6, "smile"], [7.2, "boceja"], [12.2, "smile"]]},
+		"p/fly_3": {"vento": 0.5, "l": [nuca], "r": [_e(nuca, 0.0)], "cara": [[0.0, "smile"]]},
+		"p/fly_fast_3": {"vento": 0.9, "l": [nuca], "r": [_e(nuca, 0.0)], "cara": [[0.0, "smile"]]},
 		"p/q_mergulho": {"vento": 1.4, "l": [coxa], "r": [_e(coxa, 0.0), _livre(4.0, PUNHO), _e(coxa, 5.8)],
 			"cara": [[0.0, "effort"], [2.0, "happy"], [3.6, "effort"]]},
 		"p/q_senta": {"vento": 0.35, "l": [joelho, _e(_e(prece, 0), 4.2), _e(_e(joelho, 0), 7.2)], "r": [_e(joelho, 0.0), _e(prece, 4.2), _e(joelho, 7.2)],
 			"cara": [[0.0, "dorme"]]},
-		"p/q_estrela": {"vento": 1.2, "l": [_livre(0.0, SOLTA), _livre(3.6, RETA), _livre(6.4, SOLTA)], "r": [_livre(0.0, SOLTA), _livre(3.6, RETA), _livre(6.4, SOLTA)],
+		"p/q_estrela": {"vento": 1.2, "l": [_livre(0.0, SOLTA), _livre(3.6, RETA), _livre(6.8, SOLTA)], "r": [_livre(0.0, SOLTA), _livre(3.6, RETA), _livre(6.8, SOLTA)],
 			"cara": [[0.0, "gone"], [3.4, "effort"], [6.4, "happy"]]},
 		"p/q_mortal": {"vento": 0.6, "l": [canela, _livre(1.42, ABERTA), _e(_e(canela, 0), 2.86)], "r": [_e(canela, 0.0), _livre(1.42, ABERTA), _e(canela, 2.86)],
 			"cara": [[0.0, "effort"], [1.75, "happy"], [3.0, "effort"]]},
@@ -117,9 +119,8 @@ static func _monta() -> void:
 	tudo.merge({
 		"p/baixa": {"l": [_livre(0.0, SOLTA), _e(_e(agachado, 0), 0.02)], "r": [_livre(0.0, SOLTA), _livre(0.05, ABERTA)], "cara": [[0.0, ""]]},
 		# chama com os dedos: abre, fecha do mindinho para o indicador, abre, fecha
-		"p/provoca": {"r": [_livre(0.0, SOLTA), _chama(0.40, 0.08), _chama(0.72, 0.80), _chama(0.96, 0.08), _chama(1.20, 0.80), _chama(1.42, 0.10),
-			[1.85, "Head", Vector3(-0.050, -0.085, 0.165), Vector3(0.55, 0.75, -0.10), Vector3(-0.35, -0.10, 0.93), [0.92, 0.94, 0.96, 0.98, 0.15]], [2.15, "Head", Vector3(-0.120, -0.070, 0.150), Vector3(0.45, 0.85, -0.05), Vector3(-0.45, -0.05, 0.89), [0.92, 0.94, 0.96, 0.98, 0.15]], _livre(2.45, SOLTA)],
-			"cara": [[0.0, "focus"], [0.7, "smile"], [1.9, "focus"], [2.4, "smile"]]},
+		"p/provoca": {"r": [_livre(0.0, SOLTA), _chama(0.38, 0.06), _chama(0.88, 0.86), _chama(1.16, 0.06), _chama(1.44, 0.86), _chama(1.72, 0.10), _livre(2.10, SOLTA)],
+			"cara": [[0.0, "focus"], [0.7, "smile"]]},
 		"p/vitoria": {"r": [_livre(0.0, SOLTA), _livre(0.12, PUNHO), _e(nuca, 2.05), _livre(3.35, SOLTA)], "l": [_livre(0.0, SOLTA), _livre(0.12, PUNHO), _livre(2.05, SOLTA)], "cara": [[0.0, "focus"], [0.42, "yell"], [0.95, "happy"], [2.2, "smile"]]},
 		"p/retoma": {"vento": 0.7, "l": [_livre(0.0, SOLTA), _livre(0.05, ABERTA), _livre(0.95, SOLTA)], "r": [_livre(0.0, SOLTA), _livre(0.05, ABERTA), _livre(0.95, SOLTA)], "cara": [[0.0, "wow"], [0.35, "effort"], [0.8, "happy"], [1.7, "smile"]]},
 		"p/plana": {"leve": true, "vento": 0.7, "l": [_livre(0.0, SOLTA)], "r": [_livre(0.0, SOLTA)], "cara": [[0.0, "smile"]]},
@@ -143,7 +144,11 @@ static func trecho(l: Array, t: float) -> Array:
 	var i := l.size() - 1
 	while i > 0 and l[i][0] > t:
 		i -= 1
-	return [l[i], l[i - 1] if i > 0 else l[l.size() - 1], t - float(l[i][0]) if l.size() > 1 else 9.0]
+	# quanto dura a passagem: a mão nunca é cortada no meio por um trecho mais curto que ela
+	var dura := 0.56
+	if i + 1 < l.size():
+		dura = clampf((float(l[i + 1][0]) - float(l[i][0])) * 0.92, 0.10, 0.56)
+	return [l[i], l[i - 1] if i > 0 else l[l.size() - 1], t - float(l[i][0]) if l.size() > 1 else 9.0, dura]
 
 
 static func cara(n: String, t: float) -> String:

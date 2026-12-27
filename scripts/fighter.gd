@@ -532,8 +532,7 @@ func _trinket(kind: String, suit: Array, skin: Color) -> void:
 			var c: MeshInstance3D = box.call(Vector3(0, 1.664, 0.118), Vector3(0.034, 0.012, 0.004), Color(0.95, 0.80, 0.62) if skin.get_luminance() < 0.55 else Color(0.80, 0.50, 0.32))
 			c.rotation = Vector3(-0.15, 0, 0.10)
 		"Palito na boca":
-			var c: MeshInstance3D = box.call(Vector3(0.030, 1.606, 0.124), Vector3(0.0028, 0.0028, 0.055), Color(0.90, 0.75, 0.48))
-			c.rotation = Vector3(0.22, 0.55, 0)
+			_palito()
 		"Colar de contas":
 			for i in 22:
 				var a := TAU * i / 22.0
@@ -1978,6 +1977,8 @@ func _body_layers() -> void:
 	_limpa()
 	_ease(get_process_delta_time())
 	_dedos_sem_dono(get_process_delta_time())
+	if torta.x != 0.0:
+		_rot("Head", Vector3(0.0, torta.x * 5.0, -torta.x * 9.0))      # a cabeça acompanha um tiquinho
 	if stoop > 0.0 and not in_air():
 		# costas de quem carregou muita panela
 		_rot("spine_01", Vector3(0.05 * stoop, 0, 0))
@@ -3555,6 +3556,15 @@ func _alvo_mao(sd: String, k: Array) -> Array:
 	if k[1] == "":
 		var g := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd))
 		return [g.origin, g.basis.orthonormalized()]
+	if String(k[1]).begins_with("joelho"):
+		# sentado de pernas cruzadas: o punho descansa em cima do joelho, onde quer que ele esteja, com a palma para o céu
+		var lj := String(k[1]).right(1)
+		var kn := _ponto("calf_" + lj)
+		var pv := skeleton.find_bone("pelvis")
+		var up := (skeleton.get_bone_global_pose(pv).basis.orthonormalized() * skeleton.get_bone_global_rest(pv).basis.orthonormalized().inverse() * Vector3.UP).normalized()
+		var co := kn - _ponto("thigh_" + lj)
+		co = (co - up * co.dot(up)).normalized()
+		return [kn - co * 0.055 + up * (0.066 + leg_thick * 0.7), _palm(sd, co - up * 0.10, -up)]
 	var b := skeleton.find_bone(k[1])
 	var r := skeleton.get_bone_global_rest(b)
 	var m := skeleton.get_bone_global_pose(b).basis.orthonormalized() * r.basis.orthonormalized().inverse()
@@ -3616,7 +3626,7 @@ func _atua(delta: float) -> void:
 		var tr := Atos.trecho(d[sd], ato_t)
 		var k: Array = tr[0]
 		var antes: Array = tr[1]
-		var x := smoothstep(0.0, 0.56, float(tr[2]))
+		var x := smoothstep(0.0, float(tr[3]), float(tr[2]))
 		var dedos: Array = k[5]
 		if x < 1.0:
 			var m: Array = []
@@ -3695,6 +3705,77 @@ func _volta(sd: String, k: Array) -> Vector3:
 	return Vector3(0.35 * lado, 0.0, 0.95)
 
 
+# PALITO: nasce entre os lábios deste rosto. Parado, ele passeia de um canto da boca ao outro; andando ou falando, fica preso no canto
+var palito: Node3D
+var pal_x := 1.0              # -1 canto direito, 1 canto esquerdo
+var pal_de := 1.0
+var pal_para := 1.0
+var pal_t := 1.0              # 0 a 1: a passada de um lado ao outro
+var pal_espera := 1.6
+var pal_v := 0.0
+var pal_abre := 0.0           # a boca entreabre um instante antes da passada e fecha no palito depois
+var torta := Vector3.ZERO      # boca torta: puxada para o lado, canto que sobe, queixo
+func _palito() -> void:
+	var h := _holder("Head", novo)
+	palito = Node3D.new()
+	h.add_child(palito)
+	var m := CylinderMesh.new()
+	m.top_radius = 0.0006
+	m.bottom_radius = 0.0016
+	m.height = 0.056
+	m.radial_segments = 6
+	m.rings = 1
+	var tinta := _plain(Color(0.98, 0.85, 0.58), 0.0, false, 0.0)
+	tinta.next_pass = null            # fino demais para contorno: o preto engolia a madeira
+	var c := _part(palito, m, tinta)
+	c.rotation.x = PI * 0.5          # deitado, com a ponta para a frente
+	c.position.z = 0.016              # um centímetro e pouco fica dentro da boca
+	_move_palito(0.0)
+
+
+func _move_palito(delta: float) -> void:
+	if palito == null or not is_instance_valid(palito):
+		pal_abre = 0.0
+		# quem provoca sorri de um lado só
+		torta = torta.lerp(Vector3(0.0044, 0.0040, 0.0014) if anim.assigned_animation == &"p/provoca" else Vector3.ZERO, 1.0 - exp(-7.0 * delta))
+		if torta.length() < 0.0001:
+			torta = Vector3.ZERO
+		return
+	var quieto: bool = String(anim.assigned_animation) in ["p/calm", "p/fold", "p/hip", "p/hip_l", "p/idle", "p/flutua", "Idle_FoldArms_Loop"] and not talking_now
+	if pal_t < 1.0:
+		pal_t = minf(1.0, pal_t + delta / 0.70)
+	elif quieto:
+		pal_espera -= delta
+		if pal_espera <= 0.0:
+			pal_de = pal_para
+			pal_para = -signf(pal_para) * randf_range(0.82, 1.0)
+			pal_t = 0.0
+			pal_espera = randf_range(1.5, 3.8)
+	else:
+		pal_espera = maxf(pal_espera, 1.0)
+	var abre := 0.34 if (pal_t < 0.78 or (quieto and pal_espera < 0.20)) else 0.07
+	pal_abre = lerpf(pal_abre, abre, 1.0 - exp(-15.0 * delta))
+	var u := pal_t * pal_t * (3.0 - 2.0 * pal_t)
+	var x := lerpf(pal_de, pal_para, u)
+	pal_v = lerpf(pal_v, (x - pal_x) / maxf(delta, 0.001), 1.0 - exp(-14.0 * delta))
+	pal_x = x
+	# quem puxa primeiro é a boca, o palito vai atrás: ela já vira para o outro lado no começo da passada
+	var bx := lerpf(pal_de, pal_para, smoothstep(0.0, 0.72, pal_t))
+	torta = Vector3(0.0046 * bx, 0.0036 * absf(bx), 0.0030 * bx + 0.0012 * sin(sway_t * 9.0) * maxf(0.0, sin(sway_t * 1.1)) * (1.0 if quieto else 0.0))
+	var meio := sin(pal_t * PI)          # no meio da passada a língua levanta a ponta
+	# mordiscada: de vez em quando a ponta sobe e desce duas vezes
+	var morde := maxf(0.0, sin(sway_t * 1.1)) * sin(sway_t * 9.0) * 0.10 * (1.0 if quieto and pal_t >= 1.0 else 0.25)
+	var larga: float = (0.0088 if an_mulher else 0.0108) * (an.boca_m.x if an else 1.0)
+	var px: float = x * larga
+	if novo and an:
+		var frente: float = 0.0613 if an.sx == "f" else (0.0575 if an.qual_r == 0 else 0.0610)
+		palito.position = Vector3(px + torta.x * 0.8, (1.5935 if an.sx == "f" else 1.5890) + an.boca_m.y - 0.0062 * pal_abre - 0.0046 * absf(x), frente + an.boca_m.z - 13.0 * px * px)
+	else:
+		palito.position = Vector3(px, 1.606, 0.100 - 13.0 * px * px)
+	# fica para trás na passada e chega balançando
+	palito.rotation = Vector3(0.13 - 0.36 * meio + morde, x * 0.62 - clampf(pal_v * 0.07, -0.35, 0.35), 0.0)
+
+
 # tudo que é mole: vento, peso e inércia numa mola; roupa, cabelo e panos leem daqui
 var cara_d := 0.0
 func _soft(delta: float) -> void:
@@ -3704,6 +3785,7 @@ func _soft(delta: float) -> void:
 	var far := cam.global_position.distance_to(global_position) if cam else 0.0
 	if far > 45.0:
 		return
+	_move_palito(delta)
 	# velocidade da física: pela posição na tela ela tremia quando o FPS oscilava
 	# na vitrine ele está parado, mas a queda é queda: o ar passa por ele do mesmo jeito
 	if vento_de != "" and anim.assigned_animation != vento_de:

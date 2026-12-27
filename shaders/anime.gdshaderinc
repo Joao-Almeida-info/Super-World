@@ -63,6 +63,8 @@ uniform vec4 m_nariz = vec4(1.0, 1.0, 0.0, 0.0);  // largura, comprimento, ponta
 uniform vec4 m_boca = vec4(1.0, 0.0, 0.0, 0.0);   // largura, altura, lábio
 uniform float m_orelha = 0.0;                      // ponta
 uniform float m_olho_y = 0.0;
+// boca torta: x puxa para o lado, y levanta o canto daquele lado (e abaixa um pouco o outro), z leva o queixo junto
+uniform vec3 m_torta = vec3(0.0);
 vec3 molda(vec3 r) {
 	vec3 d = vec3(0.0); float ax = abs(r.x), sg = sign(r.x);
 	float fr = smoothstep(-0.015, 0.03, r.z);
@@ -78,6 +80,14 @@ vec3 molda(vec3 r) {
 	d.x += r.x * (m_nariz.x - 1.0) * mn; d.y += (r.y - 1.632) * (m_nariz.y - 1.0) * mn + m_nariz.w * mn; d.z += m_nariz.z * mn;
 	float mb = exp(-dot(vec2(r.x, r.y - 1.591) * vec2(38.0, 70.0), vec2(r.x, r.y - 1.591) * vec2(38.0, 70.0))) * fr;
 	d.x += r.x * (m_boca.x - 1.0) * mb; d.y += m_boca.y * mb; d.z += m_boca.z * mb;
+	if (m_torta != vec3(0.0)) {
+		float bt = exp(-dot(vec2(r.x * 30.0, (r.y - 1.590) * 46.0), vec2(r.x * 30.0, (r.y - 1.590) * 46.0))) * fr;
+		float la = r.x * sign(m_torta.x + 0.000001);
+		d.x += m_torta.x * bt;
+		d.y += m_torta.y * bt * (smoothstep(-0.002, 0.018, la) - 0.45 * smoothstep(0.002, -0.018, la));
+		d.z -= 0.35 * abs(m_torta.x) * bt * smoothstep(0.0, 0.02, la);      // o canto puxado encosta no dente
+		d.x += m_torta.z * smoothstep(1.592, 1.562, r.y) * smoothstep(-0.03, 0.03, r.z);
+	}
 	if (m_orelha > 0.0) {
 		float e = smoothstep(0.076, 0.094, ax) * step(r.y, 1.70) * step(r.z, 0.02) * smoothstep(1.625, 1.672, r.y);
 		d += vec3(sg * 0.055, 0.040, -0.030) * m_orelha * e * e;
