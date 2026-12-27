@@ -241,6 +241,7 @@ func apply_look(d: Dictionary) -> void:
 		x.queue_free()
 	extras.clear()
 	tone = [1.12, 1.0, 0.92, 0.8][d["build"]] * float([0.86, 1.0, 1.24][d["voice"]]) * float({"Rochoso": 0.85, "Autômato": 0.88, "Astral": 1.1, "Ferino": 1.05}.get(d["race"], 1.0))
+	tone *= 1.0 + 0.032 * (float(d.get("tom", 5)) - 5.0)
 	var hairc: Color = Look.cor(d, "hairc")
 	var skin: Color = Look.cor(d, "skin")
 	var suit: Array = [Look.cor(d, "c1"), Look.cor(d, "c2"), Look.cor(d, "c3")]
@@ -327,16 +328,20 @@ func apply_look(d: Dictionary) -> void:
 		# a ponta da faixa só aparece quando a blusa não cobre a cintura
 		if int(d["faixa"]) > 0 and int(d["aba"]) == 0 and int(d["cima"]) in [0, 1, 5, 6, 10, 16, 17]:
 			for k in 2:
-				_ribbon("pelvis", Vector3(0.085 + 0.055 * k, 1.0, 0.115 + thick), Vector3(0, 0, 1), Vector3(1, 0, 0), 0.46 - 0.10 * k, 0.055, suit[2], suit[1])
+				_ribbon("pelvis", Vector3(0.070 + 0.040 * k, 1.078, 0.095 + thick * 0.8), Vector3(0, 0, 1), Vector3(1, 0, 0), 0.30 - 0.07 * k, 0.034, suit[2].darkened(0.10), suit[1])
 	else:
 		_hanging(d["cut"], suit)
 	coat = 1.0 if d["acc"] in [1, 5, 7] else 0.0
 	if style != "Careca" and not Anime.CABELOS.has(style):
 		_hair(style, hairc, Look.cor(d, "tipc", Color(0, 0, 0, 0)))
 	_extra(Look.EXTRAS[d["extra"]], hairc, skin, suit[2])
+	var ja: Array = skeleton.get_children()
 	_tail(Look.TAILS[d["tail"]], hairc, skin)
 	_accessory(Look.ACCS[d["acc"]], suit, skin)
+	atras = skeleton.get_children().filter(func(n): return not n in ja)
 	_trinket(Look.ACESS[d["acess"]], suit, skin)
+	if int(d.get("acess2", 0)) > 0 and d.get("acess2", 0) != d["acess"]:
+		_trinket(Look.ACESS[d["acess2"]], suit, skin)
 	if int(d["base"]) == 1:
 		if an == null:
 			an = Anime.new(self)
@@ -405,6 +410,13 @@ func _accessory(kind: String, suit: Array, _skin: Color) -> void:
 
 
 # enfeite no rosto, na orelha ou no pescoço
+var atras: Array = []        # rabo e o que vai nas costas: somem enquanto se escolhe o desenho das costas
+func mostra_costas(livre: bool) -> void:
+	for n in atras + tails + (an.cabelos if an else []):
+		if is_instance_valid(n):
+			n.visible = not livre
+
+
 func _trinket(kind: String, suit: Array, skin: Color) -> void:
 	if kind == "Nada":
 		return
@@ -1700,6 +1712,8 @@ func move_on_world(world) -> void:
 		if hz > 1.0 and hr < hz * 0.7:
 			velocity.x = andou.x
 			velocity.z = andou.z
+			if hz > 7.0 and get_slide_collision(0).get_collider() is CollisionObject3D and get_slide_collision(0).get_collider().collision_layer & 2:
+				world.tranco(get_slide_collision(0).get_position(), hz * 0.07, 5.0)      # trombou na árvore: a copa sente
 	if before.length() > quebra_v:
 		for i in get_slide_collision_count():
 			if world.smash(get_slide_collision(i).get_collider_shape(), get_parent().fx, before):
@@ -1940,6 +1954,7 @@ func _body_layers() -> void:
 	_hands(get_process_delta_time())
 	_contact()
 	_galho()
+	_colide(get_process_delta_time())
 	_limite_coluna()
 	for b in COLUNA:
 		osso_nosso[b] = skeleton.get_bone_pose_rotation(skeleton.find_bone(b))
@@ -2789,19 +2804,22 @@ func _palm(sd: String, fingers: Vector3, back: Vector3) -> Basis:
 
 
 # braços cruzados no corpo novo: cada ombro tem a sua largura, então a mão procura o braço de verdade
-const CRUZA := ["p/fold", "p/q_cruza", "p/fly_2", "p/fly_fast_2"]
+const CRUZA := ["Idle_FoldArms_Loop", "p/fold", "p/q_cruza", "p/fly_2", "p/fly_fast_2"]
 var cruz := 0.0
 var jeito := -1
 var novo_cruz := true
 func _cruza(delta: float) -> void:
 	cruz = move_toward(cruz, 1.0 if String(anim.assigned_animation) in CRUZA else 0.0, delta * 4.5)
 	if cruz <= 0.0:
+		if cedendo:
+			_pano_cede(0.0, Vector3.FORWARD)
 		novo_cruz = true
 		return
 	if novo_cruz:
 		# são dois jeitos de cruzar: cada vez sai um, e na rua cada pessoa tem o seu
 		novo_cruz = false
 		jeito = 1 - jeito if jeito >= 0 else randi() % 2
+		acerto = []
 	var w := smoothstep(0.0, 1.0, cruz)
 	var ch := skeleton.find_bone("spine_03")
 	var G := skeleton.get_bone_global_pose(ch).basis.orthonormalized() * skeleton.get_bone_global_rest(ch).basis.orthonormalized().inverse()
@@ -2812,34 +2830,383 @@ func _cruza(delta: float) -> void:
 	var up := fw.cross(x).normalized()
 	var m := (sl + sr) * 0.5
 	var h := (sl - sr).length() * 0.5
-	var pt := thick * 0.4
-	var gr: float = an.braco_g if an else 0.0      # braço grosso ou manga larga: a mão sai para fora, não some dentro do músculo
-	if gr > 0.012:
-		jeito = 1      # com braço grosso só um dos dois jeitos cabe
-	if jeito == 0:
-		# entrelaçado: a direita some embaixo do outro braço, a esquerda passa por cima e segura
-		_arm("l", m - x * h * (0.46 + gr * 3.0) - up * 0.170 + fw * (0.205 + pt + gr * 2.2), w, _palm("l", -x * 0.75 - fw + up * 0.10, fw * 0.55 - x + up * 0.15))
-		# a direita entra por dentro da volta do cotovelo esquerdo e agarra o braço por trás
-		var el := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_l")).origin
-		var pl := skeleton.get_bone_global_pose(skeleton.find_bone("hand_l")).origin
-		var dentro := ((sl - el).normalized() + (pl - el).normalized() * 0.8).normalized()
-		_arm("r", el + dentro * (0.105 + gr * 0.6) - x * 0.045 + fw * (gr * 1.5 - 0.005) + up * gr * 0.8, w, _palm("r", x * 0.75 - fw * 0.75 + up * 0.18, -x * 0.35 - fw * 0.25 + up * 0.9))
-	else:
-		# cada mão por baixo do cotovelo do outro lado, segurando o peso do braço
-		var ab := -up * 0.95 + fw * (0.72 + pt * 4.0)
-		_arm("l", m - x * h * 0.20 - up * 0.245 + fw * (0.225 + pt + gr), w, null, x + ab)
-		var el := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_l")).origin
-		_arm("r", el - x * 0.090 - up * (0.050 + gr) + fw * (0.020 + gr * 0.8), w, _palm("r", x - fw * 0.55 + up * 0.10, fw * 0.45 - up * 0.85), -x + ab)
-		var er := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_r")).origin
-		_arm("l", er + x * 0.085 - up * (0.030 + gr) + fw * (0.062 + gr * 1.6), w, _palm("l", -x - fw * 0.70 + up * 0.08, fw * 0.75 - up * 0.60), x + ab)
+	# uma mão pousa por cima do braço do outro lado, com os dedos à mostra; a outra some por dentro, debaixo do braço
+	var A := "l" if jeito == 0 else "r"
+	var B := "r" if jeito == 0 else "l"
+	var X := x if A == "l" else -x             # aponta para o lado do braço de cima
+	# mede onde cada mão e cada dedo encosta quando a pose começa e mede de novo com o braço já parado no lugar: no começo ele ainda está subindo
+	if acerto.is_empty() or acerto[0] != jeito:
+		acerto_n = 0
+		acerto_v = []
+	acerto_n += 1
+	# a conta é repartida: um quadro para a palma (3 voltas por vez), depois um dedo por quadro. Ninguém trava por causa de um braço cruzado
+	for ini in [1, 14, 40]:
+		if acerto_n >= ini and acerto_n < ini + 8:
+			_acerta(A, B, m, h, X, up, fw, acerto_n - ini, ini == 40)
+	if acerto_v.is_empty():
+		acerto_v = acerto.duplicate(true)
+	for i in [1, 2, 3]:
+		acerto_v[i] = lerpf(acerto_v[i], acerto[i], 0.14)
+	for n in 4:
+		for j in 3:
+			acerto_v[4][n][j] = lerpf(acerto_v[4][n][j], acerto[4][n][j], 0.14)
+	_poe_cruz(A, B, m, h, X, up, fw, w, acerto_v[1], acerto_v[2], acerto_v[3])
 	if w > 0.5:
-		_dedos("r", [0.48, 0.54, 0.60, 0.66, 0.5] if jeito == 0 else [0.55, 0.60, 0.65, 0.70, 0.5])
+		_dedos(B, [0.10, 0.10, 0.12, 0.14, 0.95])
+		var c: Array = acerto_v[4]
 		# impaciente: de vez em quando os dedos tamborilam no braço
-		var imp := smoothstep(0.3, 0.6, sin(sway_t * 0.8)) * w
-		if imp > 0.01:
-			_dedos("l", [0.62, 0.64, 0.67, 0.70, 0.5], imp * 0.17)
-		else:
-			_dedos("l", [0.56, 0.60, 0.64, 0.68, 0.5])
+		_dedos(A, [c[0], c[1], c[2], c[3], POLEGAR], smoothstep(0.3, 0.6, sin(sway_t * 0.8)) * w * 0.17, 1.0, false)
+	_pano_cede(w, fw)
+
+
+static var acertos := {}
+# ---------------------------------------------------------------- O CORPO NÃO SE ATRAVESSA
+# Vale para qualquer pose: mão, punho e antebraço que entrarem no tronco, na cabeça, na coxa ou no outro braço são postos de volta
+# na pele, os dedos abrem até só encostar, e a roupa cede onde é tocada.
+const DEDOS := ["index", "middle", "ring", "pinky"]
+var abre := {"l": [0.0, 0.0, 0.0, 0.0], "r": [0.0, 0.0, 0.0, 0.0]}
+var fora := {"l": Vector3.ZERO, "r": Vector3.ZERO}
+var abraca := {"l": [0.0, 0.0, 0.0, 0.0], "r": [0.0, 0.0, 0.0, 0.0]}
+var colide_on := true
+func _toque_pronto() -> bool:
+	if an == null:
+		return false
+	if toque == null or toque_de != an.vestidas or toque.an != an:
+		toque = preload("res://scripts/toque.gd").new(self)
+		toque_de = an.vestidas.duplicate()
+		toque.malhas = [[toque.mede("corpo_" + an.sx, load(an.DIR + "corpo_" + an.sx + ".res")), 0.0, 9.0]]
+		for v in an.vestidas:
+			toque.malhas.append([toque.mede(v[0], load(an.DIR + v[0] + ".res")), v[1], v[2]])
+	return true
+
+
+var toque_de: Array = [null]
+func _colide(delta: float) -> void:
+	if not colide_on or cruz > 0.0 or an == null or longe_da_camera() or int(get("passo_q") if "passo_q" in self else 1) > 1:
+		if cedendo and cruz <= 0.0:
+			_pano_cede(0.0, Vector3.FORWARD)
+		return
+	# peneira barata: mão longe do eixo do corpo não encosta em nada
+	var peito := _ponto("spine_03")
+	var quadril := _ponto("pelvis")
+	var cabeca := _ponto("Head")
+	var perto: Array = []
+	for sd in ["l", "r"]:
+		var h := _ponto("hand_" + sd)
+		var e := _ponto("lowerarm_" + sd)
+		var d := minf(_reta(h, quadril, cabeca), _reta((h + e) * 0.5, quadril, cabeca) + 0.04)
+		var o := "r" if sd == "l" else "l"
+		var c := minf(_reta(h, _ponto("thigh_l"), _ponto("calf_l")), _reta(h, _ponto("thigh_r"), _ponto("calf_r")))
+		if d < 0.31 or c < 0.24 or h.distance_to(_ponto("hand_" + o)) < 0.24:
+			perto.append(sd)
+	if perto.is_empty():
+		for sd in ["l", "r"]:
+			fora[sd] = Vector3.ZERO
+			abre[sd] = [0.0, 0.0, 0.0, 0.0]
+			abraca[sd] = [0.0, 0.0, 0.0, 0.0]
+		if cedendo:
+			_pano_cede(0.0, Vector3.FORWARD)
+		return
+	if not _toque_pronto():
+		return
+	# a conta cheia roda um quadro sim, dois não: entre uma e outra vale o último resultado, que muda devagar
+	colide_v = (colide_v + 1) % 3
+	var conta: bool = colide_v == 0 or delta > 0.03
+	if conta:
+		toque.olha()
+	var suave := 1.0 - exp(-22.0 * delta * (3.0 if conta and delta <= 0.03 else 1.0))
+	for sd in ["l", "r"]:
+		if not sd in perto:
+			fora[sd] = (fora[sd] as Vector3).lerp(Vector3.ZERO, suave)
+			continue
+		if conta:
+			var alvo := _tira(sd, sd == "r" or not "r" in perto)
+			if alvo.length() < 0.004 and sd in ENCOSTA.get(String(anim.assigned_animation), ""):
+				alvo = _pousa(sd)
+			fora[sd] = (fora[sd] as Vector3).lerp(alvo, suave)
+		_poe_fora(sd)
+		if conta and sd == "l" and "r" in perto:
+			toque.olha_braco()      # as duas juntas: a esquerda acha o lugar, a direita se ajeita em volta dela
+	if conta and perto.size() == 2:
+		# a direita já está no lugar: se a esquerda ainda encosta nela, cede o resto
+		toque.olha()
+		var resto := _tira("l", true)
+		if resto.length() > 0.003:
+			fora["l"] = (fora["l"] as Vector3) + resto * suave * 0.8
+			_arm("l", _ponto("hand_l") + resto * suave * 0.8, 1.0, skeleton.get_bone_global_pose(skeleton.find_bone("hand_l")).basis.orthonormalized())
+	for sd in perto:
+		_dedos_abrem(sd, suave, conta)
+	_pano_cede(1.0, Vector3.FORWARD)
+
+
+# poses em que a mão deve estar NA pele: se parou antes, vai até ela (um corpo magro não deixa a mão boiando)
+const ENCOSTA := {"p/a_peito": "r", "p/hip": "l", "p/hip_l": "l", "p/a_pensa": "l"}
+func _pousa(sd: String) -> Vector3:
+	var h := _ponto("hand_" + sd)
+	var palma := h.lerp(_ponto("middle_01_" + sd), 0.75)
+	if anim.assigned_animation == &"p/a_pensa":
+		return (_ponto("lowerarm_r") + Vector3(0, -0.052 - an.braco_g, 0.01) - palma).limit_length(0.28)      # segura o cotovelo do braço que pensa
+	var d: float = toque.entrou(palma, sd) + 0.013
+	if d > -0.004 or d < -0.13:
+		return Vector3.ZERO
+	# desce pelo lado em que a pele chega mais rápido
+	var melhor := Vector3.ZERO
+	var g := 0.0
+	for v in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(0, -1, 0)]:
+		var k: float = toque.entrou(palma + v * 0.02, sd) + 0.013 - d
+		melhor += v * k
+	if melhor.length() < 0.001:
+		return Vector3.ZERO
+	var dir := melhor.normalized()
+	while g < 0.13 and toque.entrou(palma + dir * g, sd) + 0.013 < 0.0:
+		g += 0.006
+	return dir * g if g < 0.13 else Vector3.ZERO
+
+
+var colide_v := 0
+func _poe_fora(sd: String) -> void:
+	if (fora[sd] as Vector3).length() > 0.002:
+		_arm(sd, _ponto("hand_" + sd) + fora[sd], 1.0, skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).basis.orthonormalized())
+
+
+# para onde a mão tem que ir para não entrar em nada
+func _tira(sd: String, com_braco: bool) -> Vector3:
+	var h := _ponto("hand_" + sd)
+	var e := _ponto("lowerarm_" + sd)
+	var pts := [[h, 0.024, 1.0], [_ponto("middle_01_" + sd), 0.013, 1.0], [_ponto("index_03_" + sd), 0.0, 1.0], [_ponto("ring_03_" + sd), 0.0, 1.0], [h.lerp(e, 0.33), 0.030, 1.25]]
+	var sai := Vector3.ZERO
+	for volta in 3:
+		var antes := sai
+		for q in pts:
+			var r: Vector3 = toque.empurra(q[0] + sai * (1.0 / q[2]), q[1], sd, com_braco)
+			sai += r * q[2] * (1.0 if volta < 2 else 0.7)
+		if antes.distance_to(sai) < 0.002:
+			break
+	return sai.limit_length(0.16)
+
+static func _reta(p: Vector3, a: Vector3, b: Vector3) -> float:
+	return p.distance_to(Geometry3D.get_closest_point_to_segment(p, a, b))
+
+
+# o dedo que entrou na pele abre um pouco por quadro; o que está livre volta para onde a pose queria
+func _dedos_abrem(sd: String, suave: float, conta := true) -> void:
+	if ded.is_empty():
+		_prepara_dedos()
+	var l: Array = ded[sd]
+	for n in 4:
+		var a: float = abre[sd][n]
+		if a > 0.01:
+			for j in 3:
+				var o: Array = l[n * 3 + j]
+				skeleton.set_bone_pose_rotation(o[0], skeleton.get_bone_pose_rotation(o[0]).slerp(((o[1] as Basis) * (o[2] as Basis)).get_rotation_quaternion(), a))
+		var ab: float = abraca[sd][n]
+		if ab > 0.01:
+			for j in 3:
+				var o: Array = l[n * 3 + j]
+				skeleton.set_bone_pose_rotation(o[0], skeleton.get_bone_pose_rotation(o[0]) * Quaternion((o[2] as Basis).inverse() * Vector3(0, 0, 1), (-1.0 if sd == "l" else 1.0) * ab * [0.85, 0.75, 0.45][j]))
+		if not conta:
+			continue
+		var p1 := _ponto(DEDOS[n] + "_02_" + sd)
+		var p2 := _ponto(DEDOS[n] + "_03_" + sd)
+		var den: float = maxf(toque.entrou(p2, sd), toque.entrou(p2 + (p2 - p1) * 0.8, sd)) + toque.GORDO
+		if den > 0.0:
+			abre[sd][n] = minf(1.0, a + clampf(den * 14.0, 0.04, 0.30) * suave * 2.0)
+		elif den < -0.006:
+			abre[sd][n] = maxf(0.0, a - 0.10 * suave)
+		# palma pousada na pele e dedo reto no ar: ele fecha até encostar também
+		var base: float = toque.entrou(_ponto(DEDOS[n] + "_01_" + sd), sd)
+		if den > -0.002 or base < -0.045:
+			abraca[sd][n] = maxf(0.0, ab - (0.25 if den > 0.0 else 0.12) * suave)
+		elif den < -0.007 and a < 0.05 and base > -0.035:
+			abraca[sd][n] = minf(1.0, ab + 0.12 * suave)
+
+
+var acerto_n := 0
+var acerto_v: Array = []
+var acerto: Array = []        # [jeito, folga da mão de cima, folga do antebraço de baixo, folga entre os dois, dedos]
+var toque
+func _poe_cruz(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3, fw: Vector3, w: float, mao: float, baixo: float, entre: float) -> void:
+	var gr: float = an.braco_g if an else 0.0
+	var R := 0.046 + thick * 0.4 + gr
+	var ab := -up * 0.95 + fw * (0.55 + R * 3.0 + entre * 6.0)
+	_arm(A, m - X * h * 0.45 - up * 0.19 + fw * (0.17 + R + entre), w, null, X * 0.8 + ab)
+	var so := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + A)).origin
+	var eo := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + A)).origin
+	_arm(B, eo + (so - eo).normalized() * 0.075 - X * (R + 0.085) + fw * (baixo - R * 0.35), w, _palm(B, X * 0.90 - fw * 0.42 + up * 0.16, -fw - X * 0.4), -X * 0.8 - up * 0.95 + fw * (0.55 + R * 3.0 + baixo * 8.0))
+	so = skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + B)).origin
+	eo = skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + B)).origin
+	# a palma deita no braço: segue a inclinação dele, com os nós dos dedos na quina de fora, de onde eles dão a volta
+	var ax := (so - eo).normalized()
+	var N := (fw - ax * fw.dot(ax)).normalized()
+	var D := N.cross(ax).normalized()
+	if D.dot(X) > 0.0:
+		D = -D
+	D = (D + ax * 0.15).normalized()
+	_arm(A, eo + ax * 0.085 + N * (0.055 + mao) - D * 0.062, w, _palm(A, D, N), X * 0.8 + ab)
+
+
+func _ponto(b: String) -> Vector3:
+	return skeleton.get_bone_global_pose(skeleton.find_bone(b)).origin
+
+
+const TETO := [0.80, 0.80, 0.70]
+const POLEGAR := 0.45
+# quanto este pedaço do dedo (0 base, 1 meio, 2 ponta) entrou no braço
+func _falange(A: String, B: String, n: int, j: int) -> float:
+	var p: Vector3
+	var q: Vector3
+	if j < 2:
+		p = _ponto("%s_0%d_%s" % [DEDOS[n], j + 1, A])
+		q = _ponto("%s_0%d_%s" % [DEDOS[n], j + 2, A])
+	else:
+		p = _ponto(DEDOS[n] + "_03_" + A)
+		q = p + skeleton.get_bone_global_pose(skeleton.find_bone(DEDOS[n] + "_03_" + A)).basis.orthonormalized() * _ponta_eixo(A, n)
+	var den := -1.0
+	for k in [0.2, 0.45, 0.7, 1.0]:
+		den = maxf(den, toque.no_braco(p.lerp(q, k), B) + toque.GORDO + (0.007 if n == 3 else 0.0035))      # o mindinho cai na dobra do cotovelo, onde a carne estufa
+	return den
+
+
+# para onde aponta a última falange, no eixo do próprio osso: o mesmo lado em que a do meio olha para ela
+func _ponta_eixo(A: String, n: int) -> Vector3:
+	var o: Vector3 = skeleton.get_bone_rest(skeleton.find_bone(DEDOS[n] + "_03_" + A)).origin
+	return o.normalized() * o.length() * 0.85
+
+
+# encosta de verdade: afasta o que entrou no corpo e fecha cada dedo só até ele tocar a pele
+func _acerta(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3, fw: Vector3, parte: int, ultima: bool) -> void:
+	if acerto.is_empty() or acerto[0] != jeito:
+		acerto = [jeito, 0.0, 0.0, 0.0, [[0.30, 0.45, 0.30], [0.32, 0.45, 0.30], [0.34, 0.45, 0.30], [0.36, 0.45, 0.30]]]
+	if an == null or int(get("passo_q") if "passo_q" in self else 1) > 1:
+		return      # gente longe: ninguém vê dedo
+	var ch := str([jeito, an.sx, an.porte_v, an.vestidas, snappedf(h, 0.001)])
+	if acertos.has(ch):
+		acerto = (acertos[ch] as Array).duplicate(true)      # corpo e roupa iguais já foram medidos
+		return
+	_toque_pronto()
+	var guarda: Array = []
+	for b in BRACOS:
+		for sd in ["l", "r"]:
+			var i := skeleton.find_bone(b + sd)
+			if i >= 0:
+				guarda.append([i, skeleton.get_bone_pose_rotation(i)])
+	if parte < 4:
+		var mao: float = acerto[1]
+		var baixo: float = acerto[2]
+		var entre: float = acerto[3]
+		var gb: float = 0.040 + an.braco_g * 0.8
+		for volta in 2:
+			for q in guarda:
+				skeleton.set_bone_pose_rotation(q[0], q[1])      # sempre a partir da pose da animação, como no quadro de verdade
+			_poe_cruz(A, B, m, h, X, up, fw, 1.0, mao, baixo, entre)
+			toque.olha()
+			# antebraço de baixo contra o peito
+			var e1 := _ponto("lowerarm_" + B)
+			var h1 := _ponto("hand_" + B)
+			var fura := -1.0
+			for k in [0.25, 0.45, 0.65, 0.85]:
+				fura = maxf(fura, toque.no_tronco(e1.lerp(h1, k)) + gb * 0.55)
+			if fura > 0.0:
+				baixo = minf(baixo + maxf(fura - 0.022, 0.0) * 0.6, 0.018)      # o pano e a pele cedem dois dedos: o resto quem resolve é o braço
+			# o de cima contra o de baixo
+			var e2 := _ponto("lowerarm_" + A)
+			var h2 := _ponto("hand_" + A)
+			var c := Geometry3D.get_closest_points_between_segments(e1, h1, e2, h2)
+			var falta: float = gb * 1.9 - (c[1] - c[0]).dot(fw)
+			# a palma contra o braço que ela segura
+			var pa := -1.0
+			for n in ["index_01_", "middle_01_", "pinky_01_"]:
+				var no := _ponto(n + A)
+				for k in [0.45, 0.75, 1.0]:
+					pa = maxf(pa, toque.no_braco(h2.lerp(no, k), B, true) + 0.010)
+			mao = clampf(mao + clampf(pa, -0.03, 0.03) * 0.9, -0.045, 0.06)
+			entre = clampf(entre + clampf(falta, -0.02, 0.02) * 0.5, 0.0, 0.03)
+		acerto[1] = mao
+		acerto[2] = baixo
+		acerto[3] = entre
+	else:
+		# junta por junta, da base para a ponta: cada pedaço do dedo fecha até ele mesmo encostar, e o dedo abraça o braço
+		_poe_cruz(A, B, m, h, X, up, fw, 1.0, acerto[1], acerto[2], acerto[3])
+		toque.olha()
+		var n := parte - 4
+		var js := [0.0, 0.0, 0.0]
+		for j in 3:
+			var c0 := 0.0
+			var c1: float = TETO[j]
+			var bateu := false
+			# passo largo até encostar, depois acha o ponto certo pela metade
+			var c := 0.0
+			while c < TETO[j]:
+				c = minf(c + 0.20, TETO[j])
+				js[j] = c
+				_dedo(A, n, js)
+				if _falange(A, B, n, j) > 0.001:
+					c1 = c
+					bateu = true
+					break
+				c0 = c
+			if bateu:
+				for v in 3:
+					js[j] = (c0 + c1) * 0.5
+					_dedo(A, n, js)
+					if _falange(A, B, n, j) > 0.001:
+						c1 = js[j]
+					else:
+						c0 = js[j]
+			js[j] = c0 if bateu else TETO[j]
+		# a ponta ainda dentro: as juntas de trás abrem um pouco até ela sair
+		for volta in 14:
+			_dedo(A, n, js)
+			if maxf(_falange(A, B, n, 2), maxf(_falange(A, B, n, 1), _falange(A, B, n, 0))) < 0.002:
+				break
+			var q: int = 1 if js[1] > 0.02 and volta % 3 != 2 else 0
+			js[q] = maxf(js[q] - 0.07, 0.0)
+		acerto[4][n] = js
+		if ultima and n == 3:
+			acertos[ch] = acerto.duplicate(true)
+	for q in guarda:
+		skeleton.set_bone_pose_rotation(q[0], q[1])
+
+
+const BRACOS := ["clavicle_", "upperarm_", "lowerarm_", "hand_", "upperarm_twist_01_", "lowerarm_twist_01_"]
+# um dedo só, cada junta com a sua dobra (a conta de verdade refaz a mão inteira no fim do quadro)
+func _dedo(sd: String, n: int, js: Array) -> void:
+	if ded.is_empty():
+		_prepara_dedos()
+	var lado := -1.35 if sd == "l" else 1.35
+	for j in 3:
+		var o: Array = ded[sd][n * 3 + j]
+		var c: float = js[j]
+		var g: float = lado * c * (Poses.DOBRA[j] if j < 2 else lerpf(Poses.DOBRA[1] * 0.667, Poses.DOBRA[2], smoothstep(0.75, 1.0, c)))
+		skeleton.set_bone_pose_rotation(o[0], ((o[1] as Basis) * Basis(Vector3(0, 0, 1), g) * (o[2] as Basis)).get_rotation_quaternion())
+
+
+# diz à roupa onde estão os antebraços: ela afunda ali em vez de ser atravessada
+var cedendo := false
+func _pano_cede(w: float, fw: Vector3) -> void:
+	if an == null:
+		return
+	var era := cedendo
+	cedendo = w > 0.0
+	if w <= 0.0 and not era:
+		return
+	var a: Array = []
+	var b: Array = []
+	var dirs: Array = []
+	for sd in ["l", "r"]:
+		var e := _ponto("lowerarm_" + sd)
+		a.append(Vector4(e.x, e.y, e.z, 0.043 + an.braco_g * 0.7))
+		var hh := _ponto("hand_" + sd)
+		b.append(hh)
+		# cruzado, o peito olha para a frente; nas outras poses, o lado de fora é o lado em que a mão está
+		var eixo := (e + hh) * 0.5 - Geometry3D.get_closest_point_to_segment((e + hh) * 0.5, _ponto("pelvis"), _ponto("neck_01"))
+		dirs.append(fw if cruz > 0.0 else eixo.normalized())
+	for m in an.mats + an.linhas:
+		m.set_shader_parameter("toca_n", 2 if w > 0.35 else 0)
+		if w > 0.35:
+			m.set_shader_parameter("toca_a", a)
+			m.set_shader_parameter("toca_b", b)
+			m.set_shader_parameter("toca_f", dirs)
 
 
 var giro := {"l": 0.0, "r": 0.0}
@@ -2934,7 +3301,7 @@ func _prepara_dedos() -> void:
 		pol[sd] = t
 
 
-func _dedos(sd: String, d: Array, bate := 0.0, peso := 1.0) -> void:
+func _dedos(sd: String, d: Array, bate := 0.0, peso := 1.0, vivo := true) -> void:
 	if ded.is_empty():
 		_prepara_dedos()
 	var lado := -1.35 if sd == "l" else 1.35
@@ -2942,12 +3309,16 @@ func _dedos(sd: String, d: Array, bate := 0.0, peso := 1.0) -> void:
 	var l: Array = ded[sd]
 	for n in 4:
 		# mão viva: cada dedo respira no seu tempo; tamborilando, um cai depois do outro
-		var c: float = d[n] + 0.022 * sin(sway_t * (1.1 + n * 0.23) + n * 1.7 + fase)
-		if bate > 0.0:
-			c -= bate * maxf(0.0, sin(sway_t * 9.0 + n * 0.85))
-		if d[n] >= 0.99:
+		var junta = d[n]          # um número: o dedo dobra por igual; três: cada junta tem a sua dobra
+		var solto: bool = not junta is Array
+		var c: float = (float(junta) if solto else 0.0) + (0.022 * sin(sway_t * (1.1 + n * 0.23) + n * 1.7 + fase) if vivo else 0.0)
+		var tam: float = bate * maxf(0.0, sin(sway_t * 9.0 + n * 0.85)) if bate > 0.0 else 0.0
+		c -= tam
+		if solto and float(junta) >= 0.99:
 			c = 1.0
 		for j in 3:
+			if not solto:
+				c = float(junta[j]) - (tam if j == 0 else 0.0)
 			var o: Array = l[n * 3 + j]
 			# a ponta dobra dois terços do que dobra o meio; no punho, um pouco menos
 			var g: float = lado * c * (Poses.DOBRA[j] if j < 2 else lerpf(Poses.DOBRA[1] * 0.667, Poses.DOBRA[2], smoothstep(0.75, 1.0, c)))
@@ -3332,3 +3703,4 @@ var stand_pose := "p/calm"
 
 func bone_at(n: String) -> Vector3:
 	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(n)).origin
+

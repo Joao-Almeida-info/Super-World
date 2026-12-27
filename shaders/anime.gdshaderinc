@@ -17,6 +17,29 @@ float engorda(vec3 r) {
 	k += porte.w * ton * smoothstep(1.02, 0.86, r.y) * smoothstep(0.08, 0.30, r.y) * (0.6 + 0.4 * sino(r.y, 0.75, 0.16));
 	return k;
 }
+// PANO QUE CEDE: o antebraço encostado empurra a roupa (e a pele) para dentro, e a beirada em volta estufa um tico
+uniform int toca_n = 0;
+uniform vec4 toca_a[2];      // uma ponta do antebraço, e a grossura
+uniform vec3 toca_b[2];
+uniform vec3 toca_f[2];      // o lado de fora do corpo, em cada braço
+void cede(inout vec3 v, vec3 r) {
+	if (toca_n < 1 || r.y < 0.98 || (r.y > 1.2 && abs(r.x) > 0.17)) return;
+	for (int i = 0; i < toca_n; i++) {
+		vec3 e = toca_b[i] - toca_a[i].xyz;
+		float k = clamp(dot(v - toca_a[i].xyz, e) / dot(e, e), 0.0, 1.0);
+		vec3 d = v - (toca_a[i].xyz + e * k);
+		float raio = toca_a[i].w;
+		float fr = dot(d, toca_f[i]);
+		float la = length(d - toca_f[i] * fr);
+		if (la < raio * 1.9) {
+			// a frente do pano nunca passa das costas do antebraço
+			float fundo = -sqrt(max(raio * raio - la * la, 0.0)) - 0.004;
+			float beira = smoothstep(raio * 1.9, raio * 0.9, la);
+			if (fr > fundo - 0.012 && fr < raio * 2.2) v += toca_f[i] * (fundo - fr) * beira * smoothstep(-0.012, 0.0, fr - fundo);
+			v += toca_f[i] * 0.007 * smoothstep(raio * 0.9, raio * 1.25, la) * smoothstep(raio * 1.9, raio * 1.25, la) * step(abs(fr), raio * 2.0);
+		}
+	}
+}
 uniform float bufa = 0.0;             // calça larga: estufa e fecha no tornozelo
 uniform float bainha = 0.2;
 float estufa(vec3 r) { return bufa * smoothstep(bainha - 0.01, bainha + 0.13, r.y) * smoothstep(0.90, 0.66, r.y) * (0.80 + 0.35 * sino(r.y, bainha + 0.20, 0.14)); }
@@ -62,6 +85,44 @@ void expressa(inout vec3 v, inout vec3 n, int id) {
 		n += texelFetch(formas, c + ivec2(0, 1), 0).xyz * forma_w[i].y;
 	}
 	n = normalize(n);
+}
+// TINTA NA PELE E EMBLEMA NO PANO: até 6 desenhos, cada um no seu lugar do corpo parado
+uniform sampler2D tinta_tex : filter_linear, repeat_disable;
+uniform int tinta_n = 0;
+uniform vec4 tinta_a[6];     // desenho, lugar, tamanho, giro
+uniform vec4 tinta_c[6];     // cor e força
+vec3 tinta(vec3 c, vec3 r, float pele) {
+	float ax = abs(r.x);
+	for (int i = 0; i < tinta_n; i++) {
+		int o = int(tinta_a[i].y + 0.5); int id = int(tinta_a[i].x + 0.5);
+		vec2 q = vec2(9.0); float raio = 0.05; float volta = 0.0;
+		float ve = 1.0;
+		if (o <= 4) {
+			q = r.xy - (o == 1 ? vec2(0.078, 1.345) : (o == 2 ? vec2(-0.078, 1.345) : (o == 3 ? vec2(0.0, 1.335) : vec2(0.0, 1.13))));
+			raio = o <= 2 ? 0.052 : 0.085; ve = smoothstep(-0.035, -0.015, r.z) * step(ax, 0.185) * step(1.0, r.y);
+		} else if (o <= 6) {
+			q = vec2(-r.x, r.y - (o == 5 ? 1.305 : 1.09)); raio = o == 5 ? 0.125 : 0.07; ve = smoothstep(-0.025, -0.05, r.z) * step(ax, 0.185) * step(0.99, r.y);
+		} else if (o <= 12) {
+			bool esq = o == 7 || o == 9 || o == 11; float cx = o <= 8 ? 0.225 : (o <= 10 ? 0.335 : 0.535);
+			ve = step(1.2, r.y) * step(0.165, ax) * (esq == (r.x > 0.0) ? 1.0 : 0.0);
+			float g = atan(r.z + 0.035, r.y - 1.42); volta = g;
+			q = vec2((esq ? -g : g) * 0.045, cx - ax); raio = o <= 8 ? 0.050 : 0.042;
+		} else if (o == 13) { q = vec2(-r.x, r.y - 1.478); raio = 0.026; ve = smoothstep(-0.03, -0.045, r.z) * step(1.44, r.y) * step(r.y, 1.53); }
+		else { float lx = r.x * (o == 14 ? 1.0 : -1.0) - 0.105; q = vec2(lx * (o == 14 ? 1.0 : -1.0), r.y - 0.33); raio = 0.045; ve = step(0.1, r.y) * step(r.y, 0.6) * step(-0.09, lx) * smoothstep(-0.05, -0.03, r.z); }
+		if (ve < 0.01) continue;
+		raio *= tinta_a[i].z;
+		float s = sin(tinta_a[i].w), k = cos(tinta_a[i].w);
+		q = vec2(q.x * k - q.y * s, q.x * s + q.y * k) / raio;
+		if (id >= 48 && id < 56) {     // faixa: dá a volta inteira, sem emenda
+			if (o >= 7 && o <= 12 && abs(s) < 0.1) q.x = volta / 6.2831853 * max(floor(0.2827 / (2.0 * raio) + 0.5), 1.0) * 2.0;
+			q.x = fract(q.x * 0.5 + 0.5) * 1.96 - 0.98;
+		}
+		if (max(abs(q.x), abs(q.y)) > 0.99) continue;
+		vec2 uv = (vec2(float(id % 8), float(id / 8)) + vec2(q.x, -q.y) * 0.496 + 0.5) / 8.0;
+		float m = smoothstep(0.44, 0.54, textureLod(tinta_tex, uv, 0.0).r) * ve * tinta_c[i].a;
+		c = mix(c, pele > 0.5 ? tinta_c[i].rgb * (0.70 + 0.30 * c) : tinta_c[i].rgb, m);
+	}
+	return c;
 }
 void acaba(inout vec3 c, vec3 n, vec3 v, out vec3 em) {
 	// cor clara demais estoura no sol e perde o volume

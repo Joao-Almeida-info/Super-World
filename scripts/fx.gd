@@ -186,6 +186,10 @@ func ring(pos: Vector3, color: Color, size: float, time := 0.4) -> void:
 
 
 func dust(pos: Vector3, count: int, spread: float, color := Color(0.72, 0.64, 0.5, 0.55)) -> void:
+	# pé na água não levanta poeira: levanta respingo
+	var ag = get_parent().get("agua")
+	if ag != null and ag.lamina != null and ag.lamina.dentro and color.r > color.b + 0.05 and pos.distance_squared_to(get_parent().player.global_position) < 16.0:
+		color = Color(0.90, 0.96, 1.0, color.a)
 	# no gelo o que sobe é neve, não terra
 	if get_parent().get("world") and get_parent().world.planet == 2 and color.r > color.b and color.r < 0.8:
 		color = Color(0.95, 0.97, 1.0, color.a)
@@ -317,6 +321,7 @@ func crater(pos: Vector3, size: float) -> void:
 
 
 func smash_ground(pos: Vector3, size: float) -> void:
+	world.tranco(pos, 0.35 + size * 0.35, 8.0 + size * 6.0)
 	var gy: float = world.ground(pos.x, pos.z)
 	var g := Vector3(pos.x, gy + 0.1, pos.z)
 	if world.is_water(pos.x, pos.z):
@@ -335,6 +340,7 @@ func smash_ground(pos: Vector3, size: float) -> void:
 
 
 func explosion(pos: Vector3, color: Color, size := 1.0) -> void:
+	world.tranco(pos, 0.7 * size, 7.0 + size * 6.0)
 	flash(pos, Color.WHITE, 2.0 * size)
 	flash(pos, color, 3.5 * size)
 	ring(pos, color, 3.5 * size, 0.5)

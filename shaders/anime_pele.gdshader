@@ -33,7 +33,7 @@ uniform float pano_y = 1.0;      // onde acaba a blusa: daí para baixo a cintur
 uniform float barra = 9.0;       // perna coberta daqui para cima
 void vertex() {
 	rp = CUSTOM0.xyz;
-	if (rosto > 0.5) { expressa(VERTEX, NORMAL, VERTEX_ID); VERTEX += molda(rp); } else VERTEX += NORMAL * engorda(rp);
+	if (rosto > 0.5) { expressa(VERTEX, NORMAL, VERTEX_ID); VERTEX += molda(rp); } else { VERTEX += NORMAL * engorda(rp); cede(VERTEX, rp); }
 }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float seg(vec2 p, vec2 a, vec2 b, float w) { vec2 q = p - a, d = b - a; float t = clamp(dot(q, d) / dot(d, d), 0.0, 1.0); return smoothstep(w, w * 0.45, length(q - d * t) / (0.35 + 0.65 * sin(3.14 * clamp(t, 0.05, 0.95)))); }
@@ -113,6 +113,7 @@ void fragment() {
 		float lc = 0.9 * smoothstep(0.0050, 0.0018, ax) * step(1.02, y) + 0.8 * seg(q, vec2(0.050, 1.400), vec2(0.105, 1.290), 0.0060);
 		c = mix(c, c * vec3(0.72, 0.52, 0.50), clamp(l * fr + lc * co, 0.0, 1.0) * 0.55 * musc);
 	}
+	if (tinta_n > 0) c = tinta(c, rp, 1.0);
 	if (pattern > 0.5 && pattern < 1.5) {
 		// pele de pedra: placas com fenda
 		vec2 q = rp.xy * 24.0 + rp.z * 13.0; vec2 ic = floor(q), fc = fract(q); float d1 = 9.0, d2 = 9.0, id = 0.0;

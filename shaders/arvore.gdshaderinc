@@ -1,4 +1,5 @@
 #include "res://shaders/luz.gdshaderinc"
+#include "res://shaders/tranco.gdshaderinc"
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform mediump sampler2DArray casca : filter_linear_mipmap, repeat_enable;     // rgb a casca fotografada, a o relevo
 uniform vec3 cores[8];
@@ -88,6 +89,14 @@ void vertex() {
 	float curva = k * k / (k + 2.5);
 	VERTEX += so * curva * 0.058 * (forca * 0.75 + forca * 0.55 * sin(TIME * 1.45 + fase));
 	VERTEX += vec3(-so.z, 0.0, so.x) * curva * 0.022 * forca * sin(TIME * 1.05 + fase * 1.7);
+	{
+		vec3 sc = sacode(o);
+		float sf = length(sc);
+		if (sf > 0.001) {
+			VERTEX += normalize(sc * mm) * sf * min(curva * 0.075, 0.75);
+			if (leaf > 0.5) VERTEX += vec3(sin(TIME * 31.0 + VERTEX.y * 6.0), cos(TIME * 27.0 + VERTEX.x * 7.0), sin(TIME * 29.0 + VERTEX.z * 5.0)) * 0.07 * min(sf, 1.5);
+		}
+	}
 	if (esp > 6.5) {
 		// passou no meio do bambuzal: os colmos cedem para os lados e voltam
 		vec2 v = o.xz - quem.xz;

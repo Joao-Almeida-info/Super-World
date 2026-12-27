@@ -363,6 +363,8 @@ func _ambient(delta: float, on: bool) -> void:
 	var low: bool = on and not main.espaco.on and not main.in_room and main.player.altitude() < 60.0
 	var wet: bool = low and weather > 0.25 and main.world.planet in [0, 3]
 	main.fx.loop_sound("chuva", wet)
+	if main.agua.lamina:
+		main.agua.lamina.chuva = move_toward(main.agua.lamina.chuva, 0.85 if wet else 0.0, 0.02)
 	if wet:
 		main.fx.loops["chuva"].volume_db = lerpf(-34.0, -15.0, weather)
 	var night: bool = low and main.world.night > 0.7 and main.world.planet in [0, 1, 3] and not wet

@@ -1646,7 +1646,7 @@ func _passo(delta: float) -> void:
 		var away: Vector3 = player.global_position - enemy.global_position
 		var gap := Vector2(away.x, away.z).length()
 		# troca de golpes: a câmera abre de lado para mostrar o punho chegando; andou ou parou, ela volta
-		if (player.action in ["atk", "flurry", "pursue"] or enemy.state in ["stagger", "launched"] or player.action == "hurt") and gap < 5.0:
+		if (player.action in ["atk", "flurry", "pursue"] or enemy.state in ["stagger", "launched", "caido"] or player.action == "hurt") and gap < 5.0:
 			melee_t = 1.1
 		elif joy_vec.length() > 0.4:
 			melee_t = minf(melee_t, 0.25)
@@ -2304,9 +2304,9 @@ func _spawn_enemy(boss := {}) -> void:
 	enemy.max_hp *= 1.0 + 0.045 * (progress.level - 1)
 	enemy.dmg *= 1.0 + 0.022 * (progress.level - 1)
 	if boss.is_empty():
-		enemy.max_hp *= 1.30       # capanga cai rápido, mas tem que dar tempo de ele mostrar o golpe dele
+		enemy.max_hp *= 1.62       # capanga cai rápido, mas tem que dar tempo de ele mostrar o golpe dele
 	else:
-		enemy.max_hp *= float(boss.get("hp", 3.4))
+		enemy.max_hp *= float(boss.get("hp", 3.4)) * 0.74
 		enemy.dmg *= 1.25
 	if pronto_e:
 		enemy.max_hp *= float(enemy.sty.get("vida", 1.0))

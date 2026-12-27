@@ -1,6 +1,8 @@
 extends Node3D
 # Água de verdade: voo raso levanta cortina, corpo cai e afunda, boia, nada e mergulha.
 var main
+var queda
+var lamina
 var swim := false        # boiando ou nadando na superfície
 var under := 0.0         # quanto a câmera está debaixo d'água
 var spray: Array = []
@@ -195,8 +197,14 @@ func tick(delta: float) -> void:
 		return
 	var at: Vector3 = p.global_position
 	last_at = at
+	if queda == null:
+		queda = preload("res://scripts/queda_viva.gd").new(main)
+	queda.tick(delta)
+	if lamina == null:
+		lamina = preload("res://scripts/lamina.gd").new(main)
+	lamina.tick(delta)
 	var wet: bool = w.is_water(at.x, at.z)
-	swim = w.deep_water(at.x, at.z) and not p.flying and at.y < 0.4
+	swim = not p.flying and (w.deep_water(at.x, at.z) and at.y < 0.4 or lamina.nada(at))
 	var hot: Color = Color(1, 1, 1).lerp(w.sun.light_color, 0.55).lerp(Color(0.45, 0.52, 0.74), w.night * 0.8)
 	var flat := Vector3(p.velocity.x, 0, p.velocity.z)
 	var sp := flat.length()

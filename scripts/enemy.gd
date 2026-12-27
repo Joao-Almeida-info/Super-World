@@ -115,12 +115,12 @@ func veste() -> void:
 
 func anim_set() -> Array:
 	return ["idle", "jab", "cross", "hook", "upper", "body", "kick", "knee", "palm", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "trote", "run", "rush", "rush", "fold",
-		"hurt_head", "hurt_l", "hurt_r", "dobrado", "hurt_gut", "hurt_up", "hurt_down", "hurt_back", "tired", "block", "dodge_l", "dodge_r", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
+		"caido", "ergue", "hurt_head", "hurt_l", "hurt_r", "dobrado", "hurt_gut", "hurt_up", "hurt_down", "hurt_back", "tired", "block", "dodge_l", "dodge_r", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
 
 
 # quanto de pancada a postura aguenta antes de quebrar
 func postura_max() -> float:
-	return (200.0 + 40.0 * phase if not boss.is_empty() else (92.0 if not sty.has("armor") else 120.0)) * (1.0 + 0.10 * get_parent().world.planet)
+	return (200.0 + 40.0 * phase if not boss.is_empty() else (150.0 if not sty.has("armor") else 185.0)) * (1.0 + 0.10 * get_parent().world.planet)
 
 
 func postura(k: float) -> void:
@@ -213,6 +213,7 @@ func _start(m: String, speed := 1.0) -> void:
 	var d: Dictionary = MOVES[m]
 	chain = 0
 	brilho = false
+	aguenta = 0
 	finta = 0.0
 	if (phase >= 2 or sty.has("near")) and m in ["sequencia", "chute", "gancho", "giro", "martelo"] and randf() < 0.10 + 0.07 * phase:
 		finta = randf_range(0.18, 0.34)     # segura um pouco mais do que parecia
@@ -333,11 +334,11 @@ func _passo(delta: float) -> void:
 			turn(flat, delta)
 			want = slide
 			slide *= exp(-7.0 * delta)
-			if t >= 0.75:
+			if t >= 0.55:
 				cooldown = 0.0
 				_set_state("chase")
 				if dist < 2.8 and not main.livre.on:
-					_start(["sequencia", "gancho", "chute"][randi() % 3], 1.25)     # devolve
+					_start(["sequencia", "gancho", "chute"][randi() % 3], 1.55)     # devolve na hora: quem só aperta atacar toma
 		"evade":
 			lunge = true
 			want = evade_dir * lerpf(9.0, 0.5, smoothstep(0.12, 0.42, t))
@@ -345,7 +346,7 @@ func _passo(delta: float) -> void:
 				cooldown = 0.0
 				_set_state("chase")
 				if dist < 3.2 and not main.livre.on:
-					_start(["sequencia", "gancho", "chute", "giro"][randi() % 4], 1.15)
+					_start(["sequencia", "gancho", "chute", "giro"][randi() % 4], 1.45)
 		"chase" when main.livre.on:
 			turn(flat, delta)
 			main.livre.pensa(self, dist)
@@ -355,7 +356,12 @@ func _passo(delta: float) -> void:
 				play_guard_step()
 		"chase":
 			turn(flat, delta)
-			if cooldown <= 0.0 and (dist < 2.7 or randf() < delta * 1.1):
+			arfa_cd -= delta
+			if arfa_cd <= 0.0 and boss.is_empty() and hp < max_hp * 0.38 and dist > 2.8 and not air:
+				arfa_cd = randf_range(6.0, 9.0)
+				_set_state("arfa")
+				play("p/tired", 1.0, true, 0.25)
+			elif cooldown <= 0.0 and (dist < 2.7 or randf() < delta * 1.1):
 				_choose(to.length())
 			elif dist > 2.4:
 				want = flat.normalized() * SPEED * (1.6 if air else 1.0) * float(sty.get("speed", 1.0))
@@ -492,16 +498,48 @@ func _passo(delta: float) -> void:
 			if t > 0.2:
 				play("p/hover" if air else "p/idle", 1.0, false, 0.3)
 			if t >= d.get("recover", 0.5):
-				cooldown = randf_range(0.25, 0.85)
+				cooldown = randf_range(0.15, 0.6)
+				_set_state("chase")
+		"caido":
+			want = slide
+			slide *= exp(-4.0 * delta)
+			if slide.length() > 2.0 and Engine.get_process_frames() % 4 == 0:
+				main.fx.dust(global_position + slide * 0.05, 1, 0.5, Color(0.72, 0.64, 0.5, 0.4))
+			if queda_f == 0 and t >= queda_t:
+				queda_f = 1
+				t = 0.0
+				play("p/caido", 1.0, true, 0.28)
+				main.fx.voice("voz_dor1", tone * 0.8, -9.0)
+			elif queda_f == 1 and t >= 0.45 + 0.35 * (1.0 - hp / max_hp):
+				queda_f = 2
+				t = 0.0
+				play("p/ergue", 2.1, true, 0.22)
+			elif queda_f == 2:
+				turn(flat, delta, 5.0)
+				if t >= 0.92:
+					# de pé e com raiva: a vez agora é dele
+					p.pursuits = 0
+					taken = 0
+					poise *= 0.5
+					cooldown = randf_range(0.0, 0.25)
+					_set_state("chase")
+					play("p/idle", 1.0, true, 0.2)
+		"arfa":
+			# perto do fim ele para para respirar, de mão no joelho: é a deixa de quem está atento
+			turn(flat, delta, 3.0)
+			if t >= 1.25 or dist < 1.9:
+				cooldown = 0.1
 				_set_state("chase")
 		"stagger":
 			want = slide
 			slide *= exp(-5.5 * delta)
 			if grounded and slide.length() > 2.2 and Engine.get_process_frames() % 5 == 0:
 				main.fx.dust(global_position + slide * 0.05, 1, 0.4, Color(0.72, 0.64, 0.5, 0.35))
-			if t >= 0.72:
-				cooldown = 0.35
+			if t >= 0.86:
+				cooldown = 0.20
 				_set_state("chase")
+				if taken >= 2 and dist < 2.8 and not main.livre.on and partido_t <= 0.0:
+					_start(["sequencia", "gancho"][randi() % 2], 1.3)      # cansou de apanhar: sai da dor batendo
 		"launched":
 			# arremessado: voa para trás e abre um buraco ao cair
 			velocity.y -= 16.0 * delta
@@ -515,8 +553,7 @@ func _passo(delta: float) -> void:
 				# cai e ainda arrasta no chão, abrindo um rastro
 				slide = Vector3(velocity.x, 0, velocity.z).limit_length(11.0) * 0.75
 				move = ""
-				_set_state("stagger")
-				t = -0.5
+				_cai(hard)
 
 	if state != "chase" or air:
 		anim.speed_scale = 1.0
@@ -534,7 +571,7 @@ func _passo(delta: float) -> void:
 		else:
 			velocity.y = 0.0 if grounded else velocity.y - 14.0 * delta
 	set_aura(phase >= 2 or (move == "onda" and state in ["windup", "swing"]) or (move in ["investida", "cadeia", "mergulho"] and state == "swing") or (sty.has("rage") and hp < max_hp * 0.4), sty.get("aura", AURA_COLOR), 0.95)
-	feel = "hurt" if state in ["stagger", "launched"] else ("shout" if state == "swing" else ("effort" if state == "windup" else "focus"))
+	feel = "hurt" if state in ["stagger", "launched", "caido", "arfa"] else ("shout" if state == "swing" else ("effort" if state == "windup" else "focus"))
 	move_on_world(main.world)
 	update_aura(delta)
 	apply_lean(delta, 0.4 if air else 1.0)
@@ -550,12 +587,12 @@ func hit_name() -> String:
 # o jogador armou um golpe que chega em `when` segundos: ele lê e escolhe se defende.
 # quanto mais golpes seguidos leva, mais chance tem de achar a saída
 func read_strike(when: float, last: bool) -> void:
-	if dead or plan != "" or state not in ["chase", "stagger", "recover", "guard"]:
+	if dead or plan != "" or state not in ["chase", "stagger", "recover", "guard", "arfa"]:
 		return
 	if get_parent().livre.on:
 		get_parent().livre.leu(self, when)
 		return
-	var luck: float = [0.18, 0.10, 0.24, 0.40][mini(taken, 3)] + (0.12 if not boss.is_empty() else 0.0) + 0.03 * get_parent().world.planet + float(sty.get("luck", 0.0))
+	var luck: float = [0.20, 0.16, 0.36, 0.52][mini(taken, 3)] + (0.12 if not boss.is_empty() else 0.0) + 0.03 * get_parent().world.planet + float(sty.get("luck", 0.0))
 	if state == "recover":
 		luck = 0.0       # errou o golpe: está aberto
 	elif taken > 4:
@@ -586,7 +623,7 @@ func _defend() -> void:
 	var main = get_parent()
 	var what := plan
 	plan = ""
-	if state not in ["chase", "stagger", "guard"]:
+	if state not in ["chase", "stagger", "guard", "arfa"]:
 		return
 	taken = 0
 	slide = Vector3.ZERO
@@ -636,6 +673,22 @@ func _strike(p, d: Dictionary) -> void:
 
 
 # aberto para contra-ataque
+func _cai(forte: bool) -> void:
+	_set_state("caido")
+	queda_f = 0
+	# quem apanhou muito demora mais a achar o chão com as mãos
+	queda_t = 0.30 + 0.45 * (1.0 - hp / maxf(max_hp, 1.0)) + (0.30 if forte else 0.0)
+	if not boss.is_empty():
+		queda_t *= 0.6
+	if anim.assigned_animation != "Hit_Knockback":
+		play("Hit_Knockback", 1.0, true, 0.10)
+	anim.seek(anim.get_animation("Hit_Knockback").length * 0.93, true)
+
+
+var aguenta := 0           # quantos socos levou armando este golpe
+var queda_t := 0.4
+var queda_f := 0            # 0 estirado, 1 sentado zonzo, 2 levantando
+var arfa_cd := 4.0
 func open_up() -> void:
 	if dead:
 		return
@@ -689,6 +742,14 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 			freeze(0.05, 0.016, blow["dir"])
 			main.player.freeze(0.07)
 			return
+	if state == "caido" and hp - amount * 0.45 > 0.0:
+		hp -= amount * 0.45
+		main.fx.impact(blow["at"], false, blow["dir"])
+		main.fx.sound("hit", 0.85)
+		knock(blow)
+		freeze(0.06, 0.02, blow["dir"])
+		main.player.freeze(0.06)
+		return
 	taken += 1
 	taken_t = 1.6
 	if main.livre.on:
@@ -735,7 +796,7 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 		return
 	main.fx.shake(0.3 if smash else 0.08)
 	# pausa do impacto só nos dois: leve 0,07 s, pesado 0,18 s; quem apanha treme mais do que quem bate
-	var stop: float = 0.18 if smash else (0.035 if main.player.action == "flurry" else lerpf(0.055, 0.115, clampf((float(blow["power"]) - 0.5) / 1.1, 0.0, 1.0)))
+	var stop: float = 0.18 if smash else (0.035 if main.player.action == "flurry" else lerpf(0.075, 0.145, clampf((float(blow["power"]) - 0.5) / 1.1, 0.0, 1.0)))
 	if counter:
 		stop *= 1.5
 	if misericordia:
@@ -763,8 +824,22 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 		main.on_enemy_defeated(self)
 		return
 	var armored := state in ["windup", "swing"] and move in ["martelo", "investida", "onda", "estouro", "cadeia", "mergulho"]
-	if sty.has("armor") and boss.is_empty() and not smash and state in ["windup", "swing"]:
-		return       # muralha: só pancada pesada interrompe
+	# armando golpe pesado ele aguenta UM soco, mas sente; o segundo desmonta. A muralha aguenta três
+	if state in ["windup", "swing"]:
+		aguenta += 1
+		if boss.is_empty() and not smash:
+			if aguenta < (4 if sty.has("armor") else 2):
+				if armored or sty.has("armor"):
+					var ff: Vector3 = blow["dir"]
+					slide = Vector3(ff.x, 0, ff.z) * 1.5
+					blow["power"] = float(blow["power"]) * 1.5
+					knock(blow)
+					if state == "windup":
+						t = maxf(t - 0.16, 0.0)      # a pancada atrasa o golpe dele
+					return
+			else:
+				armored = false
+				poise = maxf(poise, 31.0)
 	if not boss.is_empty():
 		# chefe só cambaleia quando a postura quebra
 		if misericordia:
@@ -798,10 +873,13 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 			_:
 				velocity = away * 19.0 + Vector3(0, 4.0, 0)
 		face(-velocity)
-		play("Hit_Knockback", 0.8, true, 0.04)
+		if blow["n"] in ["palm", "knee", "body"] or blow["region"] == "gut":
+			play("p/dobrado", 1.0, true, 0.03)      # dobrado em volta do soco, some para trás
+		else:
+			play("Hit_Knockback", 0.8, true, 0.04)
 	elif partido_t > 0.0:
 		play_hurt(blow)
-	elif not armored and state != "launched" and (poise > 30.0 or state in ["chase", "stagger", "recover"]):
+	elif not armored and state != "launched" and (poise > 30.0 or state in ["chase", "stagger", "recover", "arfa"]):
 		move = ""
 		flash(Color(0, 0, 0, 0))
 		_set_state("stagger")

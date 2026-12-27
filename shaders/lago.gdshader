@@ -15,6 +15,9 @@ uniform float mudas = 0.0;           // quanto o arroz cobre visto de longe; neg
 uniform vec2 tamanho = vec2(1.0);
 uniform float petalas = 0.0;
 uniform vec4 arvore = vec4(0.0);     // pé da árvore na conta deste lago, e o tamanho do retrato dela
+uniform vec4 toques[8];              // onde alguém mexeu na água: x, z, há quanto tempo, força
+uniform int toques_n = 0;
+uniform float chuva = 0.0;
 varying vec3 lp;
 varying vec3 wp;
 varying vec3 pe;
@@ -50,6 +53,26 @@ void fragment() {
 			float onda = exp(-x * x) + 0.55 * exp(-y * y) * step(0.4, t) + 0.30 * exp(-z * z) * step(0.8, t);
 			inc -= d / l * (exp(-x * x) * x * 1.4 + exp(-y * y) * y * 0.7) * some * 0.16;
 			fio += onda * some;
+		}
+	}
+	// quem anda, cai ou atira na água abre anéis que se cruzam
+	for (int i = 0; i < toques_n; i++) {
+		vec2 d = wp.xz - toques[i].xy;
+		float l = length(d) + 0.0001, t = toques[i].z, R = 0.10 + t * 1.15;
+		if (l > R + 1.2) continue;
+		float some = exp(-t * 0.80) * toques[i].w * 1.7 / (0.7 + l * 0.45);
+		float x = (l - R) * 5.5, y = (l - R + 0.34) * 6.5, z = (l - R + 0.66) * 7.5;
+		inc -= d / l * (exp(-x * x) * x * 1.5 + exp(-y * y) * y * 1.0 * step(0.3, t) + exp(-z * z) * z * 0.7 * step(0.6, t)) * some * 0.30;
+		fio += (exp(-x * x) + 0.5 * exp(-y * y) * step(0.3, t)) * some * 0.75;
+	}
+	// chuva: cada quadradinho recebe o seu pingo, na sua hora
+	if (chuva > 0.02 && longe < 26.0) {
+		for (int k = 0; k < 2; k++) {
+			vec2 g = wp.xz * (1.9 + float(k) * 0.9) + float(k) * 7.3; vec2 id = floor(g); float h = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453);
+			float ph = TIME * 1.5 + h * 9.0; float t = fract(ph); if (fract(h * 17.0 + floor(ph) * 0.37) > chuva) continue;
+			vec2 d = fract(g) - 0.5 - (vec2(fract(h * 31.0), fract(h * 57.0)) - 0.5) * 0.4; float l = length(d) + 0.0001; float x = (l - t * 0.42) * 26.0;
+			float so = (1.0 - t) * smoothstep(0.5, 0.35, l) * smoothstep(26.0, 14.0, longe);
+			inc -= d / l * exp(-x * x) * x * so * 0.14; fio += exp(-x * x) * so * 0.55;
 		}
 	}
 	vec3 N = normalize(vec3(inc.x, 1.0, inc.y));

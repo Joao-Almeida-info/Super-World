@@ -606,6 +606,11 @@ func ground(x: float, z: float) -> float:
 	if empty:
 		return -100000.0
 	var t := _terrain(x, z)
+	if not sitios.is_empty():
+		# lago fundo: ele boia, não anda no fundo
+		var ly := lago_y(x, z)
+		if not is_nan(ly) and t < ly - 0.7:
+			return maxf(t, lerpf(ly - 0.7, ly - 1.22, smoothstep(ly - 0.9, ly - 2.2, t)))
 	return t if dive else maxf(t, lerpf(-0.7, -1.22, smoothstep(-0.9, -3.0, t)))
 
 
@@ -656,6 +661,18 @@ func open_field(x: float, z: float) -> bool:
 		return false
 	var p := _poi_pos(Vector2i(int(floor(x / POI)), int(floor(z / POI))))
 	return absf(x - p.x) > 34.0 or absf(z - p.y) > 34.0
+
+
+# altura da água do lago neste ponto, ou NAN
+func lago_y(x: float, z: float) -> float:
+	for s in sitios:
+		if s["tipo"] == "lago":
+			var q: Vector2 = s["pos"]
+			var dx: float = x + ox - q.x
+			var dz: float = z + oz - q.y
+			if dx * dx + dz * dz < 1764.0:
+				return float(s["h"]) - 0.62
+	return NAN
 
 
 func is_water(x: float, z: float) -> bool:
@@ -1007,6 +1024,9 @@ func _atualiza(pos: Vector3) -> void:
 			m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
 	tuft_mat.set_shader_parameter("who", pos)
 	mata_mat.set_shader_parameter("quem", pos)
+	if Jardins.mat_planta:
+		Jardins.mat_planta.set_shader_parameter("quem", pos)
+	_sacode_tudo(get_process_delta_time())
 	var ol: Vector3 = eye.global_position if eye else pos
 	tree_mat.set_shader_parameter("olho", ol)
 	for m in [mata_mat, foto_mat, pino_mat]:
@@ -1454,6 +1474,35 @@ func _solidify(node: Node3D) -> void:
 
 
 # em alta velocidade a pedra ou a árvore não segura ninguém: estoura
+# pancada perto: árvore, planta e capim em volta sentem
+var trancos := [[Vector3.ZERO, 0.0, 1.0, 9.0], [Vector3.ZERO, 0.0, 1.0, 9.0]]      # lugar, força, alcance, há quanto tempo
+var tranco_on := false
+func tranco(p: Vector3, forca: float, raio: float) -> void:
+	var i := 0 if trancos[0][3] > trancos[1][3] else 1
+	trancos[i] = [p, minf(forca, 3.0), raio, 0.0]
+	tranco_on = true
+
+
+func _sacode_tudo(delta: float) -> void:
+	if not tranco_on:
+		return
+	var a: Array = []
+	var b: Array = []
+	tranco_on = false
+	for t in trancos:
+		t[3] += delta
+		if t[3] > 2.6:
+			t[1] = 0.0
+		else:
+			tranco_on = true
+		a.append(Vector4(t[0].x, t[0].y, t[0].z, t[2]))
+		b.append(Vector2(t[1], t[3]))
+	for m in [tree_mat, mata_mat, pino_mat, Jardins.mat_planta]:
+		if m:
+			m.set_shader_parameter("tranco", a)
+			m.set_shader_parameter("tranco_f", b)
+
+
 func smash(cs: Node, fx, vel: Vector3) -> bool:
 	if cs == null or not cs.has_meta("prop"):
 		return false

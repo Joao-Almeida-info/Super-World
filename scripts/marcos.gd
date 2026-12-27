@@ -208,6 +208,8 @@ func _water(n: Node3D, mesh: Mesh, at: Vector3, lying: bool) -> void:
 	mi.material_override = m
 	mi.position = at
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not lying:
+		mi.add_to_group("queda")
 	n.add_child(mi)
 
 

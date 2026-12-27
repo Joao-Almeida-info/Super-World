@@ -75,6 +75,7 @@ func limpa() -> void:
 	olhos.clear()
 	fios.clear()
 	soltos.clear()
+	vestidas.clear()
 	rosto = null
 	rosto_todo = null
 	perto = -1
@@ -180,8 +181,14 @@ func veste(d: Dictionary) -> void:
 	var forma: Vector4 = Look.shape(d)
 	var forte: float = [-0.004, 0.005, 0.018, 0.034][d["build"]] * (0.55 if sx == "f" else 1.0)
 	var porte := Vector4(forte + 0.006 * forma.z, forte * 0.9, 0.004 + 0.12 * forma.y + 0.02 * forma.z, forte * 0.7 + 0.012 * forma.z) - Vector4(0.004, 0.004, 0.006, 0.004) * forma.x
+	# barra de cada parte do corpo, por cima do tipo escolhido
+	var med := func(k: String) -> float: return (float(d.get(k, 5)) - 5.0) / 5.0
+	porte += Vector4(0.015 * med.call("b_b"), 0.017 * med.call("b_p"), 0.024 * med.call("b_c"), 0.015 * med.call("b_n"))
 	braco_g = maxf(porte.x, 0.0)
-	ossos([0.94, 1.0, 1.05, 1.10][int(d.get("cabeca", 1))], [-0.006, 0.0, 0.012, 0.030][d["build"]] * (0.6 if sx == "f" else 1.0))
+	porte_v = porte
+	ossos([0.94, 1.0, 1.05, 1.10][int(d.get("cabeca", 1))], [-0.006, 0.0, 0.012, 0.030][d["build"]] * (0.6 if sx == "f" else 1.0) + 0.018 * med.call("b_o"))
+	for lado in ["hand_l", "hand_r"]:
+		f.skeleton.set_bone_pose_scale(f.skeleton.find_bone(lado), Vector3.ONE * (1.0 + 0.22 * med.call("b_m")))
 	for x in [f.body_mi, f.cloth[0], f.cloth[1], f.face_node]:
 		x.visible = false
 	# ---- rosto
@@ -318,12 +325,13 @@ func veste(d: Dictionary) -> void:
 	mp.set_shader_parameter("decote", (top[3] as Vector4).w if top[0] != "vestido" else 0.0)
 	for x in [mp, mp.next_pass]:
 		x.set_shader_parameter("pano_y", (1.205 if ci == 10 else 1.165) if top[0] == "blusa" else 1.0)
-		x.set_shader_parameter("barra_t", 1.150 if bai[0] == "saia" else 0.99)
+		x.set_shader_parameter("barra_t", 1.150 if bai[0] == "saia" else 1.025)
 	var sola: float = {"sapato": 0.050, "tenis": 0.098, "sapatilha": 0.052}.get(pes[0], -1.0)
 	for x in [mp, mp.next_pass]:
 		x.set_shader_parameter("sola", sola)
 	mp.set_shader_parameter("descalco", 1.0)
 	mp.set_shader_parameter("musc", [0.0, 0.45, 0.85, 1.0][d["build"]] * clampf(1.0 - forma.x * 0.5 - forma.y - forma.z, 0.0, 1.0) * (0.35 if sx == "f" else 1.0))
+	_tatua([mp, pele_r], d)
 	_peca("corpo_" + sx, partes, func(_n): return mp)
 	var careca: bool = Look.HAIRS[d["hair"]] == "Careca"
 	for m in [mp, pele_r]:
@@ -335,12 +343,13 @@ func veste(d: Dictionary) -> void:
 	var b1: Color = Look.cor(d, "b1", c[1])
 	var b2: Color = Look.cor(d, "b2", c[2])
 	var s1: Color = Look.cor(d, "s1", c[1].darkened(0.25))
-	if bai[0] == "saia" and top[0] in ["blusa", "camisa", "moletom", "colete", "vestido"] and (top[3] as Vector4).x < 1.0:
+	if bai[0] == "saia" and top[0] in ["blusa", "camisa", "moletom", "colete", "vestido", "corpo"] and (top[3] as Vector4).x < 1.0:
 		# camisa por dentro da saia: a barra comprida brigava com o cós e aparecia aos pedaços
 		top = top.duplicate()
-		top[3] = Vector4(1.12, top[3].y, top[3].z, top[3].w)
+		top[3] = Vector4(1.168 if top[0] == "corpo" else 1.12, top[3].y, top[3].z, top[3].w)
 	if top[0] != "":
 		_roupa(top, c[0], c[1], c[2], float(d.get("est", 0)), porte, 0.6 if top[0] == "vestido" else 0.0)
+		_emblema(d)
 	_roupa(bai, b1, b2, c[2], float(d.get("est2", 0)), Vector4(porte.x, porte.y, porte.z * 0.45, porte.w), 1.0 if bai[0] == "saia" else 0.0)
 	if pes[0] != "":
 		_roupa([pes[0], pes[1], 5, Vector4(-9, 0.060 if pes[0] == "sapatilha" else 9.0, 9, 0), (0.007 if sx == "m" else 0.002) if pes[0] != "sapato" else 0.0], s1, s1.lightened(0.6), c[2], 0.0, Vector4.ZERO, 0.0)
@@ -348,7 +357,7 @@ func veste(d: Dictionary) -> void:
 	if pc in [1, 2]:
 		_roupa([["laco", "gravata"][pc - 1], ["r_laco", "r_gravata"][pc - 1], 6, Vector4(-9, 9, 9, 0), 0.004], c[2], c[2], c[2], 0.0, porte, 0.0)
 	# casaco: aba comprida presa na cintura, aberta na frente
-	var ab: int = int(d.get("aba", 0))
+	var ab: int = int(d.get("aba", 0)) if bai[0] != "saia" else 0      # a saia já cobre: as duas juntas se atravessavam
 	if ab > 0:
 		_roupa(["aba", "", 4, [Vector4(-9, 9, 9, 0), Vector4(0.62, 9, 9, 0)][ab - 1], 0.0], c[0], c[1], c[2], float(d.get("est", 0)) if int(d.get("est", 0)) in [1, 7, 8, 14] else 1.0, porte, 1.0)
 	# luva, braçadeira, meia, cinto: tecido colado na pele
@@ -372,6 +381,56 @@ func veste(d: Dictionary) -> void:
 	cores()
 
 
+# tatuagem e cicatriz no corpo; desenho 1 a 64, 0 é nenhum
+func _tatua(ms: Array, d: Dictionary) -> void:
+	var a: Array = []
+	var c: Array = []
+	for i in Look.TATUS:
+		var k := "t%d" % (i + 1)
+		var des: int = int(d.get(k, 0))
+		if des <= 0:
+			continue
+		var cic: bool = des > 56
+		var cor: Color = Look.cor(d, k + "c", Color(0.62, 0.22, 0.20) if cic else Color(0.045, 0.05, 0.085))
+		a.append(Vector4(des - 1, int(d.get(k + "l", 0)) + 1, pow(2.0, (float(d.get(k + "t", 5)) - 5.0) / 4.0), (float(d.get(k + "g", 12)) - 12.0) * PI / 12.0))
+		cor = cor.srgb_to_linear()
+		c.append(Vector4(cor.r, cor.g, cor.b, 0.62 if cic else 0.90))
+	_tinge(ms, a, c)
+
+
+func _tinge(ms: Array, a: Array, c: Array) -> void:
+	var n := mini(a.size(), 6)
+	while a.size() < 6:
+		a.append(Vector4.ZERO)
+		c.append(Vector4.ZERO)
+	for m in ms:
+		m.set_shader_parameter("tinta_n", n)
+		if n > 0:
+			m.set_shader_parameter("tinta_tex", load("res://texturas/tinta.png"))
+			m.set_shader_parameter("tinta_a", a.slice(0, 6))
+			m.set_shader_parameter("tinta_c", c.slice(0, 6))
+
+
+# emblema em camadas na última roupa vestida
+func _emblema(d: Dictionary) -> void:
+	var el: int = int(d.get("el", 0))
+	if el == 0 or mats.is_empty():
+		return
+	var a: Array = []
+	var c: Array = []
+	for lugar in [[], [1], [3], [5], [7, 8], [3, 5]][el]:
+		for i in Look.EMBS:
+			var k := "e%d" % (i + 1)
+			if int(d.get(k, 0)) <= 0:
+				continue
+			var cor: Color = Look.cor(d, k + "c", Color(0.95, 0.95, 0.93)).srgb_to_linear()
+			a.append(Vector4(int(d[k]) - 1, lugar, pow(2.0, (float(d.get(k + "t", 5)) - 5.0) / 4.0), (float(d.get(k + "g", 12)) - 12.0) * PI / 12.0))
+			c.append(Vector4(cor.r, cor.g, cor.b, 1.0))
+	_tinge([ultima], a, c)
+
+
+var ultima: ShaderMaterial
+var cabelos: Array = []
 func _roupa(p: Array, c1: Color, c2: Color, c3: Color, est: float, porte: Vector4, solta: float, sup: Array = [], xmin := -1.0) -> void:
 	var nome: String = p[0]
 	var tx: String = p[1]
@@ -379,6 +438,7 @@ func _roupa(p: Array, c1: Color, c2: Color, c3: Color, est: float, porte: Vector
 		nome = "colete_" + sx
 		tx += "_" + sx
 	var m := _mat(S_ROUPA)
+	ultima = m
 	for x in [m, m.next_pass]:
 		x.set_shader_parameter("porte", porte)
 		x.set_shader_parameter("corte", p[3])
@@ -399,6 +459,8 @@ func _roupa(p: Array, c1: Color, c2: Color, c3: Color, est: float, porte: Vector
 		m.next_pass = null
 	if nome == "corpo" and sup.is_empty():
 		sup = ["colo", "tronco", "braco", "perna"]
+	if int(p[2]) in [0, 1, 2] and nome != "corpo":
+		vestidas.append([nome + "_" + sx, float(p[4]), (p[3] as Vector4).z])
 	_peca(nome + "_" + sx, sup, func(_n): return m)
 
 
@@ -415,6 +477,7 @@ func cabelo(malha: String, cor: Color, ponta: Color, d: Dictionary) -> void:
 	var h: Node3D = f._holder("Head", true)
 	h.get_parent().set_meta("fixed", true)
 	nos.append(h.get_parent())
+	cabelos = [h.get_parent()]
 	var mi := MeshInstance3D.new()
 	mi.mesh = load(DIR + malha + ".res")
 	mi.extra_cull_margin = 0.6
@@ -443,13 +506,13 @@ func cabelo(malha: String, cor: Color, ponta: Color, d: Dictionary) -> void:
 
 
 func _cinto(k: int, c: Array, porte: Vector4, mais := 0.0) -> void:
-	var y: float = 1.005
+	var y: float = 1.082      # em cima do cós: mais baixo, ficava uma tábua solta no quadril
 	var h: Node3D = f._holder("pelvis", true)
 	h.get_parent().set_meta("fixed", true)
 	nos.append(h.get_parent())
-	var rx: float = (0.140 if sx == "f" else 0.166) + maxf(porte.z, 0.0) * 0.35 + mais
-	var rz: float = (0.112 if sx == "f" else 0.128) + maxf(porte.z, 0.0) * 0.8 + mais
-	var cor: Color = [c[1].darkened(0.45), c[2], c[1]][(k - 1) % 3]
+	var rx: float = (0.130 if sx == "f" else 0.143) + maxf(porte.z, 0.0) * 0.12 + mais
+	var rz: float = (0.106 if sx == "f" else 0.120) + maxf(porte.z, 0.0) * 0.45 + mais
+	var cor: Color = [c[1].darkened(0.45), c[2], c[1]][(k - 1) % 3].darkened(0.10)
 	var tb := CylinderMesh.new()
 	tb.top_radius = 1.0
 	tb.bottom_radius = 1.03
@@ -505,6 +568,8 @@ func longe(nivel: int) -> void:
 # (cópia exata dos dados crus: refazer pelos vértices estragava um ponto e nascia um risco preto na cabeça)
 static var so_pele := {}
 var rosto_todo: Mesh
+var porte_v := Vector4.ZERO
+var vestidas: Array = []      # [malha, folga, até onde vai a manga], para quem precisa saber onde está a pele
 var braco_g := 0.0          # quanto o braço é mais grosso que o normal (músculo e manga), para a mão pousar por fora dele
 var rosto_mats: Array = []
 func rosto_longe(sim: bool) -> void:

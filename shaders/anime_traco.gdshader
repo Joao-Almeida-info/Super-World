@@ -23,13 +23,14 @@ void vertex() {
 		VERTEX.z -= coat * 0.07 * smoothstep(1.56, 1.42, rp.y) * smoothstep(0.03, -0.06, rp.z);
 	} else if (rosto > 0.5) { expressa(VERTEX, NORMAL, VERTEX_ID); VERTEX += molda(rp); }
 	else VERTEX += NORMAL * (engorda(rp) + folga * (bainha > 0.1 ? smoothstep(0.94, 0.82, rp.y) : 1.0) + estufa(rp));
+	if (cabelo < 0.5 && rosto < 0.5) cede(VERTEX, rp);
 	float d = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	// nunca mais fino que um ponto da tela: abaixo disso o contorno vira tracejado
 	float px = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) * mix(1.0, 0.45, smoothstep(9.0, 30.0, d)) * (1.0 - step(0.5, PROJECTION_MATRIX[3][3]));      // na sombra (luz sem perspectiva) não engorda
 	VERTEX += NORMAL * max(0.0021 * clamp(d * 0.24, 0.45, 2.6), px) * (1.0 - 0.7 * cabelo * UV2.x);
 }
 void fragment() {
-	if (rp.y < corte.x || rp.y > corte.y || abs(rp.x) > corte.z || abs(rp.x) < xmin) discard;
+	if (rp.y < corte.x || rp.y > corte.y || (abs(rp.x) > corte.z && rp.y > 1.20) || abs(rp.x) < xmin) discard;
 	if (corte.w > 0.0 && rp.z > -0.02 && rp.y > 1.0 && abs(rp.x) < (rp.y - (1.52 - corte.w)) * 0.30) discard;
 	if (rp.y > barra && rp.y < barra_t && abs(rp.x) < 0.30) discard;
 	if (gola > 0.5 && rp.y < 1.462 && rp.y > pano_y && abs(rp.x) < 0.145) discard;

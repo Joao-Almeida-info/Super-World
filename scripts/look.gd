@@ -116,6 +116,27 @@ const HEROES := [
 	{"name": "Vesna", "bio": "Costura asas. As dela foram as primeiras que deram certo.", "race": "Astral", "sex": 1, "voice": 2, "base": 1, "rosto": 0, "face": 0, "corpo": 0, "build": 1, "height": 1, "hair": 33, "hairc": 25, "tipc": 17, "skin": 13, "eyes": 0, "iris": 5, "brows": 0, "nose": 0, "mouth": 1, "mood": 1, "marks": 14, "beard": 0, "extra": 8, "acess": 0, "acc": 8, "tail": 0, "cut": 0, "cima": 9, "est": 7, "baixo": 1, "pes": 1, "luva": 5, "luvac": 25, "c1": 14, "c2": 34, "c3": 24, "b1": 35, "b2": 25, "s1": 25, "est2": 7, "batom": 1, "aura": 15},
 	{"name": "Kuro", "bio": "Ladrão de guarda-chuva. Devolve quando para de chover.", "race": "Humano", "sex": 0, "voice": 1, "base": 1, "rosto": 0, "face": 6, "corpo": 1, "build": 1, "height": 1, "hair": 40, "hairc": 0, "mechas": 4, "skin": 12, "eyes": 5, "iris": 4, "brows": 2, "nose": 0, "mouth": 0, "mood": 4, "marks": 0, "beard": 0, "extra": 0, "acess": 4, "acc": 10, "tail": 0, "cut": 0, "cima": 14, "est": 0, "baixo": 0, "pes": 1, "aba": 2, "cinto": 3, "luva": 2, "luvac": 38, "c1": 37, "c2": 26, "c3": 15, "b1": 26, "s1": 38, "pupila": 1, "aura": 10},
 ]
+const DESENHOS := ["Círculo", "Anel", "Quadrado", "Losango", "Triângulo", "Escudo", "Estrela", "Estrela do norte", "Sol", "Lua", "Raio", "Chama", "Gota", "Onda", "Montanha", "Nuvem", "Cerejeira", "Folha", "Bambu", "Lótus", "Asa", "Asas", "Pena", "Garra", "Olho", "Caveira", "Espada", "Espadas", "Tridente", "Âncora", "Coroa", "Chave", "Dragão", "Serpente", "Lobo", "Raposa", "Gato", "Garça", "Carpa", "Borboleta", "Tribal", "Tribal largo", "Tribal de sol", "Espiral", "Selo", "Circuito", "Teia", "Rosa dos ventos", "Faixa", "Faixas finas", "Zigue-zague", "Corrente", "Pontos", "Escamas", "Espinhos", "Trança", "Cicatriz", "Cicatriz em X", "Marca de garra", "Costura", "Queimadura", "Furo de bala", "Rachadura", "Raio na pele"]
+const LUGARES := ["Peito esquerdo", "Peito direito", "Peito inteiro", "Barriga", "Costas", "Lombar", "Ombro esquerdo", "Ombro direito", "Braço esquerdo", "Braço direito", "Antebraço esquerdo", "Antebraço direito", "Nuca", "Perna esquerda", "Perna direita"]
+const EMBLUG := ["Sem emblema", "Peito esquerdo", "Peito inteiro", "Costas", "Ombros", "Peito e costas"]
+const TATUS := 5         # tatuagens e cicatrizes ao mesmo tempo
+const EMBS := 3          # camadas do emblema
+const MEDIDA := ["b_b", "b_p", "b_c", "b_n", "b_o", "b_m", "tom"]     # braço, peito, cintura, perna, ombro, mão, tom da voz
+# as chaves de cada tatuagem (t1..t5) e de cada camada do emblema (e1..e3): desenho, lugar, cor, tamanho, giro
+static func _tinta_chaves() -> Dictionary:
+	var r := {"el": 6, "acess2": 28}
+	for i in TATUS:
+		r.merge({"t%d" % (i + 1): 65, "t%dl" % (i + 1): 15, "t%dc" % (i + 1): 41, "t%dt" % (i + 1): 11, "t%dg" % (i + 1): 25})
+	for i in EMBS:
+		r.merge({"e%d" % (i + 1): 65, "e%dc" % (i + 1): 41, "e%dt" % (i + 1): 11, "e%dg" % (i + 1): 25})
+	for k in MEDIDA:
+		r[k] = 11
+	return r
+static var TINTA: Dictionary = _tinta_chaves()
+static func tinta_padrao(k: String) -> int:
+	if k in MEDIDA or k.length() == 3 and k.ends_with("t"):
+		return 5
+	return 12 if k.length() == 3 and k.ends_with("g") else 0
 const AJUSTE := ["o_l", "o_a", "o_g", "o_d", "o_y", "r_b", "r_m", "r_q", "r_l", "n_l", "n_c", "n_p", "b_l", "b_a", "s_g", "s_a", "s_i"]      # 0 a 10, 5 no meio
 const BATOM := [Color(0.80, 0.40, 0.40), Color(0.85, 0.20, 0.26), Color(0.90, 0.42, 0.55), Color(0.55, 0.10, 0.22), Color(0.72, 0.36, 0.26), Color(0.45, 0.16, 0.50), Color(0.12, 0.10, 0.16), Color(0.20, 0.45, 0.80), Color(0.95, 0.70, 0.30)]
 const SIZES := {"corpo": 6, "alt": 211, "peso": 181, "luta": 4, "parado": 5, "voo": 4, "queda": 11, "festa": 8, "acess": 28, "aura2": 19, "aurat": 3, "iris2": 21, "sex": 2, "face": 8, "build": 4, "height": 3, "hair": 41, "tipc": 31, "hairc": 30, "skin": 22, "eyes": 10, "brows": 7, "nose": 5, "mouth": 4, "mood": 8, "iris": 20, "marks": 15, "beard": 5, "extra": 15, "cut": 8, "c1": 40, "c2": 40, "c3": 40, "tail": 7, "acc": 14, "aura": 18, "voice": 3, "base": 2, "rosto": 6, "cabeca": 4, "faixa": 2, "aba": 3, "luva": 6, "luvac": 41, "cinto": 4, "orelha": 3, "o_l": 11, "o_a": 11, "o_g": 11, "o_d": 11, "o_y": 11, "r_b": 11, "r_m": 11, "r_q": 11, "r_l": 11, "n_l": 11, "n_c": 11, "n_p": 11, "b_l": 11, "b_a": 11, "s_g": 11, "s_a": 11, "s_i": 11, "cima": 18, "baixo": 9, "pes": 4, "pescoco": 3, "est": 18, "est2": 18, "b1": 41, "b2": 41, "s1": 41, "sobcor": 31, "mechas": 31, "pupila": 8, "batom": 9, "sombra": 9}
@@ -189,6 +210,8 @@ static func conjunto(d: Dictionary, i: int) -> void:
 # cor livre: a pessoa mistura a sua, e ela vale mais que a da lista
 const CORES := {"skin": 0, "hairc": 1, "tipc": 2, "mechas": 2, "sobcor": 2, "iris": 3, "iris2": 4, "c1": 5, "c2": 5, "c3": 5, "b1": 6, "b2": 6, "s1": 6, "luvac": 6, "batom": 7, "sombra": 7}
 static func lista(k: String) -> Array:
+	if not CORES.has(k):
+		return CLOTH      # cores da tinta e do emblema
 	return [SKINS, HAIRC, HAIRC, IRIS, IRIS, CLOTH, CLOTH, BATOM][CORES[k]]
 
 
@@ -201,7 +224,7 @@ static func cor(d: Dictionary, k: String, senao := Color.BLACK) -> Color:
 	if d.has(k + "_x"):
 		return Color.html(str(d[k + "_x"]))
 	var i: int = int(d.get(k, 0))
-	if CORES[k] in [2, 4, 6]:
+	if not CORES.has(k) or CORES[k] in [2, 4, 6]:
 		if i == 0:
 			return senao
 		i -= 1
@@ -462,6 +485,9 @@ static func full(d: Dictionary) -> Dictionary:
 	for k in AJUSTE:
 		if not d.has(k):
 			d[k] = 5
+	for k in TINTA:
+		if not d.has(k):
+			d[k] = tinta_padrao(k)
 	if not d.has("cabeca"):
 		d["cabeca"] = 1
 	if not d.has("tipc"):
@@ -506,10 +532,10 @@ static func limpo(d) -> Dictionary:
 			out.erase("auto")
 			out["base"] = 0      # quem já tinha herói continua com ele do jeito que está
 			for k in out:
-				out[k] = posmod(int(d.get(k, out[k])), int(SIZES[k]))
+				out[k] = posmod(int(d.get(k, out[k])), int(TINTA[k] if TINTA.has(k) else SIZES[k]))
 			if not d.has("sex"):
 				out["sex"] = 1 if out["voice"] == 2 and out["beard"] == 0 else 0
-			for k in CORES:
+			for k in CORES.keys() + TINTA.keys().filter(func(q): return q.length() == 3 and q.ends_with("c")):
 				var x := str(d.get(k + "_x", ""))
 				if x.length() == 6 and x.is_valid_html_color():
 					out[k + "_x"] = x
@@ -566,6 +592,19 @@ static func random() -> Dictionary:
 	for k in ["acess", "aura2", "iris2", "aurat", "luva", "cinto", "faixa", "aba", "pescoco", "mechas", "sobcor", "orelha", "pupila", "batom", "sombra", "est", "est2", "acc", "extra", "tail"]:
 		if randf() < 0.62:
 			d[k] = 0
+	if randf() < 0.35:
+		for i in 1 + randi() % 3:
+			d["t%d" % (i + 1)] = 1 + randi() % 64
+			d["t%dl" % (i + 1)] = randi() % 15
+	if randf() < 0.3:
+		d["e1"] = 1 + randi() % 6
+		d["e2"] = 9 + randi() % 32
+		d["e1c"] = 1 + randi() % 40
+		d["e2c"] = 1 + randi() % 40
+		d["e2t"] = 3
+		d["el"] = 1 + randi() % 5
+	for k in ["b_b", "b_p", "b_c", "b_n", "b_o"]:
+		d[k] = clampi(5 + int(randfn(0.0, 1.6)), 0, 10)
 	d["alt"] = 0
 	d["peso"] = 0
 	if randf() < 0.5:

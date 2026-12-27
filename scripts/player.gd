@@ -20,8 +20,8 @@ const HITS := {
 	"spin": ["p/spin", 15.0, 0, 3.8, 2.6, 0.15],
 }
 # quantas vezes mais rápido o corpo arma: golpe leve sai no reflexo, pesado ainda se vê chegando
-const ARMA := {"jab": 2.2, "cross": 2.2, "hook": 2.1, "body": 2.1, "upper": 2.0, "knee": 2.1, "kick": 1.9, "palm": 1.65, "hammer": 1.6, "spin": 1.8}
-const VOLTA := 1.25          # e quanto a volta à guarda é mais curta
+const ARMA := {"jab": 1.9, "cross": 1.85, "hook": 1.75, "body": 1.75, "upper": 1.65, "knee": 1.75, "kick": 1.6, "palm": 1.4, "hammer": 1.35, "spin": 1.5}
+const VOLTA := 1.08          # e quanto a volta à guarda é mais curta
 const FIM_DIR := {"frente": "palm", "tras": "upper", "lado": "spin", "baixo": "hammer"}
 const FLURRY_T := 1.72
 const FLURRY_GAP := 0.22
@@ -249,6 +249,8 @@ func _start_hit(i: int) -> void:
 	if e:
 		face(e.global_position - global_position)
 	play(c[0], arma, true, 0.05)
+	if e and i == 0 and not e.state in ["launched", "caido"]:
+		pursuits = 0
 	if e:
 		e.read_strike(hit_at, i == chain.size() - 1)
 	var fx = get_parent().fx
@@ -259,6 +261,7 @@ func _start_hit(i: int) -> void:
 		fx.voice("voz_golpe%d" % randi_range(1, 2), tone, -3.0)
 
 
+var pers_voava := false
 var solto := false            # o golpe já encostou e o corpo voltou ao tempo normal
 
 # lado do direcional visto por quem luta: para o inimigo, para longe ou de lado
@@ -644,7 +647,7 @@ func foe_perto():
 # cada chão tem o seu som
 func som_passo(at: Vector3, tom := 1.0, vol := 0.0) -> void:
 	var main = get_parent()
-	if main.world.is_water(at.x, at.z) or main.agua.swim:
+	if main.world.is_water(at.x, at.z) or main.agua.swim or main.agua.lamina != null and main.agua.lamina.dentro:
 		return
 	var n := "passo_neve" if main.world.planet == 2 else ("passo_mato" if main.world.planet in [0, 3] and not on_solid else "passo_chao")
 	main.fx.sound(n, tom, vol)
@@ -820,7 +823,7 @@ func on_button(key: String) -> void:
 				_misericordia(alvo)
 				return
 			var fly_foe := _target(45.0)
-			if fly_foe and fly_foe.state == "launched" and fly_foe.t < 1.3 and action in ["", "atk", "pursue"] and (action != "pursue" or did_hit) and pursuits < 3 and ki >= 8.0:
+			if fly_foe and fly_foe.state == "launched" and fly_foe.t < 1.3 and action in ["", "atk", "pursue"] and (action != "pursue" or did_hit) and pursuits < (3 if form > 0 else 2) and ki >= 8.0:
 				# perseguição: some e aparece na frente de quem você arremessou
 				ki -= 8.0
 				pursuits += 1
@@ -832,6 +835,8 @@ func on_button(key: String) -> void:
 				main.fx.ghost(self, aura_color, 0.3)
 				main.fx.ink(global_position, aura_color)
 				show_body(false)
+				if action != "pursue":
+					pers_voava = flying
 				start_action("pursue", 1.0)
 				wooshed = false
 				main.fx.sound("teleport")
@@ -1011,8 +1016,11 @@ func take_hit(amount: float, from: Vector3, unblockable: bool, blow := {}) -> vo
 	push = -to * (13.0 if heavy else 4.0)
 	if action == "ferve":
 		return       # a pancada que o fez ferver não o derruba
-	start_action("hurt", 0.7 if heavy else 0.36)
-	if heavy:
+	var no_ar: bool = flying or altitude() > 1.2
+	start_action("hurt", (0.7 if no_ar else 1.05) if heavy else 0.36)
+	if heavy and no_ar:
+		play("p/dobrado", 1.0, true, 0.03)       # no ar não tem chão para deitar: o corpo dobra e freia
+	elif heavy:
 		play("Hit_Knockback", 1.1, true, 0.03)
 	else:
 		play_hurt(blow)
@@ -1145,7 +1153,6 @@ func _do_hit() -> void:
 			main.golpe_conta(combo == chain.size() - 1, fim_k > 1.0)
 			raiva.acertou()
 			target.take_damage(dmg * HITS[chain[combo]][3] * power() * fim_k, combo == chain.size() - 1, "", blow_on(target, n, clampf(float(HITS[chain[combo]][3]) / 2.4, 0.55, 1.6)))
-			pursuits = 0
 			if form > 0:
 				main.fx.fury(blow_on(target, n, 1.0)["at"], aura_color, form, combo == chain.size() - 1, grounded, global_position)
 			if combo == chain.size() - 1 and not warned.has("pers"):
@@ -1161,6 +1168,10 @@ func _update_action(delta: float) -> void:
 	t += delta
 	velocity = Vector3(0, velocity.y, 0)
 	match action:
+		"hurt":
+			if dur > 1.0 and t > 0.58 and not did_hit:
+				did_hit = true
+				play("p/levanta", 1.35, true, 0.20)      # apoia o joelho e sobe, em vez de brotar de pé
 		"vanish":
 			velocity = Vector3.ZERO
 			if t >= dur:
@@ -1270,7 +1281,7 @@ func _update_action(delta: float) -> void:
 			if not did_hit and t >= 0.13 + (Poses.times["upper" if pursuits % 2 == 1 else "hammer"][1]) / 1.35:
 				did_hit = true
 				main.fx.slash(global_transform.translated(Vector3(0, 1.15, 0)), aura_color.lightened(0.45), 1.7, 1.5)
-				var last := pursuits >= 3
+				var last := pursuits >= (3 if form > 0 else 2)
 				main.golpe_conta(true, last)
 				if pursuits % 2 == 1:
 					e.launch(Vector3(0, 15.0, 0) - global_transform.basis.z * 5.0, dmg * 1.3 * power(), blow_on(e, "upper", 1.4))
@@ -1281,6 +1292,9 @@ func _update_action(delta: float) -> void:
 					main.fx.slowmo(0.35, 0.28)
 			if did_hit and t >= 0.13 + (Poses.times["upper" if pursuits % 2 == 1 else "hammer"][2]) / 1.35 + 0.05:
 				action = ""
+				if flying and not pers_voava and pursuits % 2 == 0 and altitude() < 14.0:
+					flying = false      # subiu só para bater: desce junto e pousa ao lado de quem caiu
+					velocity.y = -6.0
 				return
 		"dash":
 			var e := _target(60.0)

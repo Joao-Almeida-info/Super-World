@@ -18,6 +18,7 @@ varying float dupla;
 void vertex() {
 	rp = CUSTOM0.xyz;
 	VERTEX += NORMAL * (engorda(rp) + folga * (bainha > 0.1 ? smoothstep(0.94, 0.82, rp.y) : 1.0) + estufa(rp));
+	cede(VERTEX, rp);
 	if (solta > 0.0) {
 		float k = solta * smoothstep(0.98, 0.30, rp.y);
 		VERTEX += (pull - vec3(0.0, -1.0, 0.0)) * vec3(0.16, 0.05, 0.16) * k;
@@ -28,7 +29,7 @@ float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void fragment() {
 	vec4 t = texture(tex, UV);
 	float ax = abs(rp.x);
-	if (rp.y < corte.x || rp.y > corte.y || ax > corte.z || ax < xmin) discard;
+	if (rp.y < corte.x || rp.y > corte.y || (ax > corte.z && rp.y > 1.20) || ax < xmin) discard;
 	if (corte.w > 0.0 && rp.z > -0.02 && rp.y > 1.0 && ax < (rp.y - (1.52 - corte.w)) * 0.30) discard;
 	float manga = smoothstep(0.17, 0.19, ax) * step(1.15, rp.y);
 	vec3 c = c1;
@@ -64,6 +65,7 @@ void fragment() {
 	else if (e == 16) { vec2 g = abs(fract(vec2(g0.x * 4.0, g0.y * 13.0)) - 0.5); c = mix(c1, c2, step(0.42, max(g.x, g.y))); }
 	else if (e == 17) { float z = abs(fract(g0.x * 5.0) - 0.5) * 0.5; c = mix(c1, c2, step(0.5, fract(g0.y * 10.0 + z))); }
 	if (bufa > 0.0) c *= mix(1.0, 0.80, smoothstep(0.35, 0.85, sin(ang * 13.0 + rp.y * 5.0) * 0.5 + 0.5) * smoothstep(1.0, 0.6, rp.y) * 0.8) * mix(0.72, 1.0, smoothstep(bainha, bainha + 0.03, rp.y));
+	if (tinta_n > 0) c = tinta(c, rp, 0.0);
 	// ombro, lateral e bolsos ganham vivo
 	vec3 dob = vec3(clamp(t.r / 0.80, 0.0, 1.25));
 	vec3 fundo = c * mix(vec3(0.62, 0.60, 0.74), vec3(0.72, 0.70, 0.82), dot(c, vec3(0.33)));

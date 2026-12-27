@@ -260,6 +260,10 @@ func _arvore(kind: int, at: Vector3, k: float, yaw: float, dist := 1.0) -> Node3
 	a.rotation.y = yaw
 	a.scale = Vector3.ONE * k
 	n.add_child(a)
+	# tronco de verdade: ninguém atravessa
+	var gr: float = {2: 0.42, 5: 0.26, 6: 0.50}.get(kind, 0.32) * k
+	_solido(at + Vector3(0, 2.4 * k, 0), Vector3(gr * 1.7, 5.2 * k, gr * 1.7), yaw)
+	_solido(at + Vector3(0, 2.4 * k, 0), Vector3(gr * 1.7, 5.2 * k, gr * 1.7), yaw + PI * 0.25)
 	return a
 
 
@@ -275,6 +279,7 @@ func _agua(malha: Mesh, y: float, par := {}) -> MeshInstance3D:
 	mi.material_override = m
 	mi.position.y = y
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group("lamina")
 	n.add_child(mi)
 	aguas.append(m)
 	luz(w)
