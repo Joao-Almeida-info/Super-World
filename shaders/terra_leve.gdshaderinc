@@ -72,8 +72,16 @@ void vertex() {
 	wy = w.y;
 	nw = normalize(NORMAL);
 	slope = nw.y;
+#ifdef T_NUB
+	sombra_n = 0.8;
+#else
 	sombra_n = nublado(w);
+#endif
+#ifdef T_VTX
+	mac_g = 0.14;
+#else
 	mac_g = textureLod(chao_l, vec2(wp.x * 0.81 - wp.y * 0.59, wp.x * 0.59 + wp.y * 0.81) * 0.0017, 0.0).a * 0.32;
+#endif
 	via_d = 99.0;
 #ifndef SIMPLES
 	for (int i = 0; i < trilhas; i++) {
@@ -87,7 +95,11 @@ void vertex() {
 		via_d = min(via_d, length(q - vec2(-u.y, u.x) * (sin(s * 0.021 + l * 0.37) * 7.0 + sin(s * 0.057 + l) * 3.0) * fim));
 	}
 #endif
+#ifdef T_VTX
+	t3 = vec4(0.4);
+#else
 	t3 = textureLod(chao_l, vec2(wp.x * 0.92 + wp.y * 0.39, wp.y * 0.92 - wp.x * 0.39) * 0.0067, 3.0);
+#endif
 	uv2 = vec2(wp.x * 0.60 - wp.y * 0.80, wp.x * 0.80 + wp.y * 0.60) * 0.0571 + (t3.rg - 0.35) * 0.20;
 	uv1 = vec2(wp.x * 0.96 - wp.y * 0.28, wp.x * 0.28 + wp.y * 0.96) * 0.3125;
 	base = COLOR.rgb * COLOR.rgb;
@@ -115,9 +127,18 @@ void vertex() {
 #ifdef SIMPLES
 // campo comum: longe de estrada, praia, serra e barranco. Aqui a conta é a de cima com esses trechos valendo zero
 void fragment() {
+#ifdef T_TEX
+	mediump vec4 t2 = vec4(0.42, 0.38, 0.30, 0.45);
+	mediump vec4 t1 = t2;
+#elif defined(T_BIAS)
+	mediump vec4 t2 = texture(chao_l, uv2);
+	mediump vec4 t1 = t2;
+	if (longe_v.y < 0.98) t1 = mix(texture(chao_l, uv1), t2, longe_v.y);
+#else
 	mediump vec4 t2 = texture(chao_l, uv2, -0.5);
 	mediump vec4 t1 = t2;
 	if (longe_v.y < 0.98) t1 = mix(texture(chao_l, uv1, -0.5), t2, longe_v.y);
+#endif
 	t2 = mix(t2, t3, longe_v.z);
 	mediump float mac = t3.a * 0.40 + t2.a * 0.28 + mac_g;
 	mediump float bare = smoothstep(0.72, 0.90, mac + (t2.g - 0.5) * 0.35) * green;
@@ -136,8 +157,17 @@ void fragment() {
 #ifdef SEMLUZ
 	mediump vec3 sol = sol_v;
 	if (luz_n > 0) sol += lampadas(nw);
+#ifdef T_COR
+	ALBEDO = c * (amb_v + sol);
+#else
 	ALBEDO = junta(c * amb_v * (0.85 + 0.45 * h), c, sol);
+#endif
+#ifdef T_PLANO
+	ALBEDO = mato;
+#endif
+#ifndef T_FOG
 	FOG = nevoa;
+#endif
 #else
 	ALBEDO = c;
 	EMISSION = c * amb_v * (0.85 + 0.45 * h);

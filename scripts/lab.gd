@@ -539,6 +539,9 @@ func parte(k: String, sim: bool, valor := 1.0) -> void:
 	else:
 		fora[k] = true
 	var w = main.world
+	if k.begins_with("c:"):
+		_chao_sem("" if sim else k.substr(2))
+		return
 	match k:
 		"nitidez_70":
 			main.nitidez = 1.0 if sim else 0.7
@@ -788,58 +791,96 @@ func quem_tri() -> Array:
 
 
 const DONOS := {"fio_solto": "moitas", "fio": "grama", "arvore": "árvores", "obra": "casas", "pedra": "estátuas", "terra": "chão", "terra_longe": "chão de longe", "serra": "pilares", "MeshInstance3D": "outros", "anime_roupa": "roupas", "anime_pele": "pele", "anime_cabelo": "cabelo", "anime_traco": "traço"}
-# RAIO-X CURTO, um minuto: só o processador. A imagem desce para a metade, para a placa sobrar e não atrapalhar a conta
-const CURTINHO := ["tudo", "vazio", "parado", "tela", "meio", "nuvem_conta", "corpo", "mar_some", "serra_some", "capim", "mato", "arvore", "lugar", "conta_mundo", "conta_gente", "fisica"]
+# RAIO-X CURTO, um minuto: só a placa, no lugar em que a pessoa está. A imagem sobe acima do normal de propósito,
+# para o quadro passar da trava da tela e cada diferença aparecer
+const CURTINHO := ["p_chao", "c:T_TUDO", "c:T_TEX", "c:T_BIAS", "c:T_ETC", "c:T_NUB", "c:T_VTX", "c:T_COR", "c:T_FOG", "c:T_PLANO", "c:T_VTX T_TEX", "nuvem", "p_ceu", "p_longe", "p_arvore", "arvore", "p_tufo", "capim", "mato", "corpo", "tela", "meio", "nitidez_70"]
+var chao_t := {}
+# o chão com um pedaço da pintura a menos
+func _chao_sem(k: String) -> void:
+	var w = main.world
+	if k == "":
+		w.pinta_chao(true)
+		for m in [w.ground_mat, w.liso_mat]:
+			m.set_shader_parameter("chao_l", w.tex["chao"])
+		return
+	if k == "T_ETC":
+		var t = load("res://texturas/chao_etc.res")
+		for m in [w.ground_mat, w.liso_mat]:
+			m.set_shader_parameter("chao_l", t)
+		return
+	if not chao_t.has(k):
+		var d := ""
+		for q in k.split(" "):
+			d += "#define %s\n" % q
+		var par: Array = []
+		for simples in [false, true]:
+			var sh := Shader.new()
+			sh.code = "shader_type spatial;\nrender_mode unshaded%s;\n%s%s#define SEMLUZ\n#include \"res://shaders/terra_leve.gdshaderinc\"\n" % [", fog_disabled" if k == "T_FOG" else "", d, "#define SIMPLES\n" if simples or k != "" else ""]
+			par.append(sh)
+		chao_t[k] = par
+	w.ground_mat.shader = chao_t[k][0]
+	w.liso_mat.shader = chao_t[k][1]
+
+
 func raio_curto() -> void:
 	if rodando or gravando > 0.0:
 		return
 	rodando = true
 	var w = main.world
-	volta = {"p": w.to_abs(main.player.global_position), "f": main.player.flying, "a": main.ajustes.v["adapta"], "n": main.nitidez}
+	volta = {"a": main.ajustes.v["adapta"], "n": main.nitidez}
 	main.ajustes.v["adapta"] = 0.0
 	main.locked = true
 	main.joy_vec = Vector2.ZERO
 	_painel()
 	painel.visible = true
-	var vp := get_viewport().get_viewport_rid()
-	RenderingServer.viewport_set_measure_render_time(vp, true)
-	var ini := {"modelo": OS.get_model_name(), "build": Engine.get_meta("sw_build", 0), "gfx": main.gfx, "hz": snappedf(maxf(DisplayServer.screen_get_refresh_rate(), 0.0), 1.0) if is_finite(DisplayServer.screen_get_refresh_rate()) else 0.0, "nitidez": main.nitidez, "tela": "%dx%d" % [get_viewport().size.x, get_viewport().size.y]}
+	painel.text = "RAIO-X CURTO: preparando... pode largar o celular"
+	await _espera(1.5)
+	var hora: float = w.clock
+	var r := {"modelo": OS.get_model_name(), "build": Engine.get_meta("sw_build", 0), "gfx": main.gfx, "onde": str(w.to_abs(main.player.global_position).round()), "alt": snappedf(main.player.global_position.y, 0.1), "yaw": snappedf(main.cam_yaw, 0.01)}
+	var comum := 0
+	var raro := 0
+	for c in w.chunks.values():
+		for x in c.get_children():
+			if x is MeshInstance3D and x.mesh and x.get_surface_override_material_count() > 0:
+				for i in x.mesh.get_surface_count():
+					if x.get_surface_override_material(i) == w.liso_mat:
+						comum += x.mesh.surface_get_array_index_len(i)
+					elif x.get_surface_override_material(i) == w.ground_mat:
+						raro += x.mesh.surface_get_array_index_len(i)
+	r["comum"] = [comum / 3, raro / 3]
+	r["normal"] = await _colhe(1.0)
+	main.nitidez = 1.45
+	main._aplica_nitidez()
+	# a primeira vez de cada pintura trava: aparece uma antes, sem contar
+	for k in CURTINHO:
+		if k.begins_with("c:"):
+			_chao_sem(k.substr(2))
+			await _espera(0.12)
+	_chao_sem("")
+	r["base"] = await _colhe(1.0)
+	var t := {}
 	var n := 0
-	for cena in ["paisagem", "vila"]:
-		main._remove_enemy()
-		main.travel(w.nearest("vila", w.spawn)["pos"] + Vector2(-4.5, 12) if cena == "vila" else w.spawn + Vector2(230, 190))
-		main.player.flying = false
-		main.cam_yaw = 0.6
-		main.cam_pitch = 0.05 if cena == "paisagem" else -0.12
-		w.clock = 0.42
-		_heroi_inteiro()
-		painel.text = "RAIO-X CURTO: preparando... pode largar o celular"
-		await _espera(4.0)
-		var r := ini.duplicate()
-		r["cena"] = cena
-		r["normal"] = await _colhe(1.0)
-		main.nitidez = 0.5
-		main._aplica_nitidez()
-		r["base"] = await _colhe(1.0)
-		r["cpu"] = [snappedf(RenderingServer.viewport_get_measured_render_time_cpu(vp), 0.01), snappedf(RenderingServer.get_frame_setup_time_cpu(), 0.01), snappedf(RenderingServer.viewport_get_measured_render_time_gpu(vp), 0.01)]
-		r["desenhos"] = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
-		r["nos"] = Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
-		var t := {}
-		for k in CURTINHO:
-			n += 1
-			painel.text = "RAIO-X CURTO %d de %d" % [n, CURTINHO.size() * 2]
-			w.clock = 0.42
-			t[k] = await _compara(k, 0.3, 14)
-		r["t"] = t
-		r["prof"] = await _quem_gasta()
-		main.nitidez = volta["n"]
-		main._aplica_nitidez()
-		manda("raiox_curto", r)
-	RenderingServer.viewport_set_measure_render_time(vp, false)
+	for k in CURTINHO:
+		n += 1
+		painel.text = "RAIO-X CURTO %d de %d" % [n, CURTINHO.size()]
+		w.clock = hora
+		if k == "nitidez_70":
+			var a := await _colhe(0.5, 10)
+			main.nitidez = 1.0
+			main._aplica_nitidez()
+			var b := await _colhe(0.5, 10)
+			main.nitidez = 1.45
+			main._aplica_nitidez()
+			t[k] = [a[0], b[0]]
+		else:
+			t[k] = await _compara(k, 0.35, 10)
+	r["t"] = t
+	r["fim"] = await _colhe(1.0)
+	main.nitidez = volta["n"]
+	main._aplica_nitidez()
+	manda("raiox_curto", r)
 	painel.text = "Raio-X curto pronto e enviado."
 	main.ajustes.v["adapta"] = volta["a"]
-	main.travel(volta["p"])
-	main.player.flying = volta["f"]
 	main.locked = false
 	rodando = false
 	junta = 0.0
