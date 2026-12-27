@@ -32,8 +32,17 @@ varying vec3 vv;      // direção do olhar: é reta na tela, então a conta cab
 varying vec3 vd;
 varying vec3 vo;
 void vertex() {
-	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
-	vec4 v = INV_PROJECTION_MATRIX * vec4(VERTEX.xy, 0.5, 1.0);
+	vec2 xy = VERTEX.xy;
+	// do chão, nuvem só existe acima do horizonte: o pano para ali, em vez de cobrir a tela inteira e jogar metade fora
+	vec3 fr = -INV_VIEW_MATRIX[2].xyz;
+	if (inteiro > 0.5 && length(fr.xz) > 0.25 && abs(INV_VIEW_MATRIX[0].y) < 0.25) {
+		vec4 h = PROJECTION_MATRIX * vec4(mat3(VIEW_MATRIX) * vec3(fr.x, 0.0, fr.z), 0.0);
+		// a imagem é pintada de cabeça para baixo antes de ir à tela: quem diz qual lado é "para cima" é a própria projeção
+		float cima = sign(PROJECTION_MATRIX[1][1]), folga = 0.03 + abs(INV_VIEW_MATRIX[0].y) * 3.0;
+		xy.y = cima * max(cima * xy.y, min(cima * h.y / h.w - folga, 1.0));
+	}
+	POSITION = vec4(xy, 1.0, 1.0);
+	vec4 v = INV_PROJECTION_MATRIX * vec4(xy, 0.5, 1.0);
 	vv = v.xyz / v.w;
 	vd = mat3(INV_VIEW_MATRIX) * vv;
 	vo = transpose(cam) * vd;

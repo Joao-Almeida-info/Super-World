@@ -51,6 +51,7 @@ var far_result: Dictionary = {}
 var sea := MeshInstance3D.new()
 var sea_mat := ShaderMaterial.new()
 var ground_mat := ShaderMaterial.new()
+var liso_mat := ShaderMaterial.new()    # o mesmo chão, nos triângulos de campo comum
 var sky_mat := ProceduralSkyMaterial.new()
 var sky_sh := ShaderMaterial.new()      # quem pinta o céu; sky_mat só guarda as cores do momento
 var env := Environment.new()
@@ -91,9 +92,11 @@ func _ready() -> void:
 		var ti: Image = (load("res://texturas/%s.png" % q) as Texture2D).get_image()
 		ti.generate_mipmaps()
 		tex[q] = ImageTexture.create_from_image(ti)
-	ground_mat.set_shader_parameter("chao", tex["chao"])
-	ground_mat.set_shader_parameter("chao_l", tex["chao"])
-	ground_mat.set_shader_parameter("grain", grain)
+	liso_mat.shader = ground_mat.shader
+	for m in [ground_mat, liso_mat]:
+		m.set_shader_parameter("chao", tex["chao"])
+		m.set_shader_parameter("chao_l", tex["chao"])
+		m.set_shader_parameter("grain", grain)
 	sea_mat.shader = load("res://shaders/sea.gdshader")
 	sea_mat.set_shader_parameter("grain", grain)
 	sea_mat.render_priority = -20     # o mar primeiro: respingo, fumaça e nuvem vêm por cima dele
@@ -184,6 +187,12 @@ func _ready() -> void:
 	add_child(sun)
 
 
+# placa simples: o chão era o que mais pesava (6 dos 23 ms do quadro). A mesma cara, com metade da conta
+func pinta_chao(leve: bool) -> void:
+	ground_mat.shader = load("res://shaders/terra_leve.gdshader" if leve else "res://shaders/terra.gdshader")
+	liso_mat.shader = load("res://shaders/terra_campo.gdshader" if leve else "res://shaders/terra.gdshader")
+
+
 func set_quality(q: int) -> void:
 	quality = q
 	var m = get_parent()
@@ -197,7 +206,8 @@ func set_quality(q: int) -> void:
 	for x in [mata_mat, foto_mat]:
 		x.set_shader_parameter("lod", Vector2(PERTO[arv_q], MEIO[arv_q]))
 	var det := 1.0 if m.nivel("g_det") > 0 else 0.0
-	for x in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat, tuft_mat, far_mat, mid_mat]:
+	pinta_chao(det < 0.5)
+	for x in [ground_mat, liso_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat, tuft_mat, far_mat, mid_mat]:
 		x.set_shader_parameter("fancy", det)
 	sea_mat.set_shader_parameter("fancy", 1.0 if m.nivel("g_mar") > 0 else 0.0)
 	# brilho estourado só no modo Anime
@@ -236,7 +246,7 @@ func load_planet(i: int) -> void:
 	sky_mat.ground_horizon_color = data["hor"]
 	sky_mat.ground_bottom_color = data["hor"].darkened(0.3)
 	sea_mat.set_shader_parameter("color", data["sea"])
-	for m in [ground_mat, far_mat, mid_mat, tuft_mat, campo.mat, campo.perto_mat]:
+	for m in [ground_mat, liso_mat, far_mat, mid_mat, tuft_mat, campo.mat, campo.perto_mat]:
 		m.set_shader_parameter("snow", 1.0 if planet == 2 else 0.0)
 		m.set_shader_parameter("green", [1.0, 0.0, 0.0, 0.75, 0.0][planet])
 		m.set_shader_parameter("rocha", data["rock"])
@@ -421,8 +431,9 @@ func _pinta_trilhas(a: Vector2) -> void:
 			v.append(Vector4(l[i][0].x - ox, l[i][0].y - oz, l[i][1].x - ox, l[i][1].y - oz))
 		else:
 			v.append(Vector4(0, 0, 0, 0))
-	ground_mat.set_shader_parameter("trilha", v)
-	ground_mat.set_shader_parameter("trilhas", mini(l.size(), 6))
+	for m in [ground_mat, liso_mat]:
+		m.set_shader_parameter("trilha", v)
+		m.set_shader_parameter("trilhas", mini(l.size(), 6))
 	for m in [campo.mat, campo.perto_mat]:
 		m.set_shader_parameter("trilha", v.slice(0, 2))
 		m.set_shader_parameter("trilhas", mini(l.size(), 2))
@@ -739,6 +750,7 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 			if not rc.is_empty():
 				livres.append(rc["pos"] - Vector2(x0, z0))
 	var estr := trilhas(Vector2(x0 + CHUNK * 0.5, z0 + CHUNK * 0.5), CHUNK)
+	_separa(r, estr, x0, z0)
 	var density := int(8.0 + 10.0 * clampf(n_biome.get_noise_2d(x0, z0) * 2.0 + 0.4, 0.0, 1.0))
 	var esparsas := density
 	if planet != 4:
@@ -928,6 +940,33 @@ func _grid(n: int, cell: float, hs: PackedFloat32Array, x0: float, z0: float, dr
 	return {"arr": arr}
 
 
+# campo comum de um lado, trecho raro (barranco, praia, serra, estrada, saia do bloco) do outro: cada um com a sua pintura
+func _separa(r: Dictionary, estr: Array, x0: float, z0: float) -> void:
+	var arr: Array = r["arr"]
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var chao := (N + 1) * (N + 1)
+	var bom := PackedByteArray()
+	bom.resize(v.size())
+	for i in chao:
+		if n[i].y > 0.922 and v[i].y > 7.6 and v[i].y < 78.0 and not _na_estrada(estr, Vector2(x0 + v[i].x, z0 + v[i].z), 20.0):
+			bom[i] = 1
+	var comum := PackedInt32Array()
+	var raro := PackedInt32Array()
+	for t in range(0, ix.size(), 3):
+		if bom[ix[t]] == 1 and bom[ix[t + 1]] == 1 and bom[ix[t + 2]] == 1:
+			comum.append_array([ix[t], ix[t + 1], ix[t + 2]])
+		else:
+			raro.append_array([ix[t], ix[t + 1], ix[t + 2]])
+	# quase tudo raro (ou quase nada comum): não vale um desenho a mais
+	if comum.size() < 90:
+		comum.clear()
+		raro = ix
+	r["comum"] = comum
+	r["raro"] = raro
+
+
 # quanto de bosque há neste ponto (0 campo aberto, 1 mata fechada); some em volta da vila
 func _mata(x: float, z: float) -> float:
 	var g := smoothstep(0.02, 0.24, n_hill.get_noise_2d(x * 0.55 + 900.0, z * 0.55))
@@ -1111,7 +1150,7 @@ func _atualiza(pos: Vector3) -> void:
 	Tinta.poe(sea_mat, "offset", Vector2(fposmod(ox, 100000.0), fposmod(oz, 100000.0)))
 	if off_era != Vector2(ox, oz):
 		off_era = Vector2(ox, oz)
-		for m in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat, tuft_mat, far_mat, mid_mat]:
+		for m in [ground_mat, liso_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat, tuft_mat, far_mat, mid_mat]:
 			m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
 	if pos.distance_squared_to(quem_era) > 0.0009:
 		quem_era = pos
@@ -1371,9 +1410,16 @@ func _commit(r: Dictionary) -> void:
 	var node := Node3D.new()
 	var mi := MeshInstance3D.new()
 	var m := ArrayMesh.new()
+	if not r["comum"].is_empty():
+		r["arr"][Mesh.ARRAY_INDEX] = r["comum"]
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r["arr"])
 	mi.mesh = m
-	mi.material_override = ground_mat
+	mi.set_surface_override_material(0, ground_mat if r["comum"].is_empty() else liso_mat)
+	if not r["comum"].is_empty() and not r["raro"].is_empty():
+		var ar: Array = r["arr"].duplicate()
+		ar[Mesh.ARRAY_INDEX] = r["raro"]
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
+		mi.set_surface_override_material(1, ground_mat)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(mi)
 	var mms: Array = [[], [], [], [], [], []]
@@ -1902,7 +1948,7 @@ func paint_mats() -> void:
 	if planet == 4:
 		sl = sl.lerp(Color(0.78, 0.60, 0.86), 0.75)
 	var fl: Color = (data["low"] as Color).darkened(0.55).lerp(sun.light_color * 0.3, 0.3) * lerpf(1.0, 0.45, night)
-	for m in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat, tuft_mat, far_mat, mid_mat, campo.mat, campo.perto_mat]:
+	for m in [ground_mat, liso_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat, tuft_mat, far_mat, mid_mat, campo.mat, campo.perto_mat]:
 		Tinta.poe(m, "sky_light", sl)
 		Tinta.poe(m, "floor_light", fl)
 

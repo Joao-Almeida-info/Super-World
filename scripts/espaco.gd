@@ -415,7 +415,7 @@ func air(delta: float) -> void:
 	var calm := smoothstep(70.0, 420.0, hi)
 	if absf(calm - calm_now) > 0.01:
 		calm_now = calm
-		for m in [w.ground_mat, w.far_mat, w.mid_mat, w.sea_mat]:
+		for m in [w.ground_mat, w.liso_mat, w.far_mat, w.mid_mat, w.sea_mat]:
 			m.set_shader_parameter("calm", calm)
 	# saia enorme de bruma: o mapa nunca mostra a beirada
 	if apron == null:
