@@ -59,6 +59,7 @@ func setup(m) -> void:
 	var q := ShaderMaterial.new()
 	q.shader = load("res://shaders/queda.gdshader")
 	q.set_shader_parameter("grain", main.world.ground_mat.get_shader_parameter("grain"))
+	q.set_shader_parameter("agua", load("res://texturas/agua_cai.res"))
 	fall.material_override = q
 	fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fall.extra_cull_margin = 16000.0
@@ -771,25 +772,33 @@ func _gate() -> ArrayMesh:
 	return st.commit()
 
 
-# lençol da cachoeira: nasce em cima, dobra na beira e desce colado na pedra, abrindo
+# corpo da cachoeira: nasce em cima, dobra na beira e desce em meia-cana. O meio se solta da parede, as beiras voltam para a pedra,
+# então de lado se vê o volume dela e não duas folhas finas
 func _ribbon() -> ArrayMesh:
 	var s := SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var pts: Array = [[0.0, 0.992, 0.50], [0.01, 0.990, 0.78]]
-	for k in 12:
-		var t := pow(k / 11.0, 1.35)
-		pts.append([0.03 + 0.97 * t, (0.972 - 0.972 * t) * (1.0 - 0.0 * t), 0.955 + 0.40 * pow(t, 0.55)])
-	for camada in 2:
-		# duas folhas: a de trás larga, a da frente estreita e solta da parede
-		for j in pts.size() - 1:
-			for q in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
-				var p: Array = pts[j + q[1]]
-				var t: float = p[0]
-				var wide := (0.30 + 0.34 * pow(t, 0.8)) * (1.0 if camada == 0 else 0.58)
-				s.set_uv(Vector2(q[0] if camada == 0 else 0.25 + 0.5 * q[0] + 3.0 * 0.0, t))
-				s.set_normal(Vector3.BACK)
-				s.add_vertex(Vector3((q[0] - 0.5) * wide * 2.0, p[1], p[2] + (0.045 + 0.05 * t if camada == 1 else 0.0)))
-	s.index()
+	var pts: Array = [[0.0, 0.992, 0.42], [0.008, 0.991, 0.66], [0.014, 0.988, 0.80]]
+	for k in 17:
+		var t := pow(k / 16.0, 1.5)
+		pts.append([0.028 + 0.972 * t, 0.972 - 0.972 * t, 0.885 + 0.475 * pow(t, 0.50)])
+	const N := 8
+	for j in pts.size():
+		var p: Array = pts[j]
+		var t: float = p[0]
+		var meia := 0.24 + 0.36 * pow(t, 0.7) + 0.05 * smoothstep(0.02, 0.0, t)
+		var pedra := sqrt(maxf(pow(_perfil(p[1]) * 0.94, 2.0) - pow(meia * 0.62, 2.0), 0.0)) + 0.012
+		var beira := lerpf(p[2], minf(pedra, p[2]), smoothstep(0.014, 0.05, t))
+		for i in N + 1:
+			var u := float(i) / N
+			var x := u * 2.0 - 1.0
+			s.set_uv(Vector2(u, t))
+			s.set_normal(Vector3(x * 0.8, 0, 1).normalized())
+			s.add_vertex(Vector3(x * meia, p[1], lerpf(p[2], beira, x * x)))
+	for j in pts.size() - 1:
+		for i in N:
+			var a := j * (N + 1) + i
+			for q in [a, a + 1, a + N + 2, a, a + N + 2, a + N + 1]:
+				s.add_index(q)
 	return s.commit()
 
 

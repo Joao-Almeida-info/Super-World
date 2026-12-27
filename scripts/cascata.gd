@@ -5,6 +5,8 @@ var serra
 var feitos := {}          # id do pilar -> [nó, lugar, altura]
 var mat := ShaderMaterial.new()
 var gota: Material
+var ferve := ShaderMaterial.new()      # o estouro de vapor onde a água bate
+var cupula: Mesh
 
 
 func setup(s) -> void:
@@ -14,6 +16,27 @@ func setup(s) -> void:
 	mat.set_shader_parameter("grain", w.ground_mat.get_shader_parameter("grain"))
 	mat.set_shader_parameter("chao", w.tex["chao"])
 	mat.set_shader_parameter("ondas", w.sea_mat.get_shader_parameter("ondas"))
+
+
+# meia bola achatada de vapor em cima do ponto da pancada
+func _estouro(r: float, at: Vector3) -> MeshInstance3D:
+	if cupula == null:
+		ferve.shader = load("res://shaders/estouro_agua.gdshader")
+		ferve.set_shader_parameter("agua", load("res://texturas/agua_cai.res"))
+		var e := SphereMesh.new()
+		e.radius = 1.0
+		e.height = 1.0
+		e.is_hemisphere = true
+		e.radial_segments = 20
+		e.rings = 6
+		cupula = e
+	var m := MeshInstance3D.new()
+	m.mesh = cupula
+	m.material_override = ferve
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position = at
+	m.scale = Vector3(r * 0.50, r * 0.34, r * 0.36)
+	return m
 
 
 func limpa() -> void:
@@ -41,6 +64,7 @@ func tick(a: Vector2) -> void:
 		f[0].position = Vector3(f[1].x - c.x, f[2], f[1].y - c.y)
 		if f[3] != null:
 			f[3].emitting = a.distance_to(f[1]) < 170.0 and serra.main.gfx > 0
+		(f[0].get_meta("nuvem") as Node3D).visible = serra.main.gfx > 0
 
 
 # um por vez, quando chega perto; devolve true se construiu
@@ -135,6 +159,10 @@ func _faz(o: Array) -> Array:
 	var nivel := clampf(maxf(alt.call(mid) + 0.45, alt.call(bat) + 0.25), lo + 0.45, lo + 6.0)
 	var spray: CPUParticles3D = _borrifo(r)
 	n.add_child(spray)
+	var nuvem := _estouro(r, Vector3(bat.x - mid.x, -0.5, bat.y - mid.y))
+	nuvem.rotation.y = y
+	n.set_meta("nuvem", nuvem)
+	n.add_child(nuvem)
 	if mar:
 		# cai direto no mar: só o borrifo
 		spray.position = Vector3(bat.x - mid.x, 1.0, bat.y - mid.y)
@@ -300,6 +328,7 @@ func pinta(claro: Color, ceu: Color) -> void:
 		if m != null:
 			m.set_shader_parameter("claro", claro)
 			m.set_shader_parameter("ceu", ceu)
+	ferve.set_shader_parameter("claro", claro)
 	if gota != null:
 		gota.albedo_color = Color(claro.r, claro.g, claro.b, 0.34)
 

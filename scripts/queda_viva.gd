@@ -25,19 +25,24 @@ func _tabela(m: Mesh) -> Array:
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var o: Array = []
 	for i in 13:
-		o.append([0.0, 0.0, INF, -INF, 0])
+		o.append([0.0, 0.0, INF, -INF, 0, 0.0, 0, 0])
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 	for i in v.size():
 		var r: Array = o[clampi(int(round(uv[i].y * 12.0)), 0, 12)]
 		r[0] += v[i].y
-		r[1] += v[i].z
+		if absf(uv[i].x - 0.5) < 0.2:
+			r[1] += v[i].z       # o meio da cortina
+			r[6] += 1
+		if absf(uv[i].x - 0.5) > 0.49:
+			r[5] += v[i].z       # as beiras, que voltam para a parede
+			r[7] += 1
 		r[2] = minf(r[2], v[i].x)
 		r[3] = maxf(r[3], v[i].x)
 		r[4] += 1
 	var t: Array = []
 	for r in o:
-		if r[4] > 0:
-			t.append([r[0] / r[4], r[1] / r[4], r[2], r[3]])
+		if r[4] > 0 and r[6] > 0:
+			t.append([r[0] / r[4], r[1] / r[6], r[2], r[3], 0.0, r[5] / maxi(r[7], 1)])
 	tab[m] = t
 	return t
 
@@ -65,7 +70,9 @@ func _onde(c: Array, at: Vector3) -> Array:
 		var b: Array = t[i + 1]
 		if (q.y <= a[0] and q.y >= b[0]) or (q.y >= a[0] and q.y <= b[0]):
 			var k: float = (q.y - a[0]) / (b[0] - a[0]) if absf(b[0] - a[0]) > 0.0001 else 0.0
-			var z := lerpf(a[1], b[1], k)
+			var l := lerpf(a[2], b[2], k)
+			var u := (q.x - l) / maxf(lerpf(a[3], b[3], k) - l, 0.001) * 2.0 - 1.0
+			var z := lerpf(lerpf(a[1], b[1], k), lerpf(a[5], b[5], k), minf(u * u, 1.0))
 			var dentro_x: bool = q.x > lerpf(a[2], b[2], k) and q.x < lerpf(a[3], b[3], k)
 			return [(q.z - z) * (c[0] as Transform3D).basis.z.length(), dentro_x, absf(t[0][0] - q.y) * (c[0] as Transform3D).basis.y.length()]
 	return [INF, false, 0.0]

@@ -2999,6 +2999,8 @@ func _colide(delta: float) -> void:
 				pousada[sd] = true      # pousou, fica: não troca de ideia por causa de meio centímetro
 			if sd == "l":
 				alvo += resto_v
+			if cint[sd] > 0.3:
+				alvo = alvo.limit_length(0.006)      # na cintura quem mede a pele é a própria pose; o empurrão geral a tirava do corpo
 			# menos de meio centímetro de diferença não vale o tremor
 			if (fora_alvo[sd] as Vector3).distance_to(alvo) > 0.005 or alvo == Vector3.ZERO:
 				fora_alvo[sd] = alvo
@@ -3021,51 +3023,178 @@ func _colide(delta: float) -> void:
 	_pano_cede(1.0, Vector3.FORWARD)
 
 
-# mão na cintura: a palma vai para o osso do quadril DESTE corpo, dedos para a frente, punho quase reto e cotovelo aberto
+# mão na cintura: o corpo entra no vão entre o polegar e o indicador. Quatro dedos na frente, polegar atrás.
+# Nada de lugar decorado: com as medidas DESTE corpo (barriga, músculo, roupa, cinto, tamanho da mão) experimenta alguns encaixes
+# na conta, sem mostrar, dá nota a cada um (entrou na pele? ficou no ar? o polegar está mesmo atrás?) e usa o melhor
 var cint := {"l": 0.0, "r": 0.0}
 var barrigudo := false
 var cint_n := 0
-var cint_r := Vector3.ZERO
-var cint_alvo := Vector3.ZERO
+var cint_e := Vector4.ZERO             # encaixe em uso: ângulo da raiz do indicador, afastamento, giro da mão, dobra dos dedos
+var cint_alvo := Vector4.ZERO
+var cint_T1 := Transform3D()
+var cint_T2 := Transform3D()
+# fim de cada falange do polegar DESENHADO, que não passa por cima dos ossos dele (fica uns 3 cm ao lado)
+const FALANGE := [Vector3(0.768, 1.434, -0.008), Vector3(0.804, 1.432, 0.022), Vector3(0.828, 1.432, 0.046)]
+const TETO_POL := [1.30, 0.70, 0.55]
 func _cintura(sd: String, delta: float) -> void:
 	var quer: bool = String(anim.assigned_animation) in ["p/hip", "p/hip_l"]
 	cint[sd] = move_toward(cint[sd], 1.0 if quer else 0.0, delta * 3.2)
 	if cint[sd] < 0.01 or not _toque_pronto():
 		cint_n = 0
+		cint_e = Vector4.ZERO
 		return
+	# a cintura dobra entre o quadril e a coluna: cada altura segue os dois ossos na medida em que a pele segue
 	var pb := skeleton.find_bone("pelvis")
-	var po := skeleton.get_bone_global_pose(pb)
-	var re := skeleton.get_bone_global_rest(pb)
-	var G := po.basis.orthonormalized() * re.basis.orthonormalized().inverse()
-	var sg := 1.0 if sd == "l" else -1.0
-	# o quadril é curvo: mede dois pontos da pele, onde fica o punho (atrás) e onde chegam os nós dos dedos (na frente), e deita a mão neles
-	var fora_x := (G * Vector3(sg, 0, 0)).normalized()
-	var pa: Vector3 = po.origin + G * (Vector3(0, 1.085, -0.072) - re.origin)
-	var pb2: Vector3 = po.origin + G * (Vector3(0, 1.030, 0.022) - re.origin)
-	var pc: Vector3 = po.origin + G * (Vector3(0, 0.998, 0.066) - re.origin)      # onde chegam as pontas
-	# a cintura não muda de tamanho: mede enquanto a mão chega e, com ela pousada, trava (medir sempre fazia os dedos passearem)
+	var sb := skeleton.find_bone("spine_01")
+	cint_T1 = skeleton.get_bone_global_pose(pb) * skeleton.get_bone_global_rest(pb).affine_inverse()
+	cint_T2 = skeleton.get_bone_global_pose(sb) * skeleton.get_bone_global_rest(sb).affine_inverse()
+	# a cintura não muda de tamanho: procura enquanto a mão chega e, com ela pousada, trava (medir sempre fazia os dedos passearem)
 	cint_n += 1
-	if cint_n in [1, 14, 40]:
-		toque.olha()
-		cint_alvo = Vector3(_beira(pa, fora_x), _beira(pb2, fora_x), _beira(pc, fora_x))
-	cint_r = cint_alvo if cint_r == Vector3.ZERO else cint_r.lerp(cint_alvo, 1.0 - exp(-6.0 * delta))
-	var a := pa + fora_x * cint_r.x
-	var dedos := (pb2 + fora_x * cint_r.y - a).normalized()
-	var costas := (fora_x - dedos * fora_x.dot(dedos)).normalized()
+	if cint_n in [1, 40]:
+		if ded.is_empty():
+			_prepara_dedos()
+		cint_alvo = _encaixe(sd)
+	if cint_e == Vector4.ZERO:
+		cint_e = cint_alvo
+	cint_e = cint_e.lerp(cint_alvo, 1.0 - exp(-6.0 * delta))
 	var k := smoothstep(0.0, 1.0, cint[sd])
-	_arm(sd, a + costas * 0.016, k, _palm(sd, dedos, costas), G * Vector3(sg * 1.0, 0.05, -0.55))
-	# quanto o corpo foge da palma daí para a frente é quanto os dedos dobram, repartido nas juntas
-	var segue := (pc + fora_x * cint_r.z) - (pb2 + fora_x * cint_r.y)
-	var dobra := clampf(atan2(-segue.dot(costas), maxf(segue.dot(dedos), 0.01)), 0.35, 0.72)
-	var c := [dobra * 0.86, dobra * 0.44, dobra * 0.26]
-	_dedos(sd, [c, c, c, [c[0] * 1.05, c[1] * 1.05, c[2]], 0.72], 0.0, k)
+	var m := _mao_cintura(sd, cint_e)
+	_arm(sd, m.origin, k, m.basis, cint_T1.basis.orthonormalized() * Vector3(1.0 if sd == "l" else -1.0, 0.05, -0.55))
+	var dobra := cint_e.w
+	var c := [dobra * 0.72, dobra * 0.50, dobra * 0.28]
+	_dedos(sd, [c, c, c, [c[0] * 1.05, c[1] * 1.05, c[2]], 0.30], 0.0, k)
+	var h := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd))
+	var giros: Array = _polegar_volta(sd, h)[0]
+	for j in giros.size():
+		var i := skeleton.find_bone("thumb_0%d_%s" % [j + 1, sd])
+		skeleton.set_bone_pose_rotation(i, skeleton.get_bone_pose_rotation(i).slerp(giros[j], k))
 
 
-func _beira(p: Vector3, d: Vector3) -> float:
-	var r := 0.05
-	while r < 0.34 and toque.no_tronco(p + d * r) > 0.0:
-		r += 0.006
-	return r
+# um ponto da pele em pose: ângulo em volta do corpo (0 = o lado da mão, + = frente), altura e quanto para fora
+func _pele(sd: String, ang: float, y: float, fora_p := 0.0) -> Vector3:
+	var sg := 1.0 if sd == "l" else -1.0
+	var r: float = toque.raio(ang if sg > 0.0 else PI - ang, y) + fora_p
+	var p := Vector3(sg * cos(ang) * r, y, -0.02 + sin(ang) * r)
+	return (cint_T1 * p).lerp(cint_T2 * p, smoothstep(1.00, 1.16, y))
+
+
+# distância até a pele (negativa = dentro) e o ângulo em volta do corpo
+func _folga_cint(sd: String, p: Vector3) -> Vector2:
+	var q := cint_T1.affine_inverse() * p
+	q = q.lerp(cint_T2.affine_inverse() * p, smoothstep(1.00, 1.16, q.y))
+	var dz := q.z + 0.02
+	return Vector2(sqrt(q.x * q.x + dz * dz) - toque.raio(atan2(dz, q.x), q.y), atan2(dz, q.x if sd == "l" else -q.x))
+
+
+# a mão chega de lado, com a palma para baixo em cima do osso do quadril, e abraça: dedos seguem pela frente, polegar por trás.
+# De mão espalmada para a frente o polegar teria de virar 120 graus para ficar atrás, coisa que polegar nenhum faz
+func _mao_cintura(sd: String, e: Vector4) -> Transform3D:
+	var G := cint_T1.basis.orthonormalized()
+	var fora_l := G * Vector3(1.0 if sd == "l" else -1.0, 0, 0)
+	var frente := G * Vector3(0, 0, 1)
+	var cima := G * Vector3.UP
+	# roupa que abre para baixo (moletom, vestido): os dedos deitam por cima da aba em vez de mergulhar nela
+	var g := e.x + 0.35
+	g = g if sd == "l" else PI - g
+	var aba: float = clampf((toque.raio(g, 1.00) - toque.raio(g, 1.07)) * 9.0, 0.0, 0.30)
+	var dedos := (-fora_l * (0.62 + e.z) - cima * (0.32 - aba) + frente * (0.70 - e.z)).normalized()
+	var costas := fora_l * 0.60 + cima * 0.72 + frente * 0.42
+	costas = (costas - dedos * costas.dot(dedos)).normalized()
+	var esc := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).basis.get_scale().x      # mão grande, passo grande
+	var base := _palm(sd, dedos, costas) * Basis.from_scale(Vector3.ONE * esc)
+	return Transform3D(base, _pele(sd, e.x, 1.066, e.y) - base * skeleton.get_bone_rest(skeleton.find_bone("index_01_" + sd)).origin)
+
+
+# o polegar dá a volta: o fim de cada falange vai para o próximo ponto da pele, a tantos graus quanto o comprimento dela cobre neste corpo.
+# Nunca abre além do que um polegar abre. Devolve [giros, pontos]
+func _polegar_volta(sd: String, mao: Transform3D) -> Array:
+	var giros: Array = []
+	var pontos: Array = []
+	var pai := mao
+	var ang := 0.0
+	var esc := mao.basis.get_scale().x
+	for j in (pol[sd] as Array).size():
+		var i: int = pol[sd][j][0]
+		var g := pai * Transform3D(Basis(pol[sd][j][1][4] as Quaternion), skeleton.get_bone_rest(i).origin)
+		var fim: Vector3 = skeleton.get_bone_global_rest(i).affine_inverse() * ((FALANGE[j] as Vector3) * Vector3(1.0 if sd == "l" else -1.0, 1, 1))
+		if j == 0:
+			ang = _folga_cint(sd, g.origin).y
+		ang -= [0.036, 0.047, 0.034][j] * esc / maxf(toque.raio(ang if sd == "l" else PI - ang, 1.10) + 0.012, 0.09)
+		var alvo := _pele(sd, ang, 1.100, [0.013, 0.014, 0.015][j])
+		var q := Quaternion((g.basis * fim).normalized(), (alvo - g.origin).normalized())
+		if q.get_angle() > TETO_POL[j]:
+			q = Quaternion(q.get_axis(), TETO_POL[j])
+		g.basis = Basis(q) * g.basis
+		giros.append((pai.basis.orthonormalized().inverse() * g.basis.orthonormalized()).orthonormalized().get_rotation_quaternion())
+		pontos.append(g * fim)
+		pai = g
+	return [giros, pontos]
+
+
+func _nota_cintura(sd: String, e: Vector4) -> Array:
+	var m := _mao_cintura(sd, e)
+	var n := 0.0
+	# raiz dos dedos: encosta, não entra
+	for q in [["index_01_", 0.012, 1.0], ["pinky_01_", 0.030, 0.15]]:
+		var f := _folga_cint(sd, m * skeleton.get_bone_rest(skeleton.find_bone(q[0] + sd)).origin).x - float(q[1])
+		n += pow(f * 100.0, 2.0) * (6.0 if f < 0.0 else float(q[2]))
+	var t: Array = _polegar_volta(sd, m)[1]
+	for j in t.size():
+		var f := _folga_cint(sd, t[j])
+		var d := f.x - 0.012
+		n += pow(d * 100.0, 2.0) * (9.0 if d < 0.0 else 1.2)
+		if j == 2:
+			n += pow(maxf(f.y + 0.46, 0.0) * 18.0, 2.0)       # a ponta fica pelo menos 26 graus para trás
+	n += pow(maxf(0.40 - e.x, 0.0) * 9.0, 2.0)                # e os dedos, pela frente
+	n += pow((e.x - 0.54) * 2.2, 2.0) + pow(e.z * 3.0, 2.0) + pow((e.y - 0.014) * 60.0, 2.0)
+	# quanto os dedos fecham: a ponta do médio e a do mínimo param encostadas
+	var melhor := 0.45
+	var menor := INF
+	for v in [0.06, 0.22, 0.38, 0.54, 0.72, 0.88]:
+		var c := 0.0
+		for d in [0, 1, 3]:
+			var g := m
+			for j in 3:
+				var o: Array = ded[sd][d * 3 + j]
+				g = g * Transform3D(((o[1] as Basis) * Basis(Vector3(0, 0, 1), (-1.35 if sd == "l" else 1.35) * v * [0.72, 0.50, 0.28][j] * Poses.DOBRA[j]) * (o[2] as Basis)).orthonormalized(), skeleton.get_bone_rest(o[0]).origin)
+			var ponta := g * (skeleton.get_bone_rest(ded[sd][d * 3 + 2][0]).origin * 0.9)
+			for p in [g.origin, ponta]:
+				var f := _folga_cint(sd, p).x - 0.011
+				c += pow(f * 100.0, 2.0) * (8.0 if f < 0.0 else [0.50, 0.15, 0.0, 0.04][d])
+		if c < menor:
+			menor = c
+			melhor = v
+	return [n + menor, melhor]
+
+
+func _encaixe(sd: String) -> Vector4:
+	var e := Vector4.ZERO
+	var r: Array = []
+	var nota := INF
+	# começa de lugares bem diferentes: descer sempre do mesmo ponto parava no primeiro buraco
+	for x0 in [0.54, 0.26, 0.80]:
+		for z0 in [0.0, -0.24, 0.20]:
+			var t := Vector4(x0, 0.018, z0, 0.45)
+			r = _nota_cintura(sd, t)
+			if float(r[0]) < nota:
+				nota = r[0]
+				e = t
+				e.w = r[1]
+	# uma coisa de cada vez, passo grande e depois pequeno
+	for passo in [1.0, 0.7, 0.4, 0.2]:
+		for d in [Vector4(0.24, 0, 0, 0), Vector4(0, 0.014, 0, 0), Vector4(0, 0, 0.16, 0)]:
+			for sinal in [1.0, -1.0]:
+				var t: Vector4 = e + d * passo * sinal
+				t.x = clampf(t.x, 0.22, 1.05)
+				t.y = clampf(t.y, 0.010, 0.060)
+				t.z = clampf(t.z, -0.36, 0.40)
+				r = _nota_cintura(sd, t)
+				if float(r[0]) < nota:
+					nota = r[0]
+					e = t
+					e.w = r[1]
+					break
+	return e
 
 
 # poses em que a mão deve estar NA pele: se parou antes, vai até ela (um corpo magro não deixa a mão boiando)

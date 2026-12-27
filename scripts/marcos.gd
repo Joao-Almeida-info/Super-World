@@ -204,6 +204,7 @@ func _water(n: Node3D, mesh: Mesh, at: Vector3, lying: bool) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = S_QUEDA
 	m.set_shader_parameter("grain", places.main.world.ground_mat.get_shader_parameter("grain"))
+	m.set_shader_parameter("agua", load("res://texturas/agua_cai.res"))
 	m.set_shader_parameter("flat_water", 1.0 if lying else 0.0)
 	mi.material_override = m
 	mi.position = at

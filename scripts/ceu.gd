@@ -47,7 +47,33 @@ func _v(p: Vector3, n: Vector3, col: Color, back: float, lay := 0.0, uv := Vecto
 	st.set_normal(n)
 	st.set_uv(uv)
 	st.set_uv2(Vector2(back, lay))
+	# num número só (1 mandíbula, 2 e 4 pálpebras, 8 olho, 16 lado): os formatos de vários canais chegavam pela metade na placa
+	st.set_custom(0, Color(tag.r + (4.0 if tag.g > 0.8 else (2.0 if tag.g > 0.2 else 0.0)) + tag.b * 8.0 + tag.a * 16.0, 0, 0))
 	st.add_vertex(p)
+
+
+# do que é feita a parte viva da cara: r = vai com a mandíbula, g = pálpebra (0,5 a de baixo, 1 a de cima), b = globo do olho, a = lado (0 ou 1)
+var tag := Color(0, 0, 0, 0)
+const OLHO := Vector3(1.36, 1.42, 2.40)
+const RAIO := 0.40
+func _comeca() -> void:
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_R_FLOAT)
+	tag = Color(0, 0, 0, 0)
+
+
+# casca que cobre o olho: o shader é que a põe no lugar, conforme a piscada (UV: de canto a canto, da raiz à beira)
+func _palpebra(sg: float, cima: bool, hide: Color) -> void:
+	tag = Color(0, 1.0 if cima else 0.5, 0, 1.0 if sg > 0.0 else 0.0)
+	var c := hide.darkened(0.30)
+	for j in 4:
+		for i in 12:
+			for k in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				var u: float = (i + k[0]) / 12.0
+				var v: float = [0.0, 0.45, 0.85, 0.95, 1.0][j + k[1]]
+				_v(OLHO * Vector3(sg, 1, 1), Vector3.UP, Color(c.r, c.g, c.b, 0.6) if v < 0.97 else Color(0.10, 0.03, 0.03, 0.6), 0.0, 0.0, Vector2(u, v))
+	tag = Color(0, 0, 0, 0)
 
 
 func _t(a: Vector3, b: Vector3, c: Vector3, col: Color, back: float, la := 0.0, lb := 0.0, lc := 0.0) -> void:
@@ -128,14 +154,18 @@ func _piece(n: String, hide: Color, back: float, at0 := Vector3.ZERO, k := 1.0, 
 	var no: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
 	var m := Vector3(flip, 1, 1)
-	for i in a[Mesh.ARRAY_INDEX]:
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for n_i in ix.size():
+		var i := ix[n_i]
 		var q := c[i]
-		var col := Color(hide.r * q.r, hide.g * q.g, hide.b * q.b, 0.6) if q.a > 0.5 else Color(q.r, q.g, q.b, 0.0)
+		# o triângulo inteiro é pele ou não é: meio a meio, o shader achava que era pelo e abria riscos
+		var pele: bool = c[ix[n_i - n_i % 3]].a > 0.5
+		var col := Color(hide.r * q.r, hide.g * q.g, hide.b * q.b, 0.6) if pele else Color(q.r, q.g, q.b, 0.0)
 		_v(at0 + tw * (v[i] * m) * k, tw * (no[i] * m), col, back)
 
 
 # tubo curvo e liso, de grossura variável
-func _tube(pts: Array, rad: Array, col: Color, back := 0.0, lay0 := 0.0, lay1 := 0.0, sides := 9, steps := 4) -> void:
+func _tube(pts: Array, rad: Array, col: Color, back := 0.0, lay0 := 0.0, lay1 := 0.0, sides := 9, steps := 4, anel := 0.0) -> void:
 	var line: Array = []
 	for i in pts.size() - 1:
 		var p0: Vector3 = pts[maxi(i - 1, 0)]
@@ -155,12 +185,14 @@ func _tube(pts: Array, rad: Array, col: Color, back := 0.0, lay0 := 0.0, lay1 :=
 		for s in sides:
 			var a := TAU * s / sides
 			var n := x * cos(a) + y * sin(a)
-			row.append([line[i][0] + n * line[i][1] * (1.0 + 0.05 * sin(i * 2.1)), n])
+			row.append([line[i][0] + n * line[i][1] * (1.0 + (0.05 * sin(i * 2.1) if anel == 0.0 else anel * (0.5 - float(i % 2)) + 0.05 * sin(a * 3.0 + i * 0.7))), n])
 		rows.append(row)
 	for i in rows.size() - 1:
 		var la := lerpf(lay0, lay1, float(i) / (rows.size() - 1))
 		var lb := lerpf(lay0, lay1, float(i + 1) / (rows.size() - 1))
 		var ca := col.darkened(0.45 * (1.0 - smoothstep(0.0, 0.25, float(i) / rows.size())))
+		if anel > 0.0:
+			ca = ca.darkened(0.15 * float((i + 1) % 2)).lerp(Color(0.95, 0.86, 0.66, 0.0), 0.55 * smoothstep(0.55, 1.0, float(i) / rows.size()))
 		for s in sides:
 			var a: Array = rows[i][s]
 			var b: Array = rows[i + 1][s]
@@ -195,8 +227,7 @@ func _skin(c: Array, rings: int, sides: int) -> void:
 
 # de longe: só o corpo e a cabeça simples
 func _dragon_far(c: Array) -> ArrayMesh:
-	st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_comeca()
 	_skin(c, 84, 8)
 	_tube([Vector3(0, 0, -1), Vector3(0, 0.3, 1.5), Vector3(0, 0.4, 4.5), Vector3(0, 0.4, 7.0)], [2.4, 1.7, 1.1, 0.5], c[0] * Color(1, 1, 1, 0), 0.0, 0.0, 0.0, 7, 2)
 	for i in 40:
@@ -212,8 +243,7 @@ func _dragon_far(c: Array) -> ArrayMesh:
 
 
 func _dragon(c: Array) -> ArrayMesh:
-	st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_comeca()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var hide: Color = c[0]
@@ -264,53 +294,66 @@ func _dragon(c: Array) -> ArrayMesh:
 				_lock(pts, Vector3(0.3, 1, 0).normalized(), 0.20, mane.darkened(rng.randf() * 0.2), b, Vector3(sg, 0.3, 0))
 	# ------- cabeça
 	_piece("cabeca", hide, 0.0)
+	tag.r = 1.0
 	_piece("mandibula", hide.darkened(0.06), 0.0)
-	_piece("lingua", hide, 0.0)
+	_piece("lingua", Color.WHITE, 0.0)
+	tag.r = 0.0
 	for sg in [-1.0, 1.0]:
-		# olho fundo na órbita, íris em fenda
-		_ball(Vector3(sg * 1.06, 1.13, 2.34), Vector3(0.36, 0.34, 0.42), Color(0.96, 0.70, 0.16, 0.0), 0.0, true, 14, 9)
-		_ball(Vector3(sg * 1.30, 1.13, 2.46), Vector3(0.14, 0.24, 0.16), Color(0.80, 0.26, 0.05, 0.0), 0.0, true, 10, 7)
-		_ball(Vector3(sg * 1.385, 1.13, 2.50), Vector3(0.06, 0.21, 0.06), Color(0.02, 0.01, 0.02, 0.0), 0.0, false, 8, 6)
-		_ball(Vector3(sg * 1.40, 1.23, 2.60), Vector3(0.035, 0.035, 0.035), Color(1, 1, 1, 0.0), 0.0, true, 6, 4)
-		# galhada
-		_tube([Vector3(sg * 0.72, 1.30, 0.7), Vector3(sg * 1.05, 2.3, -0.2), Vector3(sg * 1.55, 3.1, -1.9), Vector3(sg * 1.70, 3.6, -4.0), Vector3(sg * 1.35, 4.5, -5.8)], [0.36, 0.29, 0.23, 0.16, 0.02], horn)
-		_tube([Vector3(sg * 1.30, 2.75, -1.0), Vector3(sg * 1.95, 3.6, -1.0), Vector3(sg * 2.15, 4.6, -1.7)], [0.20, 0.14, 0.02], horn, 0.0, 0.0, 0.0, 8, 4)
-		_tube([Vector3(sg * 1.63, 3.35, -2.9), Vector3(sg * 2.35, 4.0, -3.4), Vector3(sg * 2.45, 4.9, -4.5)], [0.16, 0.12, 0.02], horn, 0.0, 0.0, 0.0, 8, 4)
-		# dentes curvos nas duas arcadas, presas na frente
-		for q in 10:
-			var z := 2.3 + q * 0.44
-			var big: float = [0.24, 0.30, 0.26, 0.32, 0.28, 0.34, 0.30, 0.78, 0.40, 0.30][q]
-			var x := lerpf(1.02, 0.72, q / 9.0) if q < 8 else 0.60 - 0.16 * (q - 8)
-			var y := lerpf(0.02, 0.22, q / 9.0)
-			_tube([Vector3(sg * x, y + 0.12, z), Vector3(sg * x, y - big * 0.55, z + 0.06), Vector3(sg * x * 0.96, y - big, z - 0.06)], [0.105, 0.08, 0.008], ivory, 0.0, 0.0, 0.0, 6, 2)
-			if q < 9:
-				var x2 := lerpf(0.94, 0.62, q / 8.0)
-				var y2 := -0.36 - 0.235 * z + 0.02
-				var b2: float = [0.22, 0.26, 0.24, 0.30, 0.26, 0.28, 0.30, 0.34, 0.62][q]
-				_tube([Vector3(sg * x2, y2 - 0.14, z), Vector3(sg * x2, y2 + b2 * 0.55, z + 0.06), Vector3(sg * x2 * 0.96, y2 + b2, z - 0.05)], [0.10, 0.075, 0.008], ivory, 0.0, 0.0, 0.0, 6, 2)
-		# bigodes que não acabam mais
-		_tube([Vector3(sg * 0.80, 0.95, 6.35), Vector3(sg * 1.7, 1.5, 7.2), Vector3(sg * 3.1, 1.5, 6.4), Vector3(sg * 4.1, 0.6, 3.6), Vector3(sg * 4.4, 0.9, 0.2), Vector3(sg * 4.0, 2.0, -3.4), Vector3(sg * 4.3, 1.4, -7.2), Vector3(sg * 3.6, 2.2, -11.0)], [0.15, 0.12, 0.10, 0.085, 0.07, 0.055, 0.035, 0.004], mane.lerp(hide, 0.18) * Color(0.9, 0.9, 0.9, 0), 0.0, 0.0, 1.35, 7, 5)
-		# orelha
+		# o olho: quem pinta íris, fenda e brilho é o shader, que sabe para onde ele está olhando
+		tag = Color(0, 0, 1, 1.0 if sg > 0.0 else 0.0)
+		_ball(OLHO * Vector3(sg, 1, 1), Vector3.ONE * RAIO, Color(0.95, 0.62, 0.12, 0.0), 0.0, false, 18, 12)
+		tag = Color(0, 0, 0, 0)
+		_palpebra(sg, true, hide)
+		_palpebra(sg, false, hide)
+		# galhada de cervo, de anéis, com três pontas
+		_tube([Vector3(sg * 0.95, 1.75, 0.7), Vector3(sg * 1.25, 2.65, -0.1), Vector3(sg * 1.85, 3.35, -1.6), Vector3(sg * 2.25, 3.75, -3.6), Vector3(sg * 2.05, 4.75, -5.6)], [0.44, 0.35, 0.29, 0.20, 0.02], horn, 0.0, 0.0, 0.0, 10, 9, 0.14)
+		_tube([Vector3(sg * 1.45, 2.90, -0.6), Vector3(sg * 1.95, 3.7, -0.3), Vector3(sg * 1.95, 4.8, -0.7)], [0.26, 0.18, 0.02], horn, 0.0, 0.0, 0.0, 8, 7, 0.12)
+		_tube([Vector3(sg * 2.05, 3.50, -2.5), Vector3(sg * 2.75, 4.2, -2.8), Vector3(sg * 2.85, 5.2, -3.8)], [0.21, 0.15, 0.02], horn, 0.0, 0.0, 0.0, 8, 7, 0.12)
+		# bigodes que não acabam mais, saindo de trás da venta
+		_tube([Vector3(sg * 0.88, 0.92, 4.90), Vector3(sg * 1.7, 0.80, 5.5), Vector3(sg * 3.0, 0.50, 5.0), Vector3(sg * 4.1, 0.1, 2.9), Vector3(sg * 4.6, 0.8, 0.0), Vector3(sg * 4.2, 1.9, -3.4), Vector3(sg * 4.5, 1.3, -7.2), Vector3(sg * 3.8, 2.1, -11.0)], [0.19, 0.15, 0.12, 0.10, 0.08, 0.06, 0.04, 0.004], hide.lerp(mane, 0.35).darkened(0.12) * Color(1, 1, 1, 0), 0.0, 0.0, 1.35, 8, 6)
+		# leque da orelha: varas de osso com pele esticada no meio
+		var vara: Array = []
 		for q in 5:
-			_lock([Vector3(sg * 1.25, 1.05, 0.3 - q * 0.15), Vector3(sg * 2.0, 1.5 - q * 0.10, 0.0), Vector3(sg * 2.7, 1.45 - q * 0.14, -0.7), Vector3(sg * 3.2, 1.05 - q * 0.1, -1.7)], Vector3(0, 1, 0.3).normalized(), 0.24, hide.lightened(0.05).lerp(mane, 0.15 * q), 0.0, Vector3(0, 0.4, 1))
-		# sobrancelha de pelo
-		for q in 16:
-			var t := q / 15.0
-			var p := Vector3(sg * lerpf(0.95, 1.62, t), lerpf(1.88, 1.98, t), lerpf(2.75, 0.8, t))
-			var l := rng.randf_range(1.5, 2.7)
-			_lock([p, p + Vector3(sg * 0.35, 0.55, -l * 0.15), p + Vector3(sg * 0.75, 0.85, -l * 0.6), p + Vector3(sg * 0.95, 0.8 + 0.4 * t, -l)], Vector3(0.6, 0.6, 0.3).normalized(), 0.15, mane.darkened(rng.randf() * 0.2), 0.0, Vector3(sg * 0.3, 1, 0.3))
+			var t := q / 4.0
+			vara.append([Vector3(sg * 1.42, lerpf(1.55, 0.55, t), lerpf(0.15, 0.35, t)), Vector3(sg * lerpf(2.45, 2.75, t), lerpf(2.55, 0.75, t), lerpf(-0.75, -0.55, t)), Vector3(sg * lerpf(2.95, 3.55, sin(t * PI * 0.8)), lerpf(3.15, 0.75, t), lerpf(-2.1, -1.9, t))])
+		for q in 5:
+			var v: Array = vara[q]
+			_tube(v, [0.11, 0.075, 0.01], Color(hide.r, hide.g, hide.b, 0.0).lerp(Color(0.95, 0.80, 0.52, 0.0), 0.25), 0.0, 0.0, 0.25, 6, 4)
+			if q < 4:
+				var w: Array = vara[q + 1]
+				for i in 6:
+					var pa: Array = []
+					for t in [i / 6.0, (i + 1) / 6.0]:
+						for vv in [v, w]:
+							pa.append((vv[0] as Vector3).lerp(vv[1], t).lerp((vv[1] as Vector3).lerp(vv[2], t), t))
+						# a pele entre as varas é recuada na ponta
+						pa.append(((pa[-1] as Vector3) + pa[-2]) * 0.5 - Vector3(sg * 0.10, 0, -0.55) * t * t)
+					var cor := Color(hide.r, hide.g, hide.b, 0.0).darkened(0.45).lerp(Color(0.98, 0.45, 0.16, 0.0), 0.5 * (i / 6.0))
+					var la := 0.25 * i / 6.0
+					for k in [[0, 3, 5], [0, 5, 2], [2, 5, 4], [2, 4, 1]]:
+						_t(pa[k[0]], pa[k[1]], pa[k[2]], cor, 0.0, la, la, la)
+		# sobrancelha de pelo, em chama, por cima do cenho
+		for q in 22:
+			var t := q / 21.0
+			var p := Vector3(sg * lerpf(0.86, 2.12, t), lerpf(2.20, 2.90, t), lerpf(2.90, 0.70, t))
+			var l := rng.randf_range(1.3, 2.4) * (0.7 + 0.5 * t)
+			_lock([p, p + Vector3(sg * 0.25, 0.60, -l * 0.10), p + Vector3(sg * 0.60, 1.00, -l * 0.55), p + Vector3(sg * 0.70, 1.15 + 0.5 * t, -l)], Vector3(sg * 0.5, 0.3, -0.6).normalized(), 0.20, mane.darkened(rng.randf() * 0.2), 0.0, Vector3(sg * 0.6, 0.6, 0.4))
 		# barba na linha do queixo
-		for q in 30:
-			var t := q / 29.0
-			var z := lerpf(5.4, 0.1, t)
-			var p := Vector3(sg * lerpf(0.50, 1.10, t), lerpf(-1.75, -0.55, t), z)
-			var l := rng.randf_range(1.8, 3.4)
+		tag.r = 1.0
+		for q in 34:
+			var t := q / 33.0
+			var z := lerpf(4.5, 0.0, t)
+			var p := Vector3(sg * lerpf(0.50, 1.22, t), lerpf(-1.80, -0.75, t), z)
+			var l := rng.randf_range(1.6, 3.2)
 			_lock([p, p + Vector3(sg * 0.25, -0.75, -l * 0.15), p + Vector3(sg * 0.45, -1.25, -l * 0.6), p + Vector3(sg * 0.35, -1.25 - rng.randf() * 0.6, -l)], Vector3(0.2, 0.5, 0.8).normalized(), 0.20, mane.darkened(rng.randf() * 0.22), 0.0, Vector3(sg, -0.2, 0.2))
+		tag.r = 0.0
 	# cavanhaque
-	for i in 18:
-		var p := Vector3(rng.randf_range(-0.42, 0.42), -2.05, rng.randf_range(4.9, 5.9))
-		var l := rng.randf_range(1.8, 3.6)
+	tag.r = 1.0
+	for i in 26:
+		var p := Vector3(rng.randf_range(-0.45, 0.45), -2.15, rng.randf_range(4.3, 5.15))
+		var l := rng.randf_range(1.6, 3.4)
 		_lock([p, p + Vector3(0, -l * 0.4, 0.1), p + Vector3(p.x * 0.6, -l * 0.8, -l * 0.35), p + Vector3(p.x * 0.4, -l, -l * 0.95)], Vector3.RIGHT, 0.18, mane.darkened(rng.randf() * 0.2), 0.0, Vector3.BACK)
+	tag.r = 0.0
 	# juba: camadas de fios que nascem em volta do crânio e escorrem pelo pescoço
 	for lyr in 8:
 		var n := 25
@@ -420,6 +463,7 @@ func _dragon_tick(delta: float, p) -> void:
 	mat.set_shader_parameter("orbit", orbit)
 	mat.set_shader_parameter("mist", w.sky_mat.sky_horizon_color)
 	mat.set_shader_parameter("sky_light", w.sky_mat.sky_horizon_color.lerp(w.sky_mat.sky_top_color, 0.45))
+	_cara(delta, p)
 	var f := frame(1.2)
 	var seat := body.global_position + f.origin + f.basis.y * 1.95
 	var d: float = p.global_position.distance_to(body.global_position + frame(0.0).origin)
@@ -431,6 +475,7 @@ func _dragon_tick(delta: float, p) -> void:
 	roar_t -= delta
 	if d < 260.0 and roar_t <= 0.0:
 		roar_t = randf_range(22.0, 45.0)
+		ruge = 1.9
 		main.fx.sound("dragao", randf_range(0.92, 1.06), lerpf(-1.0, -16.0, clampf(d / 260.0, 0.0, 1.0)))
 	if d < 90.0 and not greet:
 		greet = true
@@ -452,6 +497,42 @@ func _dragon_tick(delta: float, p) -> void:
 			main.bark(["[Dragão]" + TALK[int(ride_t / 16.0) % TALK.size()]])
 
 
+# A CARA VIVE: pisca (às vezes duas seguidas), segue com o olho quem chega perto, respira de boca entreaberta e abre tudo no rugido
+var pisca_t := 3.0
+var pisca := 0.0
+var fecha := 0.0
+var de_novo := false
+var boca := 0.2
+var ruge := 0.0
+var olha := Vector3(0, 0, 30)
+func _cara(delta: float, p) -> void:
+	pisca_t -= delta
+	if pisca_t <= 0.0:
+		fecha = 1.0
+		if pisca_t < -0.13:
+			fecha = 0.0
+			pisca_t = 0.16 if not de_novo and randf() < 0.22 else randf_range(2.6, 6.5)
+			de_novo = pisca_t < 0.2
+	pisca = move_toward(pisca, fecha, delta * (11.0 if fecha > pisca else 6.0))
+	ruge = maxf(0.0, ruge - delta)
+	var c := frame(0.0)
+	var q: Vector3 = c.affine_inverse() * (p.global_position + Vector3(0, 1.2, 0) - body.global_position)
+	# só dá bola para quem está perto e na frente do ombro; senão olha para onde vai
+	var liga: bool = not ride and q.length() < 120.0 and q.z > -14.0
+	olha = olha.lerp(q if liga else Vector3(sin(at * 0.03) * 9.0, sin(at * 0.021) * 4.0, 30.0), 1.0 - exp(-5.0 * delta))
+	var fala: bool = ride and main.bark_t > 0.0
+	var alvo := 0.16 + 0.07 * sin(at * 0.11)
+	if ruge > 0.0:
+		alvo = 1.0 + 0.06 * sin(ruge * 60.0)
+	elif fala:
+		alvo = 0.25 + 0.25 * absf(sin(ruge + Time.get_ticks_msec() * 0.009))
+	boca = lerpf(boca, alvo, 1.0 - exp(-(9.0 if alvo > boca else 5.0) * delta))
+	# rugindo ele franze: o olho aperta sem fechar
+	mat.set_shader_parameter("pisca", maxf(pisca, 0.42 * clampf(ruge * 2.0, 0.0, 1.0)))
+	mat.set_shader_parameter("boca", boca)
+	mat.set_shader_parameter("olha", olha)
+
+
 func near() -> bool:
 	if home.x == INF or ride or not body.visible:
 		return false
@@ -461,6 +542,7 @@ func near() -> bool:
 func mount() -> void:
 	ride = true
 	ride_t = 0.0
+	ruge = 1.2
 	main.player.turbo = 0.0
 	main.fx.sound("dragao", 1.12, -3.0)
 	main.ajustes.buzz(60)

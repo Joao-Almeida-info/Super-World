@@ -78,7 +78,7 @@ static func _le(t: PackedFloat32Array, n: float, ang: float, tam: int) -> float:
 var vem := {}
 func olha() -> void:
 	_resto()
-	for b in ["upperarm_l", "lowerarm_l", "upperarm_r", "lowerarm_r", "spine_02", "spine_03"]:
+	for b in ["upperarm_l", "lowerarm_l", "upperarm_r", "lowerarm_r", "spine_02", "spine_03", "pelvis"]:
 		if not bind.has(b):
 			for i in f.body_mi.get_parent().get_child_count():
 				var mi = f.body_mi.get_parent().get_child(i)
@@ -123,6 +123,10 @@ func no_tronco(p: Vector3) -> float:
 	if p.distance_squared_to(ce) > 0.25:
 		return -1.0
 	var q: Vector3 = (vem["spine_03"] as Transform3D) * p
+	if q.y < 1.24:
+		# da cintura para baixo quem manda é o quadril: medir pela inclinação do peito errava centímetros
+		var b: Vector3 = (vem["pelvis"] as Transform3D) * p
+		q = q.lerp(b, smoothstep(1.24, 1.06, b.y))
 	if q.y < Y0 or q.y > 1.50:
 		return -1.0
 	var dz := q.z + 0.02
@@ -130,7 +134,24 @@ func no_tronco(p: Vector3) -> float:
 	for m in malhas:
 		r = maxf(r, _le(m[0][1], (q.y - Y0) / YP, atan2(dz, q.x), NY) + m[1])
 	r += an.porte_v.y * _sino(q.y, 1.36, 0.10) + an.porte_v.z * _sino(q.y, 1.08, 0.15)
+	r = maxf(r, _cinto(atan2(dz, q.x), q.y))
 	return r - sqrt(q.x * q.x + dz * dz)
+
+
+# distância do eixo até a pele (com roupa) num ângulo e numa altura do corpo em pé: 0 = lado esquerdo, +PI/2 = frente
+func raio(ang: float, y: float) -> float:
+	var r := 0.0
+	for m in malhas:
+		r = maxf(r, _le(m[0][1], (y - Y0) / YP, ang, NY) + m[1])
+	return maxf(r + an.porte_v.y * _sino(y, 1.36, 0.10) + an.porte_v.z * _sino(y, 1.08, 0.15), _cinto(ang, y))
+
+
+# o cinto fica por fora da roupa
+func _cinto(ang: float, y: float) -> float:
+	var c: Vector4 = an.cinto_v
+	if c.x == 0.0 or absf(y - c.x) > c.w * 0.5 + 0.012:
+		return 0.0
+	return c.y * c.z / maxf(sqrt(pow(c.z * cos(ang), 2.0) + pow(c.y * sin(ang), 2.0)), 0.01) + 0.004
 
 
 # ------------------------------------------------ o corpo inteiro, para qualquer pose

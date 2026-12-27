@@ -76,6 +76,7 @@ func limpa() -> void:
 	fios.clear()
 	soltos.clear()
 	vestidas.clear()
+	cinto_v = Vector4.ZERO
 	rosto = null
 	rosto_todo = null
 	perto = -1
@@ -363,7 +364,7 @@ func veste(d: Dictionary) -> void:
 	if top[0] != "":
 		_roupa(top, c[0], c[1], c[2], float(d.get("est", 0)), porte, 0.6 if top[0] == "vestido" else 0.0)
 		_emblema(d)
-	_roupa(bai, b1, b2, c[2], float(d.get("est2", 0)), Vector4(porte.x, porte.y, porte.z * 0.45, porte.w), 1.0 if bai[0] == "saia" else 0.0)
+	_roupa(bai, b1, b2, c[2], float(d.get("est2", 0)), Vector4(porte.x, porte.y, porte.z * (1.10 if porte.z > 0.0 and top[0] == "" else 0.45), porte.w), 1.0 if bai[0] == "saia" else 0.0)
 	if pes[0] != "":
 		_roupa([pes[0], pes[1], 5, Vector4(-9, 0.060 if pes[0] == "sapatilha" else 9.0, 9, 0), (0.007 if sx == "m" else 0.002) if pes[0] != "sapato" else 0.0], s1, s1.lightened(0.6), c[2], 0.0, Vector4.ZERO, 0.0)
 	var pc: int = int(d.get("pescoco", 0))
@@ -472,7 +473,7 @@ func _roupa(p: Array, c1: Color, c2: Color, c3: Color, est: float, porte: Vector
 		m.next_pass = null
 	if nome == "corpo" and sup.is_empty():
 		sup = ["colo", "tronco", "braco", "perna"]
-	if int(p[2]) in [0, 1, 2] and nome != "corpo":
+	if int(p[2]) in [0, 1, 2, 3, 4] and nome != "corpo":
 		vestidas.append([nome + "_" + sx, float(p[4]), (p[3] as Vector4).z])
 	_peca(nome + "_" + sx, sup, func(_n): return m)
 
@@ -526,6 +527,7 @@ func _cinto(k: int, c: Array, porte: Vector4, mais := 0.0) -> void:
 	var rx: float = (0.130 if sx == "f" else 0.143) + maxf(porte.z, 0.0) * 0.12 + mais
 	var rz: float = (0.106 if sx == "f" else 0.120) + maxf(porte.z, 0.0) * 0.45 + mais
 	var cor: Color = [c[1].darkened(0.45), c[2], c[1]][(k - 1) % 3].darkened(0.10)
+	cinto_v = Vector4(y, rx, rz, [0.036, 0.075, 0.050][(k - 1) % 3])
 	var tb := CylinderMesh.new()
 	tb.top_radius = 1.0
 	tb.bottom_radius = 1.03
@@ -582,6 +584,7 @@ func longe(nivel: int) -> void:
 static var so_pele := {}
 var rosto_todo: Mesh
 var porte_v := Vector4.ZERO
+var cinto_v := Vector4.ZERO       # cinto: altura, meia largura, meia fundura, faixa
 var vestidas: Array = []      # [malha, folga, até onde vai a manga], para quem precisa saber onde está a pele
 var braco_g := 0.0          # quanto o braço é mais grosso que o normal (músculo e manga), para a mão pousar por fora dele
 var rosto_mats: Array = []

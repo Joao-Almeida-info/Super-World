@@ -34,55 +34,101 @@ def mesh(f,n,col,smooth=.6):
     C=col(P,N); C=np.concatenate([C*(.42+.58*ao[:,None]),np.ones((len(P),1))],1) if C.shape[1]==3 else np.concatenate([C[:,:3]*(.42+.58*ao[:,None]),C[:,3:]],1)
     print(len(p),'->',len(P),len(T)); return dict(v=np.round(P,3).ravel().tolist(),n=np.round(N,3).ravel().tolist(),c=np.round(C,3).ravel().tolist(),i=T.ravel().tolist())
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
-# ---------------- cabeça
-f=F((-2.6,-1.6,-2.6),(2.6,2.7,7.7),.052)
-f.add(f.ell((0,.35,.2),(1.42,1.30,1.75)),.1)                       # crânio
-f.add(f.cap((0,-.05,-2.6),(0,.15,-.6),1.32,1.30),.5)                # pescoço
-f.add(f.ell((.95,-.10,.9),(.62,.88,1.15)),.45)                      # bochecha
-f.add(f.path([((0,.72,1.6),1.10),((0,.70,3.2),.86),((0,.66,4.8),.78),((0,.72,6.2),.74)],.3,.80),.5)   # focinho
-f.add(f.path([((.30,1.25,2.6),.26),((.24,1.22,3.8),.24),((.28,1.22,5.0),.25),((.42,1.30,5.9),.28)],.2),.30)  # quina do focinho
-f.add(f.ell((.50,1.18,6.25),(.44,.40,.52)),.18)                     # narina
-f.add(f.ell((0,.92,6.75),(.55,.36,.42)),.22)
-f.add(f.path([((.62,1.50,3.15),.20),((1.08,1.72,2.55),.30),((1.45,1.72,1.7),.32),((1.62,1.86,.8),.24),((1.72,2.10,.1),.12)],.12),.16)   # sobrancelha
-f.add(f.path([((.80,.72,3.0),.15),((1.22,.62,2.3),.20),((1.48,.72,1.5),.16)],.12),.16)   # pálpebra de baixo
-f.add(f.path([((.55,.30,6.9),.17),((.86,.34,6.1),.20),((.80,.18,5.2),.20),((.92,.20,4.3),.20),((.94,.02,3.4),.21),((1.12,.05,2.5),.22),((1.30,-.30,1.6),.20)],.12),.14)  # lábio com onda
-f.add(f.path([((0,.18,6.95),.22),((.55,.30,6.9),.17)],.12),.14)
-for z in (3.35,3.95,4.55,5.15):                                     # rugas do focinho
-    f.add(f.path([((.35,1.18,z+.15),.07),((.66,.98,z),.085),((.86,.66,z-.22),.05)],.05),.07)
-for i in range(3): f.add(f.path([((1.30,.35-.42*i,.9-.1*i),.10),((1.62,.30-.45*i,.1-.2*i),.12),((1.72,.34-.5*i,-.9-.2*i),.04)],.05),.10)  # nervuras atrás do queixo
-f.cut(f.ell((1.20,1.14,2.36),(.40,.36,.52)),.10)                    # órbita
-f.cut(f.ell((.62,1.32,6.68),(.17,.15,.26)),.07)                     # buraco da narina
-f.cut(f.ell((0,-.05,4.6),(.62,.46,2.5)),.12)                        # céu da boca
-f.cut(f.ell((0,-1.0,4.0),(1.7,.98,4.2),0),.10)                      # abre a boca
+# relevo pintado: crista clara, vinco escuro (é o que tira a cara de plástico)
+def relevo(f,P,k=.9):
+    L=nd.gaussian_filter(f.d,1.2)-nd.gaussian_filter(f.d,4.0); q=((P-f.lo)/f.h).T
+    return np.clip(1-nd.map_coordinates(L,q,order=1,mode='nearest')*-9.0*k,.55,1.45)
+def topo(f,x,z,sobe):      # y da pele nesse x,z: a primeira de cima para baixo (sobe=False) ou de baixo para cima
+    i=int(round((x-f.lo[0])/f.h)); k=int(round((z-f.lo[2])/f.h)); c=f.d[i,:,k]; j=np.where(c<0)[0]
+    return None if len(j)==0 else f.lo[1]+f.h*(j[0] if sobe else j[-1])
+def dente(base,ponta,r,meio,n=7,m=5):      # presa curva: raiz enterrada na gengiva
+    base,ponta,meio=map(lambda q:np.array(q,float),(base,ponta,meio)); V=[];N=[];I=[]
+    for i in range(m+1):
+        t=i/m; c=(1-t)**2*base+2*t*(1-t)*meio+t*t*ponta; d=2*(1-t)*(meio-base)+2*t*(ponta-meio); d/=np.linalg.norm(d); x=np.cross(d,[0,0,1.]); x/=np.linalg.norm(x); y=np.cross(d,x)
+        for j in range(n):
+            a=2*np.pi*j/n; o=x*np.cos(a)+y*np.sin(a); V.append(c+o*r*(1-t)**.65*(1.02 if i else 1)); N.append(o)
+    for i in range(m):
+        for j in range(n):
+            q=i*n+j; w=i*n+(j+1)%n; I+=[[q,q+n,w+n],[q,w+n,w]]
+    T=np.linspace(0,1,m+1).repeat(n); C=np.stack([.80+.18*T,.70+.25*T,.48+.38*T,0*T],1); return np.array(V),np.array(N),C,np.array(I)
+def junta(o,partes):
+    v=np.array(o['v']).reshape(-1,3);n=np.array(o['n']).reshape(-1,3);c=np.array(o['c']).reshape(-1,4);i=np.array(o['i']).reshape(-1,3)
+    for V,N,C,I in partes: i=np.concatenate([i,I+len(v)]); v=np.concatenate([v,V]); n=np.concatenate([n,N]); c=np.concatenate([c,C])
+    return dict(v=np.round(v,3).ravel().tolist(),n=np.round(n,3).ravel().tolist(),c=np.round(c,3).ravel().tolist(),i=i.astype(int).ravel().tolist())
+# ---------------- cabeça: focinho curto e alto, venta larga, cenho pesado, beiço que arreganha por cima da presa
+OLHO=(1.36,1.42,2.40); N_OLHO=np.array([.70,.10,.70]); N_OLHO/=np.linalg.norm(N_OLHO)
+f=F((-3.1,-1.7,-2.6),(3.1,3.5,6.9),.05)
+f.add(f.ell((0,.45,.1),(1.50,1.40,1.80)),.1)                       # crânio
+f.add(f.cap((0,-.05,-2.6),(0,.15,-.6),1.32,1.34),.5)                # pescoço
+f.add(f.ell((1.12,-.02,.75),(.74,.95,1.15)),.40)                    # músculo da mordida
+f.add(f.ell((1.36,.80,1.60),(.48,.44,.85),12),.25)                  # maçã do rosto
+f.add(f.path([((0,.95,1.8),1.16),((0,.86,3.1),.92),((0,.84,4.3),.80),((0,.94,5.3),.80)],.3,.92),.45)   # focinho
+f.add(f.path([((0,1.62,1.3),.52),((0,1.78,2.4),.44),((0,1.62,3.4),.36),((0,1.66,4.4),.36),((0,1.78,5.1),.40)],.25,.8),.25)  # lombo do focinho
+f.add(f.ell((0,1.52,5.62),(.62,.50,.56)),.22)                       # venta: bola larga
+f.add(f.ell((.66,1.36,5.34),(.46,.42,.58),-14),.16)                 # aba da venta
+f.add(f.path([((.86,1.56,5.0),.15),((1.02,1.26,4.75),.16),((.98,.96,4.9),.13),((.80,.88,5.3),.12)],.10),.10)   # rolo em volta da venta
+for i,z in enumerate((3.05,3.42,3.80,4.18)):                         # o focinho franze: dobras em V
+    f.add(f.path([((0,1.98-.05*i,z+.18),.11),((.34,1.86-.05*i,z+.02),.13),((.68,1.55-.06*i,z-.06),.12),((.92,1.16-.04*i,z+.06),.07)],.08),.10)
+f.add(f.path([((.30,1.92,3.25),.26),((.80,1.98,3.00),.33),((1.36,2.20,2.42),.38),((1.82,2.52,1.55),.33),((2.14,2.94,.55),.21),((2.28,3.20,-.10),.05)],.16),.16)   # cenho: cai para dentro
+f.add(f.path([((.72,2.18,2.7),.13),((1.24,2.50,2.2),.17),((1.68,2.88,1.5),.13),((1.90,3.18,.95),.03)],.10),.12)   # segunda crista do cenho
+f.add(f.path([((1.00,1.02,3.10),.13),((1.46,.98,2.66),.17),((1.80,1.18,2.0),.15),((1.92,1.48,1.5),.07)],.10),.12)   # bolsa debaixo do olho
+f.add(f.path([((1.00,.72,3.25),.11),((1.48,.66,2.55),.15),((1.80,.84,1.7),.11)],.10),.12)
+beico=[((0,.40,6.02),.20),((.42,.52,5.92),.22),((.80,.72,5.35),.23),((.94,.52,4.70),.25),((.98,.10,4.05),.28),((1.04,.02,3.40),.26),((1.16,.18,2.75),.23),((1.36,.10,2.10),.22),((1.52,-.28,1.45),.20)]
+f.add(f.path(beico,.14),.16)                                         # beiço de cima: sobe na presa, cai atrás dela
+f.add(f.path([((.96,.98,4.55),.10),((1.12,.62,3.9),.13),((1.18,.52,3.2),.11),((1.38,.52,2.5),.06)],.08),.10)    # sulco do riso
+for i in range(4): f.add(f.path([((1.40,.80-.44*i,.55-.05*i),.20),((1.95,.92-.55*i,-.25-.10*i),.16),((2.42,1.04-.68*i,-1.15-.16*i),.03)],.08),.14)     # espinhos da bochecha
+f.add(f.path([((0,2.05,1.7),.22),((0,2.40,1.15),.14),((0,2.70,.45),.03)],.1),.16)
+f.add(f.path([((.42,2.00,1.0),.18),((.50,2.32,.4),.10),((.54,2.55,-.2),.03)],.1),.14)
+o=np.array(OLHO); f.cut(f.ell(tuple(o+N_OLHO*.10),(.47,.41,.50)),.07)   # órbita
+f.cut(f.path([((.62,1.42,5.86),.13),((.86,1.30,5.62),.17),((.98,1.18,5.30),.12)],.08),.06)    # buraco da venta, em vírgula, virado para o lado
+f.cut(f.ell((0,.12,4.0),(.70,.44,2.0)),.10)                         # céu da boca
+f.cut(f.ell((0,-1.05,3.9),(1.9,1.02,4.0),0),.08)                    # abre a boca
 n=np.sin(f.z*7+np.sin(f.ax*9)*1.3)*np.sin(f.y*8+f.z*2)*.012; f.d=f.d+n
 def hc(P,N):
-    ax=np.abs(P[:,0]); y,z=P[:,1],P[:,2]
-    hide=np.array([1.,1,1]); C=np.tile(np.append(hide,1.),(len(P),1))    # rgb é fator da cor da pele; alfa 1 = pele
-    inn=(ax<.72)&(y<.42)&(z>1.2)&(N[:,1]<.2); C[inn]=[.62,.16,.17,.0]
-    lip=(y<.42)&(ax>=.60)&(z>1.8); C[lip,:3]*=np.array([.86,.72,.66])
-    b=ss(1.4,1.9,y)*ss(.4,.9,ax); C[:,:3]*=(1-.22*b)[:,None]
-    C[:,:3]*=(1+.10*np.sin(z*5)*np.sin(ax*7))[:,None]
-    nh=((ax-.62)**2+(y-1.32)**2+(z-6.62)**2)<.05; C[nh,:3]*=.35
+    ax=np.abs(P[:,0]); y,z=P[:,1],P[:,2]; C=np.ones((len(P),4)); r=relevo(f,P); C[:,:3]*=r[:,None]
+    boca=(N[:,1]<-.15)&(y<.60)&(z>1.0)&(ax<1.02-.06*(z-3).clip(0)); C[boca]=[.42,.09,.11,0]
+    lab=np.min([np.linalg.norm(np.stack([ax-q[0][0],y-q[0][1],(z-q[0][2])*.5],1),axis=1) for q in beico],0); w=ss(.42,.12,lab)*(~boca); C[:,:3]*=1-w[:,None]*np.array([.42,.50,.46])
+    w=ss(1.9,2.6,y)*ss(.7,1.2,ax); C[:,:3]=C[:,:3]*(1-w[:,None]*.45)
+    w=ss(1.55,2.2,ax)*ss(.6,-.6,z); C[:,:3]=C[:,:3]*(1-w[:,None])+w[:,None]*np.array([1.15,1.9,1.4])*C[:,:3]     # ponta clara nos espinhos
+    od=np.linalg.norm(np.stack([ax-OLHO[0],y-OLHO[1],z-OLHO[2]],1),axis=1); C[:,:3]*=(1-.55*ss(.86,.45,od))[:,None]          # olheira
+    v=np.min([np.linalg.norm(np.stack([ax-q[0],y-q[1],z-q[2]],1),axis=1) for q in ((.62,1.42,5.86),(.86,1.30,5.62),(.98,1.18,5.30))],0); C[:,:3]*=(1-.80*ss(.26,.13,v))[:,None]
     return C
-out={'cabeca':mesh(f,8600,hc)}
-# ---------------- mandíbula
-f=F((-1.9,-3.2,-1.6),(1.9,.6,7.1),.05)
-f.add(f.path([((.62,-.35,-.6),.70),((.60,-.72,.8),.52),((.46,-1.18,2.6),.40),((.34,-1.50,4.4),.36),((0,-1.62,5.9),.42)],.3,.85),.4)
-f.add(f.path([((0,-.75,.2),.72),((0,-1.42,2.6),.42),((0,-1.72,4.6),.36),((0,-1.72,5.9),.40)],.3,.8),.4)
-f.add(f.path([((1.20,-.35,1.2),.16),((1.00,-.62,2.4),.17),((.82,-.98,3.6),.17),((.74,-1.18,4.8),.17),((.50,-1.28,5.9),.18),((0,-1.32,6.32),.19)],.12),.16)
-f.add(f.ell((0,-1.98,5.5),(.38,.34,.55)),.2)
-f.cut(f.path([((0,-.10,.2),.62),((0,-.72,2.4),.52),((0,-1.18,4.4),.42),((0,-1.36,5.5),.26)],.2),.10)
+cab=mesh(f,9800,hc)
+def arco(t):      # linha dos dentes, da frente ao fundo
+    q=np.array([(.20,5.62),(.52,5.42),(.72,4.95),(.76,4.4),(.80,3.8),(.88,3.2),(.98,2.6),(1.08,2.1)]); u=np.linspace(0,1,len(q)); return np.interp(t,u,q[:,0]),np.interp(t,u,q[:,1])
+D=[]
+for i,(t,h,r) in enumerate([(.02,.34,.10),(.10,.42,.11),(.215,1.28,.21),(.33,.46,.12),(.42,.38,.11),(.50,.62,.14),(.59,.40,.11),(.67,.46,.12),(.75,.36,.11),(.83,.38,.11),(.91,.30,.10),(.98,.24,.09)]):
+    x,z=arco(t); y=topo(f,x,z,True)
+    for sg in (1,-1): D.append(dente((sg*x,y+.22,z),(sg*(x+(.10 if h>1 else .02)),y+.06-h,z-(.22 if h>1 else .06)),r,(sg*(x+(.10 if h>1 else .03)),y-h*.35,z+(.16 if h>1 else .05))))
+out={'cabeca':junta(cab,D)}
+# ---------------- mandíbula: queixo pesado com esporas
+f=F((-2.1,-3.6,-1.6),(2.1,.8,6.5),.05)
+f.add(f.path([((.78,-.40,-.5),.78),((.74,-.70,.8),.60),((.62,-1.02,2.2),.46),((.44,-1.28,3.7),.42),((0,-1.42,4.9),.50)],.3,.88),.4)
+f.add(f.path([((0,-.85,.2),.80),((0,-1.30,2.2),.48),((0,-1.60,3.9),.42),((0,-1.62,4.9),.46)],.3,.8),.4)
+bl=[((1.40,-.38,1.35),.18),((1.20,-.52,2.1),.20),((1.02,-.66,2.9),.21),((.96,-.80,3.7),.21),((.84,-.84,4.4),.22),((.50,-.90,5.05),.22),((0,-.92,5.32),.22)]
+f.add(f.path(bl,.12),.16)
+f.add(f.ell((0,-1.92,4.85),(.44,.42,.50)),.22)
+for i in range(4): f.add(f.path([((.86-.06*i,-1.05-.16*i,1.2+.95*i),.19),((1.10-.10*i,-1.45-.17*i,.85+.95*i),.13),((1.22-.13*i,-1.90-.17*i,.35+.95*i),.03)],.08),.12)    # esporas
+f.cut(f.path([((0,-.20,.2),.72),((0,-.62,2.0),.64),((0,-.82,3.6),.56),((0,-.92,4.6),.36)],.2),.10)
 def jc(P,N):
-    ax=np.abs(P[:,0]); C=np.tile([1.,1,1,1],(len(P),1)); line=-.30-.23*P[:,2]
-    inn=(N[:,1]>.0)&(ax<.86)&(P[:,2]>.0)&(P[:,1]<line+.50); C[inn]=[.62,.16,.17,0]
-    low=(N[:,1]<-.25); C[low]=[.98,.84,.58,0.02]
+    ax=np.abs(P[:,0]); y,z=P[:,1],P[:,2]; C=np.ones((len(P),4)); C[:,:3]*=relevo(f,P)[:,None]
+    linha=-.28-.125*z; inn=(N[:,1]>.05)&(ax<.98)&(z>.2)&(z<4.95)&(y<linha+.12)&(y>linha-.75); C[inn]=[.42,.09,.11,0]
+    lab=np.min([np.linalg.norm(np.stack([ax-q[0][0],y-q[0][1],(z-q[0][2])*.5],1),axis=1) for q in bl],0); w=ss(.42,.12,lab)*(~inn); C[:,:3]*=1-w[:,None]*np.array([.42,.50,.46])
+    low=ss(-.35,-.75,N[:,1])*ss(.75,.35,ax); alvo=np.array([1.15,3.4,2.6]); C[:,:3]*=1+(alvo-1)*low[:,None]*.8
     return C
-out['mandibula']=mesh(f,3200,jc)
+man=mesh(f,4200,jc)
+def arco2(t):
+    q=np.array([(.18,5.12),(.50,4.88),(.70,4.45),(.78,3.8),(.82,3.2),(.90,2.6),(1.02,2.0)]); u=np.linspace(0,1,len(q)); return np.interp(t,u,q[:,0]),np.interp(t,u,q[:,1])
+D=[]
+for t,h,r in [(.03,.34,.10),(.13,.40,.11),(.25,1.02,.19),(.38,.42,.12),(.48,.50,.12),(.58,.40,.11),(.68,.44,.12),(.78,.34,.11),(.88,.32,.10),(.97,.24,.09)]:
+    x,z=arco2(t); y=topo(f,x,z,False)
+    for sg in (1,-1): D.append(dente((sg*x,y-.24,z),(sg*(x+.03),y-.04+h,z-(.16 if h>1 else .05)),r,(sg*(x+.05),y+h*.4,z+(.14 if h>1 else .05))))
+out['mandibula']=junta(man,D)
 # língua
-f=F((-.9,-2.4,-.4),(.9,.6,7.2),.05)
-f.add(f.path([((0,-.35,.2),.42),((0,-.62,1.8),.44),((0,-.98,3.4),.42),((0,-1.02,4.8),.36),((0,-.72,5.9),.24),((0,-.42,6.5),.07)],.3,.42),.3)
-f.cut(f.path([((0,-.10,1.0),.09),((0,-.62,3.2),.08),((0,-.72,4.8),.06)],.1),.10)
-out['lingua']=mesh(f,600,lambda P,N:np.tile([.95,.36,.40,0.],(len(P),1)))
+f=F((-1.0,-2.2,-.4),(1.0,1.0,6.6),.05)
+f.add(f.path([((0,-.40,.2),.46),((0,-.62,1.7),.50),((0,-.80,3.0),.48),((0,-.72,4.1),.40),((0,-.42,4.9),.27),((0,-.06,5.35),.08)],.3,.42),.3)
+f.cut(f.path([((0,-.16,1.0),.09),((0,-.36,2.9),.08),((0,-.32,4.0),.06)],.1),.10)
+out['lingua']=mesh(f,700,lambda P,N:np.tile([.72,.17,.21,0.],(len(P),1)))
 # ---------------- pata (lado direito +x); origem no ombro
 f=F((-1.6,-4.4,-3.6),(3.9,1.6,2.9),.055); f.ax=f.x
 f.add(f.ell((0,0,0),(.95,1.15,1.45)),.1)
