@@ -380,7 +380,7 @@ func veste(d: Dictionary) -> void:
 		var dv: float = 0.0 if sx == "m" else -0.049
 		if lv in [1, 2, 5]:
 			_roupa(["corpo", "", 7, Vector4(-9, 9, [9.0, 0.735 + dv, 0.0, 0.0, 9.0][lv - 1], 0), 0.0022], clv, clv, clv, 0.0, porte, 0.0, ["mao", "braco"], [0.66, 0.66, 0.0, 0.0, 0.50][lv - 1] + dv)
-		if lv in [3, 4]:
+		if lv in [3, 4] and not (top[0] in ["blusa", "vestido"] and manga > 0.6):      # manga bufante cobre a faixa inteira: por baixo ela só furava o pano
 			_roupa(["corpo", "", 7, Vector4(-9, 9, [0.66, 0.67][lv - 3] + dv, 0), [0.012, 0.004][lv - 3]], clv, clv.lightened(0.25), c[1], [16.0, 4.0][lv - 3], porte, 0.0, ["braco", "mao"], [0.52, 0.47][lv - 3] + dv)
 	# blusa comprida cobre a cintura: cinto por baixo só furava o pano
 	if int(d.get("cinto", 0)) > 0 and not ci in [2, 3, 4, 7, 9, 11, 12, 13, 14, 15]:

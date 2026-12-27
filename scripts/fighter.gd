@@ -227,6 +227,7 @@ func apply_look(d: Dictionary) -> void:
 	novo = int(d["base"]) == 1
 	# corpo ou roupa mudou com os braços cruzados: a mão mede de novo
 	acerto = []
+	cint_n = 0
 	dq_quieto = {"l": [0, 0, 0, 0], "r": [0, 0, 0, 0]}
 	medidas_ch = str(d.get("luva", 0))
 	for k in Look.MEDIDA:
@@ -3024,33 +3025,47 @@ func _colide(delta: float) -> void:
 var cint := {"l": 0.0, "r": 0.0}
 var barrigudo := false
 var cint_n := 0
-var cint_r := 0.0
-var cint_alvo := 0.0
+var cint_r := Vector3.ZERO
+var cint_alvo := Vector3.ZERO
 func _cintura(sd: String, delta: float) -> void:
 	var quer: bool = String(anim.assigned_animation) in ["p/hip", "p/hip_l"]
 	cint[sd] = move_toward(cint[sd], 1.0 if quer else 0.0, delta * 3.2)
 	if cint[sd] < 0.01 or not _toque_pronto():
+		cint_n = 0
 		return
 	var pb := skeleton.find_bone("pelvis")
 	var po := skeleton.get_bone_global_pose(pb)
 	var re := skeleton.get_bone_global_rest(pb)
 	var G := po.basis.orthonormalized() * re.basis.orthonormalized().inverse()
 	var sg := 1.0 if sd == "l" else -1.0
-	var p0: Vector3 = po.origin + G * (Vector3(0, 1.065, -0.015) - re.origin)
-	var dir := (G * Vector3(sg * 0.96, 0.0, 0.18)).normalized()
-	# a cintura não muda de tamanho: mede de vez em quando, não a cada quadro
+	# o quadril é curvo: mede dois pontos da pele, onde fica o punho (atrás) e onde chegam os nós dos dedos (na frente), e deita a mão neles
+	var fora_x := (G * Vector3(sg, 0, 0)).normalized()
+	var pa: Vector3 = po.origin + G * (Vector3(0, 1.085, -0.072) - re.origin)
+	var pb2: Vector3 = po.origin + G * (Vector3(0, 1.030, 0.022) - re.origin)
+	var pc: Vector3 = po.origin + G * (Vector3(0, 0.998, 0.066) - re.origin)      # onde chegam as pontas
+	# a cintura não muda de tamanho: mede enquanto a mão chega e, com ela pousada, trava (medir sempre fazia os dedos passearem)
 	cint_n += 1
-	if cint_n % 12 == 1:
+	if cint_n in [1, 14, 40]:
 		toque.olha()
-		var r := 0.09
-		while r < 0.36 and toque.no_tronco(p0 + dir * r) + 0.004 > 0.0:
-			r += 0.007
-		cint_alvo = r
-	cint_r = cint_alvo if cint_r <= 0.0 else lerpf(cint_r, cint_alvo, 1.0 - exp(-6.0 * delta))
-	var dedos := (G * Vector3(-sg * 0.40, -0.40, 0.82)).normalized()
+		cint_alvo = Vector3(_beira(pa, fora_x), _beira(pb2, fora_x), _beira(pc, fora_x))
+	cint_r = cint_alvo if cint_r == Vector3.ZERO else cint_r.lerp(cint_alvo, 1.0 - exp(-6.0 * delta))
+	var a := pa + fora_x * cint_r.x
+	var dedos := (pb2 + fora_x * cint_r.y - a).normalized()
+	var costas := (fora_x - dedos * fora_x.dot(dedos)).normalized()
 	var k := smoothstep(0.0, 1.0, cint[sd])
-	_arm(sd, p0 + dir * cint_r - dedos * 0.062, k, _palm(sd, dedos, dir), G * Vector3(sg * 1.0, 0.05, -0.55))
-	_dedos(sd, [0.26, 0.29, 0.32, 0.36, 0.30], 0.0, k)
+	_arm(sd, a + costas * 0.016, k, _palm(sd, dedos, costas), G * Vector3(sg * 1.0, 0.05, -0.55))
+	# quanto o corpo foge da palma daí para a frente é quanto os dedos dobram, repartido nas juntas
+	var segue := (pc + fora_x * cint_r.z) - (pb2 + fora_x * cint_r.y)
+	var dobra := clampf(atan2(-segue.dot(costas), maxf(segue.dot(dedos), 0.01)), 0.35, 0.72)
+	var c := [dobra * 0.86, dobra * 0.44, dobra * 0.26]
+	_dedos(sd, [c, c, c, [c[0] * 1.05, c[1] * 1.05, c[2]], 0.72], 0.0, k)
+
+
+func _beira(p: Vector3, d: Vector3) -> float:
+	var r := 0.05
+	while r < 0.34 and toque.no_tronco(p + d * r) > 0.0:
+		r += 0.006
+	return r
 
 
 # poses em que a mão deve estar NA pele: se parou antes, vai até ela (um corpo magro não deixa a mão boiando)
@@ -3122,7 +3137,7 @@ func _dedos_abrem(sd: String, delta: float, conta := true, livre := false) -> vo
 			dq_meu[sd].append(Quaternion(0, 0, 0, 0))
 			dq_base[sd].append(Quaternion.IDENTITY)
 	# só fecha quem pousou a mão de propósito; nas outras poses o desenho dos dedos é da pose (o sinal de quem medita, por exemplo)
-	var fecha: bool = String(anim.assigned_animation) in ["p/hip", "p/hip_l", "p/a_peito", "p/a_pensa"]
+	var fecha: bool = String(anim.assigned_animation) in ["p/a_peito", "p/a_pensa"]
 	var anda := (5.0 if dq_t < 0.6 else 1.1) * delta
 	for n in 4:
 		var v: float = move_toward(dq[sd][n], 0.0 if livre else dq_alvo[sd][n], anda)
@@ -3190,7 +3205,8 @@ func _dedos_abrem(sd: String, delta: float, conta := true, livre := false) -> vo
 		# dedo nenhum fica sozinho apontando: acompanha os vizinhos
 		for n in 4:
 			var viz: float = dq_alvo[sd][1] if n == 0 else (dq_alvo[sd][2] if n == 3 else (float(dq_alvo[sd][n - 1]) + float(dq_alvo[sd][n + 1])) * 0.5)
-			dq_alvo[sd][n] = clampf(dq_alvo[sd][n], viz - 0.40, viz + 0.40)
+			var solta := 0.06 if cint[sd] > 0.5 else 0.40      # na cintura a mão abre inteira, não dedo por dedo
+			dq_alvo[sd][n] = clampf(dq_alvo[sd][n], viz - solta, viz + solta)
 
 
 var acerto_n := 0
@@ -3221,7 +3237,7 @@ func _ponto(b: String) -> Vector3:
 	return skeleton.get_bone_global_pose(skeleton.find_bone(b)).origin
 
 
-const TETO := [0.80, 0.80, 0.70]
+const TETO := [0.90, 0.92, 0.78]
 const POLEGAR := 0.45
 # quanto este pedaço do dedo (0 base, 1 meio, 2 ponta) entrou no braço
 func _falange(A: String, B: String, n: int, j: int) -> float:
@@ -3346,25 +3362,15 @@ const BRACOS := ["clavicle_", "upperarm_", "lowerarm_", "hand_", "upperarm_twist
 # mão de gente: dedo nenhum fica duro nem apontando sozinho; quem parou cedo demais acompanha o vizinho, e a ponta sempre dobra um pouco
 var medidas_ch := ""
 static func _dedos_juntos(d: Array) -> void:
-	var soma: Array = []
-	for q in d:
-		soma.append(q[0] + q[1] + q[2])
-	var ord := soma.duplicate()
-	ord.sort()
-	var meio: float = maxf((float(ord[1]) + float(ord[2])) * 0.5, 0.75)
+	# junta por junta: a soma podia estar certa com a base aberta e a ponta fechada, e o mindinho saía apontando
+	for j in 3:
+		var l: Array = [d[0][j], d[1][j], d[2][j], d[3][j]]
+		l.sort()
+		var meio: float = maxf((float(l[1]) + float(l[2])) * 0.5, [0.42, 0.24, 0.13][j])
+		for n in 4:
+			d[n][j] = clampf(float(d[n][j]), meio - 0.11, meio + 0.16)
 	for n in 4:
-		if float(soma[n]) < meio - 0.22:
-			var falta: float = meio - 0.12 - float(soma[n])
-			d[n][0] = minf(0.80, float(d[n][0]) + falta * 0.55)
-			d[n][1] = minf(0.80, float(d[n][1]) + falta * 0.30)
-			d[n][2] = minf(0.70, float(d[n][2]) + falta * 0.15)
-		elif float(soma[n]) > meio + 0.65:
-			var k: float = (meio + 0.65) / float(soma[n])
-			for j in 3:
-				d[n][j] = float(d[n][j]) * k
-		if float(d[n][1]) < 0.16:
-			d[n][0] = maxf(float(d[n][0]) - 0.07, 0.10)
-			d[n][1] = 0.16
+		d[n][1] = maxf(float(d[n][1]), 0.18)
 		d[n][2] = maxf(float(d[n][2]), 0.13)
 
 
