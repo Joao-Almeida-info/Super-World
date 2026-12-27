@@ -3902,9 +3902,13 @@ func _move_palito(delta: float) -> void:
 	var morde := maxf(0.0, sin(sway_t * 1.1)) * sin(sway_t * 9.0) * 0.10 * (1.0 if quieto and pal_t >= 1.0 else 0.25)
 	var larga: float = (0.0088 if an_mulher else 0.0108) * (an.boca_m.x if an else 1.0)
 	var px: float = x * larga
-	if novo and an:
-		var frente: float = 0.0613 if an.sx == "f" else (0.0575 if an.qual_r == 0 else 0.0610)
-		palito.position = Vector3(px + torta.x * 0.8, (1.5935 if an.sx == "f" else 1.5890) + an.boca_m.y - 0.0062 * pal_abre - 0.0046 * absf(x), frente + an.boca_m.z - 13.0 * px * px)
+	if novo and an and an.rosto and is_instance_valid(an.rosto):
+		# preso entre os lábios de verdade: a boca sobe, desce e entorta com a expressão, e ele vai junto
+		var l: Array = an.labios(px + torta.x * 0.8)
+		var m: Vector3 = (l[1] as Vector3).lerp(l[0], 0.42)
+		m.y = clampf(m.y, minf(l[1].y + 0.0012, l[0].y), maxf(l[1].y + 0.0050, l[1].y))
+		m.z = maxf(l[0].z, l[1].z)
+		palito.position = m
 	else:
 		palito.position = Vector3(px, 1.606, 0.100 - 13.0 * px * px)
 	# fica para trás na passada e chega balançando

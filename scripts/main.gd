@@ -43,6 +43,7 @@ var epilogo
 var ficha
 var livro
 var gestos
+var foto
 var aventura
 var vida
 var saga
@@ -774,7 +775,7 @@ func _build_ui() -> void:
 	joy2_knob.visible = false
 	hud.add_child(joy2_knob)
 
-	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Color(1.0, 0.8, 0.3)], ["menu", Color(0.8, 0.85, 1.0)]]:
+	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["foto", Color(0.75, 0.95, 0.65)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Color(1.0, 0.8, 0.3)], ["menu", Color(0.8, 0.85, 1.0)]]:
 		var h = HudButton.new()
 		h.key = b[0]
 		h.color = b[1]
@@ -859,6 +860,9 @@ func _build_ui() -> void:
 	gestos = load("res://scripts/gestos.gd").new()
 	gestos.main = self
 	hud.add_child(gestos)
+	foto = load("res://scripts/foto.gd").new()
+	foto.main = self
+	ui.add_child(foto)
 	ficha = load("res://scripts/ficha.gd").new()
 	ficha.main = self
 	ui.add_child(ficha)
@@ -913,7 +917,7 @@ func _layout() -> void:
 	var s := get_viewport().get_visible_rect().size
 	msg_label.position = Vector2(0, 122)
 	msg_label.size = Vector2(s.x, 40)
-	var meio := maxf(s.x * 0.5 - 200, minf(632.0, s.x - 740.0))      # nunca por cima das barras do herói
+	var meio := maxf(s.x * 0.5 - 200, minf(632.0, s.x - 822.0))      # nunca por cima das barras do herói
 	enemy_bar.position = Vector2(meio, 16)
 	postura_b.position = Vector2(meio, 38)
 	postura_b.size = Vector2(400, 8)
@@ -943,6 +947,7 @@ func _layout() -> void:
 	put.call("menu", Vector2(s.x - 54, 48), 62)
 	put.call("ficha", Vector2(s.x - 222, 48), 62)
 	put.call("gesto", Vector2(s.x - 300, 48), 62)
+	put.call("foto", Vector2(s.x - 378, 48), 62)
 	put.call("heal", Vector2(272 * k, s.y - 74 * k), 78)
 	put.call("use", Vector2(s.x * 0.5, s.y - 112), 116)
 	var names := {"atk": "Atacar", "dodge": "Esquiva", "blk": "Defesa", "pulo": "Pular", "ki": "Ki", "tp": "Teleporte", "blast": "Rajada", "beam": "Onda", "fly": "Voar", "caca": "Caça", "lock": "Mira"}
@@ -1348,7 +1353,7 @@ func _toggle_lock() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if map_open or talking:
+	if map_open or talking or foto and foto.on:
 		return
 	if event is InputEventScreenTouch:
 		_release(event.index)
@@ -1377,7 +1382,7 @@ func _press(index: int, pos: Vector2) -> void:
 			continue
 		if pos.distance_to(b.position + b.size * 0.5) <= b.size.x * 0.56:
 			held[index] = key
-			if key in ["menu", "ficha", "gesto", "use"]:
+			if key in ["menu", "ficha", "gesto", "foto", "use"]:
 				_release(index)
 			key_down(key)
 			return
@@ -1427,7 +1432,7 @@ func _caca_tela() -> void:
 
 # o mesmo comando, venha do dedo ou do controle
 func key_down(key: String) -> void:
-	if not key in ["menu", "ficha", "gesto", "use"]:
+	if not key in ["menu", "ficha", "gesto", "foto", "use"]:
 		buttons[key].set_down(true)
 	if clash:
 		if key in ["atk", "beam"]:
@@ -1449,6 +1454,8 @@ func key_down(key: String) -> void:
 			ficha.open_it()
 		"gesto":
 			gestos.open_it()
+		"foto":
+			foto.abre()
 		"lock":
 			_toggle_lock()
 		"heal":
@@ -1708,6 +1715,9 @@ func _passo(delta: float) -> void:
 		if room_left < 1.7:
 			# parede colada nas costas: sobe por cima do ombro
 			pos = head + back * 1.2 + Vector3(0, 1.5 - maxf(room_left, 0.0) * 0.6, 0)
+	if foto.on:
+		world.update(player.global_position)
+		return
 	if corte.frame() or epilogo.frame() or ficha.frame(delta) or livro.visible or _ko_camera(delta) or _talk_camera(delta):
 		world.update(player.global_position)
 		return
@@ -1909,7 +1919,7 @@ func _process(delta: float) -> void:
 
 	boss_label.text = enemy.boss["name"] if is_instance_valid(enemy) and not enemy.boss.is_empty() else ""
 	_hud_goal()
-	hud.visible = started and not testing and not talking and not map_open
+	hud.visible = started and not testing and not talking and not map_open and not foto.on
 	if started and player:
 		_hud_state()
 	_golpes(delta)

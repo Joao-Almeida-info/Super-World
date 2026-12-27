@@ -233,6 +233,13 @@ func veste(d: Dictionary) -> void:
 			"boca":
 				m = _mat(S_BOCA, false)
 				m.set_shader_parameter("tex", _tex("boca_" + sx))
+				var lz := 0.0
+				var ly := 0.0
+				var bp: PackedVector3Array = _beira_boca()[0]
+				for q in bp:
+					lz = maxf(lz, q.z)
+					ly += q.y / bp.size()
+				m.set_shader_parameter("labio", Vector2(ly, lz))
 			"branco", "iris", "brilho":
 				m = _mat(S_OLHO, false)
 				m.set_shader_parameter("tex", _tex({"branco": "branco_", "iris": "iris_", "brilho": "brilho_"}[n] + sx))
@@ -656,6 +663,114 @@ func _formas() -> void:
 	for m in formas_m:
 		m.set_shader_parameter("forma_n", l.size())
 		m.set_shader_parameter("forma_w", w)
+
+
+# ONDE ESTÁ O LÁBIO AGORA: os pontos da beira da boca, com a expressão e o molde deste rosto. Quem encosta na boca pergunta aqui,
+# porque sorriso, raiva e fala mudam a boca de lugar em mais de um centímetro
+static var beira := {}         # rosto -> [pontos em repouso, é do lábio de baixo?, deslocamento de cada expressão]
+func _beira_boca() -> Array:
+	var qual: String = rosto.mesh.resource_path.get_file().get_basename()
+	if beira.has(qual):
+		return beira[qual]
+	var m: ArrayMesh = rosto.mesh
+	var im: Image = m.get_meta("formas")
+	var pts := PackedVector3Array()
+	var baixo := PackedFloat32Array()
+	var desl: Array = []
+	for i in m.get_surface_count():
+		if m.surface_get_name(i) != "pele":
+			continue
+		var ar := m.surface_get_arrays(i)
+		var v: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = ar[Mesh.ARRAY_INDEX]
+		var de := {}              # ponto soldado -> um índice
+		var ar2 := {}             # aresta -> quantas vezes aparece
+		for t in range(0, ix.size(), 3):
+			for e in [[0, 1], [1, 2], [2, 0]]:
+				var a := v[ix[t + e[0]]].snapped(Vector3.ONE * 0.00005)
+				var b := v[ix[t + e[1]]].snapped(Vector3.ONE * 0.00005)
+				de[a] = ix[t + e[0]]
+				de[b] = ix[t + e[1]]
+				var k := [a, b] if a < b else [b, a]
+				ar2[k] = ar2.get(k, 0) + 1
+		var ids := {}
+		for k in ar2:
+			if ar2[k] == 1:
+				for q in k:
+					if absf(q.x) < 0.04 and q.y > 1.565 and q.y < 1.615 and q.z > 0.03:
+						ids[de[q]] = true
+		var base: int = m.get_meta("bases")[i]
+		var nomes: PackedStringArray = m.get_meta("nomes")
+		for q in ids:
+			pts.append(v[q])
+		for f_i in nomes.size():
+			var l := PackedVector3Array()
+			for q in ids:
+				var c := im.get_pixel(base + q, f_i * 2)
+				l.append(Vector3(c.r, c.g, c.b))
+			desl.append(l)
+		# quem desce quando a boca abre é o lábio de baixo; o canto serve aos dois
+		var abre: PackedVector3Array = desl[nomes.find("MTH_A")]
+		var fundo := 0.0
+		for d in abre:
+			fundo = minf(fundo, d.y)
+		for d in abre:
+			baixo.append(clampf(d.y / minf(fundo, -0.0001), 0.0, 1.0))
+	beira[qual] = [pts, baixo, desl]
+	return beira[qual]
+
+
+static func _sinoq(v: Vector2) -> float:
+	return exp(-v.dot(v))
+
+
+# devolve [lábio de cima, lábio de baixo] na altura x da boca (metros a partir do meio)
+func labios(x: float) -> Array:
+	var b := _beira_boca()
+	var pts: PackedVector3Array = b[0]
+	var baixo: PackedFloat32Array = b[1]
+	var liga: Array = []
+	for n in bs_era:
+		if bs_era[n] > 0.004:
+			liga.append([b[2][bs[n]], bs_era[n]])
+	var mf = pele_r.get_shader_parameter("m_face") if pele_r else null
+	var face: Vector4 = mf if mf != null else Vector4.ZERO
+	var mb: Vector4 = visto.get("m_boca", boca_m)
+	var mt: Vector3 = visto.get("m_torta", Vector3.ZERO)
+	var ant := [[-INF, Vector3.ZERO], [-INF, Vector3.ZERO]]        # vizinho da esquerda e da direita, em cada lábio
+	var dep := [[INF, Vector3.ZERO], [INF, Vector3.ZERO]]
+	for i in pts.size():
+		var r := pts[i]
+		var p := r
+		for l in liga:
+			p += (l[0] as PackedVector3Array)[i] * float(l[1])
+		# o mesmo molde que a placa aplica (anime.gdshaderinc, molda)
+		var q := smoothstep(1.596, 1.560, r.y)
+		p.y -= face.z * q
+		p.x += signf(r.x) * (face.w * q * smoothstep(0.0, 0.012, absf(r.x)))
+		var g := _sinoq(Vector2(r.x * 38.0, (r.y - 1.591) * 70.0))
+		p += Vector3(r.x * (mb.x - 1.0), mb.y, mb.z) * g
+		var bt := _sinoq(Vector2(r.x * 30.0, (r.y - 1.590) * 46.0))
+		var la := r.x * (1.0 if mt.x >= 0.0 else -1.0)
+		p.x += mt.x * bt + mt.z * smoothstep(1.592, 1.562, r.y)
+		p.y += mt.y * bt * (smoothstep(-0.002, 0.018, la) - 0.45 * smoothstep(0.002, -0.018, la))
+		p.z -= 0.35 * absf(mt.x) * bt * smoothstep(0.0, 0.02, la)
+		for k in 2:
+			if k == 0 and baixo[i] > 0.45 or k == 1 and baixo[i] < 0.10:
+				continue
+			if p.x <= x and p.x > ant[k][0]:
+				ant[k] = [p.x, p]
+			if p.x >= x and p.x < dep[k][0]:
+				dep[k] = [p.x, p]
+	var o: Array = []
+	for k in 2:
+		if ant[k][0] == -INF:
+			o.append(dep[k][1])
+		elif dep[k][0] == INF:
+			o.append(ant[k][1])
+		else:
+			o.append((ant[k][1] as Vector3).lerp(dep[k][1], (x - ant[k][0]) / maxf(dep[k][0] - ant[k][0], 0.00001)))
+	return o
 
 
 var bs_era := {}
