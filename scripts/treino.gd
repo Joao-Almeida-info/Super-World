@@ -40,6 +40,7 @@ func offer() -> void:
 		top = 4
 	for k in top + 1:
 		opt.append("%dx   +%d de experiência%s" % [G[k], reward(k), "" if main.progress.gym.has(str(k)) else "  (primeira vez!)"])
+	opt.append("Treino livre, lá fora")
 	opt.append("Hoje não")
 	main.talking = true
 	main._free_touch()
@@ -47,6 +48,11 @@ func offer() -> void:
 	main.talking = false
 	if r <= top:
 		start(r)
+	elif r == top + 1:
+		var c: Vector3 = main.room.global_position
+		var sai: Vector3 = c + Vector3(0, 0, 11)
+		main.player.global_position = Vector3(sai.x, main.world.ground(sai.x, sai.z), sai.z)
+		main.livre.comeca()
 
 
 func reward(k: int) -> int:

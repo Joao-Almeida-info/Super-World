@@ -115,7 +115,7 @@ func veste() -> void:
 
 func anim_set() -> Array:
 	return ["idle", "jab", "cross", "hook", "upper", "body", "kick", "knee", "palm", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "trote", "run", "rush", "rush", "fold",
-		"hurt_head", "hurt_l", "hurt_r", "hurt_gut", "hurt_up", "hurt_down", "hurt_back", "tired", "block", "dodge_l", "dodge_r", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
+		"hurt_head", "hurt_l", "hurt_r", "dobrado", "hurt_gut", "hurt_up", "hurt_down", "hurt_back", "tired", "block", "dodge_l", "dodge_r", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
 
 
 # quanto de pancada a postura aguenta antes de quebrar
@@ -336,7 +336,7 @@ func _passo(delta: float) -> void:
 			if t >= 0.75:
 				cooldown = 0.0
 				_set_state("chase")
-				if dist < 2.8:
+				if dist < 2.8 and not main.livre.on:
 					_start(["sequencia", "gancho", "chute"][randi() % 3], 1.25)     # devolve
 		"evade":
 			lunge = true
@@ -344,8 +344,15 @@ func _passo(delta: float) -> void:
 			if t >= 0.46:
 				cooldown = 0.0
 				_set_state("chase")
-				if dist < 3.2:
+				if dist < 3.2 and not main.livre.on:
 					_start(["sequencia", "gancho", "chute", "giro"][randi() % 4], 1.15)
+		"chase" when main.livre.on:
+			turn(flat, delta)
+			main.livre.pensa(self, dist)
+			if air:
+				play("p/hover", 1.0, false, 0.25)
+			elif state == "chase":
+				play_guard_step()
 		"chase":
 			turn(flat, delta)
 			if cooldown <= 0.0 and (dist < 2.7 or randf() < delta * 1.1):
@@ -545,6 +552,9 @@ func hit_name() -> String:
 func read_strike(when: float, last: bool) -> void:
 	if dead or plan != "" or state not in ["chase", "stagger", "recover", "guard"]:
 		return
+	if get_parent().livre.on:
+		get_parent().livre.leu(self, when)
+		return
 	var luck: float = [0.18, 0.10, 0.24, 0.40][mini(taken, 3)] + (0.12 if not boss.is_empty() else 0.0) + 0.03 * get_parent().world.planet + float(sty.get("luck", 0.0))
 	if state == "recover":
 		luck = 0.0       # errou o golpe: está aberto
@@ -562,7 +572,7 @@ func read_strike(when: float, last: bool) -> void:
 
 # recuperação no ar durante a perseguição
 func tech(n: int) -> bool:
-	if dead or state != "launched" or randf() > [0.0, 0.0, 0.25, 0.45][mini(n, 3)] + (0.1 if not boss.is_empty() else 0.0):
+	if dead or get_parent().livre.on or state != "launched" or randf() > [0.0, 0.0, 0.25, 0.45][mini(n, 3)] + (0.1 if not boss.is_empty() else 0.0):
 		return false
 	velocity = Vector3.ZERO
 	_set_state("chase")
@@ -681,6 +691,10 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 			return
 	taken += 1
 	taken_t = 1.6
+	if main.livre.on:
+		amount = main.livre.levou(self, amount)
+		if state == "recover":
+			amount /= 1.5
 	var misericordia: bool = main.player.fim_k > 1.0 and main.player.action == "atk"
 	if state == "recover":
 		amount *= 1.5  # punir na recuperação dá mais dano
@@ -728,10 +742,12 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 		stop = 0.34
 		main.fx.explosion(blow["at"], main.player.aura_color, 1.1)
 		main.fx.smash_ground(global_position, 3.2)
+	if main.player.action == "furia":
+		stop = 0.10
 	freeze(stop, 0.055 if smash else 0.03, blow["dir"])
 	main.ajustes.buzz(60 if misericordia else 42 if smash else 16)
 	main.soco_fov(9.0 if misericordia else 5.0 if smash else 1.4)
-	if blow["n"] != "":
+	if blow["n"] != "" and main.player.action != "furia":
 		main.player.freeze(stop)
 	var away: Vector3 = global_position - main.player.global_position
 	away.y = 0.0

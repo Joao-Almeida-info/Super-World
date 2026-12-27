@@ -485,6 +485,20 @@ static func load_saved() -> Dictionary:
 	return preset("Humano")
 
 
+# só existe o estilo anime: herói salvo no traço antigo vira ele mesmo no novo (raça, cores, rosto, barba e marcas ficam)
+static func moderniza(d: Dictionary) -> void:
+	var era := d.duplicate()
+	traje(d)
+	if int(era["cima"]) > 0 or int(era["b1"]) > 0 or int(era["s1"]) > 0:      # já tinha escolhido roupa nova: fica a dele
+		for k in ["rosto", "cima", "baixo", "pes", "b1", "b2", "s1", "est"]:
+			d[k] = era[k]
+	for k in ["marks", "beard", "c1", "c2", "c3", "hairc", "skin"]:
+		if era.has(k):
+			d[k] = era[k]
+	if HAIRS[int(d["hair"])] in SO_ANTIGO:
+		d["hair"] = 8
+
+
 # confere um visual que veio de arquivo; vazio se não presta
 static func limpo(d) -> Dictionary:
 		if d is Dictionary and d.get("race", "") in RACES:
@@ -502,6 +516,8 @@ static func limpo(d) -> Dictionary:
 			out["race"] = d["race"]
 			out["name"] = str(d.get("name", "")).left(14)
 			out["typed"] = bool(d.get("typed", false))
+			if out["base"] == 0:
+				moderniza(out)
 			return out
 		return {}
 

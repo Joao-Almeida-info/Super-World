@@ -542,12 +542,12 @@ func no_vento() -> bool:
 var lua = preload("res://scripts/lua.gd").new(self)
 # um pulo de cada vez sai do saco, sem repetir até acabar
 const Pulos = preload("res://scripts/pulos.gd")
-var saco_pulo := {"p": [], "a": [], "c": []}
+var saco_pulo := {"p": [], "a": [], "c": [], "v": [], "d": [], "h": []}
 var pulo_era := ""
 func pulo_novo(tipo: String) -> void:
 	var s: Array = saco_pulo[tipo]
 	if s.is_empty():
-		s.append_array({"p": Pulos.P, "a": Pulos.A, "c": Pulos.C}[tipo])
+		s.append_array({"p": Pulos.P, "a": Pulos.A, "c": Pulos.C, "v": Pulos.V, "d": Pulos.D, "h": Pulos.H}[tipo])
 		s.shuffle()
 		if String(s[-1]).left(2) == pulo_era:
 			s.push_front(s.pop_back())
@@ -570,8 +570,43 @@ func pulo_anda(g_sobe: float, g_desce: float, alto: float) -> void:
 	anim.speed_scale = clampf((1.0 - pos) / maxf(falta, 0.03), 0.30, 3.2)
 
 
+# segundo pulo: pisa no próprio ar. Um só até encostar no chão
+var duplo := false
+func _duplo() -> void:
+	var main = get_parent()
+	duplo = true
+	pulo_t = 9.0
+	pulando = true
+	seguro_t = 9.0
+	var no_sonho: bool = lua.fase > 0
+	velocity.y = maxf(velocity.y, 0.0) * 0.25 + (9.6 * lua.ritmo if no_sonho else 9.4 / sqrt(gravity_mult))
+	pulo_novo("d")
+	anim.seek(0.0, true)
+	main.fx.sound("whoosh", 1.35, -7.0)
+	main.fx.sound("dodge", 1.4, -11.0)
+	main.fx.ring(global_position + Vector3(0, 0.05, 0), Color(1, 1, 1, 0.45), 1.7, 0.30)
+	main.fx.dust(global_position, 4, 1.2)
+
+
+# botão segurado até o alto: o corpo troca para o pulo comprido no mesmo ponto em que estava
+var seguro_t := 9.0
+func _segura(delta: float) -> void:
+	if seguro_t > 1.0:
+		return
+	if not get_parent().btn["pulo"] or velocity.y <= 0.0 or flying:
+		seguro_t = 9.0
+		return
+	seguro_t += delta
+	if seguro_t > 0.20:
+		seguro_t = 9.0
+		var onde: float = anim.current_animation_position
+		pulo_novo("h")
+		anim.seek(clampf(onde, 0.0, 0.30), true)
+
+
 func _pula() -> void:
 	var main = get_parent()
+	duplo = false
 	pulo_t = 9.0
 	chao_t = 9.0
 	pulando = true
@@ -583,8 +618,27 @@ func _pula() -> void:
 	main.fx.dust(global_position, 2, 0.8)
 	if corre > 5.5 and gravity_mult < 1.05 and _target(20.0) == null and not main.agua.swim:
 		lua.comeca()          # correndo, o pulo é de lua; e se houver árvore no caminho, ela vira mola
+	elif foe_perto() != null and corre > 1.0:
+		# encarando alguém ele pula para o lado ou para trás sem virar o corpo
+		var lv := global_transform.basis.inverse() * velocity
+		var n := "a"
+		if absf(lv.x) > absf(lv.z) * 0.9:
+			n = "l0" if lv.x < 0.0 else "l0e"
+		elif lv.z > 0.0:
+			n = "t0"
+		if n == "a":
+			pulo_novo("a")
+		else:
+			emenda("p/pulo_" + n, 0.08)
+	elif corre > 1.0:
+		pulo_novo("a")
 	else:
-		pulo_novo("a" if corre > 1.0 else "p")
+		pulo_novo("p")
+		seguro_t = 0.0
+
+
+func foe_perto():
+	return _target(20.0)
 
 
 # cada chão tem o seu som
@@ -594,6 +648,10 @@ func som_passo(at: Vector3, tom := 1.0, vol := 0.0) -> void:
 		return
 	var n := "passo_neve" if main.world.planet == 2 else ("passo_mato" if main.world.planet in [0, 3] and not on_solid else "passo_chao")
 	main.fx.sound(n, tom, vol)
+
+
+func main_segura_raj() -> bool:
+	return get_parent().btn["blast"] and ki >= _raj_custo()
 
 
 func main_joy() -> float:
@@ -606,8 +664,9 @@ func _pisa(_lado: String, at: Vector3) -> void:
 	var sp := Vector2(velocity.x, velocity.z).length()
 	som_passo(at, lerpf(1.08, 0.88, clampf(sp / 11.0, 0.0, 1.0)), lerpf(-19.0, -9.0, clampf(sp / 9.0, 0.0, 1.0)))
 	# cada pisada afunda o corpo na mola e a câmera sente de leve
-	mola_v = maxf(mola_v, 0.0) + clampf((sp - 2.0) * 0.07, 0.0, 0.62)
-	get_parent().cam_passo += clampf((sp - 4.0) * 0.012, 0.0, 0.085)
+	var reto := 0.30 if anim.assigned_animation == "p/fuga" else 1.0
+	mola_v = maxf(mola_v, 0.0) + clampf((sp - 2.0) * 0.07, 0.0, 0.62) * reto
+	get_parent().cam_passo += clampf((sp - 4.0) * 0.012, 0.0, 0.085) * reto
 	if anim.assigned_animation == "p/fuga" and lua.fase == 0 and main_joy() > 0.5:
 		# na última velocidade o pé rasga o chão: poeira e pano, sem tranco de velocidade a cada passo
 		var d := Vector3(velocity.x, 0, velocity.z).normalized()
@@ -732,8 +791,11 @@ func toggle_fly() -> void:
 		play("p/takeoff", 1.0, true, 0.08)
 
 
+var raiva = preload("res://scripts/raiva.gd").new(self)
 func on_button(key: String) -> void:
 	var main = get_parent()
+	if key == "atk" and raiva.tenta():
+		return
 	if key == "ki" and coil():
 		return
 	if dead or not main.started or main.clash:
@@ -788,17 +850,7 @@ func on_button(key: String) -> void:
 				else:
 					_start_hit(0)
 		"blast":
-			# sai só do braço: andar, correr, pular e voar continuam
-			if action in ["", "brake", "land"] and cast_t > 0.17 and ki >= 8.0:
-				ki -= 8.0
-				main.treino.did("blast")
-				cast_side = "l" if cast_side == "r" else "r"
-				cast_t = 0.0
-				cast_shot = false
-				rest_pick = ""
-				idle_t = 0.0
-				if anim.assigned_animation in rests:
-					play("p/hover" if flying else "p/calm", 1.0, false, 0.12)
+			_rajada()
 		"beam":
 			if not busy() and ki >= 35.0:
 				ki -= 35.0
@@ -945,6 +997,7 @@ func take_hit(amount: float, from: Vector3, unblockable: bool, blow := {}) -> vo
 		return
 	hp -= amount
 	invul = 0.35
+	raiva.leva(amount)
 	main.ajustes.buzz(60 if amount >= 15.0 else 25)
 	var heavy := amount >= 15.0 or unblockable
 	if heavy:
@@ -956,6 +1009,8 @@ func take_hit(amount: float, from: Vector3, unblockable: bool, blow := {}) -> vo
 	main.fx.shake(0.3 if heavy else 0.12)
 	main.fx.voice("voz_dor2" if heavy else "voz_dor1", tone, -2.0)
 	push = -to * (13.0 if heavy else 4.0)
+	if action == "ferve":
+		return       # a pancada que o fez ferver não o derruba
 	start_action("hurt", 0.7 if heavy else 0.36)
 	if heavy:
 		play("Hit_Knockback", 1.1, true, 0.03)
@@ -986,7 +1041,76 @@ func revive() -> void:
 
 
 # rajada de ki: aponta o braço e solta a esfera sem interromper o que as pernas estão fazendo
+# COMBO DE RAJADAS: tocar sem parar troca de mão cada vez mais depressa, o leque abre, e a última sai das duas mãos
+const RAJ_FIM := 15
+var raj_n := 0
+var raj_fim_t := 9.0
+func _raj_gap() -> float:
+	return (maxf(0.17 - 0.011 * raj_n, 0.075) if cast_t < 0.55 else 0.17) * (0.75 if raiva.on() else 1.0) if raj_fim_t > 0.95 else 9.0
+
+
+func _rajada() -> void:
+	var main = get_parent()
+	# sai só do braço: andar, correr, pular e voar continuam
+	if action in ["", "brake", "land"] and cast_t > _raj_gap() and ki >= _raj_custo():
+		raj_n = raj_n + 1 if cast_t < 0.55 else 1
+		if raj_n > RAJ_FIM:
+			_raj_final()
+			return
+		ki -= _raj_custo()
+		cast_ritmo = lerpf(1.0, 2.3, clampf((raj_n - 1) / 8.0, 0.0, 1.0)) * (1.25 if raiva.on() else 1.0)
+		main.treino.did("blast")
+		cast_side = "l" if cast_side == "r" else "r"
+		cast_t = 0.0
+		cast_shot = false
+		rest_pick = ""
+		idle_t = 0.0
+		if anim.assigned_animation in rests:
+			play("p/hover" if flying else "p/calm", 1.0, false, 0.12)
+
+
+func _raj_custo() -> float:
+	return 8.0 if raj_n < 1 or cast_t > 0.55 else maxf(8.0 - 0.45 * raj_n, 3.6)
+
+
+func _raj_final() -> void:
+	var main = get_parent()
+	raj_n = 0
+	raj_fim_t = 0.0
+	ki = maxf(0.0, ki - 6.0)
+	cast_t = 0.0
+	cast_shot = true
+	cast_ritmo = 1.0
+	cast_duas = true
+	main.fx.sound("kistart", 1.3, 0.0)
+
+
+# a última: junta por um instante e cospe, e o coice empurra o corpo para trás
+func _raj_solta(foe) -> void:
+	var main = get_parent()
+	var a := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("hand_l")).origin
+	var b := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("hand_r")).origin
+	var at := (a + b) * 0.5 + cast_dir * 0.45
+	main.spawn_blast(at, cast_dir, dmg * 2.6 * power(), true, 2.6, raiva.on())
+	main.fx.sound("sonic", 1.1, -1.0)
+	main.fx.sound("blast", 0.65, 3.0)
+	main.fx.voice("voz_golpe3", tone, 1.0)
+	main.fx.shake(0.45)
+	main.fx.ring_facing(at, cast_dir, Color(1, 1, 1, 0.9), 3.4)
+	main.ajustes.buzz(50)
+	push -= cast_dir * Vector3(1, 0, 1) * 7.0
+	if grounded:
+		main.fx.dust(global_position, 6, 1.8)
+
+
 func _cast(delta: float) -> void:
+	raj_fim_t += delta
+	if raj_fim_t >= 0.16 and raj_fim_t - delta < 0.16:
+		_raj_solta(_target(70.0))
+	if cast_t > 0.55:
+		cast_duas = false
+	if main_segura_raj() and (cast_shot or cast_t > 0.55) and not get_parent().talking:
+		_rajada()          # segurar o botão também serve
 	cast_t += delta
 	if cast_t > 0.6:
 		return
@@ -997,13 +1121,16 @@ func _cast(delta: float) -> void:
 	cast_dir = (foe.global_position + Vector3(0, 1.1, 0) - from).normalized() if foe else (-c.z if flying else (-global_transform.basis.z))
 	if foe and main.joy_vec.length() < 0.15 and not flying and action == "":
 		turn(foe.global_position - global_position, delta)
-	if not cast_shot and cast_t >= 0.10:
+	if not cast_shot and cast_t >= 0.10 / cast_ritmo:
 		cast_shot = true
 		var hand: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + cast_side)).origin
 		# sai um pouco aberta para o lado da mão e faz a curva até o alvo
-		var out := (cast_dir + global_transform.basis.x * (-0.22 if cast_side == "l" else 0.22) + Vector3(0, 0.06, 0)).normalized() if foe else cast_dir
-		main.spawn_blast(hand + cast_dir * 0.25, out, dmg * 0.6 * power(), true)
-		main.fx.sound("blast", 1.2)
+		var abre := 0.22 + 0.060 * minf(raj_n, 14.0)
+		var leque := Vector3(0, 0.06 + 0.035 * minf(raj_n, 14.0) * sin(raj_n * 2.4), 0)
+		var lado := -1.0 if cast_side == "l" else 1.0
+		var out := (cast_dir + global_transform.basis.x * lado * abre * randf_range(0.7, 1.1) + leque).normalized() if foe else (cast_dir + global_transform.basis.x * lado * 0.012 * raj_n * randf_range(0.2, 1.0) + leque * 0.15).normalized()
+		main.spawn_blast(hand + cast_dir * 0.25, out, dmg * maxf(0.6 - 0.014 * raj_n, 0.42) * power(), true, 1.0, raiva.on())
+		main.fx.sound("blast", 1.15 + 0.028 * raj_n, -1.5)
 
 
 func _do_hit() -> void:
@@ -1016,6 +1143,7 @@ func _do_hit() -> void:
 		# só vale se o membro chega na pele
 		if absf(to.y) < 1.6 and reaches(target, n) and (-global_transform.basis.z).dot(Vector3(to.x, 0, to.z).normalized()) > 0.2:
 			main.golpe_conta(combo == chain.size() - 1, fim_k > 1.0)
+			raiva.acertou()
 			target.take_damage(dmg * HITS[chain[combo]][3] * power() * fim_k, combo == chain.size() - 1, "", blow_on(target, n, clampf(float(HITS[chain[combo]][3]) / 2.4, 0.55, 1.6)))
 			pursuits = 0
 			if form > 0:
@@ -1078,6 +1206,11 @@ func _update_action(delta: float) -> void:
 				return
 			if queued and t >= chain_at and combo < chain.size() - 1 and stamina >= 6.0:
 				_start_hit(combo + 1)
+		"furia":
+			raiva.acao(delta)
+			return
+		"ferve":
+			velocity = Vector3.ZERO
 		"flurry":
 			var e := _target(9.0)
 			foe_hit = e
@@ -1355,6 +1488,8 @@ func _passo_f(delta: float) -> void:
 	chao_t = 0.0 if grounded else chao_t + delta
 	pulo_t = 0.0 if main.btn["pulo"] and not pulo_was else pulo_t + delta
 	pulo_was = main.btn["pulo"]
+	_segura(delta)
+	raiva.passo(delta)
 	# qualquer comando corta o grito
 	yell_t = maxf(0.0, yell_t - delta) if free and stick < 0.15 and not main.btn["blk"] and not main.btn["pulo"] and not main.btn["ki"] else 0.0
 	if main.btn["atk"] and not main.clash:
@@ -1400,9 +1535,9 @@ func _passo_f(delta: float) -> void:
 		rush = move_toward(rush, 1.0 if stick > (0.9 if rush < 0.3 else 0.72) and foe == null and (grounded or lua.fase > 0) and not charging and not blocking and velocity.length() > 5.0 else 0.0, delta * (0.9 if stick > 0.72 else 3.0))
 		speed *= 1.0 + 1.25 * smoothstep(0.35, 1.0, rush)
 		# FUGA: depois de um tempo no disparo o chão começa a sobrar, e a passada vira salto
-		fuga = move_toward(fuga, 1.0 if rush >= 1.0 and gravity_mult < 1.05 and not main.in_room and (velocity.length() > 9.5 or lua.fase > 0) else 0.0, delta * (0.27 if rush >= 1.0 else 1.6))
-		# de 15 até 48 m/s: não é um degrau, é uma arrancada que não acaba
-		speed *= 1.0 + 2.30 * pow(fuga, 1.35)
+		fuga = move_toward(fuga, 1.0 if rush >= 1.0 and gravity_mult < 1.05 and not main.in_room and (velocity.length() > 9.5 or lua.fase > 0) else 0.0, delta * (0.20 if rush >= 1.0 else 1.6))
+		# de 15 até 30 m/s: a 48 a braçada virava borrão e o pé escorregava. Longe se vai voando
+		speed *= 1.0 + 1.05 * pow(fuga, 1.35)
 		# ladeira cobra: subindo pesa, descendo embala
 		if grounded and stick > 0.15 and not main.agua.swim:
 			var sobe: float = main.world.ground(global_position.x + h.normalized().x, global_position.z + h.normalized().z) - main.world.ground(global_position.x, global_position.z)
@@ -1553,6 +1688,8 @@ func _passo_f(delta: float) -> void:
 			_pula()
 	elif chao_t < 0.12 and pulo_t < 0.15 and velocity.y <= 0.0 and free and not charging and not falling:
 		_pula()          # saiu da beirada agora mesmo: ainda vale
+	elif pulo_t < 0.02 and not duplo and free and not charging and not falling and chao_t > 0.12 and not main.agua.swim:
+		_duplo()
 	else:
 		# sobe leve enquanto segura, para um instante no alto e cai com peso
 		var g := GRAV
@@ -1688,8 +1825,12 @@ func _passo_f(delta: float) -> void:
 		size = (0.4 if not fast else 0.55) + 0.22 * form
 	if yell_t > 0.3:
 		size = 1.35
-	set_aura(size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or boost or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry", "coil"] or action == "leap" and t > 0.4), aura_color, size)
+	if raiva.on():
+		size = 0.95 if action != "ferve" else 1.3
+	set_aura(raiva.on() or size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or boost or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry", "coil"] or action == "leap" and t > 0.4), aura_color if not raiva.on() else raiva.COR, size)
 	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/wave": "happy", "p/none": ""}.get(gesto, Atos.cara(gesto, ato_t)) if gesto != "" else ("wow" if anim.assigned_animation == "p/drop" and cai == 7 or anim.assigned_animation == "p/q_solta" and cai_t < 1.1 else Atos.cara(CAIR[cai][0], ato_t)) if falling and free else Atos.cara("p/retoma", volta_t) if flying and volta_t < 2.2 and action == "" and foe == null else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
+	if raiva.on() and not dead:
+		feel = "yell" if action in ["ferve", "furia"] else "rage"
 	# quem foge tem cara de quem foge: concentrado correndo, assustado quando olha para trás, força na mola, alívio no ar
 	if feel == "" and gesto == "" and foe == null and not dead:
 		if medo_t < 0.9 and medo_t > 0.15 and (lua.fase > 0 or fuga > 0.8):

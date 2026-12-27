@@ -83,6 +83,35 @@ func fist(at: Vector3, dir: Vector3, color: Color) -> void:
 var fist_mesh: CylinderMesh
 
 
+# braço que sobra no ar: rápido demais, o olho vê vários
+var braco_m: ArrayMesh
+func braco(at: Vector3, dir: Vector3, pele) -> void:
+	if braco_m == null:
+		braco_m = ArrayMesh.new()
+		var st := SurfaceTool.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.036
+		c.bottom_radius = 0.052
+		c.height = 0.52
+		c.radial_segments = 8
+		c.rings = 1
+		var s := SphereMesh.new()
+		s.radius = 0.068
+		s.height = 0.125
+		s.radial_segments = 8
+		s.rings = 4
+		st.append_from(c, 0, Transform3D(Basis(), Vector3(0, 0.26, 0)))
+		st.append_from(s, 0, Transform3D(Basis(), Vector3(0, 0.56, 0)))
+		st.commit(braco_m)
+	var m := _mat(Color(pele.r, pele.g, pele.b, 0.72))
+	var mi := _spawn(braco_m, m, at)
+	mi.quaternion = Quaternion(Vector3.UP, dir.normalized())
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "global_position", at + dir * 0.30, 0.055)
+	tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.11)
+	tw.tween_callback(mi.queue_free)
+
+
 func shake(v: float) -> void:
 	shake_amount = maxf(shake_amount, v)
 

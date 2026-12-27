@@ -14,7 +14,7 @@ var name_e: LineEdit
 # cada linha: chave, título, tipo
 # e = escolhe na seta, c = cor, a = ajuste de 0 a 10; com N só no estilo novo, com V só no clássico
 const TABS := [
-	["HERÓI", [["hero", "Herói pronto", "e"], ["race", "Raça", "e"], ["voice", "Voz", "e"], ["base", "Estilo", "e"]]],
+	["HERÓI", [["hero", "Herói pronto", "e"], ["race", "Raça", "e"], ["voice", "Voz", "e"]]],
 	["CORPO", [["corpo", "Tipo de corpo", "e"], ["build", "Músculos", "e"], ["cabeca", "Tamanho da cabeça", "eN"], ["skin", "Pele", "c"]]],
 	["ROSTO", [["rosto", "Traço", "eN"], ["face", "Formato", "e"], ["mood", "Jeito", "e"], ["nose", "Nariz", "e"], ["mouth", "Boca", "e"], ["orelha", "Orelha", "eN"], ["r_b", "Bochecha", "aN"], ["r_m", "Maxilar", "aN"], ["r_q", "Queixo", "aN"], ["r_l", "Largura", "aN"], ["n_l", "Nariz largo", "aN"], ["n_c", "Nariz comprido", "aN"], ["n_p", "Nariz para fora", "aN"], ["b_l", "Boca larga", "aN"], ["b_a", "Altura da boca", "aN"]]],
 	["OLHOS", [["eyes", "Olhos", "e"], ["pupila", "Pupila", "eN"], ["iris", "Cor", "c"], ["iris2", "Olho esquerdo", "c"], ["brows", "Sobrancelha", "e"], ["sobcor", "Cor da sobrancelha", "cN"], ["o_l", "Largura", "aN"], ["o_a", "Abertura", "aN"], ["o_g", "Inclinação", "aN"], ["o_d", "Distância", "aN"], ["o_y", "Altura", "aN"], ["s_g", "Sobrancelha grossa", "aN"], ["s_a", "Sobrancelha alta", "aN"], ["s_i", "Sobrancelha brava", "aN"]]],
@@ -116,11 +116,6 @@ func _ready() -> void:
 				_refresh(true))
 			page.add_child(z)
 			linhas_n.append([z, "N"])
-		if t[0] in ["ROSTO", "CABELO", "ROUPA"]:
-			var av := btn("Ligar o estilo novo para ver tudo", Vector2(486, 62), _step.bind("base", 1))
-			av.add_theme_stylebox_override("normal", style(Color(0.2, 0.42, 0.62)))
-			page.add_child(av)
-			linhas_n.append([av, "V"])
 	var end := HBoxContainer.new()
 	end.add_theme_constant_override("separation", 10)
 	end.add_child(btn("SORTEAR", Vector2(170, 64), func():
@@ -510,18 +505,6 @@ func _step(k: String, by: int) -> void:
 		for q in ["c1", "c2", "c3", "b1", "b2", "s1"]:
 			d.erase(q + "_x")
 		Look.pinta(d, pal_i)
-	elif k == "base":
-		d["base"] = 1 - int(d["base"])
-		hero_i = -1
-		if d["base"] == 0:
-			# penteado que só existe no estilo novo volta para o parecido
-			if int(d["hair"]) >= ANTIGOS:
-				d["hair"] = 8
-		elif int(d["cima"]) == 0 and int(d["b1"]) == 0 and int(d["s1"]) == 0:
-			var falso := d.duplicate()
-			Look.traje(d)
-			for q in ["marks", "beard"]:
-				d[q] = falso[q]
 	else:
 		if k in ["corpo", "build"]:
 			d["peso"] = 0       # corpo novo, peso natural dele
@@ -554,7 +537,7 @@ func _refresh(apply: bool) -> void:
 	for k in Look.AJUSTE:
 		(bars[k][0] as HSlider).set_value_no_signal(int(d[k]))
 		bars[k][1].text = "%+d" % (int(d[k]) - 5) if int(d[k]) != 5 else "0"
-	var names := {"rosto": Look.ROSTOS + Look.ROSTOS, "cabeca": Look.CABECAS, "orelha": Look.ORELHAS, "pupila": Look.PUPILAS, "base": ["Clássico", "Novo"], "cima": Look.CIMAS, "baixo": Look.BAIXOS, "pes": Look.PESN, "pescoco": Look.PESCOCOS, "est": Look.ESTAMPAS, "est2": Look.ESTAMPAS, "aba": Look.ABAS, "luva": Look.LUVAS, "cinto": Look.CINTOS, "faixa": Look.SIMNAO, "face": Look.FACES, "build": Look.BUILDS, "voice": Look.VOICES, "aura": Look.AURA_NAMES, "aura2": ["Igual"] + Look.AURA_NAMES, "aurat": Look.AURA_KINDS, "acess": Look.ACESS, "corpo": Look.BODIES, "luta": Look.FIGHTS, "parado": Look.STANDS, "voo": Look.FLIGHTS, "queda": Look.QUEDAS, "festa": Look.CHEERS, "eyes": Look.EYES, "brows": Look.BROWS, "nose": Look.NOSES, "mouth": Look.MOUTHS, "mood": Look.MOODS, "marks": Look.MARKS, "beard": Look.BEARDS, "hair": Look.HAIRS, "cut": Look.CUTS, "acc": Look.ACCS, "extra": Look.EXTRAS, "tail": Look.TAILS}
+	var names := {"rosto": Look.ROSTOS + Look.ROSTOS, "cabeca": Look.CABECAS, "orelha": Look.ORELHAS, "pupila": Look.PUPILAS, "cima": Look.CIMAS, "baixo": Look.BAIXOS, "pes": Look.PESN, "pescoco": Look.PESCOCOS, "est": Look.ESTAMPAS, "est2": Look.ESTAMPAS, "aba": Look.ABAS, "luva": Look.LUVAS, "cinto": Look.CINTOS, "faixa": Look.SIMNAO, "face": Look.FACES, "build": Look.BUILDS, "voice": Look.VOICES, "aura": Look.AURA_NAMES, "aura2": ["Igual"] + Look.AURA_NAMES, "aurat": Look.AURA_KINDS, "acess": Look.ACESS, "corpo": Look.BODIES, "luta": Look.FIGHTS, "parado": Look.STANDS, "voo": Look.FLIGHTS, "queda": Look.QUEDAS, "festa": Look.CHEERS, "eyes": Look.EYES, "brows": Look.BROWS, "nose": Look.NOSES, "mouth": Look.MOUTHS, "mood": Look.MOODS, "marks": Look.MARKS, "beard": Look.BEARDS, "hair": Look.HAIRS, "cut": Look.CUTS, "acc": Look.ACCS, "extra": Look.EXTRAS, "tail": Look.TAILS}
 	for k in names:
 		values[k].text = names[k][d[k]]
 	values["conj"].text = Look.CONJUNTOS[conj_i]["n"] if conj_i >= 0 else "Do seu jeito"

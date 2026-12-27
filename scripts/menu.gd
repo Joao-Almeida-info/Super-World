@@ -37,7 +37,7 @@ func _ready() -> void:
 	side.position = Vector2(58, 208)
 	side.add_theme_constant_override("separation", 10)
 	add_child(side)
-	for b in [["CONTINUAR", _play], ["PERSONAGEM", func(): main.show_creator()], ["AJUSTES", _settings], ["CONTROLES", _controls], ["CENAS", _scenes], ["CRÉDITOS", _credits]]:
+	for b in [["CONTINUAR", _play], ["PERSONAGEM", func(): main.show_creator()], ["TREINO LIVRE", func(): main.treina_livre()], ["AJUSTES", _settings], ["CONTROLES", _controls], ["CENAS", _scenes], ["CRÉDITOS", _credits]]:
 		var n := C.btn(b[0], Vector2(330, 62), b[1])
 		n.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		n.add_theme_font_size_override("font_size", 25)
@@ -151,7 +151,11 @@ func _settings() -> void:
 			s.drag_ended.connect(func(_x): main.fx.sound("hit") if r[1] == "efeitos" else main.fx.voice("voz_golpe3", main.player.tone))
 		row.add_child(s)
 		body.add_child(row)
-	_choice("Gráficos", ["Baixo", "Médio", "Alto", "Anime"], main.escolhido, func(i): main.set_gfx(i))
+	_choice("Gráficos", ["Baixo", "Médio", "Alto", "Anime", "Personalizado"], 4 if main.pessoal() else main.escolhido, func(i):
+		if i < 4:
+			main.set_gfx(i)
+		else:
+			_pessoal.call_deferred())
 	_choice("Gráfico adaptável", ["Desligado", "Ligado"], int(a.v["adapta"]), func(i):
 		_opt("adapta", i)
 		main.set_gfx(main.escolhido))
@@ -189,6 +193,57 @@ func _settings() -> void:
 	body.add_child(row)
 
 
+# GRÁFICO PERSONALIZADO: cada linha é uma parte; o peso vem do que o Raio-X mediu num celular simples
+const LINHAS := [
+	["Resolução", "g_res", ["50%", "62%", "75%", "88%", "100%"], "muito pesada"],
+	["Horizonte", "g_hor", ["Perto", "Médio", "Longe", "Máximo"], "média"],
+	["Sombra", "g_som", ["Sem", "Perto", "Tudo"], "pesada"],
+	["Árvores", "g_arv", ["Leves", "Médias", "Cheias", "Todas"], "pesada"],
+	["Capim", "g_cap", ["Sem", "Ralo", "Médio", "Cheio", "Denso"], "média"],
+	["Nuvens", "g_nuv", ["Leves", "Médias", "Cheias", "Máximo"], "pesada"],
+	["Bordas lisas", "g_bor", ["Não", "Sim"], "pesada"],
+	["Detalhe das pinturas", "g_det", ["Simples", "Cheio"], "média"],
+	["Água", "g_mar", ["Simples", "Cheia"], "leve"],
+	["Limite de FPS", "g_fps", ["30", "60", "Da tela"], ""]]
+func _pessoal() -> void:
+	var a = main.ajustes
+	if not main.pessoal():
+		# começa igual ao modo que estava ligado, e dali se mexe
+		for k in main.PRONTOS:
+			a.v[k] = float(main.PRONTOS[k][main.escolhido])
+		a.v["pessoal"] = 1.0
+		a.save()
+		main.aplica_pessoal()
+	_open("GRÁFICO PERSONALIZADO")
+	var topo := HBoxContainer.new()
+	topo.add_theme_constant_override("separation", 10)
+	topo.add_child(C.btn("Voltar", Vector2(130, 50), func(): _settings.call_deferred()))
+	topo.add_child(_text("Copiar de:", 20))
+	for i in 4:
+		topo.add_child(C.btn(["Baixo", "Médio", "Alto", "Anime"][i], Vector2(104, 50), func():
+			for k in main.PRONTOS:
+				a.v[k] = float(main.PRONTOS[k][i])
+			a.save()
+			main.aplica_pessoal()
+			_pessoal.call_deferred()))
+	var vivo := _text("", 24, Color(0.55, 1.0, 0.6))
+	topo.add_child(vivo)
+	var rel := Timer.new()
+	rel.wait_time = 0.5
+	rel.autostart = true
+	rel.timeout.connect(func(): vivo.text = "%d FPS" % Engine.get_frames_per_second())
+	topo.add_child(rel)
+	body.add_child(topo)
+	for r in LINHAS:
+		_choice(r[0] + ("" if r[3] == "" else "  (%s)" % r[3]), r[2], int(a.v[r[1]]), func(i):
+			a.v[r[1]] = float(i)
+			a.save()
+			if r[1] == "g_fps":
+				main._trava()
+			else:
+				main.aplica_pessoal())
+
+
 func _opt(k: String, i: int) -> void:
 	main.ajustes.v[k] = float(i)
 	main.ajustes.save()
@@ -203,7 +258,7 @@ func _choice(title: String, names: Array, now: int, f: Callable) -> void:
 	row.add_child(l)
 	var bs: Array = []
 	for i in names.size():
-		var b := C.btn(names[i], Vector2(128, 50), func(): pass)
+		var b := C.btn(names[i], Vector2(128 if names.size() < 5 else 112, 50), func(): pass)
 		b.pressed.connect(func():
 			f.call(i)
 			for k in bs.size():

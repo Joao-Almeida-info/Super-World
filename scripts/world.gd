@@ -66,6 +66,8 @@ var pino_mat := ShaderMaterial.new()   # o mesmo retrato, nos pinheiros do alto 
 var trees: Array = []      # por espécie: [de perto, de longe]
 var campo = preload("res://scripts/campo.gd").new()
 var quality := 1
+var arv_q := 1
+var som_q := 2
 var sky_t := 0.0
 var cache := {}
 var clock := 0.32      # hora do dia, de 0 a 1
@@ -174,21 +176,26 @@ func _ready() -> void:
 	sun.rotation_degrees = Vector3(-42, 35, 0)
 	sun.light_color = Color(1.0, 0.96, 0.88)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 30.0
+	sun.directional_shadow_max_distance = 30.0 if som_q != 1 else 14.0
 	add_child(sun)
 
 
 func set_quality(q: int) -> void:
 	quality = q
-	radius = [2, 3, 3, 3][q]
-	grass = q > 0
-	sun.shadow_enabled = q > 0
-	get_viewport().scaling_3d_scale = [0.62, 0.68, 0.72, 0.82][q]
-	campo.size([22, 34, 44, 60][q], q)
-	for m in [mata_mat, foto_mat]:
-		m.set_shader_parameter("lod", Vector2(PERTO[q], MEIO[q]))
-	for m in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, tuft_mat, sea_mat, far_mat, mid_mat]:
-		m.set_shader_parameter("fancy", 1.0 if q > 0 else 0.0)
+	var m = get_parent()
+	radius = [2, 3, 3, 3][m.nivel("g_hor")]
+	grass = m.nivel("g_cap") > 1
+	arv_q = m.nivel("g_arv")
+	som_q = m.nivel("g_som")
+	sun.shadow_enabled = som_q > 0
+	var cq: int = m.nivel("g_cap")
+	campo.size([0, 22, 34, 44, 60][cq], maxi(cq - 1, 0))
+	for x in [mata_mat, foto_mat]:
+		x.set_shader_parameter("lod", Vector2(PERTO[arv_q], MEIO[arv_q]))
+	var det := 1.0 if m.nivel("g_det") > 0 else 0.0
+	for x in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, tuft_mat, far_mat, mid_mat]:
+		x.set_shader_parameter("fancy", det)
+	sea_mat.set_shader_parameter("fancy", 1.0 if m.nivel("g_mar") > 0 else 0.0)
 	# brilho estourado só no modo Anime
 	env.glow_enabled = false   # pesava demais no celular; a lente faz o papel
 	env.glow_intensity = 0.38
@@ -1170,8 +1177,8 @@ func _arvores_perto(pos: Vector3, delta: float) -> void:
 			x.custom_aabb = AABB(Vector3(-110, -60, -110), Vector3(220, 160, 220))
 			add_child(x)
 			perto_mm.append(x)
-	var R0: float = PERTO[quality]
-	var R1: float = MEIO[quality]
+	var R0: float = PERTO[arv_q]
+	var R1: float = MEIO[arv_q]
 	var l: Array = []
 	for i in 24:
 		l.append([])
@@ -1200,7 +1207,7 @@ func _arvores_perto(pos: Vector3, delta: float) -> void:
 				continue
 			var t: Transform3D = mms[0].get_instance_transform(i)
 			t.origin += no.position - pos
-			if quality > 0 and d2 < SOMBRA * SOMBRA:
+			if som_q > 1 and d2 < SOMBRA * SOMBRA:
 				l[16 + kind].append(t)
 			var v := o - c
 			if tudo or d2 < 100.0 or v.x * h.x + v.z * h.z > sqrt(v.x * v.x + v.z * v.z) * 0.10:

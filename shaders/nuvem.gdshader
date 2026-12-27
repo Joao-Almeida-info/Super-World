@@ -93,7 +93,7 @@ void fragment() {
 	t = mix(geral, t, tem);
 	t = mix(t, t0, 0.70 * (1.0 - smoothstep(230.0, 650.0, longe)));      // vapor colado no rosto não tem contorno
 	}
-	if (t.a < 0.006) discard;
+	if (t.a < 0.006 || !(t.b >= t.a * 0.04)) discard;      // sem luz do céu não é nuvem, é dado estragado
 	vec3 view = normalize(vv);
 	vec3 d = normalize(vd);
 	vec3 q = t.rgb / t.a;

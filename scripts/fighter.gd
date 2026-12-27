@@ -1325,6 +1325,7 @@ func _inner(delta: float) -> void:
 
 var still_head := 0.0         # quanto da cabeça gravada é ignorada
 var iris_k := 1.0             # tamanho da íris
+var agulha := 1.0               # raiva: pupila de ponta de agulha, sem brilho
 var eye_life := 1.0           # 0 morto, 1 normal, 2 marejado
 var expr: Array = []          # expressão mandada por uma cena; vazia: a do humor
 var head_add := Vector3.ZERO  # cabeça mandada por uma cena
@@ -2252,7 +2253,7 @@ var medo_l := 1.0
 var medo_w := 0.0
 func _foge(delta: float) -> void:
 	var a: String = anim.assigned_animation
-	var foge: bool = a == "p/fuga" or a.begins_with("p/lua_ar")
+	var foge: bool = a.begins_with("p/lua_ar")
 	medo_t -= delta if foge or medo_t < 0.9 else 0.0
 	if medo_t <= 0.0:
 		medo_t = randf_range(4.5, 9.0)
@@ -2367,6 +2368,8 @@ func _feet(delta: float) -> void:
 	var plan: Array = []
 	var low := 0.0
 	var gravado: bool = andando and anim.assigned_animation.begins_with("c/")
+	# na velocidade máxima o corpo anda um passo inteiro por quadro: prender a sola no chão torcia o tornozelo
+	var rema: bool = anim.assigned_animation == "p/fuga"
 	for sd in ["l", "r"]:
 		var fi := skeleton.find_bone("foot_" + sd)
 		var A: Vector3 = S * skeleton.get_bone_global_pose(fi).origin
@@ -2380,14 +2383,14 @@ func _feet(delta: float) -> void:
 		var z_: float = (A - global_position).dot(rumo)
 		var indo: bool = gravado and (z_ - float(pe_z[sd])) / maxf(delta, 0.0001) > -0.45 * velocity.length()
 		pe_z[sd] = z_
-		var baixo: bool = andando and alto_p < (0.150 if gravado else 0.125) * model.scale.y and rumo != Vector3.ZERO and not indo
+		var baixo: bool = andando and alto_p < (0.150 if gravado else 0.125) * model.scale.y and rumo != Vector3.ZERO and not indo and not rema
 		if baixo and not pisou[sd] and not cr[0]:
 			cr[0] = true
 			cr[1] = A + puxa + cr[2]
 		if cr[0]:
 			var falta: Vector3 = cr[1] - A - puxa
 			falta.y = 0.0
-			if not andando or (cr[1] - global_position).dot(rumo) < -lerpf(0.46, 0.60, clampf((velocity.length() - 5.0) / 6.0, 0.0, 1.0)) * model.scale.y or alto_p > 0.17 * model.scale.y or falta.length() > 1.1:
+			if not andando or rema or (cr[1] - global_position).dot(rumo) < -lerpf(0.46, 0.60, clampf((velocity.length() - 5.0) / 6.0, 0.0, 1.0)) * model.scale.y or alto_p > 0.17 * model.scale.y or falta.length() > 1.1:
 				cr[0] = false
 			else:
 				cr[2] = falta
@@ -2412,7 +2415,7 @@ func _feet(delta: float) -> void:
 		var n := (Vector3.UP - fw * pitch - rt * clampf(hs / 0.14, -0.6, 0.6)).normalized()
 		# numa quina, vale o ponto mais alto debaixo da sola
 		var want := maxf(h, maxf(hf, hb) - 0.16 * absf(pitch)) - global_position.y + 0.088 * model.scale.y * (1.0 / maxf(n.y, 0.5) - 1.0) + 0.006
-		want = clampf(want, -0.45, 0.5)
+		want = clampf(want, -0.45, 0.5) if not rema else clampf(want, -0.16, 0.16)
 		if not cr[0] and andando:
 			want += minf(cr[2].length() * 0.30, 0.14)      # soltou lá atrás: levanta em vez de arrastar
 		foot_y[sd] = lerpf(foot_y[sd], want, 1.0 - exp(-(38.0 if not on_solid else 16.0) * delta))
@@ -2497,10 +2500,12 @@ var touch_a := ""
 var clear := {"l": Vector3.ZERO, "r": Vector3.ZERO}
 
 
+var cast_ritmo := 1.0
+var cast_duas := false            # a última do combo sai das duas mãos
 func _hands(delta: float) -> void:
 	if cast_t < 0.55:
 		# braço da rajada: vai ao alvo, dá o coice e volta, por cima de qualquer movimento
-		var w := smoothstep(0.0, 0.09, cast_t) * (1.0 - smoothstep(0.30, 0.55, cast_t))
+		var w := smoothstep(0.0, 0.09 / cast_ritmo, cast_t) * (1.0 - smoothstep(0.30, 0.55, cast_t))
 		var aim := (skeleton.global_transform.basis.orthonormalized().inverse() * cast_dir).normalized()
 		var ch := skeleton.find_bone("spine_03")
 		var G := skeleton.get_bone_global_pose(ch).basis.orthonormalized()
@@ -2510,9 +2515,27 @@ func _hands(delta: float) -> void:
 		var yaw := clampf(fw.signed_angle_to(fl, up), -0.95, 0.95) if fl.length() > 0.2 else 0.0
 		var par := skeleton.get_bone_global_pose(skeleton.get_bone_parent(ch)).basis.orthonormalized()
 		skeleton.set_bone_pose_rotation(ch, (par.inverse() * Basis(up, yaw * 0.7 * w) * G).orthonormalized().get_rotation_quaternion())
-		var sh := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + cast_side)).origin
-		var kick := 0.09 * smoothstep(0.09, 0.13, cast_t) * (1.0 - smoothstep(0.13, 0.28, cast_t))
-		_arm(cast_side, sh + aim * (0.475 - kick), w, _palm(cast_side, (up + aim * 0.15).normalized(), -aim))
+		var toca := cast_t * cast_ritmo
+		var kick := 0.09 * smoothstep(0.09, 0.13, toca) * (1.0 - smoothstep(0.13, 0.28, toca))
+		# em sequência, a mão que acabou de atirar recolhe enquanto a outra vai: as duas trabalham juntas
+		var outra := "l" if cast_side == "r" else "r"
+		for sd in [cast_side, outra]:
+			var ww := w
+			var alc := 0.475 - kick
+			if sd == outra:
+				if cast_duas:
+					alc = 0.475 - kick
+				elif cast_ritmo > 1.05:
+					ww = 1.0 - smoothstep(0.30, 0.55, cast_t)
+					alc = lerpf(0.42, 0.24, smoothstep(0.0, 0.10 / cast_ritmo, cast_t))
+				else:
+					continue
+			if cast_duas:
+				alc -= 0.20 * (1.0 - smoothstep(0.10, 0.17, cast_t))
+			var sh := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
+			if cast_duas:
+				sh = sh.lerp((sh + skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + ("l" if sd == "r" else "r"))).origin) * 0.5, 0.55)
+			_arm(sd, sh + aim * alc, ww, _palm(sd, (up + aim * 0.15).normalized(), -aim))
 	var a := String(anim.assigned_animation)
 	var on := false
 	if TOUCH.has(a) and not a in CRUZA:
@@ -2790,22 +2813,25 @@ func _cruza(delta: float) -> void:
 	var m := (sl + sr) * 0.5
 	var h := (sl - sr).length() * 0.5
 	var pt := thick * 0.4
+	var gr: float = an.braco_g if an else 0.0      # braço grosso ou manga larga: a mão sai para fora, não some dentro do músculo
+	if gr > 0.012:
+		jeito = 1      # com braço grosso só um dos dois jeitos cabe
 	if jeito == 0:
 		# entrelaçado: a direita some embaixo do outro braço, a esquerda passa por cima e segura
-		_arm("l", m - x * h * 0.46 - up * 0.170 + fw * (0.205 + pt), w, _palm("l", -x * 0.75 - fw + up * 0.10, fw * 0.55 - x + up * 0.15))
+		_arm("l", m - x * h * (0.46 + gr * 3.0) - up * 0.170 + fw * (0.205 + pt + gr * 2.2), w, _palm("l", -x * 0.75 - fw + up * 0.10, fw * 0.55 - x + up * 0.15))
 		# a direita entra por dentro da volta do cotovelo esquerdo e agarra o braço por trás
 		var el := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_l")).origin
 		var pl := skeleton.get_bone_global_pose(skeleton.find_bone("hand_l")).origin
 		var dentro := ((sl - el).normalized() + (pl - el).normalized() * 0.8).normalized()
-		_arm("r", el + dentro * 0.105 - x * 0.045 - fw * 0.005, w, _palm("r", x * 0.75 - fw * 0.75 + up * 0.18, -x * 0.35 - fw * 0.25 + up * 0.9))
+		_arm("r", el + dentro * (0.105 + gr * 0.6) - x * 0.045 + fw * (gr * 1.5 - 0.005) + up * gr * 0.8, w, _palm("r", x * 0.75 - fw * 0.75 + up * 0.18, -x * 0.35 - fw * 0.25 + up * 0.9))
 	else:
 		# cada mão por baixo do cotovelo do outro lado, segurando o peso do braço
 		var ab := -up * 0.95 + fw * (0.72 + pt * 4.0)
-		_arm("l", m - x * h * 0.20 - up * 0.245 + fw * (0.225 + pt), w, null, x + ab)
+		_arm("l", m - x * h * 0.20 - up * 0.245 + fw * (0.225 + pt + gr), w, null, x + ab)
 		var el := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_l")).origin
-		_arm("r", el - x * 0.090 - up * 0.050 + fw * 0.020, w, _palm("r", x - fw * 0.55 + up * 0.10, fw * 0.45 - up * 0.85), -x + ab)
+		_arm("r", el - x * 0.090 - up * (0.050 + gr) + fw * (0.020 + gr * 0.8), w, _palm("r", x - fw * 0.55 + up * 0.10, fw * 0.45 - up * 0.85), -x + ab)
 		var er := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_r")).origin
-		_arm("l", er + x * 0.085 - up * 0.030 + fw * 0.062, w, _palm("l", -x - fw * 0.70 + up * 0.08, fw * 0.75 - up * 0.60), x + ab)
+		_arm("l", er + x * 0.085 - up * (0.030 + gr) + fw * (0.062 + gr * 1.6), w, _palm("l", -x - fw * 0.70 + up * 0.08, fw * 0.75 - up * 0.60), x + ab)
 	if w > 0.5:
 		_dedos("r", [0.48, 0.54, 0.60, 0.66, 0.5] if jeito == 0 else [0.55, 0.60, 0.65, 0.70, 0.5])
 		# impaciente: de vez em quando os dedos tamborilam no braço

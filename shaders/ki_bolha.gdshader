@@ -43,7 +43,7 @@ void fragment() {
 	float f = 1.0 - abs(dot(normalize(NORMAL), VIEW));
 	float rim = smoothstep(0.28, 0.9, f);
 	float hard = smoothstep(0.72, 0.8, f);
-	vec3 hot = mix(color, vec3(1.0), 0.78);
+	vec3 hot = mix(color, vec3(1.0), 0.78 * smoothstep(0.10, 0.35, dot(color, vec3(0.30, 0.59, 0.11))));      // cor escura não vira branco no brilho
 	vec3 c = mix(color, hot, hard * (1.0 - edge * 0.8));
 	c = mix(c, color * 0.92, smoothstep(0.35, 0.7, edge));
 	float al = 0.13 + 0.5 * rim + 0.25 * hard;

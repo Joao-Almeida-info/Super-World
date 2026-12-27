@@ -159,7 +159,7 @@ func setup(m) -> void:
 	tela.extra_cull_margin = 16000.0
 	tela.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0)
 	add_child(tela)
-	size(main.gfx)
+	size(main.nivel("g_nuv"))
 	_rest()
 
 
@@ -221,8 +221,8 @@ func tick(delta: float) -> void:
 	if not on:
 		inside = 0.0
 		return
-	if gfx != main.gfx:
-		size(main.gfx)
+	if gfx != main.nivel("g_nuv"):
+		size(main.nivel("g_nuv"))
 	wind += delta * VENTO
 	idade = fposmod(idade + delta, 44062.5)      # volta ao zero onde as duas contas emendam
 	var c := get_viewport().get_camera_3d()

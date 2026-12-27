@@ -101,13 +101,13 @@ func _procura(i: int) -> void:
 					var pl: Dictionary = w.place(c + Vector2i(dx, dz))
 					if not pl.is_empty() and a.distance_to(pl["pos"]) < 620.0:
 						quer[pl["id"]] = pl
-			for m in marcos.wanted(w, a, [1100.0, 1500.0, 1600.0, 1700.0][main.gfx]):
+			for m in marcos.wanted(w, a, [1100.0, 1500.0, 1600.0, 1700.0][main.nivel("g_hor")]):
 				quer[m["id"]] = m
 		1:
-			for m in [] if _alto() else Recantos.perto(w, a, [300.0, 400.0, 440.0, 480.0][main.gfx]):
+			for m in [] if _alto() else Recantos.perto(w, a, [300.0, 400.0, 440.0, 480.0][main.nivel("g_hor")]):
 				quer[m["id"]] = m
 		2:
-			for m in [] if _alto() else Recantos.beira(w, a, [130.0, 190.0, 205.0, 220.0][main.gfx]):
+			for m in [] if _alto() else Recantos.beira(w, a, [130.0, 190.0, 205.0, 220.0][main.nivel("g_hor")]):
 				quer[m["id"]] = m
 
 
@@ -278,7 +278,7 @@ func _build(pl: Dictionary) -> Node3D:
 				mi.mesh = q[i]
 				mi.material_override = w.prop_mat
 				if i == 1:
-					mi.visibility_range_end = [48.0, 70.0, 75.0, 80.0][main.gfx]
+					mi.visibility_range_end = [48.0, 70.0, 75.0, 80.0][main.nivel("g_hor")]
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				n.add_child(mi)
 	else:
@@ -375,7 +375,7 @@ func _recanto(pl: Dictionary) -> Node3D:
 	n.set_meta("data", pl)
 	n.set_meta("use", [])
 	main.add_child(n)
-	for q in [["st", w.prop_mat, 0.0], ["dt", w.prop_mat, [80.0, 120.0, 130.0, 140.0][main.gfx]], ["gl", glow_mat, 0.0]]:
+	for q in [["st", w.prop_mat, 0.0], ["dt", w.prop_mat, [80.0, 120.0, 130.0, 140.0][main.nivel("g_hor")]], ["gl", glow_mat, 0.0]]:
 		if m[q[0]] == null or m[q[0]].get_surface_count() == 0:
 			continue
 		var mi := MeshInstance3D.new()

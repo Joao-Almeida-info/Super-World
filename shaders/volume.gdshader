@@ -188,5 +188,8 @@ void fragment() {
 			o = mix(textureLod(cupula, dobra(dc), 0.0), o, 0.5);
 		}
 	}
+	// nuvem de verdade sempre tem luz do céu. Sem ela é dado estragado (a imagem trocou de tamanho no meio da conta):
+	// na tela virava um clarão amarelo gigante, e a memória o guardava para sempre
+	if (!(o.b >= o.a * 0.05)) o = vec4(0.0);
 	COLOR = clamp(o + (gr - 0.5) / 255.0 * step(0.004, o.a) * 1.0, 0.0, 1.0);
 }

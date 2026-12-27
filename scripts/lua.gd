@@ -258,7 +258,7 @@ func comeca() -> void:
 	_outro_jeito()
 	pe = randf() < 0.5
 	if alvo.is_empty():
-		p.pulo_novo("c")      # sem árvore no caminho o pulo é um movimento só, do chão ao chão
+		p.pulo_novo("v" if v.length() > 16.0 else "c")      # sem árvore no caminho o pulo é um movimento só, do chão ao chão
 	else:
 		saida_ = _tira(saco_sai, SAI, saida_)
 		p.emenda("p/lua_sai" + saida_, 0.12)

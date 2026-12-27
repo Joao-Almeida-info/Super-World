@@ -76,6 +76,7 @@ func limpa() -> void:
 	fios.clear()
 	soltos.clear()
 	rosto = null
+	rosto_todo = null
 	perto = -1
 	trk.clear()
 
@@ -179,6 +180,7 @@ func veste(d: Dictionary) -> void:
 	var forma: Vector4 = Look.shape(d)
 	var forte: float = [-0.004, 0.005, 0.018, 0.034][d["build"]] * (0.55 if sx == "f" else 1.0)
 	var porte := Vector4(forte + 0.006 * forma.z, forte * 0.9, 0.004 + 0.12 * forma.y + 0.02 * forma.z, forte * 0.7 + 0.012 * forma.z) - Vector4(0.004, 0.004, 0.006, 0.004) * forma.x
+	braco_g = maxf(porte.x, 0.0)
 	ossos([0.94, 1.0, 1.05, 1.10][int(d.get("cabeca", 1))], [-0.006, 0.0, 0.012, 0.030][d["build"]] * (0.6 if sx == "f" else 1.0))
 	for x in [f.body_mi, f.cloth[0], f.cloth[1], f.face_node]:
 		x.visible = false
@@ -286,6 +288,7 @@ func veste(d: Dictionary) -> void:
 	var pes: Array = PES[int(d.get("pes", 0)) % PES.size()]
 	var partes := ["colo", "mao"]
 	var manga: float = (top[3] as Vector4).z
+	braco_g += 0.014 if manga > 0.6 and not top[0] in ["", "corpo", "colete"] else 0.0
 	if top[0] in ["", "corpo"] or manga < 0.6 or top[0] == "colete":
 		partes.append("braco")
 	if top[0] in ["", "corpo"] or (top[3] as Vector4).x > 1.0 or (top[3] as Vector4).w > 0.0:
@@ -315,7 +318,7 @@ func veste(d: Dictionary) -> void:
 	mp.set_shader_parameter("decote", (top[3] as Vector4).w if top[0] != "vestido" else 0.0)
 	for x in [mp, mp.next_pass]:
 		x.set_shader_parameter("pano_y", (1.205 if ci == 10 else 1.165) if top[0] == "blusa" else 1.0)
-		x.set_shader_parameter("barra_t", 1.115 if bai[0] == "saia" else 0.99)
+		x.set_shader_parameter("barra_t", 1.150 if bai[0] == "saia" else 0.99)
 	var sola: float = {"sapato": 0.050, "tenis": 0.098, "sapatilha": 0.052}.get(pes[0], -1.0)
 	for x in [mp, mp.next_pass]:
 		x.set_shader_parameter("sola", sola)
@@ -332,6 +335,10 @@ func veste(d: Dictionary) -> void:
 	var b1: Color = Look.cor(d, "b1", c[1])
 	var b2: Color = Look.cor(d, "b2", c[2])
 	var s1: Color = Look.cor(d, "s1", c[1].darkened(0.25))
+	if bai[0] == "saia" and top[0] in ["blusa", "camisa", "moletom", "colete", "vestido"] and (top[3] as Vector4).x < 1.0:
+		# camisa por dentro da saia: a barra comprida brigava com o cós e aparecia aos pedaços
+		top = top.duplicate()
+		top[3] = Vector4(1.12, top[3].y, top[3].z, top[3].w)
 	if top[0] != "":
 		_roupa(top, c[0], c[1], c[2], float(d.get("est", 0)), porte, 0.6 if top[0] == "vestido" else 0.0)
 	_roupa(bai, b1, b2, c[2], float(d.get("est2", 0)), Vector4(porte.x, porte.y, porte.z * 0.45, porte.w), 1.0 if bai[0] == "saia" else 0.0)
@@ -494,6 +501,43 @@ func longe(nivel: int) -> void:
 				Sombra.liga(x, nivel == 0)
 
 
+# de longe o rosto tem seis pontos na tela: cílio, brilho e boca viravam cinco desenhos para nada. Ficam pele, branco e íris.
+# (cópia exata dos dados crus: refazer pelos vértices estragava um ponto e nascia um risco preto na cabeça)
+static var so_pele := {}
+var rosto_todo: Mesh
+var braco_g := 0.0          # quanto o braço é mais grosso que o normal (músculo e manga), para a mão pousar por fora dele
+var rosto_mats: Array = []
+func rosto_longe(sim: bool) -> void:
+	if rosto == null or not is_instance_valid(rosto) or sim == (rosto_todo != null):
+		return
+	if sim:
+		var m: ArrayMesh = rosto.mesh
+		if not so_pele.has(m):
+			var cru: Array = m.get("_surfaces")
+			var fica: Array = []
+			var quais: Array = []
+			for i in m.get_surface_count():
+				if m.surface_get_name(i) in ["pele", "branco", "iris"]:
+					fica.append(cru[i])
+					quais.append(i)
+			var o := ArrayMesh.new()
+			o.set("_surfaces", fica)
+			so_pele[m] = [o, quais]
+		var par: Array = so_pele[m]
+		rosto_mats.clear()
+		for i in m.get_surface_count():
+			rosto_mats.append(rosto.get_surface_override_material(i))
+		rosto_todo = m
+		rosto.mesh = par[0]
+		for i in par[1].size():
+			rosto.set_surface_override_material(i, rosto_mats[par[1][i]])
+	else:
+		rosto.mesh = rosto_todo
+		rosto_todo = null
+		for i in rosto_mats.size():
+			rosto.set_surface_override_material(i, rosto_mats[i])
+
+
 func brilho(cor: Color) -> void:
 	for m in mats:
 		m.set_shader_parameter("glow", cor)
@@ -615,6 +659,6 @@ func expressao(n: Array, pisca: float, olhar: Vector2, junto: float, presa: floa
 		var v = q[1].get_shader_parameter(q[2])
 		if v != null:
 			_se(q[0], float(v), [pele_r])
-	_se("tam", f.iris_k * lerpf(1.0, 0.66, susto), olhos)
+	_se("tam", f.iris_k * lerpf(1.0, 0.66, susto) * f.agulha, olhos)
 	_se("look", olhar, olhos)
-	_se("vida", f.eye_life, olhos)
+	_se("vida", f.eye_life if f.agulha > 0.9 else 0.0, olhos)

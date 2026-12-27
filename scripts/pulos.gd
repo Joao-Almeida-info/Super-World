@@ -8,6 +8,11 @@ const PRONTOS := "res://models/pulos.res"
 const P := ["p0", "p1", "p1e", "p2", "p3", "p4", "p4e"]
 const A := ["a0", "a0e", "a1", "a1e", "a2", "a2e", "a3", "a3e"]
 const C := ["c0", "c0e", "c1", "c1e", "c2", "c2e", "c3", "c3e", "c4", "c4e"]
+const V := ["v0", "v0e", "v1", "v1e"]          # na velocidade máxima
+const D := ["d0", "d0e", "d1", "d1e"]          # segundo pulo, no ar
+const H := ["h0", "h0e"]                       # botão segurado: sobe até o fim
+const L := ["l0", "l0e"]                       # de lado, encarando alguém (l0 = para a esquerda)
+const T := ["t0"]                              # para trás
 
 
 static func _k(hip: Vector3, spine: Vector3, head: Vector3, l: Array, r: Array, al: Array, ar: Array, fl := 30.0, fr := 30.0, fist := 0.25, y := 0.0) -> Dictionary:
@@ -65,6 +70,20 @@ static func chaves(n: String) -> Array:
 			return [[0.0, _k(v.call(18, -10), v.call(0, 18), v.call(-10), [-24, 8], [66, 96], [96, 60], [-60, 44], 46, 6)], [0.20, _k(v.call(26, -10), v.call(18, 16), v.call(-24), [-30, 60, 0.30], [98, 40], [104, 22], [-66, 36, 0.8], 40, 0)], [0.42, _k(v.call(28, -2), v.call(22, 6), v.call(-28), [18, 108, 0.90], [92, 8], [88, 24, 0.6], [-34, 40, 1.0], 20, 0)], [0.62, _k(v.call(18, 8), v.call(6, -10), v.call(-14), [80, 100, 0.40], [34, 14], [20, 44, 0.8], [40, 40, 0.9], 10, 24)], [0.82, abre1], [1.0, pousa1]]
 		"c4":      # joelhada alta e braços de asa: sobe como quem pisa num degrau que não existe, e pisa em outro
 			return [[0.0, _k(v.call(18, -10), v.call(0, 18), v.call(-10), [-24, 8], [66, 96], [96, 60], [-60, 44], 46, 6)], [0.18, _k(v.call(6, -10), v.call(-12, 18), v.call(-14), [-28, 10], [108, 116], [150, 30, 0.8, 0.5], [30, 40, 1.0, 0.7], 50, 14)], [0.40, _k(v.call(4, 2), v.call(-8, -2), v.call(-8), [34, 92], [58, 40], [104, 18, 1.5, 1.3], [104, 18, 1.5, 1.3], 30, 30, 0.05)], [0.60, _k(v.call(6, 10), v.call(-10, -18), v.call(-8), [104, 112], [-22, 16], [36, 36, 1.1, 0.7], [140, 30, 0.8, 0.5], 14, 48, 0.1)], [0.82, abre1], [1.0, pousa1]]
+		"v0":      # flecha: os dois braços param no fim da remada, a perna da frente fura o vento, e só no fim ele abre para frear
+			return [[0.0, _k(v.call(24, -8), v.call(4, 16), v.call(-22), [-28, 10], [70, 92], [40, 70], [-74, 30], 46, 4)], [0.14, _k(v.call(26, -10), v.call(-4, 16), v.call(-22), [-46, 14], [92, 60], [-30, 30, 0.4], [-86, 22, 0.45], 50, 8, 0.5)], [0.34, _k(v.call(30, -6), v.call(-6, 10), v.call(-26), [-52, 26], [84, 22], [-82, 12, 0.42], [-88, 12, 0.42], 52, 18, 0.35)], [0.58, _k(v.call(26, -2), v.call(-4, 4), v.call(-20), [-40, 48], [70, 26], [-66, 18, 0.7, 0.5], [-70, 18, 0.7, 0.5], 46, 14, 0.25)], [0.80, _k(v.call(14, 6), v.call(4, -8), v.call(-6), [-8, 62], [48, 30], [10, 34, 1.0, 0.7], [-6, 36, 1.0, 0.7], 30, 4, 0.15)], [1.0, _espelha(pousa1)]]
+		"v1":      # puxa o ar: uma braçada só, dos dois braços, da frente até atrás do quadril
+			return [[0.0, _k(v.call(24, -8), v.call(4, 16), v.call(-22), [-28, 10], [70, 92], [40, 70], [-74, 30], 46, 4)], [0.16, _k(v.call(14, -8), v.call(-12, 10), v.call(-14), [-44, 18], [74, 84], [128, 22, 0.4], [112, 26, 0.45], 50, 10, 0.1)], [0.36, _k(v.call(24, -4), v.call(4, 6), v.call(-22), [-46, 50], [62, 62], [70, 14, 0.75, 0.6], [62, 14, 0.75, 0.6], 48, 18, 0.0)], [0.58, _k(v.call(30, 0), v.call(8, 0), v.call(-28), [-30, 70], [36, 50], [-64, 20, 0.6, 0.4], [-68, 20, 0.6, 0.4], 44, 28, 0.3)], [0.80, abre1], [1.0, pousa1]]
+		"d0":      # pisa no próprio ar: junta, e a perna estoura para baixo
+			return [[0.0, _k(v.call(20), v.call(22), v.call(-16), [82, 108], [68, 104], [-40, 50, 0.5], [-44, 50, 0.5], 14, 10, 0.6)], [0.13, _k(v.call(10, -8), v.call(4, 12), v.call(-14), [-10, 6], [84, 104], [70, 40, 0.4], [20, 60, 0.4], 50, 12, 0.6)], [0.34, _k(v.call(0, -8), v.call(-14, 14), v.call(-16), [-18, 14], [72, 96], [156, 16, 0.35], [-36, 40, 0.6], 52, 14, 0.35)], [0.56, _k(v.call(4, 2), v.call(-8, -4), v.call(-4), [14, 44], [40, 62], [112, 26, 0.9, 0.6], [60, 34, 1.0, 0.7], 34, 26, 0.1)], [0.80, abre], [1.0, pousa]]
+		"d1":      # as duas pernas batem juntas, os braços abrem como quem segura a borda do ar
+			return [[0.0, _k(v.call(24), v.call(26), v.call(-18), [92, 116], [86, 116], [60, 60, 0.6], [56, 60, 0.6], 16, 16, 0.6)], [0.14, _k(v.call(6), v.call(-2), v.call(-14), [-4, 4], [-8, 6], [20, 24, 1.1, 0.9], [16, 24, 1.1, 0.9], 52, 52, 0.0)], [0.36, _k(v.call(-2), v.call(-16), v.call(-14), [-22, 34], [-14, 26], [-30, 16, 1.2, 1.0], [-34, 16, 1.2, 1.0], 48, 48, 0.05)], [0.58, _k(v.call(8, 4), v.call(4, -6), v.call(0), [36, 62], [10, 40], [40, 28, 1.3, 1.0], [30, 28, 1.3, 1.0], 26, 32, 0.1)], [0.80, abre], [1.0, pousa]]
+		"h0":      # sobe inteiro esticado, demora lá em cima solto, e desce juntando as pernas
+			return [[0.0, emp], [0.12, sobe], [0.30, _k(v.call(-2, -8), v.call(-14, 12), v.call(-20), [-12, 6], [16, 40], [174, 10, 0.28], [40, 30, 0.6], 54, 36, 0.2)], [0.50, _k(v.call(-2, -4), v.call(-16, 6), v.call(-8), [-14, 26], [34, 66], [130, 24, 1.0, 0.7], [70, 24, 1.3, 1.1], 46, 30, 0.05)], [0.68, _k(v.call(8, 2), v.call(4, -2), v.call(8), [30, 60], [44, 74], [84, 26, 1.4, 1.1], [80, 26, 1.4, 1.1], 30, 28, 0.05)], [0.85, abre], [1.0, pousa]]
+		"l0":      # de lado sem tirar o olho: a perna de fora empurra e fica, a guarda não abre
+			return [[0.0, _k(v.call(10, 0, 8), v.call(8, 0, -6), v.call(-6), [26, 40, 0.10], [10, 26, 0.45], [58, 88, 0.45, -0.1], [52, 92, 0.45, -0.1], 10, 34, 0.9)], [0.22, _k(v.call(10, 0, 16), v.call(8, 0, -12), v.call(-6), [58, 84, 0.25], [2, 12, 0.70], [66, 84, 0.5, 0.0], [44, 80, 0.7, 0.1], 16, 44, 0.9)], [0.55, _k(v.call(12, 0, 8), v.call(10, 0, -4), v.call(-6), [46, 64, 0.35], [30, 58, 0.45], [58, 80, 0.6, 0.05], [50, 84, 0.6, 0.0], 14, 24, 0.9)], [1.0, _k(v.call(14, 0, -4), v.call(12, 0, 4), v.call(-8), [34, 50, 0.40], [30, 48, 0.22], [56, 88, 0.45, -0.1], [50, 92, 0.45, -0.1], 0, 6, 0.9)]]
+		"t0":      # para trás: as pernas vão para a frente, o quadril recua, os olhos ficam
+			return [[0.0, _k(v.call(16), v.call(12), v.call(-14), [44, 40], [34, 40], [50, 86, 0.45, -0.1], [46, 90, 0.45, -0.1], 0, 0, 0.9)], [0.24, _k(v.call(22), v.call(18), v.call(-22), [72, 34, 0.12], [48, 60, 0.12], [84, 40, 0.6, 0.3], [70, 46, 0.7, 0.4], 30, 20, 0.5)], [0.55, _k(v.call(18), v.call(18), v.call(-18), [58, 70], [66, 78], [62, 66, 0.65, 0.1], [56, 70, 0.65, 0.1], 18, 14, 0.7)], [1.0, _k(v.call(16), v.call(14), v.call(-14), [18, 44], [42, 40], [54, 88, 0.45, -0.1], [48, 92, 0.45, -0.1], 6, 0, 0.9)]]
 	return []
 
 
@@ -79,7 +98,7 @@ static func _espelha(d: Dictionary) -> Dictionary:
 
 
 static func assa(sk: Skeleton3D) -> void:
-	for n in P + A + C:
+	for n in P + A + C + V + D + H + L + T:
 		var ks: Array = chaves(String(n).trim_suffix("e"))
 		if String(n).ends_with("e"):
 			ks = ks.map(func(q): return [q[0], _espelha(q[1])])

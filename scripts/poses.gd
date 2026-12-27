@@ -327,6 +327,16 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	var fl_r := p(fl_l, {"hip": Vector3(16, -30, 0), "spine": Vector3(16, 24, 0), "head": Vector3(-12, 2, 0), "ar": [Vector3(-0.05, 0.02, 1.0), Vector3(0.05, 0.04, 1.0)], "al": [Vector3(0.62, -0.62, -0.5), Vector3(0.0, 0.15, 1.0)]})
 	_add(sk, "flurry", [[0.0, jab_h], [0.05, jab_h], [0.22, cross_h, "out"], [0.27, cross_h], [0.44, jab_h, "out"]], true)
 	var fl_a := p(g, {"y": -0.2, "hip": Vector3(4, 20, 0), "spine": Vector3(-6, 26, 0), "head": Vector3(-2, -30, 0), "fist": 1.0, "al": [Vector3(0.6, -0.65, -0.45), Vector3(-0.1, 0.3, 0.95)], "ar": [Vector3(-0.65, -0.6, -0.5), Vector3(0.1, 0.3, 0.95)]})
+	# dobrado em cima do punho: o ar saiu todo, braço e perna pendurados
+	var db := {"air": true, "fist": 0.15, "y": 0.0, "hip": Vector3(48, 0, 0), "spine": Vector3(56, 4, 0), "head": Vector3(26, 6, 8),
+		"al": [Vector3(0.24, -0.86, 0.46), Vector3(0.10, -0.97, 0.18)], "ar": [Vector3(-0.20, -0.90, 0.38), Vector3(-0.12, -0.98, 0.10)],
+		"ll": [Vector3(0.12, -0.96, 0.24), Vector3(0.05, -0.92, -0.38)], "lr": [Vector3(-0.10, -0.98, 0.12), Vector3(-0.04, -0.88, -0.46)], "fl": 30.0, "fr": 34.0}
+	_add(sk, "dobrado", [[0.0, p(db, {"hip": Vector3(30, 0, 0), "spine": Vector3(44, 0, 0), "head": Vector3(-20, 0, 0)})], [0.10, db, "out"], [0.7, p(db, {"head": Vector3(32, -6, -8), "spine": Vector3(60, -4, 0)}), "io"], [1.5, db, "io"]])
+	# um braço só, esticado para o céu, com alguém pendurado nele
+	var eg := p(g, {"y": -0.05, "fist": 1.0, "hip": Vector3(-4, 18, 0), "spine": Vector3(-10, 14, 0), "head": Vector3(-26, -22, 0),
+		"ar": [Vector3(-0.10, 0.94, 0.34), Vector3(0.04, 0.98, 0.16)], "al": [Vector3(0.42, -0.86, -0.28), Vector3(0.20, -0.86, 0.46)],
+		"ll": [Vector3(0.24, -0.95, 0.20), Vector3(0.12, -0.98, -0.12)], "lr": [Vector3(-0.22, -0.95, -0.22), Vector3(-0.10, -0.94, -0.32)]})
+	_add(sk, "suspende", [[0.0, p(eg, {"y": -0.24, "ar": [Vector3(-0.22, -0.30, 0.92), Vector3(0.05, 0.10, 0.99)], "hip": Vector3(16, 10, 0), "head": Vector3(-6, -14, 0)})], [0.30, eg, "out"], [1.3, p(eg, {"y": -0.07}), "io"]])
 	_add(sk, "flurry_in", [[0.0, g], [0.26, fl_a, "io"], [0.36, jab_h, "out"]])
 	# ki pequeno, uma mão de cada vez
 	var bl_l := p(g, {"hip": Vector3(6, -8, 0), "spine": Vector3(4, -26, 0), "head": Vector3(-4, 28, 0), "fist": 0.1, "al": [Vector3(0.08, 0.02, 1.0), Vector3(0.0, 0.05, 1.0)], "ar": [Vector3(-0.55, -0.7, -0.4), Vector3(0.05, 0.2, 0.98)]})
@@ -389,7 +399,7 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	# A ÚLTIMA VELOCIDADE: ele corre rente ao chão, tronco deitado, cabeça firme, e REMA o ar com os braços.
 	# Passada comprida, com só um voo curto entre um pé e outro (nada de quicar a cada passo).
 	# [instante, coxa, joelho, pé]; o ciclo tem dois passos
-	var SALTO := [[0.0, 30, 22, 2], [0.045, 10, 35, 10], [0.10, -30, 7, 46], [0.16, -42, 24, 50], [0.27, -40, 58, 44], [0.38, -20, 92, 34], [0.48, 16, 112, 22], [0.58, 68, 104, 8], [0.68, 84, 82, 4], [0.80, 76, 58, 0], [0.91, 50, 26, -3]]
+	var SALTO := [[0.0, 30, 22, 2], [0.045, 10, 35, 10], [0.10, -30, 7, 26], [0.16, -42, 24, 25], [0.27, -40, 58, 22], [0.38, -20, 92, 18], [0.48, 16, 112, 14], [0.58, 68, 104, 8], [0.68, 84, 82, 4], [0.80, 76, 58, 0], [0.91, 50, 26, -3]]
 	# amplitude da perna, duração do ciclo, tronco, voo entre os pés, giro do peito, (sem uso), (sem uso), mão aberta
 	var FEITIO := {"fuga": [0.84, 0.90, 26.0, 0.10, 16.0, 0.0, 0.0, 0.08]}
 	for kind in FEITIO:
@@ -831,12 +841,12 @@ static func _solve(sk: Skeleton3D, pose: Dictionary) -> Dictionary:
 			# tornozelo: positivo estica o peito do pé, negativo puxa os dedos para a canela
 			gb = pg * sk.get_bone_global_rest(par).basis.orthonormalized().inverse() * Basis(Vector3.RIGHT, deg_to_rad(float(pose.get("f" + side, 0.0)))) * rest
 			# pé apoiado fica plano no chão; o de trás levanta o calcanhar
-			var up := smoothstep(0.03, 0.2, ankle[side] - lowest)
+			var up := smoothstep(0.03, 0.2 if not pose.has("salto") else 0.34, ankle[side] - lowest)
 			var out := yaw * Basis(Vector3.UP, 0.22 if side == "l" else -0.22) * rest
 			# e aponta para onde o joelho aponta: canela e pé nunca torcem um contra o outro
 			var toe := gb.orthonormalized() * rest.inverse() * Vector3(0, 0, 1)
 			toe.y = 0.0
-			if toe.length() > 0.25:
+			if toe.length() > 0.25 and (toe.z > 0.0 or not pose.has("salto")):      # sola virada para o céu não diz para onde o pé aponta
 				out = Basis(Vector3.UP, atan2(toe.x, toe.z)) * rest
 			gb = Basis(out.get_rotation_quaternion().slerp(gb.orthonormalized().get_rotation_quaternion(), up))
 		elif n.begins_with("foot") and pose.get("pes", false):
@@ -1012,7 +1022,7 @@ static func _add(sk: Skeleton3D, anim_name: String, keys: Array, loop := false) 
 		elif anim_name.begins_with("lua_"):
 			# no sonho o braço é mole: o antebraço chega depois, a mão por último. Nos movimentos de corpo inteiro ninguém atrasa
 			lag[i] = lag[i] * (3.0 if key in ["lowerarm", "hand", "thumb"] or key in FINGERS else 1.4) if anim_name.begins_with("lua_ar") else 0.0
-		if anim_name in ["trote", "run", "rush", "fuga"] and not key in ["thigh", "calf", "foot", "ball"]:
+		if anim_name in ["trote", "run", "rush"] and not key in ["thigh", "calf", "foot", "ball"]:
 			lag[i] *= 1.7
 	# movimento comprido e macio não precisa de trinta quadros gravados por segundo
 	var fps := 12.0 if loop and length > 6.5 and anim_name.begins_with("q_") or anim_name in ["sky", "plana"] else (60.0 if anim_name.begins_with("lua_") or anim_name == "fuga" else 30.0)
@@ -1098,6 +1108,17 @@ static func _add(sk: Skeleton3D, anim_name: String, keys: Array, loop := false) 
 					pes[k] = inv * pos
 		for k in pes:
 			a.track_set_key_value(pt, k, pes[k])
+	if keys[0][1].has("reto"):
+		# corpo reto: o quadril sobe e desce menos do que a perna pediria
+		var inv2 := parent.affine_inverse()
+		var nk := a.track_get_key_count(pt)
+		var media := 0.0
+		for k in nk:
+			media += (parent * (a.track_get_key_value(pt, k) as Vector3)).y / nk
+		for k in nk:
+			var pos: Vector3 = parent * a.track_get_key_value(pt, k)
+			pos.y = lerpf(pos.y, media, float(keys[0][1]["reto"]))
+			a.track_set_key_value(pt, k, inv2 * pos)
 	cache.add_animation(anim_name, a)
 
 

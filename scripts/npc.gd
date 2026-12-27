@@ -143,7 +143,12 @@ func _lod(delta: float) -> void:
 	var d := c.global_position.distance_to(global_position)
 	var atras: bool = (-c.global_transform.basis.z).dot(global_position + Vector3(0, 1, 0) - c.global_position) < -1.5
 	var falando: bool = get_parent().get_parent().talking
+	var leve: bool = get_parent().get_parent().gfx == 0
 	passo_q = 1 if falando or (d < 6.0 and not atras) else (5 if atras or d > 45.0 else (2 if d < 20.0 else 3))
+	if leve and passo_q > 1:          # no Baixo, quem está longe pensa ainda menos vezes
+		passo_q = {2: 3, 3: 5, 5: 9}[passo_q]
+	if an:
+		an.rosto_longe(d > (14.0 if leve else 22.0) and not falando)
 	var modo := AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE if passo_q == 1 else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	if anim.callback_mode_process != modo:
 		anim.callback_mode_process = modo

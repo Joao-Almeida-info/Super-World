@@ -336,7 +336,7 @@ func _monta(d: float) -> void:
 						linha = null
 					capa.queue_free()
 					pega.clear()
-					Engine.max_fps = fps_jogo
+					jogo._trava()
 					_anota("ok", true)          # o mundo abriu inteiro: esta versão está boa
 					fim = true
 					set_process(false)

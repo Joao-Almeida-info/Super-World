@@ -203,7 +203,7 @@ func tick(delta: float) -> void:
 			q.set_shader_parameter("sky_light", w.sky_mat.sky_horizon_color.lerp(w.sky_mat.sky_top_color, 0.45))
 		mat.set_shader_parameter("mist_top", 46.0 + maxf(w.spawn_h, 0.0))
 		mat.set_shader_parameter("mist_k", 0.62)
-		mat.set_shader_parameter("fancy", 1.0 if main.gfx > 0 else 0.0)
+		mat.set_shader_parameter("fancy", 1.0 if main.nivel("g_det") > 0 else 0.0)
 		for k in ["lit", "shade", "back", "sun_dir"]:
 			haze_mat.set_shader_parameter(k, main.nuvens.mat.get_shader_parameter(k))
 		haze_mat.set_shader_parameter("power", 0.62)
@@ -229,7 +229,7 @@ func _list(a: Vector2) -> void:
 		for dx in range(-3, 4):
 			if maxi(absi(dx), absi(dz)) == 3 and not memo.has(Vector3i(c.x + dx, c.y + dz, w.planet)):
 				celulas.append(c + Vector2i(dx, dz))
-	far = [1500.0, 2300.0, 2450.0, 2600.0][main.gfx]
+	far = [1500.0, 2300.0, 2450.0, 2600.0][main.nivel("g_hor")]
 	for dz in range(-2, 3):
 		for dx in range(-2, 3):
 			for o in at_cell(c + Vector2i(dx, dz)):
@@ -292,7 +292,7 @@ func _list(a: Vector2) -> void:
 		fall.multimesh.set_instance_transform(q, falls[q])
 	var aqui := Vector3(lista_c.x - a.x, 0, lista_c.y - a.y)
 	fog.sort_custom(func(x, y): return (x[0] as Vector3).distance_squared_to(aqui) < (y[0] as Vector3).distance_squared_to(aqui))
-	var n: int = mini(fog.size(), [0, 8, 10, 14][main.gfx])
+	var n: int = mini(fog.size(), [0, 8, 10, 14][main.nivel("g_hor")])
 	haze.multimesh.instance_count = n
 	for q in n:
 		var o: Array = fog[q]

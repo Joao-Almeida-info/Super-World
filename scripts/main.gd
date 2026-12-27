@@ -34,7 +34,7 @@ var cam_yaw := 0.0
 var cam_pitch := 0.3
 var jet_drag := Vector2.ZERO     # quanto o nariz virou neste quadro
 var cam_up := Vector3.UP
-var btn := {"atk": false, "blk": false, "pulo": false, "ki": false}
+var btn := {"atk": false, "blk": false, "pulo": false, "ki": false, "blast": false}
 var buttons := {}
 var held := {}
 var treino
@@ -162,7 +162,8 @@ func _ready() -> void:
 	world.set_quality(gfx)
 	if devagar: await _folego()
 	_reinicia_degrau()
-	_modo(gfx, 1.0, gfx == 3)
+	_modo(gfx, 1.0, nivel("g_bor") > 0)
+	_trava()
 	world.load_planet(clampi(int(progress.rest.get("planeta", progress.chapter)), 0, 4))
 	if devagar: await _folego()
 	fx = Fx.new()
@@ -371,11 +372,43 @@ func _warm() -> void:
 var escolhido := 1
 func set_gfx(q: int) -> void:
 	escolhido = q
+	if pessoal():
+		ajustes.v["pessoal"] = 0.0
+		ajustes.save()
+	pronto_gfx = false
 	var f := FileAccess.open("user://graficos.txt", FileAccess.WRITE)
 	if f:
 		f.store_string(str(q))
 	_reinicia_degrau()
-	_modo(q, 1.0, q == 3)
+	_modo(q, 1.0, nivel("g_bor") > 0)
+
+
+# PERSONALIZADO: cada parte do gráfico com o seu nível. Sem ele, o modo escolhido (Baixo, Médio, Alto, Anime) manda em todas
+const RES := [0.50, 0.62, 0.75, 0.88, 1.0]
+const PRONTOS := {      # o que cada modo quer dizer, parte por parte: é daqui que o Personalizado começa
+	"g_res": [1, 1, 2, 3], "g_hor": [0, 1, 2, 3], "g_som": [0, 2, 2, 2], "g_arv": [0, 1, 2, 3], "g_cap": [1, 2, 3, 4], "g_nuv": [0, 1, 2, 3], "g_bor": [0, 0, 0, 1], "g_det": [0, 1, 1, 1], "g_mar": [0, 1, 1, 1]}
+
+
+func pessoal() -> bool:
+	return ajustes.v["pessoal"] > 0.5
+
+
+func nivel(k: String) -> int:
+	if pessoal():
+		return int(ajustes.v[k])
+	return PRONTOS[k][gfx]
+
+
+# quem mexe numa opção vê na hora: refaz só o que depende dela
+func aplica_pessoal() -> void:
+	pronto_gfx = false
+	_reinicia_degrau()
+	_modo(gfx, 1.0, nivel("g_bor") > 0)
+	_trava()
+
+
+func _trava() -> void:
+	Engine.max_fps = [30, 60, 0][int(ajustes.v["g_fps"])]
 
 
 func _modo(q: int, fina: float, serrilha: bool) -> void:
@@ -464,7 +497,8 @@ func _ritmo(_delta: float) -> void:
 
 func _chao() -> int:
 	# no máximo um modo abaixo do que ele escolheu, e nunca no borrão: descer até o fim do poço deixava tudo feio
-	return maxi(1, PARTIDA[escolhido] - 2)
+	# no Baixo quem manda é a fluidez: ali pode ir até o último degrau
+	return 0 if escolhido == 0 else maxi(1, PARTIDA[escolhido] - 2)
 
 
 func _calmo() -> bool:
@@ -472,7 +506,10 @@ func _calmo() -> bool:
 
 
 func _escada(fps: float, s: float) -> void:
-	if ajustes.v["adapta"] < 0.5 or degrau < 0:
+	if ajustes.v["adapta"] < 0.5 or degrau < 0 or pessoal():
+		return
+	# trocar a nitidez refaz a tela inteira e dá um tranco: nunca no meio da corrida ou do voo rápido
+	if Vector2(player.velocity.x, player.velocity.z).length() > 7.0:
 		return
 	cansou -= s
 	for k in espera:
@@ -527,7 +564,7 @@ func escala() -> float:
 			fraca = fraca or g.contains(x)
 		var alt: float = minf(get_viewport().size.x, get_viewport().size.y)
 		linhas_k = clampf(720.0 / maxf(alt, 1.0), 0.5, 1.0) if fraca and alt > 100.0 else 1.0
-	return NITIDEZ[gfx] * nitidez * linhas_k
+	return (RES[nivel("g_res")] if pessoal() else NITIDEZ[gfx] * nitidez) * linhas_k
 
 
 # sol na lente (some atrás de morro) e proteção: se o modo Anime pesar, volta para o Médio
@@ -1054,6 +1091,16 @@ func _place_at(p: Vector2) -> void:
 	player.velocity = Vector3.ZERO
 
 
+# TREINO LIVRE: entra pelo menu ou pela câmara
+var livre = preload("res://scripts/livre.gd").new(self)
+func treina_livre() -> void:
+	if not started:
+		_begin(false)
+		await get_tree().create_timer(0.6).timeout
+	if started and not livre.on:
+		livre.comeca()
+
+
 func _begin(test: bool) -> void:
 	started = true
 	mode = "jogo"
@@ -1264,6 +1311,8 @@ func test_done() -> void:
 
 
 func _to_menu() -> void:
+	if livre.on:
+		livre.para()
 	espaco.leave()
 	progress.save()
 	fight = {}
@@ -1589,7 +1638,7 @@ func _passo(delta: float) -> void:
 	# correndo no chão também: a câmera abre um pouco, fica para trás na arrancada e balança com a pisada
 	var chao_v: float = smoothstep(5.0, 11.5, player.velocity.length()) if player.grounded and not player.flying else 0.0
 	corre_v = lerpf(corre_v, chao_v, 1.0 - exp(-3.0 * delta))
-	veloz = maxf(veloz, 0.20 * corre_v + 0.40 * corre_v * smoothstep(16.0, 48.0, player.velocity.length()))
+	veloz = maxf(veloz, 0.20 * corre_v + 0.40 * corre_v * smoothstep(14.0, 30.0, player.velocity.length()))
 	var want_dist: float = 4.7 + 0.9 * veloz + 0.6 * player.kick + 0.35 * corre_v
 	var on: bool = locked and started and is_instance_valid(enemy) and not enemy.dead
 	if on:
@@ -2168,6 +2217,7 @@ func _talk_camera(delta: float) -> bool:
 
 # ---------- mundo vivo ----------
 func _world_logic(delta: float) -> void:
+	livre.passo(delta)
 	if player_dead or map_open or talking:
 		return
 	save_t += delta
@@ -2192,6 +2242,8 @@ func _world_logic(delta: float) -> void:
 		use_now = sg
 	if use_now.is_empty() and ceu.near() and not is_instance_valid(enemy):
 		use_now = {"kind": "dragao", "id": "", "label": "Subir"}
+	if livre.on:
+		use_now = {"kind": "livre", "id": "", "label": "Treino"}
 	buttons["use"].visible = not use_now.is_empty()
 	if not use_now.is_empty():
 		buttons["use"].set_caption(str(use_now["label"]))
@@ -2807,6 +2859,8 @@ func _use() -> void:
 		return
 	buttons["use"].visible = false
 	match u["kind"]:
+		"livre":
+			await livre.painel()
 		"camara":
 			await treino.offer()
 		"parar":
@@ -3026,12 +3080,14 @@ func _job_done() -> void:
 	progress.save()
 
 
-func spawn_blast(origin: Vector3, dir: Vector3, damage: float, from_player: bool) -> void:
+func spawn_blast(origin: Vector3, dir: Vector3, damage: float, from_player: bool, grande := 1.0, vermelha := false) -> void:
 	var b := MeshInstance3D.new()
 	b.set_script(Blast)
 	b.dir = dir
 	b.damage = damage
 	b.from_player = from_player
+	b.grande = grande
+	b.vermelha = vermelha
 	add_child(b)
 	b.global_position = origin
 

@@ -355,7 +355,7 @@ func _anota(us: int) -> void:
 			ab_dn = 0
 			main._aplica_nitidez()
 			_fino(1.0)
-			main.world.sun.shadow_enabled = main.gfx > 0
+			main.world.sun.shadow_enabled = main.world.som_q > 0
 	elif teste == 2 and teste_t < 0.45:
 		ab_depois += ms
 		ab_dn += 1
@@ -421,7 +421,7 @@ func _fim_grava() -> void:
 	var testes := {}
 	testes = ab_l
 	_fino(1.0)
-	main.world.sun.shadow_enabled = main.gfx > 0
+	main.world.sun.shadow_enabled = main.world.som_q > 0
 	var r := {"ab": testes, "fps": snappedf(fps, 0.1), "travadas": geral["travas"], "pior": snappedf(geral["pior"], 0.1), "lentos": snappedf(100.0 * geral["lentos"] / maxf(geral["n"], 1), 0.1), "culpa_ms": quem, "onde_ms": onde, "normal_ms": snappedf(teste_soma[0] / maxf(teste_soma[1], 1), 0.1), "meia_nitidez_ms": snappedf(teste_soma[2] / maxf(teste_soma[3], 1), 0.1)}
 	manda("gravacao_fim", r)
 	var f := FileAccess.open("user://gravacao.json", FileAccess.WRITE)
@@ -573,7 +573,7 @@ func parte(k: String, sim: bool, valor := 1.0) -> void:
 			main.nitidez = clampf(valor, 0.35, 1.0) if valor > 0.0 else 0.5
 			main._aplica_nitidez()
 		"sombra":
-			w.sun.shadow_enabled = sim and main.gfx > 0
+			w.sun.shadow_enabled = sim and w.som_q > 0
 		"arvore":
 			_camadas(k, w.perto_mm, sim)
 			for c in w.chunks.values():
