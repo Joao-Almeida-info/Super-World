@@ -31,13 +31,18 @@ uniform float musc = 0.0;        // desenho dos músculos no peito nu
 uniform float barra_t = 0.99;     // até onde a roupa de baixo cobre
 uniform float pano_y = 1.0;      // onde acaba a blusa: daí para baixo a cintura aparece
 uniform float barra = 9.0;       // perna coberta daqui para cima
+// malha colada por cima (y de baixo, y de cima, até onde vai a manga): a pele ali embaixo nem é desenhada, senão pontilha
+uniform vec4 malha_a = vec4(9.0, -9.0, 0.0, 0.0);
+uniform vec4 malha_b = vec4(9.0, -9.0, 0.0, 0.0);
+bool coberta(vec4 m, vec3 r) { return r.y > m.x + 0.012 && r.y < m.y - 0.012 && (abs(r.x) < m.z - 0.012 || r.y < 1.19); }
 void vertex() {
 	rp = CUSTOM0.xyz;
-	if (rosto > 0.5) { expressa(VERTEX, NORMAL, VERTEX_ID); VERTEX += molda(rp); } else { VERTEX += NORMAL * engorda(rp); cede(VERTEX, rp); }
+	if (rosto > 0.5) { expressa(VERTEX, NORMAL, VERTEX_ID); VERTEX += molda(rp); } else { VERTEX += NORMAL * engorda(rp) + barriga(rp) + cranio(rp); cede(VERTEX, rp); }
 }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float seg(vec2 p, vec2 a, vec2 b, float w) { vec2 q = p - a, d = b - a; float t = clamp(dot(q, d) / dot(d, d), 0.0, 1.0); return smoothstep(w, w * 0.45, length(q - d * t) / (0.35 + 0.65 * sin(3.14 * clamp(t, 0.05, 0.95)))); }
 void fragment() {
+	if (rosto < 0.5 && (coberta(malha_a, rp) || coberta(malha_b, rp))) discard;
 	vec3 t = texture(tex, UV).rgb / 0.75;
 	if (descalco > 0.5 && rosto < 0.5 && rp.y < 0.30) t = mix(vec3(1.0), t, smoothstep(0.24, 0.30, rp.y));
 	vec3 c = skin * mix(vec3(1.0), t, 0.92);

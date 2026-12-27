@@ -17,8 +17,10 @@ uniform float gust = 0.0;
 varying float dupla;
 void vertex() {
 	rp = CUSTOM0.xyz;
-	VERTEX += NORMAL * (engorda(rp) + folga * (bainha > 0.1 ? smoothstep(0.94, 0.82, rp.y) : 1.0) + estufa(rp));
+	VERTEX += NORMAL * (engorda(rp) + estufa(rp));
+	VERTEX += barriga(rp);
 	cede(VERTEX, rp);
+	VERTEX += NORMAL * folga * (bainha > 0.1 ? smoothstep(0.94, 0.82, rp.y) : 1.0);      // a folga vem depois de ceder: onde o braço aperta, o pano continua por cima da pele
 	if (solta > 0.0) {
 		float k = solta * smoothstep(0.98, 0.30, rp.y);
 		VERTEX += (pull - vec3(0.0, -1.0, 0.0)) * vec3(0.16, 0.05, 0.16) * k;

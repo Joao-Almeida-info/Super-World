@@ -84,8 +84,8 @@ void vertex() {
 	c *= mix(vec3(0.46, 0.52, 0.62), vec3(1.0), n_aqui);
 #endif
 	// flor: na ponta de um fio ou outro das moitas que dão flor
-	float flor = step(0.5, COLOR.a) * step(0.90, fract(r * 17.3)) * smoothstep(0.55, 0.7, t);
-	c = mix(c, fract(r * 23.0) > 0.5 ? vec3(0.85, 0.80, 0.74) : vec3(0.95, 0.62, 0.12), flor);
+	float flor = step(0.5, COLOR.a) * step(0.90, fract(r * 17.3)) * smoothstep(0.80, 0.92, t);
+	c = mix(c, fract(r * 23.0) > 0.5 ? vec3(0.85, 0.80, 0.74) : vec3(0.95, 0.62, 0.12), flor * 0.45);
 	cor = c;
 	amb_k = mix(0.60, 1.20, t);
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;

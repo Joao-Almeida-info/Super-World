@@ -10,12 +10,25 @@ float engorda(vec3 r) {
 	float bra = smoothstep(0.13, 0.22, ax) * smoothstep(1.2, 1.3, r.y);
 	float mus = sino(ax, 0.32, 0.10) + 0.75 * sino(ax, 0.52, 0.09) + 0.55 * sino(ax, 0.19, 0.05);
 	float ton = (1.0 - bra) * step(ax, 0.40);
-	float frente = smoothstep(-0.10, 0.04, r.z);
 	float k = porte.x * bra * mus * smoothstep(0.74, 0.62, ax);
 	k += porte.y * ton * sino(r.y, 1.36, 0.10) * smoothstep(1.52, 1.44, r.y);
-	k += porte.z * ton * sino(r.y, 1.08, 0.15) * (0.45 + 0.75 * frente) * smoothstep(0.0, 0.05, 0.40 - ax);
 	k += porte.w * ton * smoothstep(1.02, 0.86, r.y) * smoothstep(0.08, 0.30, r.y) * (0.6 + 0.4 * sino(r.y, 0.75, 0.16));
 	return k;
+}
+// debaixo do cabelo o crânio recolhe: em alguns cortes ele furava as mechas atrás
+uniform float recolhe = 0.0;
+vec3 cranio(vec3 r) {
+	if (recolhe == 0.0) return vec3(0.0);
+	return -normalize(r - vec3(0.0, 1.69, -0.03) + vec3(0.0, 0.0001, 0.0)) * recolhe * smoothstep(1.665, 1.71, r.y) * smoothstep(-0.02, -0.055, r.z);
+}
+// a barriga cresce do meio para fora, todas as camadas juntas: cada pano seguindo a própria dobra rasgava a boca do bolso
+uniform mat3 giro_t = mat3(1.0);      // para onde o tronco está virado
+vec3 barriga(vec3 r) {
+	float ax = abs(r.x);
+	if (porte.z == 0.0 || ax > 0.40) return vec3(0.0);
+	float ton = 1.0 - smoothstep(0.13, 0.22, ax) * smoothstep(1.2, 1.3, r.y);
+	float k = porte.z * 0.88 * ton * sino(r.y, 1.095, 0.17) * (0.45 + 0.75 * smoothstep(-0.10, 0.04, r.z)) * smoothstep(0.0, 0.05, 0.40 - ax);
+	return giro_t * (normalize(vec3(r.x * 0.9, 0.0, r.z + 0.03) + vec3(0.0, 0.0, 0.0001)) * k);
 }
 // PANO QUE CEDE: o antebraço encostado empurra a roupa (e a pele) para dentro, e a beirada em volta estufa um tico
 uniform int toca_n = 0;
@@ -35,7 +48,7 @@ void cede(inout vec3 v, vec3 r) {
 			// a frente do pano nunca passa das costas do antebraço
 			float fundo = -sqrt(max(raio * raio - la * la, 0.0)) - 0.004;
 			float beira = smoothstep(raio * 1.9, raio * 0.9, la);
-			if (fr > fundo - 0.012 && fr < raio * 2.2) v += toca_f[i] * (fundo - fr) * beira * smoothstep(-0.012, 0.0, fr - fundo);
+			if (fr > fundo - 0.012 && fr < raio * 2.2) v += toca_f[i] * max(fundo - fr, -0.030) * beira * smoothstep(-0.012, 0.0, fr - fundo) * smoothstep(raio + 0.085, raio + 0.040, fr);      // cede uns 3 cm; barriga funda não some: quem sai é o braço
 			v += toca_f[i] * 0.007 * smoothstep(raio * 0.9, raio * 1.25, la) * smoothstep(raio * 1.9, raio * 1.25, la) * step(abs(fr), raio * 2.0);
 		}
 	}

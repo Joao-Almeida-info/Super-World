@@ -337,8 +337,12 @@ func veste(d: Dictionary) -> void:
 	var sola: float = {"sapato": 0.050, "tenis": 0.098, "sapatilha": 0.052}.get(pes[0], -1.0)
 	for x in [mp, mp.next_pass]:
 		x.set_shader_parameter("sola", sola)
+	mp.set_shader_parameter("malha_a", top[3] if top[0] == "corpo" else Vector4(9, -9, 0, 0))
+	mp.set_shader_parameter("malha_b", bai[3] if bai[0] == "corpo" else Vector4(9, -9, 0, 0))
 	mp.set_shader_parameter("descalco", 1.0)
 	mp.set_shader_parameter("musc", [0.0, 0.45, 0.85, 1.0][d["build"]] * clampf(1.0 - forma.x * 0.5 - forma.y - forma.z, 0.0, 1.0) * (0.35 if sx == "f" else 1.0))
+	for x in [mp, mp.next_pass]:
+		x.set_shader_parameter("recolhe", 0.0 if Look.HAIRS[d["hair"]] in ["Careca", "Raspado", "Moicano", "Cristais", "Navalhado", "De lado"] else 0.013)
 	_tatua([mp, pele_r], d)
 	_peca("corpo_" + sx, partes, func(_n): return mp)
 	var careca: bool = Look.HAIRS[d["hair"]] == "Careca"

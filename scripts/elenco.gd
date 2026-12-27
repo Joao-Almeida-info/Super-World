@@ -52,7 +52,7 @@ func adianta() -> void:
 				continue
 			var m := MeshInstance3D.new()
 			var q := QuadMesh.new()
-			q.size = Vector2.ONE * 0.01
+			q.size = Vector2.ONE * 0.0004
 			m.mesh = q
 			var t := ShaderMaterial.new()
 			t.shader = sh
@@ -189,7 +189,7 @@ func _ensaio() -> void:
 	for m in l:
 		var x := MeshInstance3D.new()
 		var q := QuadMesh.new()
-		q.size = Vector2.ONE * 0.01
+		q.size = Vector2.ONE * 0.0004
 		x.mesh = q
 		x.material_override = m
 		main.add_child(x)
