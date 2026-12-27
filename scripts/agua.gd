@@ -6,7 +6,7 @@ var lamina
 var swim := false        # boiando ou nadando na superfície
 var under := 0.0         # quanto a câmera está debaixo d'água
 var spray: Array = []
-var bubbles: CPUParticles3D
+var bubbles: Gotas
 var wake: MeshInstance3D
 var wake_m := ShaderMaterial.new()
 var veil: ColorRect
@@ -24,40 +24,11 @@ var lens := 0.0           # gotas na tela
 var track: Array = []     # esteira: [posição no mapa, idade, força, distância, lado]
 
 
-func _soft(alpha: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.vertex_color_use_as_albedo = true
-	m.albedo_color = Color(1, 1, 1, alpha)
-	m.albedo_texture = load("res://sky/respingo.png")
-	return m
-
-
-func _parts(n: int, life: float, size: float) -> CPUParticles3D:
-	var c := CPUParticles3D.new()
-	c.amount = n
-	c.lifetime = life
-	c.emitting = false
-	c.local_coords = false
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE * size
-	c.mesh = q
-	c.material_override = _soft(0.8)
-	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	c.gravity = Vector3(0, -15, 0)
-	c.angle_min = -180.0
-	c.angle_max = 180.0
-	var cv := Curve.new()
-	cv.add_point(Vector2(0, 0.35))
-	cv.add_point(Vector2(0.35, 1.0))
-	cv.add_point(Vector2(1, 1.35))
-	c.scale_amount_curve = cv
-	var g := Gradient.new()
-	g.colors = PackedColorArray([Color(1, 1, 1, 0.95), Color(0.86, 0.96, 1.0, 0.0)])
-	c.color_ramp = g
-	c.extra_cull_margin = 60.0
+const Gotas = preload("res://scripts/gotas.gd")
+func _parts(n: int, life: float, size: float) -> Gotas:
+	var c := Gotas.new(n, life, size, preload("res://sky/respingo.png"))
+	c.mundo = main.world
+	c.jeito({"peso": Vector3(0, -15, 0), "cresce": Vector3(0.35, 1.0, 1.35), "opaco": 0.76})
 	add_child(c)
 	return c
 
@@ -66,21 +37,11 @@ func _ready() -> void:
 	top_level = true
 	for i in 3:
 		var c := _parts(84 if i < 2 else 44, 0.62 if i < 2 else 0.9, 1.15 if i < 2 else 2.6)
-		c.spread = 11.0 if i < 2 else 26.0
-		c.scale_amount_min = 0.45
-		c.scale_amount_max = 1.7
+		c.jeito({"porte": Vector2(0.45, 1.7), "vel": Vector2(0.86, 1.06)})
 		spray.append(c)
-	spray[2].gravity = Vector3(0, -3.0, 0)
-	spray[2].damping_min = 3.0
-	spray[2].damping_max = 6.0
+	spray[2].jeito({"peso": Vector3(0, -3.0, 0), "freia": 4.5})
 	bubbles = _parts(26, 1.6, 0.16)
-	bubbles.gravity = Vector3(0, 5.0, 0)
-	for c in spray + [bubbles]:
-		(c.material_override as StandardMaterial3D).billboard_keep_scale = true
-	bubbles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	bubbles.emission_sphere_radius = 0.7
-	bubbles.initial_velocity_max = 1.4
-	bubbles.spread = 180.0
+	bubbles.jeito({"peso": Vector3(0, 5.0, 0), "caixa": Vector3.ONE * 0.6, "vel": Vector2(0.0, 1.4), "abre": PI})
 	wake = MeshInstance3D.new()
 	wake.mesh = ImmediateMesh.new()
 	wake_m.shader = load("res://shaders/vapor.gdshader")
@@ -163,13 +124,7 @@ func _burst(p, k: float) -> void:
 	main.fx.dust(at, int(8 + 6 * k), 1.6 + 2.4 * k, Color(0.93, 0.98, 1.0, 0.85))
 	var c := _parts(int(40 + 26 * k), 1.35, 0.55)
 	c.one_shot = true
-	c.explosiveness = 0.93
-	c.direction = Vector3.UP
-	c.spread = 24.0
-	c.initial_velocity_min = 4.0 * k + 2.0
-	c.initial_velocity_max = 13.0 * k + 3.0
-	c.scale_amount_min = 0.4
-	c.scale_amount_max = 1.5 + 0.5 * k
+	c.jeito({"estoura": 1.0, "abre": deg_to_rad(24.0), "vel": Vector2(4.0 * k + 2.0, 13.0 * k + 3.0), "porte": Vector2(0.4, 1.5 + 0.5 * k)})
 	c.global_position = at
 	c.emitting = true
 	get_tree().create_timer(2.2).timeout.connect(c.queue_free)
@@ -227,7 +182,7 @@ func tick(delta: float) -> void:
 	if under > 0.5:
 		lens = 1.0
 	for i in 3:
-		var c: CPUParticles3D = spray[i]
+		var c: Gotas = spray[i]
 		var s: float = [1.0, -1.0, 0.0][i]
 		c.emitting = low > 0.05 and not swim
 		if c.emitting:
@@ -237,10 +192,9 @@ func tick(delta: float) -> void:
 			# a água é arrancada junto: leva boa parte da velocidade dele
 			var kick := (r * s * 0.95 + Vector3.UP * (0.95 if i < 2 else 0.6)) * ((5.0 + 11.0 * low) if i < 2 else 3.0) + f * sp * (0.80 if i < 2 else 0.62)
 			c.direction = kick.normalized()
-			c.spread = clampf(rad_to_deg(atan2(3.0 + 5.0 * low, kick.length())), 3.0, 14.0) * (1.0 if i < 2 else 1.6)
-			c.initial_velocity_min = kick.length() * 0.86
-			c.initial_velocity_max = kick.length() * 1.06
-			c.color = Color(hot, 0.62 if i < 2 else 0.42 * low)
+			c.velocidade = kick.length()
+			c.forca = 0.62 if i < 2 else 0.42 * low
+			c.jeito({"cor": hot, "abre": deg_to_rad(clampf(rad_to_deg(atan2(3.0 + 5.0 * low, kick.length())), 3.0, 14.0) * (1.0 if i < 2 else 1.6))})
 	if low > 0.3:
 		drip -= delta
 		if drip <= 0.0:

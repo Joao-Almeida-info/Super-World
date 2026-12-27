@@ -62,6 +62,8 @@ var tuft_mat := ShaderMaterial.new()
 var tex := {}
 var mata = preload("res://scripts/mata.gd").new()
 var foto_mat := ShaderMaterial.new()   # o retrato das árvores muito longe
+var bosque_mat := ShaderMaterial.new() # e nos bosques do horizonte
+var bosque := Node3D.new()
 var pino_mat := ShaderMaterial.new()   # o mesmo retrato, nos pinheiros do alto dos pilares
 var trees: Array = []      # por espécie: [de perto, de longe]
 var campo = preload("res://scripts/campo.gd").new()
@@ -122,7 +124,7 @@ func _ready() -> void:
 	mata_mat.shader = tree_mat.shader
 	for q in ["casca", "grain", "sway"]:
 		mata_mat.set_shader_parameter(q, tree_mat.get_shader_parameter(q))
-	for m in [foto_mat, pino_mat]:
+	for m in [foto_mat, pino_mat, bosque_mat]:
 		m.shader = load("res://shaders/arvore_foto.gdshader")
 		m.set_shader_parameter("vultos", tex["vultos"])
 	campo.setup(self, grain)
@@ -149,6 +151,7 @@ func _ready() -> void:
 	far_mesh.material_override = far_mat
 	far_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(far_mesh)
+	add_child(bosque)
 
 	# ordem de pintura: primeiro o que está perto. O mar e os anéis de longe ficam embaixo de tudo, e antes
 	# eram pintados inteiros para depois o chão cobrir
@@ -193,7 +196,7 @@ func set_quality(q: int) -> void:
 	for x in [mata_mat, foto_mat]:
 		x.set_shader_parameter("lod", Vector2(PERTO[arv_q], MEIO[arv_q]))
 	var det := 1.0 if m.nivel("g_det") > 0 else 0.0
-	for x in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, tuft_mat, far_mat, mid_mat]:
+	for x in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat, tuft_mat, far_mat, mid_mat]:
 		x.set_shader_parameter("fancy", det)
 	sea_mat.set_shader_parameter("fancy", 1.0 if m.nivel("g_mar") > 0 else 0.0)
 	# brilho estourado só no modo Anime
@@ -295,6 +298,7 @@ func _place_all() -> void:
 		mid_mesh.position = Vector3(mid_center.x - ox, 0, mid_center.y - oz)
 	if far_center.x != INF:
 		far_mesh.position = Vector3(far_center.x - ox, 0, far_center.y - oz)
+		bosque.position = far_mesh.position
 
 
 func to_abs(p: Vector3) -> Vector2:
@@ -878,7 +882,8 @@ func _grid(n: int, cell: float, hs: PackedFloat32Array, x0: float, z0: float, dr
 			var o := (j + 1) * w + i + 1
 			var h := hs[o]
 			var nn := Vector3(hs[o - 1] - hs[o + 1], 2.0 * cell, hs[o - w] - hs[o + w]).normalized()
-			verts[q] = Vector3(i * cell, h - drop, j * cell)
+			# o anel fica um pouco abaixo do perto, mas terra é terra: rebaixada sem conta, a baixada sumia debaixo do mar
+			verts[q] = Vector3(i * cell, maxf(h - drop, minf(h * 1.5, 4.0 if drop > 5.0 else 0.8)) if h > 0.0 else h - drop, j * cell)
 			norms[q] = nn
 			var cq := color_at(x0 + i * cell, z0 + j * cell, h, nn.y)
 			cq.a = _mata(x0 + i * cell, z0 + j * cell) if h > 3.0 and h < 170.0 else 0.0
@@ -955,6 +960,8 @@ func _build_ring(cx: float, cz: float, ep: int, cell: float, n: int, drop: float
 	var r := _grid(n, cell, hs, x0, z0, drop, uvs)
 	if mid:
 		_skirt(r["arr"], n, 90.0)
+	else:
+		r["bosque"] = _bosque(cx, cz, x0, z0)
 	r["c"] = Vector2(x0, z0)
 	r["ep"] = ep
 	lock.lock()
@@ -963,6 +970,67 @@ func _build_ring(cx: float, cz: float, ep: int, cell: float, n: int, drop: float
 	else:
 		far_result = r
 	lock.unlock()
+
+
+# As árvores de perto acabam a poucas centenas de metros; dali em diante a planície ficava pelada e lisa feito mar.
+# Aqui nascem os bosques do horizonte: uma folha de papel por árvore, agrupadas por região (a espécie se decide depois)
+const BOSQUE := 1900.0
+func _bosque(cx: float, cz: float, x0: float, z0: float) -> Dictionary:
+	var por := {}
+	var c := 160.0
+	var n := int(BOSQUE / c)
+	var bx := floori(cx / c)
+	var bz := floori(cz / c)
+	var rng := RandomNumberGenerator.new()
+	for j in range(bz - n, bz + n + 1):
+		for i in range(bx - n, bx + n + 1):
+			if Vector2(i - bx, j - bz).length() > n:
+				continue
+			rng.seed = hash(Vector3i(i, j, planet + 77))
+			var m := _mata((i + 0.5) * c, (j + 0.5) * c)
+			for q in 2 + int(9.0 * m) + rng.randi() % 3:
+				var x := (i + rng.randf()) * c
+				var z := (j + rng.randf()) * c
+				var s := lerpf(1.1, 2.3, pow(rng.randf(), 1.5))
+				var giro := rng.randf() * TAU
+				var alto := rng.randf_range(0.85, 1.2)
+				if Vector2(x - spawn.x, z - spawn.y).length() < 190.0:
+					continue
+				var h := height(x, z)
+				if h < 4.0 or h > 165.0:
+					continue
+				var k := Vector2i(floori(x / CHUNK / 4.0), floori(z / CHUNK / 4.0))
+				if not por.has(k):
+					por[k] = []
+				por[k].append(Transform3D(Basis(Vector3.UP, giro).scaled(Vector3(s, s * alto, s)), Vector3(x - x0, h - 0.5, z - z0)))
+	for k in por:
+		por[k] = _empacota(por[k], [])
+	return por
+
+
+func _planta_bosque(por: Dictionary) -> void:
+	for x in bosque.get_children():
+		x.queue_free()
+	var tipo := {}
+	for k in por:
+		var e := species(k * 4)
+		if e < 0 or e == 7:
+			continue
+		if not tipo.has(e):
+			tipo[e] = PackedFloat32Array()
+		tipo[e].append_array(por[k])
+	for e in tipo:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = trees[e][3]
+		mm.instance_count = tipo[e].size() / 12
+		mm.buffer = tipo[e]
+		var x := MultiMeshInstance3D.new()
+		x.multimesh = mm
+		x.material_override = bosque_mat
+		x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bosque.add_child(x)
+	bosque.position = far_mesh.position
 
 
 func _drain() -> void:
@@ -1020,7 +1088,7 @@ func _atualiza(pos: Vector3) -> void:
 	sea_mat.set_shader_parameter("offset", Vector2(fposmod(ox, 100000.0), fposmod(oz, 100000.0)))
 	if off_era != Vector2(ox, oz):
 		off_era = Vector2(ox, oz)
-		for m in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, tuft_mat, far_mat, mid_mat]:
+		for m in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat, tuft_mat, far_mat, mid_mat]:
 			m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
 	tuft_mat.set_shader_parameter("who", pos)
 	mata_mat.set_shader_parameter("quem", pos)
@@ -1029,7 +1097,7 @@ func _atualiza(pos: Vector3) -> void:
 	_sacode_tudo(get_process_delta_time())
 	var ol: Vector3 = eye.global_position if eye else pos
 	tree_mat.set_shader_parameter("olho", ol)
-	for m in [mata_mat, foto_mat, pino_mat]:
+	for m in [mata_mat, foto_mat, pino_mat, bosque_mat]:
 		m.set_shader_parameter("olho", ol)
 	_arvores_perto(ol, get_process_delta_time())
 	_mede("m_trilha", _pinta_trilhas.bind(a))
@@ -1086,6 +1154,7 @@ func _atualiza(pos: Vector3) -> void:
 			far_center = fr["c"]
 			far_mesh.mesh = _to_mesh(fr["arr"])
 			far_mesh.position = Vector3(far_center.x - ox, 0, far_center.y - oz)
+			_planta_bosque(fr["bosque"])
 	if not mr.is_empty():
 		if mid_task >= 0:
 			WorkerThreadPool.wait_for_task_completion(mid_task)
@@ -1123,6 +1192,7 @@ func _furo(c: Vector2i) -> void:
 	var mm := mid_center + Vector2.ONE * MID_CELL * MID_N * 0.5
 	var half := MID_CELL * MID_N * 0.5
 	mid_mat.set_shader_parameter("hole", Vector3((c.x + 0.5) * CHUNK - ox, (c.y + 0.5) * CHUNK - oz, (full + 0.5) * CHUNK - 3.0 if full >= 0 else -1.0))
+	bosque_mat.set_shader_parameter("vazio", Vector3((c.x + 0.5) * CHUNK - ox, (c.y + 0.5) * CHUNK - oz, (full + 0.5) * CHUNK if full >= 0 else 60.0))
 	far_mat.set_shader_parameter("hole", Vector3(mm.x - ox, mm.y - oz, half - 20.0) if mid_mesh.mesh else Vector3(0, 0, -1))
 
 
@@ -1497,7 +1567,7 @@ func _sacode_tudo(delta: float) -> void:
 			tranco_on = true
 		a.append(Vector4(t[0].x, t[0].y, t[0].z, t[2]))
 		b.append(Vector2(t[1], t[3]))
-	for m in [tree_mat, mata_mat, pino_mat, Jardins.mat_planta]:
+	for m in [tree_mat, mata_mat, pino_mat, bosque_mat, Jardins.mat_planta]:
 		if m:
 			m.set_shader_parameter("tranco", a)
 			m.set_shader_parameter("tranco_f", b)
@@ -1613,7 +1683,7 @@ func _make_props() -> void:
 			trees.append([mata.malha(i, 0), mata.malha(i, 1), mata.malha(i, 2), mata.vulto(i)])
 		else:
 			trees.append([null, null, null, null])
-	for m in [tree_mat, mata_mat, foto_mat, pino_mat]:
+	for m in [tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat]:
 		m.set_shader_parameter("cores", mata.cores(leaf))
 	var tm: ArrayMesh = campo.moita(18, 2, 0.42, 5, 0.72, 18)
 	moita_longe = campo.moita(6, 1, 0.42, 5, 0.72, 6)
@@ -1801,7 +1871,7 @@ func paint_mats() -> void:
 	if planet == 4:
 		sl = sl.lerp(Color(0.78, 0.60, 0.86), 0.75)
 	var fl: Color = (data["low"] as Color).darkened(0.55).lerp(sun.light_color * 0.3, 0.3) * lerpf(1.0, 0.45, night)
-	for m in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, tuft_mat, far_mat, mid_mat, campo.mat, campo.perto_mat]:
+	for m in [ground_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat, tuft_mat, far_mat, mid_mat, campo.mat, campo.perto_mat]:
 		m.set_shader_parameter("sky_light", sl)
 		m.set_shader_parameter("floor_light", fl)
 

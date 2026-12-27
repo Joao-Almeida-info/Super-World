@@ -5,7 +5,7 @@ var main
 var perto: Array = []        # [transform global, tabela, material]
 var cata := 0.0
 var tab := {}
-var pingo: CPUParticles3D
+var pingo
 var dentro := 0.0            # 0 fora, 1 debaixo d'água caindo
 var era := 0.0
 var furos: Array = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]     # lugar e tamanho
@@ -138,12 +138,7 @@ func tick(delta: float) -> void:
 		if dentro < 0.1:
 			return
 		pingo = main.agua._parts(34, 0.62, 0.17)
-		pingo.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		pingo.emission_box_extents = Vector3(0.30, 0.10, 0.22)
-		pingo.direction = Vector3.UP
-		pingo.spread = 78.0
-		pingo.initial_velocity_min = 2.0
-		pingo.initial_velocity_max = 5.2
+		pingo.jeito({"caixa": Vector3(0.30, 0.10, 0.22), "abre": deg_to_rad(78.0), "vel": Vector2(2.0, 5.2)})
 	pingo.emitting = dentro > 0.2
 	pingo.global_position = p.bone_at("Head") + Vector3(0, 0.12, 0)
 

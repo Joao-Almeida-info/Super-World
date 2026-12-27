@@ -24,6 +24,18 @@ void vertex() {
 	NORMAL = normalize(NORMAL / vec3(dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz), dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz), dot(MODEL_MATRIX[2].xyz, MODEL_MATRIX[2].xyz)));
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
+// relevo com ladeira máxima: onde a pedra troca de face a altura pula, e o pulo virava uma costura de pontinhos
+vec3 relevo(vec3 n, vec3 vtx, float h, float k) {
+	vec3 px = dFdx(vtx), py = dFdy(vtx);
+	float hx = dFdx(h), hy = dFdy(h);
+	float lx = length(px) * 0.9, ly = length(py) * 0.9;
+	// ladeira impossível é emenda, não é pedra: ali fica liso
+	hx *= 1.0 - smoothstep(lx, lx * 2.0, abs(hx));
+	hy *= 1.0 - smoothstep(ly, ly * 2.0, abs(hy));
+	vec3 r1 = cross(py, n), r2 = cross(n, px);
+	float det = dot(px, r1);
+	return normalize(abs(det) * n - sign(det) * (hx * r1 + hy * r2) * k);
+}
 void fragment() {
 	vec3 c = COLOR.rgb * COLOR.rgb;
 	float cam = length(VERTEX);
@@ -31,6 +43,7 @@ void fragment() {
 	vec3 n = normalize(NORMAL);
 	vec3 b = abs(normalize(wn));
 	float big, mid, junta, fin = 0.5;
+	vec3 dwx = dFdx(wp), dwy = dFdy(wp);
 	// uma face por ponto; a troca acontece em cima de uma fenda
 	if (b.y > 0.80) {
 		vec2 y = wp.xz + seed;
@@ -38,11 +51,15 @@ void fragment() {
 		if (near > 0.0) fin = texture(chao, y * 0.15).b;
 	} else {
 		vec2 q = b.x > b.z ? wp.zy + seed : wp.xy + seed * 1.7;
-		big = texture(chao, q * vec2(0.0125, 0.0048)).b; mid = texture(chao, q * vec2(0.042, 0.019)).b; junta = texture(grain, q * vec2(0.060, 0.0040)).r;
-		if (near > 0.0) fin = texture(chao, q * 0.15).b;
+		// a leitura leva a inclinação da própria face: na troca, a automática via um salto, pegava a cor média e pintava pontinhos
+		vec2 gx = b.x > b.z ? dwx.zy : dwx.xy, gy = b.x > b.z ? dwy.zy : dwy.xy;
+		vec2 e1 = vec2(0.0125, 0.0048), e2 = vec2(0.042, 0.019), e3 = vec2(0.060, 0.0040);
+		big = textureGrad(chao, q * e1, gx * e1, gy * e1).b; mid = textureGrad(chao, q * e2, gx * e2, gy * e2).b; junta = textureGrad(grain, q * e3, gx * e3, gy * e3).r;
+		if (near > 0.0) fin = textureGrad(chao, q * 0.15, gx * 0.15, gy * 0.15).b;
 	}
 	fin = mix(0.5, fin, near);
 	float racha = smoothstep(0.0, 0.055, abs(junta - 0.47));      // junta em pé, de cima a baixo
+	racha = mix(racha, 0.86, smoothstep(0.025, 0.085, fwidth(junta)));      // fenda mais fina que um ponto da tela virava linha pontilhada
 	float h = big * 0.40 + mid * 0.38 + fin * 0.22;
 	// cor: cinza quente de arenito; camadas mais claras e mais ferrugem; escorrido escuro debaixo das bordas
 	c = mix(vec3(dot(c, vec3(0.36, 0.5, 0.14))), c, 0.70);
@@ -52,7 +69,7 @@ void fragment() {
 	c *= mix(1.0, 0.52, suja * 0.8);
 	c *= 1.16 * (0.52 + 1.06 * h) * mix(0.70, 1.0, racha);
 	float metros = big * 7.0 * smoothstep(60.0, 300.0, cam) + mid * (0.7 * smoothstep(18.0, 90.0, cam) + 1.0 * smoothstep(90.0, 300.0, cam)) * (1.0 - 0.5 * smoothstep(500.0, 1500.0, cam)) + fin * 0.14 + racha * 0.5 * smoothstep(6.0, 40.0, cam);
-	n = bump(n, VERTEX, metros, 0.55 + 0.45 * fancy);
+	n = relevo(n, VERTEX, metros, 0.55 + 0.45 * fancy);
 	n = normalize(mix(n, normalize(NORMAL), 0.32));
 	vec3 w2 = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	// mato: na prateleira, na fenda úmida e na copa, que escorre pela beira

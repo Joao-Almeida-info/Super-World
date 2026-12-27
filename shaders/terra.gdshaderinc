@@ -53,7 +53,11 @@ void fragment() {
 	float cam = length(VERTEX);
 	float near = 1.0 - smoothstep(8.0, 60.0, cam);
 	// cada tamanho girado num ângulo, e de longe o miúdo dá lugar ao graúdo: some a trama de azulejo
+#ifdef LONGE
+	mediump vec4 t3 = texture(chao_l, vec2(wp.x * 0.92 + wp.y * 0.39, wp.y * 0.92 - wp.x * 0.39) * 0.0044, -1.2);
+#else
 	mediump vec4 t3 = texture(chao_l, vec2(wp.x * 0.92 + wp.y * 0.39, wp.y * 0.92 - wp.x * 0.39) * 0.0067);
+#endif
 	vec2 u2 = vec2(wp.x * 0.60 - wp.y * 0.80, wp.x * 0.80 + wp.y * 0.60) * 0.0571 + (t3.rg - 0.35) * 0.20;
 #ifdef LONGE
 	mediump vec4 t2 = texture(chao_l, u2);
@@ -102,10 +106,10 @@ void fragment() {
 	bare = max(bare, via);
 	c = mix(c, soil * soil * mix(1.35, 0.85, sulco), via * mix(0.80, 0.55, snow));
 	// chão de bosque: folha caída e sombra; de longe, o bosque inteiro vira copa pintada no relevo
-	mediump float mata = smoothstep(0.30, 0.62, COLOR.a + (t2.a - 0.5) * 0.7) * (1.0 - rock) * (1.0 - sand) * green;
+	mediump float mata = smoothstep(0.24, 0.80, COLOR.a + (mix(t2.a, t3.g, smoothstep(200.0, 600.0, cam)) - 0.5) * 0.9) * (1.0 - rock) * (1.0 - sand) * green;
 	mediump float longe = smoothstep(260.0, 460.0, cam) * mata;
 	c = mix(c, c * vec3(0.72, 0.66, 0.60), mata * (1.0 - longe) * 0.55);
-	c = mix(c, relva(copa * copa) * (0.35 + 1.0 * t2.g), longe * 0.88);
+	c = mix(c, relva(copa * copa) * (0.35 + 1.0 * t2.g), longe * 0.50);
 	mediump float dd = mix(t2.g, t1.g, 0.35 + 0.35 * near);
 	mediump float dg = mix(dd, mix(t2.r, t1.r, 0.30 + 0.45 * near), smoothstep(0.2, 0.9, green));
 	mediump float dr = mix(t2.b, t1.b, 0.30 + 0.30 * near);
@@ -138,7 +142,8 @@ void fragment() {
 	c *= mix(1.0, k, max(soft, rock * 0.85));
 	// manchas grandes: mais seco aqui, mais úmido ali
 	c *= mix(vec3(0.80, 0.90, 0.86), vec3(1.20, 1.10, 0.92), smoothstep(0.25, 0.75, mac));
-	c *= mix(vec3(0.42, 0.48, 0.60), vec3(1.0), sombra_n);
+	// na malha larga do horizonte a beira da nuvem saía reta e quadrada: lá a sombra se espalha
+	c *= mix(vec3(0.42, 0.48, 0.60), vec3(1.0), mix(sombra_n, 0.80, smoothstep(350.0, 1000.0, cam) * 0.75));
 	vec3 n = normalize(NORMAL);
 #ifndef LONGE
 	if (fancy > 0.5 && near > 0.0) { n = bump(n, VERTEX, h, 0.16 * near * (1.0 - 0.6 * snow) * (1.0 - rock) * (1.0 - 0.6 * sand)); }
@@ -148,6 +153,12 @@ void fragment() {
 		float metros = r_big * 22.0 * smoothstep(180.0, 1100.0, cam) + r_mid * (0.9 * smoothstep(12.0, 70.0, cam) + 3.2 * smoothstep(70.0, 700.0, cam)) + r_fin * 0.12;      // de perto o grande não entra: ampliado, ele vira degrau
 		n = bump(n, VERTEX, metros, rock * (0.55 + 0.45 * fancy));
 		n = normalize(mix(n, normalize(NORMAL), 0.22));
+	}
+	// campo aberto visto de longe: lombadas e moitas. Liso e listrado, ele passava por água
+	mediump float campo = smoothstep(260.0, 800.0, cam) * (1.0 - rock) * (1.0 - longe) * (1.0 - 0.6 * snow);
+	if (campo > 0.02) {
+		n = bump(n, VERTEX, t3.g * 16.0 + t3.a * 14.0, campo * 0.55);
+		c *= mix(1.0, mix(0.66, 1.06, smoothstep(0.24, 0.62, t3.g)), campo * (1.0 - 0.5 * sand) * (0.35 + 0.65 * green));
 	}
 	if (longe > 0.02) n = bump(n, VERTEX, t2.g * 7.0, longe);
 	NORMAL = n;

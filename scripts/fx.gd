@@ -492,8 +492,7 @@ func _setup_charge() -> void:
 	sparks.scale_amount_max = 1.2
 	var q := BoxMesh.new()
 	q.size = Vector3(0.05, 0.05, 0.05)
-	var sm := _mat(Color.WHITE)
-	sm.vertex_color_use_as_albedo = true
+	var sm := _mat(Color.WHITE)       # a cor vai no material: a de cada cópia chega estragada em alguns celulares
 	q.material = sm
 	sparks.mesh = q
 	sparks.emitting = false
@@ -505,7 +504,7 @@ func charging(pos: Vector3, power: float, color: Color, delta: float) -> void:
 	if sparks == null:
 		_setup_charge()
 	sparks.global_position = pos + Vector3(0, 0.6, 0)
-	sparks.color = color.lightened(0.5)
+	((sparks.mesh as BoxMesh).material as StandardMaterial3D).albedo_color = color.lightened(0.5)
 	sparks.emitting = power > 0.0
 	if power <= 0.0:
 		(bolt.mesh as ImmediateMesh).clear_surfaces()

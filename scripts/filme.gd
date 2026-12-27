@@ -157,7 +157,7 @@ func roda(r: Dictionary, at: Vector3, yaw: float) -> void:
 		add_child(st[k]["voz"])
 	cam = Camera3D.new()
 	cam.near = 0.04
-	cam.far = 6000.0
+	cam.far = 15000.0
 	add_child(cam)
 	lente.shader = load("res://shaders/cine.gdshader")
 	lente.render_priority = 127

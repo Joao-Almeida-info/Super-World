@@ -4,7 +4,7 @@ const LONGE := 440.0
 var serra
 var feitos := {}          # id do pilar -> [nó, lugar, altura]
 var mat := ShaderMaterial.new()
-var gota: Material
+var gota := Color.WHITE          # a cor do borrifo nesta hora do dia
 var ferve := ShaderMaterial.new()      # o estouro de vapor onde a água bate
 var cupula: Mesh
 
@@ -157,7 +157,7 @@ func _faz(o: Array) -> Array:
 	var mar: bool = lo < 0.4
 	var bat := o[0] + d * r * 1.40 as Vector2
 	var nivel := clampf(maxf(alt.call(mid) + 0.45, alt.call(bat) + 0.25), lo + 0.45, lo + 6.0)
-	var spray: CPUParticles3D = _borrifo(r)
+	var spray: Node3D = _borrifo(r)
 	n.add_child(spray)
 	var nuvem := _estouro(r, Vector3(bat.x - mid.x, -0.5, bat.y - mid.y))
 	nuvem.rotation.y = y
@@ -289,37 +289,11 @@ func _faz(o: Array) -> Array:
 	return [n, mid, nivel, spray, leito, {}]
 
 
-func _borrifo(r: float) -> CPUParticles3D:
-	var s := CPUParticles3D.new()
-	s.amount = 22
-	s.lifetime = 2.4
-	s.preprocess = 2.0
-	s.emitting = false
-	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	s.emission_box_extents = Vector3(r * 0.22, 0.6, r * 0.16)
-	s.direction = Vector3.UP
-	s.spread = 55.0
-	s.initial_velocity_min = 2.0
-	s.initial_velocity_max = 6.0
-	s.gravity = Vector3(0.4, -2.2, 0.2)
-	s.angle_min = -180.0
-	s.angle_max = 180.0
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE * r * 0.20
-	s.mesh = q
-	if gota == null:
-		gota = serra.main.agua._soft(0.34)
-	s.material_override = gota
-	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var cv := Curve.new()
-	cv.add_point(Vector2(0, 0.4))
-	cv.add_point(Vector2(1, 1.5))
-	s.scale_amount_curve = cv
-	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
-	g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.9), Color(0.92, 0.97, 1.0, 0.0)])
-	s.color_ramp = g
-	s.extra_cull_margin = 40.0
+func _borrifo(r: float) -> Node3D:
+	var s := preload("res://scripts/gotas.gd").new(22, 2.4, r * 0.20, preload("res://sky/respingo.png"))
+	s.parada = true
+	s.forca = 0.0
+	s.jeito({"caixa": Vector3(r * 0.22, 0.6, r * 0.16), "abre": deg_to_rad(55.0), "vel": Vector2(2.0, 6.0), "peso": Vector3(0.4, -2.2, 0.2), "cresce": Vector3(0.4, 0.8, 1.5), "entra": 0.2, "opaco": 0.31, "cor": gota})
 	return s
 
 
@@ -329,8 +303,10 @@ func pinta(claro: Color, ceu: Color) -> void:
 			m.set_shader_parameter("claro", claro)
 			m.set_shader_parameter("ceu", ceu)
 	ferve.set_shader_parameter("claro", claro)
-	if gota != null:
-		gota.albedo_color = Color(claro.r, claro.g, claro.b, 0.34)
+	gota = claro
+	for f in feitos.values():
+		if f[3] != null:
+			f[3].m.set_shader_parameter("cor", claro)
 
 
 func _mat_poco(n: Node) -> Material:

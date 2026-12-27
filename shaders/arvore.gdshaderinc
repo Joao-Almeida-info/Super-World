@@ -5,6 +5,7 @@ uniform mediump sampler2DArray casca : filter_linear_mipmap, repeat_enable;     
 uniform vec3 cores[8];
 uniform vec3 quem = vec3(0.0, -9999.0, 0.0);       // o herói: o bambu abre para ele passar
 #ifdef FOTO
+uniform vec3 vazio = vec3(0.0, 0.0, -1.0);     // quadrado onde o mapa de perto já tem as árvores dele
 uniform sampler2D vultos : filter_linear_mipmap, repeat_disable;
 #endif
 uniform float sway = 1.0;
@@ -74,6 +75,7 @@ void vertex() {
 		vn = mat3(VIEW_MATRIX) * nn;
 		amb = ambient(nn.y) * 1.05;
 		if (lod.x >= 0.0 && distance(o, centro) < (esp > 6.5 ? min(lod.y, 22.0) : lod.y)) VERTEX = vec3(0.0);
+		if (max(abs(o.x - vazio.x), abs(o.z - vazio.y)) < vazio.z) VERTEX = vec3(0.0);
 		UV.y += floor(fract(var_k * 7.31) * 2.999) / 3.0;
 		inner = var_k > 0.5 ? 1.0 : -1.0;
 	}

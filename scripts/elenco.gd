@@ -13,7 +13,7 @@ var luz: OmniLight3D
 
 
 func _ready() -> void:
-	for q in ["ki_chama", "ki_bolha", "ki_chao", "estouro", "onda", "crater", "poeira", "vapor", "queda", "estouro_agua", "corrego", "dragao", "bicho", "passaros", "pedra", "fio", "fio_solto", "arvore", "arvore_foto", "planta", "lago", "petala", "obra", "serra", "sea", "tempo", "fire", "pano", "cabelo", "cabelo_traco", "roupa", "roupa_traco", "body", "face", "outline", "plain", "anime_boca", "anime_cabelo", "anime_fio", "anime_olho", "anime_pele", "anime_roupa", "anime_traco", "cauda", "cauda_traco", "manpu", "traco_solto"]:
+	for q in ["ki_chama", "ki_bolha", "ki_chao", "estouro", "onda", "crater", "poeira", "vapor", "queda", "estouro_agua", "pingos", "corrego", "dragao", "bicho", "passaros", "pedra", "fio", "fio_solto", "arvore", "arvore_foto", "planta", "lago", "petala", "obra", "serra", "sea", "tempo", "fire", "pano", "cabelo", "cabelo_traco", "roupa", "roupa_traco", "body", "face", "outline", "plain", "anime_boca", "anime_cabelo", "anime_fio", "anime_olho", "anime_pele", "anime_roupa", "anime_traco", "cauda", "cauda_traco", "manpu", "traco_solto"]:
 		if ResourceLoader.exists("res://shaders/%s.gdshader" % q):
 			tintas.append(q)
 	_pastas()
@@ -179,7 +179,7 @@ func _ensaio() -> void:
 	if c == null:
 		return
 	var at: Vector3 = c.global_position - c.global_transform.basis.z * 6.0
-	var l: Array = [main.fx._mat(Color(1, 1, 1, 0.01)), main.agua._soft(0.01)]
+	var l: Array = [main.fx._mat(Color(1, 1, 1, 0.01))]
 	var vc: StandardMaterial3D = main.fx._mat(Color(1, 1, 1, 0.01))
 	vc.vertex_color_use_as_albedo = true
 	l.append(vc)

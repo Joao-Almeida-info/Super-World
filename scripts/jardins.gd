@@ -856,32 +856,6 @@ func _templo(p: bool) -> void:
 
 
 func _fumaca(at: Vector3) -> void:
-	var f := CPUParticles3D.new()
-	f.amount = 14
-	f.lifetime = 4.5
-	f.direction = Vector3(0.2, 1, 0)
-	f.spread = 8.0
-	f.gravity = Vector3(0.12, 0.05, 0)
-	f.initial_velocity_min = 0.35
-	f.initial_velocity_max = 0.6
-	f.scale_amount_min = 0.5
-	f.scale_amount_max = 1.1
-	var c := Curve.new()
-	c.add_point(Vector2(0, 0.25))
-	c.add_point(Vector2(1, 1.0))
-	f.scale_amount_curve = c
-	var g := Gradient.new()
-	g.set_color(0, Color(0.85, 0.85, 0.85, 0.30))
-	g.set_color(1, Color(0.9, 0.9, 0.9, 0.0))
-	f.color_ramp = g
-	var q := QuadMesh.new()
-	q.size = Vector2(0.9, 0.9)
-	f.mesh = q
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.vertex_color_use_as_albedo = true
 	var t := GradientTexture2D.new()
 	t.fill = GradientTexture2D.FILL_RADIAL
 	t.fill_from = Vector2(0.5, 0.5)
@@ -891,8 +865,11 @@ func _fumaca(at: Vector3) -> void:
 	t.gradient = Gradient.new()
 	t.gradient.set_color(0, Color.WHITE)
 	t.gradient.set_color(1, Color(1, 1, 1, 0))
-	m.albedo_texture = t
-	f.material_override = m
+	var f := preload("res://scripts/gotas.gd").new(14, 4.5, 0.9, t)
+	f.parada = true
+	f.emitting = true
+	f.direction = Vector3(0.2, 1, 0).normalized()
+	f.jeito({"cor": Color(0.87, 0.87, 0.87), "opaco": 0.30, "abre": deg_to_rad(8.0), "vel": Vector2(0.35, 0.6), "peso": Vector3(0.12, 0.05, 0), "porte": Vector2(0.5, 1.1), "cresce": Vector3(0.25, 0.5, 1.0)})
 	f.position = at
 	f.visibility_range_end = 55.0
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
