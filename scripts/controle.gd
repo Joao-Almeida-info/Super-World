@@ -71,6 +71,10 @@ func _input(e: InputEvent) -> void:
 func _key(k: String, press: bool) -> void:
 	if k == "":
 		return
+	if main.foto and main.foto.on:
+		if press:
+			main.foto.tecla(k)
+		return
 	if not press:
 		if down.get(k, false) and main.buttons.has(k):
 			main.key_up(k)
