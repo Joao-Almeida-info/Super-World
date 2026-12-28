@@ -1142,7 +1142,7 @@ func _begin(test: bool) -> void:
 		perf.label.visible = true
 		perf.start()
 	else:
-		if progress.chapter == 0 and progress.step == 0 and progress.ended == "" and world.planet == 0 and not progress.n.has("infancia"):
+		if not watching and progress.chapter == 0 and progress.step == 0 and progress.ended == "" and world.planet == 0 and not progress.n.has("infancia"):
 			_infancia.call_deferred()
 			return
 		_msg(Story.CH[progress.chapter]["title"] if progress.ended == "" else "O mundo inteiro é seu.", 4.0)
