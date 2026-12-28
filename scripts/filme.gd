@@ -223,6 +223,8 @@ func roda(r: Dictionary, at: Vector3, yaw: float) -> void:
 			c.visible = false
 	if r.has("monta"):
 		r["monta"].call(self)
+	main.fx.lugar(r.get("fundo", {}))
+	main.fx.caverna(r.get("eco", 0.0))
 	on = true
 
 
@@ -354,6 +356,8 @@ func _adianta() -> void:
 
 func acaba() -> void:
 	on = false
+	main.fx.lugar({})
+	main.fx.caverna(0.0)
 	main.fx.loop_sound("suga", false)
 	main.fx.loops["suga"].volume_db = vento0
 	main.world.clock = hora0

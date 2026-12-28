@@ -77,7 +77,7 @@ static func _barro(F) -> void:
 # ------------------------------------------------------------------ 1. o contrato
 static func contrato(main, joao: Dictionary) -> Dictionary:
 	return _base(main, {
-		"palco": true, "sobe": 90.0, "monta": Palcos.faz("guilda"), "sol": LAMPIAO, "tam": {"b": 0.72},
+		"palco": true, "sobe": 90.0, "monta": Palcos.faz("guilda"), "fundo": {"taverna": -12.0, "fire": -30.0}, "sol": LAMPIAO, "tam": {"b": 0.72},
 		"gente": {"j": [joao, Vector3(-1.35, 0, -2.05), 0.0, 0.4], "t": [_g(main, ATENDENTE), Vector3(3.35, 0, -1.05), D, 1.1], "b": [_g(main, BETO), Vector3(1.95, 0, -1.05), E, 0.7],
 			"u": [_g(main, FREGUES[0]), Vector3(-5.10, 0, -0.9), E, 0.2], "v": [_g(main, FREGUES[1]), Vector3(-3.10, 0, -0.9), D, 1.6], "w": [_g(main, FREGUES[2]), Vector3(-4.65, 0, 2.6), E, 2.2]},
 		"passos": [
@@ -116,7 +116,7 @@ static func contrato(main, joao: Dictionary) -> Dictionary:
 			["f", "b", "Como você sabe?", {"plano": {"de": "j", "cam": Vector3(-0.38, 0.14, 0.62), "alvo": "b", "fov": 32.0, "abre": 0.9}, "cara": "entende"}],
 			["f", "j", "Eu recebo adiantado.", {"plano": {"de": "j", "cam": Vector3(0.80, -0.12, 0.70), "cam2": Vector3(0.72, -0.11, 0.64), "alvo": "j", "fov": 23.0, "abre": 1.4}}],
 			["x", "j", "pega", "moedas3"], ["x", "b", "poe", Vector3(-0.22, 0, -2.12), D], ["x", "b", "cara", "le", 6.0], ["x", "b", "olha", "cj"], ["x", "b", "mao", "r", "cj", 1.0, Vector3(0.05, 0.05, 0.03), 0.6],
-			["x+", 0.3, "x", "som", "moeda", 1.5, -6.0], ["x+", 1.25, "x", "som", "moeda", 1.6, -6.0], ["x+", 2.2, "x", "som", "moeda", 1.7, -6.0],
+			["x+", 0.3, "x", "som", "moeda_cai", 1.0, -4.0], ["x+", 1.25, "x", "som", "moeda_cai", 1.05, -4.0], ["x+", 2.2, "x", "som", "moeda_cai", 0.97, -4.0],
 			["f", "b", "Uma. Duas. Três.", {"plano": {"de": "cj", "cam": Vector3(0.02, 0.26, 0.66), "cam2": Vector3(0.02, 0.24, 0.58), "alvo": "cj", "fora": Vector3(0.03, 0.02, 0), "fov": 30.0, "abre": 0.9}, "dura": 3.0}],
 			["x", "b", "mao", "r", null], ["x", "b", "cabeca", Vector3.ZERO], ["x", "b", "olha", "j"],
 			["w", 2.0, {"plano": {"de": "", "cam": Vector3(-1.6, 1.30, 2.9), "cam2": Vector3(-1.5, 1.28, 2.6), "alvo": "", "fora": Vector3(-1.1, 1.05, -1.9), "fov": 32.0, "foco": "j", "abre": 0.6}}],
@@ -171,7 +171,7 @@ static func reencontro(main, joao: Dictionary) -> Dictionary:
 		["f", "b", "Ai! Ai, ai, para!", {"plano": {"de": "b", "cam": Vector3(0.34, 0.05, 0.72), "alvo": "b", "fov": 26.0, "abre": 1.2}, "cara": "desespero"}],
 	]
 	p.append_array(_surra())
-	return _base(main, {"pisa": true, "afasta": 38.0, "teima": _teima, "mao_vel": 7.0, "limpa": 16.0, "hora": 0.48, "expo": 1.0, "tam": {"b": 0.72, "n": 1.06},
+	return _base(main, {"pisa": true, "fundo": {"passaros": -18.0}, "afasta": 38.0, "teima": _teima, "mao_vel": 7.0, "limpa": 16.0, "hora": 0.48, "expo": 1.0, "tam": {"b": 0.72, "n": 1.06},
 		"gente": {"j": [joao, Vector3(-0.62, 0, 0), E, 0.4], "n": [_g(main, CAIO), S, D, 1.3], "b": [_g(main, BETO), Vector3(-4.2, 0, 2.6), E, 0.7]}, "passos": p})
 
 
@@ -228,28 +228,28 @@ static func _surra() -> Array:
 		["w", 0.95, {"plano": {"de": "", "cam": Vector3(-0.15, 0.95, 2.75), "cam2": Vector3(-0.05, 0.98, 2.5), "alvo": "", "fora": Vector3(0.28, 1.05, 0), "fov": 42.0, "foco": "n", "abre": 0.4, "torta": 0.04}}],
 		# de perto: o punho enterrado até o pulso, as duas mãos dele agarrando o braço
 		["w", 1.0, {"plano": {"de": "nb", "cam": Vector3(-0.30, 0.02, 1.05), "cam2": Vector3(-0.26, 0.01, 0.92), "alvo": "nb", "fora": Vector3(-0.16, -0.06, 0), "fov": 34.0, "foco": "nb", "abre": 0.7, "torta": -0.05, "cor": 0.6}}],
-		["x+", 0.95, "n", "afunda", 0.0, 0.35, Vector3.RIGHT], ["x+", 1.62, "x", "som", "heavy", 0.9, -5.0], ["x+", 1.62, "x", "tranco", 0.5], ["x+", 1.7, "n", "cara", "aperta", 7.0], ["x", "j", "cara", "anjo", 4.0],
+		["x+", 0.95, "n", "afunda", 0.0, 0.35, Vector3.RIGHT], ["x+", 1.62, "x", "som", "corpo", 1.0, -3.0], ["x+", 1.62, "x", "tranco", 0.5], ["x+", 1.7, "n", "cara", "aperta", 7.0], ["x", "j", "cara", "anjo", 4.0],
 		# solta: os joelhos batem no chão
 		["w", 2.9, {"plano": {"de": "", "cam": Vector3(1.05, 0.62, 2.55), "cam2": Vector3(0.85, 0.66, 2.45), "alvo": "", "fora": Vector3(0.18, 0.92, 0), "fov": 44.0, "foco": "n", "abre": 0.4}}],
 		["b"],
 		# ---- 2. o joelho: as duas mãos na nuca, e o rosto desce para encontrar
 		["x", "x", "chama", func(F): F.S.hj = F.S.t + 0.46], ["x", "j", "cara", "raiva", 9.0], ["x+", 0.30, "x", "som", "whoosh", 0.8, 0.0],
-		["x+", 0.46, "x", "som", "hit2", 0.75, 3.0], ["x+", 0.46, "x", "som", "crack", 1.2, -8.0], ["x+", 0.46, "x", "tranco", 1.3], ["x+", 0.46, "x", "clarao", 0.4], ["x+", 0.50, "x", "trava", 0.14], ["x+", 0.46, "n", "pele", "blood", 0.0, 0.4, 0.3], ["x+", 0.46, "n", "cara", "dor", 20.0], ["x+", 0.95, "x", "som", "heavy", 1.0, -4.0], ["x+", 0.95, "x", "tranco", 0.6], ["x+", 1.4, "j", "cara", "anjo", 4.0],
+		["x+", 0.46, "x", "som", "hit2", 0.75, 3.0], ["x+", 0.46, "x", "som", "osso", 1.0, -6.0], ["x+", 0.46, "x", "tranco", 1.3], ["x+", 0.46, "x", "clarao", 0.4], ["x+", 0.50, "x", "trava", 0.14], ["x+", 0.46, "n", "pele", "blood", 0.0, 0.4, 0.3], ["x+", 0.46, "n", "cara", "dor", 20.0], ["x+", 0.95, "x", "som", "corpo", 0.95, 0.0], ["x+", 0.95, "x", "tranco", 0.6], ["x+", 1.4, "j", "cara", "anjo", 4.0],
 		["w", 2.7, {"plano": {"de": "", "cam": Vector3(0.45, 0.72, 3.05), "cam2": Vector3(0.75, 0.70, 3.05), "alvo": "", "fora": Vector3(0.55, 0.80, 0), "fov": 46.0, "foco": "n", "abre": 0.35}}],
 		["x", "x", "chama", _solta_dois], ["x", "j", "poe", Vector3(-0.02, 0, 0), E], ["x", "j", "corpo", "g/calm", 0.6, 0.0], ["x", "n", "poe", Vector3(2.0, 0, -0.1), D], ["x", "n", "corpo", "p/caido", 1.0, 0.0],
 		# ---- 3. o pau: ele tateia o chão, acha, e quebra em quem não pisca
-		["x", "n", "olha", "nd"], ["x", "n", "cara", "medo", 9.0], ["x", "n", "efeito", {}], ["x", "x", "chama", _pau_chao.bind(Vector3(2.22, 0.05, -0.62))], ["x+", 0.35, "n", "mao", "r", Vector3(2.20, 0.09, -0.58), 1.0, Vector3.ZERO, 0.8], ["x+", 0.95, "x", "chama", func(F): _pau(F, "n", "pau"); _pau_chao(F, Vector3.INF)], ["x+", 0.7, "x", "som", "block", 1.5, -8.0],
+		["x", "n", "olha", "nd"], ["x", "n", "cara", "medo", 9.0], ["x", "n", "efeito", {}], ["x", "x", "chama", _pau_chao.bind(Vector3(2.22, 0.05, -0.62))], ["x+", 0.35, "n", "mao", "r", Vector3(2.20, 0.09, -0.58), 1.0, Vector3.ZERO, 0.8], ["x+", 0.95, "x", "chama", func(F): _pau(F, "n", "pau"); _pau_chao(F, Vector3.INF)], ["x+", 0.95, "x", "som", "pau", 1.0, -4.0],
 		["w", 1.3, {"plano": {"de": "", "cam": Vector3(2.55, 0.40, -1.75), "cam2": Vector3(2.48, 0.36, -1.55), "alvo": "", "fora": Vector3(2.14, 0.16, -0.50), "fov": 40.0, "foco": Vector3(2.2, 0.1, -0.6), "abre": 0.8}}],
 		["x", "n", "mao", "r", null], ["x", "n", "poe", Vector3(1.22, 0, 0.10), D], ["x", "n", "corpo", "OverhandThrow", 1.5, 0.0], ["x", "n", "cara", "urro", 99.0], ["x", "n", "olha", "j"], ["x", "j", "corpo", "g/calm", 0.6, 0.0], ["x", "j", "cara", "anjo", 99.0], ["x", "j", "cabeca", Vector3(0.05, 0, 0)], ["x", "j", "olha", "n"], ["x", "j", "aura", R, 0.0], ["x+", 0.1, "x", "som", "whoosh", 0.75, 2.0],
 		["w", 0.36, {"plano": {"de": "", "cam": Vector3(0.45, 1.35, 3.0), "alvo": "", "fora": Vector3(0.45, 1.35, 0), "fov": 40.0, "foco": "j", "abre": 0.4}}],
-		["x", "x", "farpas", "j", Vector3(-1, 0, 0.3)], ["x", "x", "chama", func(F): _pau(F, "n", "pau_meio")], ["x", "x", "som", "crack", 0.9, 5.0], ["x", "x", "som", "block", 0.8, 2.0], ["x", "x", "tranco", 1.2], ["x", "x", "clarao", 0.4], ["x", "x", "trava", 0.14], ["x", "j", "cabeca", Vector3(0.02, 0.10, 0.06)],
+		["x", "x", "farpas", "j", Vector3(-1, 0, 0.3)], ["x", "x", "chama", func(F): _pau(F, "n", "pau_meio")], ["x", "x", "som", "pau_quebra", 1.0, 1.0], ["x", "x", "som", "block", 0.9, -2.0], ["x", "x", "tranco", 1.2], ["x", "x", "clarao", 0.4], ["x", "x", "trava", 0.14], ["x", "j", "cabeca", Vector3(0.02, 0.10, 0.06)],
 		["w", 0.35],
 		["w", 1.9, {"plano": {"de": "j", "cam": Vector3(0.46, -0.02, 0.24), "cam2": Vector3(0.42, -0.02, 0.21), "alvo": "j", "fov": 26.0, "abre": 1.5, "mao": 0.0, "cor": 0.6}}],
-		["x", "n", "corpo", "p/a_recua", 0.7, 0.2], ["x", "n", "cara", "desespero", 8.0], ["x", "n", "olha", "nd"], ["x+", 0.7, "n", "olha", "j"], ["x+", 0.9, "x", "chama", func(F): _pau(F, "n", "")], ["x+", 1.1, "x", "som", "block", 1.7, -8.0],
+		["x", "n", "corpo", "p/a_recua", 0.7, 0.2], ["x", "n", "cara", "desespero", 8.0], ["x", "n", "olha", "nd"], ["x+", 0.7, "n", "olha", "j"], ["x+", 0.9, "x", "chama", func(F): _pau(F, "n", "")], ["x+", 1.1, "x", "som", "pau", 0.9, -4.0],
 		["w", 1.6, {"plano": {"de": "n", "cam": Vector3(-0.62, 0.02, 0.62), "alvo": "n", "fov": 28.0, "abre": 1.2}}],
 		# ---- 4. a fuga: corre, tropeça; ele se abaixa, pega o que sobrou e vem andando
-		["x", "n", "poe", Vector3(1.1, 0, 0), E], ["x", "n", "corpo", "Jog_Fwd_Loop", 1.25, 0.0], ["x", "n", "vai", Vector3(3.9, 0, 0.1), 1.25], ["x", "n", "olha", ""], ["x+", 1.12, "x", "chama", func(F): Surra.cai(F, "n", Vector3(3.55, 0, 0.09))], ["x+", 1.52, "x", "som", "heavy", 1.1, -5.0],
-		["x+", 0.6, "j", "corpo", "p/pega", 0.9, 0.3], ["x+", 1.5, "x", "chama", func(F): _pau(F, "j", "pau_meio")], ["x+", 1.5, "x", "som", "block", 1.4, -8.0], ["x+", 2.0, "j", "corpo", "g/calm", 0.6, 0.5],
+		["x", "n", "poe", Vector3(1.1, 0, 0), E], ["x", "n", "corpo", "Jog_Fwd_Loop", 1.25, 0.0], ["x", "n", "vai", Vector3(3.9, 0, 0.1), 1.25], ["x", "n", "olha", ""], ["x+", 1.12, "x", "chama", func(F): Surra.cai(F, "n", Vector3(3.55, 0, 0.09))], ["x+", 1.52, "x", "som", "corpo", 1.05, -4.0],
+		["x+", 0.6, "j", "corpo", "p/pega", 0.9, 0.3], ["x+", 1.5, "x", "chama", func(F): _pau(F, "j", "pau_meio")], ["x+", 1.5, "x", "som", "pau", 1.1, -6.0], ["x+", 2.0, "j", "corpo", "g/calm", 0.6, 0.5],
 		["w", 2.7, {"plano": {"de": "", "cam": Vector3(-1.3, 1.25, 2.5), "cam2": Vector3(-1.1, 1.20, 2.4), "alvo": "", "fora": Vector3(1.1, 0.95, 0), "fov": 44.0, "foco": "j", "abre": 0.3}}],
 		["x", "j", "corpo", "Walk_Formal_Loop", 0.62, 0.4], ["x", "j", "vai", Vector3(4.15, 0, 0.05), 11.6], ["x", "j", "cara", "anjo", 99.0], ["x", "x", "chama", func(F): Surra.livra(F, "n"); F.S = null], ["x", "n", "poe", Vector3(4.5, 0, 0.1), D], ["x", "n", "corpo", "p/caido", 0.8, 0.0], ["x", "n", "olha", "j"], ["x", "n", "vai", Vector3(5.0, 0, 0.1), 3.6],
 		["x+", 0.6, "x", "som", "pisada", 1.0, -4.0], ["x+", 1.7, "x", "som", "pisada", 0.95, -4.0], ["x+", 2.8, "x", "som", "pisada", 1.0, -3.0],
@@ -267,12 +267,12 @@ static func _surra() -> Array:
 		["b"],
 		# ---- 5. o pau quebra nele
 		["x", "j", "corpo", "OverhandThrow", 1.5, 0.05], ["x", "j", "cara", "raiva", 99.0], ["x+", 0.1, "x", "som", "whoosh", 0.7, 2.0], ["w", 0.34],
-		["x", "x", "farpas", Vector3(4.80, 1.0, 0.1), Vector3(1, 0, 0.3)], ["x", "x", "chama", func(F): _pau(F, "j", "")], ["x", "x", "som", "crack", 0.8, 6.0], ["x", "x", "som", "heavy", 0.8, 3.0], ["x", "x", "tinta"], ["x", "x", "tranco", 1.5], ["x", "x", "trava", 0.22],
+		["x", "x", "farpas", Vector3(4.80, 1.0, 0.1), Vector3(1, 0, 0.3)], ["x", "x", "chama", func(F): _pau(F, "j", "")], ["x", "x", "som", "pau_quebra", 0.92, 2.0], ["x", "x", "som", "heavy", 0.8, 3.0], ["x", "x", "tinta"], ["x", "x", "tranco", 1.5], ["x", "x", "trava", 0.22],
 		["x", "n", "corpo", "p/deita", 0.8, 0.12], ["x", "n", "vira", E, 0.15], ["x", "n", "cara", "dor", 30.0], ["x", "n", "olha", ""],
 		["w", 1.3],
 		# ---- 6. no chão: dois corpos no mesmo lugar (surra.gd). Ele passa a perna por cima e desce um joelho de cada vez
 		["x", "x", "chama", _chao], ["x", "j", "olha", ""], ["x", "n", "olha", ""], ["x", "n", "cara", "medo", 5.0], ["x", "j", "cara", "anjo", 99.0], ["x", "j", "efeito", {"iris": 0.42, "vida": 0.0}],
-		["x+", 0.60, "x", "som", "block", 0.8, -14.0], ["x+", 1.0, "x", "som", "block", 0.7, -8.0], ["x+", 1.02, "x", "tranco", 0.35], ["x+", 1.04, "n", "cara", "urro", 14.0], ["x+", 1.5, "n", "cara", "desespero", 6.0], ["x+", 1.25, "x", "som", "pano", 0.8, -3.0],
+		["x+", 0.60, "x", "som", "joelho", 1.0, -6.0], ["x+", 1.0, "x", "som", "joelho", 0.9, -2.0], ["x+", 1.02, "x", "tranco", 0.35], ["x+", 1.04, "n", "cara", "urro", 14.0], ["x+", 1.5, "n", "cara", "desespero", 6.0], ["x+", 1.25, "x", "som", "pano", 0.8, -3.0],
 		["w", 2.1, {"plano": {"de": "", "cam": Vector3(4.15, 0.85, 3.15), "cam2": Vector3(4.35, 0.80, 2.95), "alvo": "", "fora": Vector3(5.2, 0.68, 0.1), "fov": 40.0, "foco": "j", "abre": 0.35}}],
 	]
 	# cada toque é um soco: os dois primeiros secos, os do meio com o corpo todo, os últimos já sem braço
@@ -369,7 +369,7 @@ static func _contato(forca: float, n: int, F) -> void:
 
 
 static func _nuca(forca: float, F) -> void:
-	F.main.fx.sound("block", 0.6, -10.0 - 1.5 * F.S.n_socos)
+	F.main.fx.sound("corpo", 1.15, -9.0 - 1.5 * F.S.n_socos)
 	var p: Vector3 = F.A["n"].bone_at("Head")
 	F.main.fx.dust(p - Vector3(0, 0.08, 0), 4, 0.25 * forca)
 
@@ -458,7 +458,7 @@ static func _cuspe(F) -> void:
 # ------------------------------------------------------------------ 3. a faixa
 static func faixa(main, joao: Dictionary) -> Dictionary:
 	return _base(main, {
-		"palco": true, "sobe": 90.0, "monta": Palcos.faz("casa"), "sol": LAMPIAO, "hora": 0.72,
+		"palco": true, "sobe": 90.0, "monta": Palcos.faz("casa"), "fundo": {"fire": -24.0}, "sol": LAMPIAO, "hora": 0.72,
 		"gente": {"j": [joao, Vector3(-1.25, 0, 0.75), E, 0.4], "i": [main.Story.CH[0]["mlook"], Vector3(1.9, 0, -1.2), 0.0, 3.1]},
 		"passos": [
 			["x", "j", "cara", "frio", 99.0], ["x", "i", "cara", "seca", 99.0], ["x", "j", "olha", "i"], ["x", "x", "som", "ferve", 0.8, -16.0],
@@ -499,11 +499,11 @@ static func faixa(main, joao: Dictionary) -> Dictionary:
 static func masmorra(main, joao: Dictionary) -> Dictionary:
 	var deitado := {"de": "r", "cam": Vector3(-0.62, 0.52, 0.86), "cam2": Vector3(-0.56, 0.48, 0.78), "alvo": "r", "fora": Vector3(-0.04, -0.03, 0), "fov": 30.0, "abre": 1.0}
 	return _base(main, {
-		"palco": true, "sobe": 90.0, "monta": Palcos.faz("masmorra"), "sol": PORAO, "hora": 0.02, "tam": {"r": 1.22},
+		"palco": true, "sobe": 90.0, "monta": Palcos.faz("masmorra"), "fundo": {"gruta": -8.0, "goteira": -10.0}, "eco": 1.0, "sol": PORAO, "hora": 0.02, "tam": {"r": 1.22},
 		"gente": {"j": [joao, Vector3(-1.30, 0, 0.15), E, 0.4], "r": [main.Story.CH[0]["look"], Vector3(1.75, 0.66, -0.25), D, 1.3]},
 		"passos": [
 			["x", "x", "chama", _faixa], ["x", "j", "cara", "frio", 99.0], ["x", "r", "cara", "deboche", 99.0], ["x", "j", "olha", "r"], ["x", "r", "corpo", "p/deita", 0.6, 0.0], ["x", "r", "pega", "campainha"], ["x", "r", "olha", "cr"], ["x", "x", "musica", "silencio"],
-			["x+", 0.9, "x", "som", "sino", 2.6, -8.0], ["x+", 2.6, "x", "som", "sino", 2.6, -8.0],
+			["x+", 0.9, "x", "som", "campainha", 1.0, -8.0], ["x+", 2.6, "x", "som", "campainha", 1.0, -8.0],
 			["w", 2.2, {"plano": {"de": "cr", "cam": Vector3(-0.22, 0.24, 0.50), "cam2": Vector3(-0.20, 0.22, 0.46), "alvo": "cr", "fov": 28.0, "abre": 1.2}}],
 			["w", 2.4, {"plano": {"de": "", "cam": Vector3(-0.2, 1.7, 4.5), "cam2": Vector3(-0.1, 1.6, 4.1), "alvo": "", "fora": Vector3(0.3, 1.05, -0.2), "fov": 42.0, "foco": "r", "abre": 0.4}}],
 			["f", "r", "Ah. Visita. E eu aqui, desse jeito.", {"plano": deitado}],
@@ -539,7 +539,7 @@ static func masmorra(main, joao: Dictionary) -> Dictionary:
 # ------------------------------------------------------------------ 5. a lista
 static func lista(main, joao: Dictionary) -> Dictionary:
 	return _base(main, {
-		"palco": true, "sobe": 90.0, "monta": Palcos.faz("masmorra"), "sol": PORAO, "hora": 0.02, "tam": {"r": 1.22},
+		"palco": true, "sobe": 90.0, "monta": Palcos.faz("masmorra"), "fundo": {"gruta": -8.0, "goteira": -10.0}, "eco": 1.0, "sol": PORAO, "hora": 0.02, "tam": {"r": 1.22},
 		"gente": {"j": [joao, Vector3(-0.95, 0, 0.35), E, 0.4], "r": [main.Story.CH[0]["look"], Vector3(1.05, 0, 1.05), D, 1.3]},
 		"passos": [
 			["x", "x", "chama", _faixa], ["x", "j", "cara", "frio", 99.0], ["x", "r", "cara", "cansada", 99.0], ["x", "j", "olha", "r"], ["x", "r", "congela", "p/carinho", 1.4], ["x", "r", "olha", "j"], ["x", "x", "musica", "silencio"],
@@ -560,7 +560,7 @@ static func lista(main, joao: Dictionary) -> Dictionary:
 			["f", "j", "A campainha.", {"plano": "perto"}],
 			["x", "r", "pega", "campainha"],
 			["w", 1.4, {"plano": {"de": "cr", "cam": Vector3(-0.24, 0.24, 0.48), "alvo": "cr", "fov": 28.0, "abre": 1.2}}],
-			["x", "r", "larga"], ["x", "j", "pega", "campainha"], ["x", "j", "olha", "cj"], ["x", "x", "som", "sino", 2.6, -6.0],
+			["x", "r", "larga"], ["x", "j", "pega", "campainha"], ["x", "j", "olha", "cj"], ["x", "x", "som", "campainha", 1.0, -6.0],
 			["w", 1.8, {"plano": {"de": "cj", "cam": Vector3(0.26, 0.24, 0.46), "alvo": "cj", "fov": 28.0, "abre": 1.2}}],
 		]})
 
@@ -568,7 +568,7 @@ static func lista(main, joao: Dictionary) -> Dictionary:
 # ------------------------------------------------------------------ 6. a volta
 static func volta(main, joao: Dictionary) -> Dictionary:
 	return _base(main, {
-		"pisa": true, "monta": Palcos.faz("cerca"), "limpa": 16.0, "hora": 0.685, "tam": {"b": 0.72},
+		"pisa": true, "monta": Palcos.faz("cerca"), "fundo": {"passaros": -20.0}, "limpa": 16.0, "hora": 0.685, "tam": {"b": 0.72},
 		"gente": {"j": [joao, Vector3(-6.2, 0, 0.35), E, 0.4], "b": [_g(main, BETO), Vector3(2.45, 0, -0.62), PI - 0.4, 0.7]},
 		"passos": [
 			["x", "x", "chama", _faixa], ["x", "j", "cara", "frio", 99.0], ["x", "b", "alto", 0.40], ["x", "b", "corpo", "Sitting_Idle_Loop", 0.8, 0.0], ["x", "b", "cara", "culpa", 99.0], ["x", "b", "olha", ""], ["x", "b", "cabeca", Vector3(0.15, 0, 0)],
@@ -586,7 +586,7 @@ static func volta(main, joao: Dictionary) -> Dictionary:
 			["w", 1.7, {"plano": {"de": "j", "cam": Vector3(0.85, -0.06, 0.66), "alvo": "j", "fov": 24.0, "abre": 1.4}}],
 			["x", "b", "olha", "cj"], ["x", "j", "olha", "b"],
 			["w", 1.8, {"plano": {"de": "cj", "cam": Vector3(0.10, 0.22, 0.66), "alvo": "cj", "fov": 30.0, "abre": 1.1}}],
-			["x", "j", "larga"], ["x", "b", "pega", "campainha"], ["x", "b", "olha", "cb"], ["x", "b", "cabeca", Vector3(0.24, 0, 0)], ["x+", 1.0, "x", "som", "sino", 2.6, -5.0],
+			["x", "j", "larga"], ["x", "b", "pega", "campainha"], ["x", "b", "olha", "cb"], ["x", "b", "cabeca", Vector3(0.24, 0, 0)], ["x+", 1.0, "x", "som", "campainha", 1.0, -5.0],
 			["w", 2.2, {"plano": {"de": "cb", "cam": Vector3(-0.16, 0.24, 0.46), "alvo": "cb", "fov": 30.0, "abre": 1.1}}],
 			["x", "b", "cara", "chora", 3.0], ["x", "b", "pele", "tears", 0.0, 0.7, 1.4],
 			["f", "b", "O papai tá vivo?", {"plano": "perto", "olha": "j", "cabeca": Vector3.ZERO}],
@@ -612,7 +612,7 @@ static func volta(main, joao: Dictionary) -> Dictionary:
 # ------------------------------------------------------------------ 7. na mesa de Ione
 static func mesa(main, joao: Dictionary) -> Dictionary:
 	return _base(main, {
-		"palco": true, "sobe": 90.0, "monta": Palcos.faz("casa"), "sol": [Vector3(-0.25, -0.8, -0.55), Color(1.0, 0.80, 0.60), 0.36], "hora": 0.80, "tam": {"b": 0.72},
+		"palco": true, "sobe": 90.0, "monta": Palcos.faz("casa"), "fundo": {"fire": -24.0}, "sol": [Vector3(-0.25, -0.8, -0.55), Color(1.0, 0.80, 0.60), 0.36], "hora": 0.80, "tam": {"b": 0.72},
 		"gente": {"j": [joao, Vector3(-2.35, 0, -1.35), PI - 0.5, 0.4], "i": [main.Story.CH[0]["mlook"], Vector3(1.35, 0, -0.95), D, 3.1], "b": [_g(main, BETO), Vector3(-1.90, 0, -1.10), PI - 0.5, 0.7]},
 		"passos": [
 			["x", "x", "chama", _faixa], ["x", "j", "cara", "frio", 99.0], ["x", "i", "cara", "seca", 99.0], ["x", "b", "cara", "chora", 99.0], ["x", "b", "pele", "tears", 0.6, 0.6, 0.1], ["x", "b", "cabeca", Vector3(0.22, 0, 0)], ["x", "i", "olha", "b"], ["x", "j", "olha", "i"],

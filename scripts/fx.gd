@@ -2,7 +2,9 @@ extends Node3D
 # Efeitos visuais e sons.
 
 var shake_amount := 0.0
+const TOMADAS := {"hit": 5, "hit2": 4, "heavy": 5, "block": 4, "tapa": 3, "corpo": 4, "joelho": 3, "osso": 3, "crack": 3, "pau_quebra": 2, "pau": 3, "pedrao": 3, "whoosh": 5, "dodge": 3, "passo_mato": 5, "passo_chao": 5, "passo_neve": 5, "passo_madeira": 5, "pisada": 5, "pano": 4, "couro": 3, "porta_abre": 2, "porta_fecha": 4, "range": 3, "moeda": 4, "moeda_cai": 2, "caneca": 5, "panela": 3, "chave": 3, "fechadura": 2, "corrente": 3, "grade": 2, "pagina": 3, "rasga": 2, "splat": 3, "campainha": 2, "sino": 1, "mergulho": 3, "agua": 4, "trovao": 2, "torcida": 2, "chuva": 0, "grilos": 0, "vento": 0, "mar": 0, "queda": 0, "fire": 0, "ferve": 0, "taverna": 0, "gruta": 0, "goteira": 0, "passaros": 0}
 var streams := {}
+var ultima := {}
 var pool: Array = []
 var loops := {}
 var debris_list: Array = []
@@ -12,17 +14,29 @@ var world
 
 
 func _ready() -> void:
-	for n in ["risadinha", "an_susto", "an_pavor", "an_gota", "an_veia", "an_brilho", "an_vacuo", "an_impacto", "an_conta", "an_flor", "an_batida", "an_zumbido", "hit", "heavy", "whoosh", "teleport", "blast", "boom", "crack", "charge", "wind", "beam", "beamcharge", "block", "warn", "kistart", "dodge", "hit2", "zap", "sonic", "rest", "quest", "bipe", "ronco", "coracao", "tosse", "tosse2", "risada_dela", "rasga", "pisada", "passo_mato", "passo_chao", "passo_neve", "torcida", "porta_abre", "porta_fecha", "suga", "ferve", "pano", "splat", "desliga", "raio", "vira", "moeda", "sino", "vento", "folhas", "mar", "queda", "agua", "mergulho", "dragao", "pedrao", "vapor", "tapa", "latido", "latido2", "ganido", "galo", "galinha", "passaro", "passaro2", "trovao", "chuva", "grilos", "fire", "voz_golpe1", "voz_golpe2", "voz_golpe3", "voz_dor1", "voz_dor2", "voz_ki", "voz_impeto", "voz_onda"]:
+	for n in ["risadinha", "an_susto", "an_pavor", "an_gota", "an_veia", "an_brilho", "an_vacuo", "an_impacto", "an_conta", "an_flor", "an_batida", "an_zumbido", "teleport", "blast", "boom", "charge", "wind", "beam", "beamcharge", "warn", "kistart", "zap", "sonic", "rest", "quest", "bipe", "ronco", "coracao", "tosse", "tosse2", "risada_dela", "suga", "desliga", "raio", "vira", "folhas", "dragao", "vapor", "latido", "latido2", "ganido", "galo", "galinha", "passaro", "passaro2", "voz_golpe1", "voz_golpe2", "voz_golpe3", "voz_dor1", "voz_dor2", "voz_ki", "voz_impeto", "voz_onda"]:
 		streams[n] = load("res://sounds/%s.wav" % n)
+	# gravações de verdade: cada som tem várias tomadas, e nunca toca a mesma duas vezes seguidas
+	for n in TOMADAS:
+		if TOMADAS[n] == 0:
+			streams[n] = load("res://sounds/%s.ogg" % n)
+		else:
+			var l: Array = []
+			for i in TOMADAS[n]:
+				l.append(load("res://sounds/%s_%d.ogg" % [n, i + 1]))
+			streams[n] = l
 	for i in 14:
 		var a := AudioStreamPlayer.new()
 		a.bus = "Efeitos"
 		add_child(a)
 		pool.append(a)
-	for n in ["charge", "wind", "beam", "fire", "suga", "ferve", "chuva", "grilos", "vento", "folhas", "mar", "queda"]:
-		var s: AudioStreamWAV = streams[n]
-		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		s.loop_end = int(s.get_length() * s.mix_rate)
+	for n in ["charge", "wind", "beam", "fire", "suga", "ferve", "chuva", "grilos", "vento", "folhas", "mar", "queda", "taverna", "gruta", "goteira", "passaros"]:
+		var s: AudioStream = streams[n]
+		if s is AudioStreamWAV:
+			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			s.loop_end = int(s.get_length() * s.mix_rate)
+		else:
+			s.loop = true
 		var a := AudioStreamPlayer.new()
 		a.stream = s
 		a.volume_db = {"ferve": -17.0, "suga": -3.0, "chuva": -15.0, "grilos": -24.0}.get(n, -5.0)
@@ -34,11 +48,51 @@ func _ready() -> void:
 func sound(n: String, pitch := 1.0, volume := 0.0) -> void:
 	var a: AudioStreamPlayer = pool[next]
 	next = (next + 1) % pool.size()
-	a.stream = streams[n]
+	a.stream = _tomada(n)
 	a.bus = "Voz" if n.begins_with("voz") else "Efeitos"
 	a.pitch_scale = pitch * randf_range(0.93, 1.07)
 	a.volume_db = volume
 	a.play()
+
+
+func _tomada(n: String) -> AudioStream:
+	var q = streams[n]
+	if not q is Array:
+		return q
+	var i: int = randi() % q.size()
+	if q.size() > 1 and i == ultima.get(n, -1):
+		i = (i + 1) % q.size()
+	ultima[n] = i
+	return q[i]
+
+
+# lugar fechado de pedra: tudo responde nas paredes
+var eco: AudioEffectReverb
+func caverna(k: float) -> void:
+	var b := AudioServer.get_bus_index("Efeitos")
+	if eco == null:
+		eco = AudioEffectReverb.new()
+		eco.room_size = 0.78
+		eco.damping = 0.45
+		eco.predelay_msec = 38.0
+		eco.dry = 1.0
+		AudioServer.add_bus_effect(b, eco)
+	eco.wet = 0.30 * k
+	for i in AudioServer.get_bus_effect_count(b):
+		if AudioServer.get_bus_effect(b, i) == eco:
+			AudioServer.set_bus_effect_enabled(b, i, k > 0.0)
+
+
+# som de fundo de uma cena: {"taverna": -18.0}; vazio desliga
+var fundo := {}
+func lugar(d: Dictionary) -> void:
+	for n in fundo:
+		if not d.has(n):
+			loop_sound(n, false)
+	for n in d:
+		loops[n].volume_db = d[n]
+		loop_sound(n, true)
+	fundo = d
 
 
 func loop_sound(n: String, on: bool) -> void:

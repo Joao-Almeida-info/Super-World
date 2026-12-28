@@ -18,3 +18,14 @@ Pedra, porta, panela, moedas, camisa: rubberduck e outros, CC0, misturados com s
 
 Bichos e tempo (Freesound, via ESC-50, todos CC0): latido: nfrae; latido2: fabiopx; ganido: Mewsel; galo: keithpeter; galinha: jsbarrett; passaro e passaro2: keweldog; trovao: chrscrwfrd18; chuva: Walter_Odington; grilos: kslagerman
 - queda.wav: ruído moldado por conta própria (nada gravado)
+
+Dezembro de 2026: pancadas, passos, tecidos, portas, moedas, madeira, pedra, louça, correntes, água e papel trocados por gravações CC0 em várias tomadas
+- Kenney (kenney.nl): Impact Sounds, RPG Audio
+- rubberduck: 100 CC0 SFX, 100 CC0 SFX 2, wood/metal, breaking/falling/hit, RPG, water/splash/slime, loops
+- Ben Burnes "Organic Wooshes", jinglescript-sfx, sfx-kit (Wyzowl), soundkit, plopsnd, sound-cc0, fugue-state-audio, Red Eclipse ambience
+Reunidas em https://github.com/Robj1925/free-sfx-library
+Ambientes, reunidos em https://github.com/rafaelmardojai/blanket:
+- chuva: alex36917, CC BY (recortada e emendada em laço)
+- mar: Luftrum, CC BY (recortado e emendado em laço)
+- vento: felix.blume, CC0; riacho da cachoeira: gluckose, CC0; passaros: kvgarlic, CC0
+- fogueira: ezwa; grilos: Lisa Redfern; taverna: stephan: domínio público
