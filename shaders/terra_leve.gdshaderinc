@@ -63,6 +63,7 @@ varying mediump vec3 base;       // a cor do lugar
 varying mediump vec3 mato;       // e a mesma cor já de mato
 varying mediump vec3 sombra_c;   // sombra da nuvem, já em cor
 varying mediump vec3 pedra_v;
+varying mediump float alto_v;    // na serra, quanto a inclinação deixa a pedra aparecer
 varying mediump vec3 amb_v;      // luz do céu e do chão
 varying mediump vec4 longe_v;    // perto, miúdo que some, graúdo que entra, contraste
 void vertex() {
@@ -110,6 +111,7 @@ void vertex() {
 	longe_v = vec4(1.0 - smoothstep(8.0, 60.0, cam), smoothstep(25.0, 120.0, cam), smoothstep(110.0, 520.0, cam) * 0.85, mix(1.0, 0.45, smoothstep(120.0, 900.0, cam)) * (1.0 - 0.5 * calm));
 	sombra_c = mix(vec3(0.42, 0.48, 0.60), vec3(1.0), mix(sombra_n, 0.80, smoothstep(350.0, 1000.0, cam) * 0.75));
 	amb_v = ambient(nw.y);
+	alto_v = smoothstep(1.02, 0.90, slope);
 	pedra_v = rocha * rocha;
 	pedra_v = mix(vec3(dot(pedra_v, vec3(0.36, 0.5, 0.14))), pedra_v, 0.42) * vec3(0.94, 0.90, 0.88);
 #ifdef SIMPLES
@@ -151,6 +153,7 @@ void fragment() {
 	c *= mix(1.0, mix(0.60 + 0.92 * dg, 0.74 + 0.52 * dd, bare), (1.0 - 0.72 * snow) * longe_v.w);
 	// ladeira: a pedra começa a aparecer pelo desenho, sem as leituras do paredão
 	mediump float rock = 1.0 - smoothstep(0.74, 0.88, slope + (t2.b - 0.5) * 0.16);
+	if (wy > 55.0) rock = max(rock, smoothstep(105.0, 185.0, wy + (mac - 0.5) * 90.0 + (t3.b - 0.5) * 40.0) * alto_v);
 	c = mix(c, pedra_v * (0.30 + 1.45 * mix(t2.b, t1.b, 0.30 + 0.30 * longe_v.x)), rock);
 	c *= mix(vec3(0.80, 0.90, 0.86), vec3(1.20, 1.10, 0.92), smoothstep(0.25, 0.75, mac));
 	c *= sombra_c;

@@ -5,6 +5,8 @@ const Tinta = preload("res://scripts/tinta.gd")
 # Tipos, cada um na sua altura (metros acima da vila; o céu do jogo é comprimido: o espaço começa perto de 1200):
 #  300 cúmulo | 300 a 860 cúmulo-nimbo com bigorna | 475 lençol em gomos | 650 carneirinhos | 960 fiapo de gelo e cirro-cúmulo
 var main
+const S_CHAO = preload("res://shaders/nuvem_chao.gdshader")
+const S_VISTA = preload("res://shaders/nuvem.gdshader")
 const BASE := 300.0
 const SPAN := 5200.0
 const VENTO := 13.0             # metros por segundo: parado olhando para cima, dá para ver o céu andar
@@ -148,7 +150,7 @@ func setup(m) -> void:
 			ceu = ev
 		else:
 			ceu_p = ev
-	mat.shader = load("res://shaders/nuvem.gdshader")
+	mat.shader = S_VISTA
 	mat.set_shader_parameter("volume", pronta.get_texture())
 	mat.render_priority = -15       # depois do mar e do sol, antes de aura, rastro e poeira
 	var q := QuadMesh.new()
@@ -257,7 +259,9 @@ func tick(delta: float) -> void:
 			chao = false
 	if not quer_chao or not chao:
 		_vista(delta, c, base, off)
-	Tinta.poe(mat, "inteiro", 1.0 if chao else 0.0)
+	var qual: Shader = S_CHAO if chao else S_VISTA
+	if mat.shader != qual:
+		mat.shader = qual
 	var cs: Vector3 = c.global_position + Vector3(w.ox - wind, 0, w.oz) - ceu_era
 	Tinta.poe(mat, "ceu_s", cs if cs.length() < 400.0 else Vector3.ZERO)
 	visible = visible and (not chao or ceu_tem)

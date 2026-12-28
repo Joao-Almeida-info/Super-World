@@ -990,7 +990,10 @@ func _separa(r: Dictionary, estr: Array, x0: float, z0: float) -> void:
 	var bom := PackedByteArray()
 	bom.resize(v.size())
 	for i in chao:
-		if n[i].y > 0.922 and v[i].y > 7.6 and v[i].y < 78.0 and not _na_estrada(estr, Vector2(x0 + v[i].x, z0 + v[i].z), 20.0):
+		# no alto a pedra aparece antes: quanto mais alto, mais deitado o chão tem de ser para ainda ser campo
+		var y := v[i].y
+		var alta := smoothstep(105.0, 185.0, y + 12.0) * (1.0 - smoothstep(0.90, 1.02, n[i].y))
+		if n[i].y > 0.915 and y > 7.6 and y < 129.0 and alta < 0.22 and not _na_estrada(estr, Vector2(x0 + v[i].x, z0 + v[i].z), 20.0):
 			bom[i] = 1
 	var comum := PackedInt32Array()
 	var raro := PackedInt32Array()
