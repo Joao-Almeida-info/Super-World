@@ -126,5 +126,5 @@ static func recolhe(f) -> void:
 	for g in f.skeleton.find_children("*", "MeshInstance3D", true, false):
 		for i in (g.mesh.get_surface_count() if g.mesh else 0):
 			var m: Material = g.get_active_material(i)
-			if m is ShaderMaterial and m.shader and m.shader.resource_path.ends_with("anime_pele.gdshader"):
+			if m is ShaderMaterial and m.shader and (m.shader.resource_path.ends_with("anime_pele.gdshader") or m.shader.resource_path.ends_with("/barba.gdshader")):
 				m.set_shader_parameter("capuz", 1.0)

@@ -12,6 +12,9 @@ const S_BOCA = preload("res://shaders/anime_boca.gdshader")
 const S_ROUPA = preload("res://shaders/anime_roupa.gdshader")
 const S_CABELO = preload("res://shaders/anime_cabelo.gdshader")
 const S_TRACO = preload("res://shaders/anime_traco.gdshader")
+const S_BARBA = preload("res://shaders/barba.gdshader")
+const S_BARBA_T = preload("res://shaders/barba_traco.gdshader")
+const Barba = preload("res://scripts/barba.gd")
 const OMBRO := {"f": 0.66, "m": 0.93}
 const QUADRIL := {"f": 0.80, "m": 0.93}
 const CABELOS := {"Chanel": "cab_chanel", "Liso longo": "cab_liso", "Desfiado": "cab_desfiado", "Gatinha": "cab_gatinha", "Repicado": "cab_espetado", "Maria-chiquinha": "cab_marias", "Rabo alto": "cab_rabo", "Rabo alto solto": "cab_rabo_m", "Longo repicado": "cab_longo_m", "Mullet": "cab_mullet", "Joãozinho": "cab_joaozinho", "Ondas": "cab_ondas", "Arrepiado": "cab_arrepiado", "Espetos": "cab_arrepiado_c", "Dois coques": "cab_coques", "Trança única": "cab_tranca", "De lado": "cab_lateral", "Médio": "cab_medio"}
@@ -277,6 +280,10 @@ func veste(d: Dictionary) -> void:
 				q.set_shader_parameter("formas", formas_t[qual])
 				q.set_shader_parameter("forma_b", rosto.mesh.get_meta("bases")[i])
 				formas_m.append(q)
+	if sx == "m" and int(d["beard"]) >= 2:
+		_pelos(h, Barba.malha(rosto.mesh, int(d["beard"]), qual), hairc.darkened(0.05), qual, 14.0, true)
+	if Look.HAIRS[d["hair"]] == "Raspado":
+		_pelos(h, Barba.raspado(rosto.mesh, load(DIR + "corpo_" + sx + ".res"), qual), hairc, qual, 9.0, false)
 	# formato do rosto: o tipo escolhido e, por cima, o ajuste fino de cada um
 	var fi := func(k: String) -> float: return (float(d.get(k, 5)) - 5.0) / 5.0
 	var ol: Array = OLHO[d["eyes"]]
@@ -374,7 +381,7 @@ func veste(d: Dictionary) -> void:
 	var careca: bool = Look.HAIRS[d["hair"]] == "Careca"
 	for m in [mp, pele_r]:
 		m.set_shader_parameter("skin", skin)
-		m.set_shader_parameter("couro", Color(0, 0, 0, 0) if careca else Color(hairc.darkened(0.28), 0.55 if Look.HAIRS[d["hair"]] == "Raspado" else 1.0))
+		m.set_shader_parameter("couro", Color(0, 0, 0, 0) if careca else Color(hairc.darkened(0.28), 1.0))
 		m.set_shader_parameter("rosto_todo", 1.0)
 		m.set_shader_parameter("mark_color", Look.cor(d, "c3") if d["marks"] in [2, 3, 5, 10, 11, 12, 13, 14] else (skin.darkened(0.7) if d["marks"] == 9 else (skin.darkened(0.42) if d["marks"] == 4 else Color(0.72, 0.36, 0.34).lerp(skin, 0.25))))
 	var c: Array = [Look.cor(d, "c1"), Look.cor(d, "c2"), Look.cor(d, "c3")]
@@ -509,6 +516,28 @@ func _branco() -> Texture2D:
 		im.fill(Color(0.8, 0.8, 0.8, 0.0))
 		branco_t = ImageTexture.create_from_image(im)
 	return branco_t
+
+
+func _pelos(h: Node3D, malha: ArrayMesh, cor: Color, qual: String, ate: float, traco: bool) -> void:
+	if malha == null:
+		return
+	var m := _mat(S_BARBA, traco)
+	var bn := MeshInstance3D.new()
+	bn.mesh = malha
+	bn.extra_cull_margin = 0.3
+	bn.visibility_range_end = ate          # daí para longe a pintura na pele dá conta
+	bn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bn.set_meta("molde", true)
+	bn.set_surface_override_material(0, m)
+	h.add_child(bn)
+	if traco:
+		m.next_pass.shader = S_BARBA_T
+	for q in [m, m.next_pass]:
+		if q != null:
+			q.set_shader_parameter("pelo", cor)
+			q.set_shader_parameter("formas", formas_t[qual])
+			q.set_shader_parameter("forma_b", rosto.mesh.get_meta("bases")[0])
+			formas_m.append(q)
 
 
 func cabelo(malha: String, cor: Color, ponta: Color, d: Dictionary) -> void:

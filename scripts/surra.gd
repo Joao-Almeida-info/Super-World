@@ -6,6 +6,10 @@ var t := 0.0
 var socos: Array = []       # [hora do impacto, força, mão "r"/"l"]
 var alvo := Vector3.ZERO    # bochecha, no espaço da cena
 var gola := Vector3.ZERO
+var pano_ok := false
+var pano_c = null            # o corpo de quem está com a camisa na mão do outro
+var pano_era := Vector3.ZERO
+var pulso_h := Vector3.ZERO     # o pulso da mão que segura
 var nariz := Vector3.ZERO
 var y0 := 0.0
 
@@ -134,6 +138,11 @@ func vilao(c) -> void:
 	c.cabeca(Vector3(nuca + 14.0 * senta + 10.0 * medo - 14.0 * cansa * (1.0 - medo), gira - lado * -8.0 * medo, tomba))
 	alvo = c.onde("Head", Vector3(0.070 * -lado, 0.055, 0.075))
 	nariz = c.onde("Head", Vector3(0.0, 0.085, 0.13))
+	if not pano_ok:
+		pano_ok = true
+		var g3: Vector3 = c._rest("spine_03")
+		c.a.prepara_garra(Vector3(0.0, 1.385, g3.z))
+		pano_c = c
 	gola = c.onde("spine_03", Vector3(-0.01, 0.185, 0.085))
 	# mão do lado do punho tenta cobrir e chega tarde; a outra segura o pulso de quem prende
 	var cobre: float = medo * (1.0 - pulso(d, 0.03, 0.3) * f)
@@ -144,6 +153,11 @@ func vilao(c) -> void:
 	pl.y = maxf(pl.y, 0.055)
 	c.braco("l", pl, Vector3(-0.35, -0.25, 1.0), Vector3(0.25, 0.75 * cobre + 0.05, -0.55 - 0.3 * cobre).normalized() if cobre > 0.3 else Vector3(0.8, 0.05, -0.4), Vector3(0.1, 0.5, 0.8) if cobre > 0.3 else Vector3(0, 1, 0.1), 0.28, Vector3(0, 10.0 * cobre, 6.0), 0.35)
 	var pr: Vector3 = gola + Vector3(-0.13, 0.10, -0.10)
+	var firme := 0.0
+	if pulso_h != Vector3.ZERO and t < levanta:
+		# agarra o pulso de quem segura a camisa: a palma encosta por fora, os dedos dão a volta
+		firme = smoothstep(1.25, 1.6, t - montou) if montou > -5.0 else 1.0
+		pr = pr.lerp(pulso_h + Vector3(-0.030, 0.012, -0.040), firme)
 	pr = pr.lerp(Vector3(0.24, 0.06, -0.50), K(cansa, [[0.0, 0.0], [0.45, 0.15], [0.75, 1.0]]))
 	c.braco("r", pr + Vector3(0.02, -0.02, -0.02) * f * pulso(d, 0.04, 0.3), Vector3(-0.3, -0.2, -1.0), Vector3(-0.35, 0.65, 0.65), Vector3(0.3, 0.55, -0.75), lerpf(0.80, 0.2, cansa), Vector3.ZERO, 0.2)
 	# pernas: um joelho sobe com o choque e o calcanhar arrasta; a outra só estica
@@ -151,6 +165,10 @@ func vilao(c) -> void:
 	var tr := 0.02 * f * mola(d - 0.05, 5.0, 5.0)
 	c.perna("l", Vector3(-0.66 + 0.17 * chute + 0.05 * medo, 0.075, 0.20 + tr), Vector3(-0.1, 1.0, 0.35), Vector3(-0.35, 0.90, 0.25), Vector3(-0.9, -0.35, 0.1))
 	c.perna("r", Vector3(-0.86 + 0.06 * chute, 0.080 + 0.05 * chute, -0.19 - tr), Vector3(-0.1, 1.0, -0.25), Vector3(-0.30, 0.85, -0.42), Vector3(-0.9, -0.35, -0.1))
+
+
+static func cena_p(c, p: Vector3) -> Vector3:
+	return c.cena.global_transform * p
 
 
 # ------------------------------------------------------------------ quem bate
@@ -219,8 +237,19 @@ func heroi(c) -> void:
 	# a mão que prende a gola: puxa para cima ao armar, empurra para baixo no golpe
 	var ag := smoothstep(0.95, 1.25, t - montou) if montou > -5.0 else 1.0
 	ag *= 1.0 - smoothstep(0.0, 0.35, t - levanta)
-	var pg: Vector3 = Vector3(-0.10, 0.62 + 0.20 * pe_m, -0.28 * sg).lerp(gola + Vector3(-0.035, 0.030 + 0.03 * carga - 0.015 * peso, 0.0), ag)
-	c.braco(outro, pg, Vector3(-0.7, 0.1, -0.9 * sg), Vector3(0.55, -0.80, 0.15 * sg), Vector3(0.55, 0.45, -0.60 * sg), 0.95, Vector3(0, 8.0, 0.0))
+	var pg: Vector3 = Vector3(-0.10, 0.62 + 0.20 * pe_m, -0.28 * sg).lerp(gola + Vector3(-0.055 - 0.035 * carga, 0.080 + 0.045 * carga - 0.035 * peso + 0.004 * tr, -0.012 * sg), ag)
+	c.braco(outro, pg, Vector3(-0.7, 0.1, -0.9 * sg), Vector3(0.55, -0.80, 0.15 * sg), Vector3(0.55, 0.45, -0.60 * sg), 1.0, Vector3(0, 8.0 - 10.0 * carga, 6.0 * carga))
+	# o pano vai junto: entra na mão quando ela fecha, estica quando ele arma, e volta mole quando ele solta
+	if pano_c != null:
+		var dd := Vector3(0.55, -0.80, 0.15 * sg).normalized()
+		var kk := Vector3(0.55, 0.45, -0.60 * sg)
+		kk = (kk - dd * kk.dot(dd)).normalized()
+		var palma: Vector3 = pg - dd * 0.004 - kk * 0.020
+		var quanto := smoothstep(0.86, 1.0, ag) if t < levanta else exp(-7.0 * (t - levanta)) * cos(20.0 * (t - levanta))
+		if t < levanta:
+			pano_era = palma
+		pulso_h = c.onde("hand_" + outro)
+		pano_c.a.agarra(cena_p(c, pano_era), quanto, 0.55 * smoothstep(0.0, 0.3, t - levanta) if t >= levanta else 0.0)
 	# joelhos no chão dos dois lados da cintura, peito do pé deitado atrás. Na entrada desce um, depois o outro
 	for pq in [["r", 1.0, 0.10, 0.62], ["l", -1.0, 0.50, 1.02]]:
 		var z: float = pq[1]

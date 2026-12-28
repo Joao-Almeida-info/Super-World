@@ -339,7 +339,7 @@ func apply_look(d: Dictionary) -> void:
 	else:
 		_hanging(d["cut"], suit)
 	coat = 1.0 if d["acc"] in [1, 5, 7] else 0.0
-	if style != "Careca" and not Anime.CABELOS.has(style):
+	if not style in ["Careca", "Raspado"] and not Anime.CABELOS.has(style):
 		_hair(style, hairc, Look.cor(d, "tipc", Color(0, 0, 0, 0)))
 	var capuz: bool = Look.ACESS[d["acess"]] == "Capuz" or Look.ACESS[int(d.get("acess2", 0))] == "Capuz"
 	tem_capuz = capuz
@@ -2567,7 +2567,7 @@ func _leg(sd: String, fi: int, goal: Vector3, n: Vector3, flat: float) -> void:
 
 # mão que encosta no corpo encosta de verdade: gesto -> [lado, osso, ponto do pulso, dedos, costas da mão, início, fim]
 const TOUCH := {
-	"p/scout": ["r", "Head", Vector3(-0.150, 1.700, 0.098), Vector3(0.97, 0.10, 0.10), Vector3(0.05, 0.95, 0.30), 0.30, 3.25],
+	"p/scout": ["r", "Head", Vector3(-0.140, 1.674, 0.116), Vector3(0.93, 0.34, 0.06), Vector3(-0.28, 0.88, 0.38), 0.30, 3.25],
 	# gesto que encosta: a mão chega na testa, no queixo, na cabeça, no peito. [.., dedos, vaivém]
 	"p/a_testa": ["r", "Head", Vector3(-0.070, 1.648, 0.150), Vector3(0.62, 0.78, -0.12), Vector3(0.05, 0.12, 0.99), 0.05, 2.35, 0.16, 0.0],
 	"p/a_pensa": ["r", "Head", Vector3(-0.050, 1.490, 0.132), Vector3(0.36, 0.92, -0.14), Vector3(-0.45, 0.10, 0.88), 0.10, 2.0, 0.72, 0.0],
@@ -2921,7 +2921,7 @@ func _cruza(delta: float) -> void:
 			acerto_v[4][n][j] = lerpf(acerto_v[4][n][j], acerto[4][n][j], 0.14)
 	_poe_cruz(A, B, m, h, X, up, fw, w, acerto_v[1], acerto_v[2], acerto_v[3])
 	if w > 0.5:
-		_dedos(B, [0.10, 0.10, 0.12, 0.14, 0.95])
+		_dedos(B, [0.30, 0.32, 0.34, 0.36, 0.95])
 		var c: Array = acerto_v[4]
 		_dedos(A, [c[0], c[1], c[2], c[3], POLEGAR], 0.0, 1.0, false)
 	_pano_cede(w, fw)
@@ -3361,11 +3361,12 @@ var toque
 func _poe_cruz(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3, fw: Vector3, w: float, mao: float, baixo: float, entre: float) -> void:
 	var gr: float = an.braco_g if an else 0.0
 	var R := 0.046 + thick * 0.4 + gr
-	var ab := -up * 0.95 + fw * (0.55 + R * 3.0 + entre * 6.0)
-	_arm(A, m - X * h * 0.45 - up * 0.19 + fw * (0.17 + R + entre), w, null, X * 0.8 + ab)
+	# o cotovelo cai perto das costelas; alto e aberto, o antebraço visto de trás virava um toco
+	var ab := -up * 1.05 + fw * (0.28 + R * 2.4 + entre * 6.0)
+	_arm(A, m - X * h * 0.45 - up * 0.235 + fw * (0.17 + R + entre), w, null, X * 0.62 + ab)
 	var so := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + A)).origin
 	var eo := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + A)).origin
-	_arm(B, eo + (so - eo).normalized() * 0.075 - X * (R + 0.085) + fw * (baixo - R * 0.35), w, _palm(B, X * 0.90 - fw * 0.42 + up * 0.16, -fw - X * 0.4), -X * 0.8 - up * 0.95 + fw * (0.55 + R * 3.0 + baixo * 8.0))
+	_arm(B, eo + (so - eo).normalized() * 0.054 - X * (R + 0.108) + fw * (baixo - R * 0.80), w, _palm(B, X * 0.86 - fw * 0.60 + up * 0.06, -fw - X * 0.4), -X * 0.55 - up * 1.05 + fw * (0.20 + R * 2.2 + baixo * 8.0))
 	so = skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + B)).origin
 	eo = skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + B)).origin
 	# a palma deita no braço: segue a inclinação dele, com os nós dos dedos na quina de fora, de onde eles dão a volta
@@ -3375,7 +3376,7 @@ func _poe_cruz(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vecto
 	if D.dot(X) > 0.0:
 		D = -D
 	D = (D + ax * 0.15).normalized()
-	_arm(A, eo + ax * 0.085 + N * (0.055 + mao) - D * 0.062, w, _palm(A, D, N), X * 0.8 + ab)
+	_arm(A, eo + ax * 0.085 + N * (0.055 + mao) - D * 0.062, w, _palm(A, D, N), X * 0.62 + ab)
 
 
 func _ponto(b: String) -> Vector3:

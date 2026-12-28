@@ -50,6 +50,27 @@ void fragment() {
 	// a dobra puxa para o quente, não para o cinza
 	float dk = clamp(1.0 - dot(t, vec3(0.3, 0.5, 0.2)), 0.0, 1.0);
 	c = mix(c, c * vec3(1.05, 0.86, 0.82), dk * 0.8);
+	if (rosto > 0.5 && beard > 0.5 && rp.z > -0.036) {
+			vec2 p = rp.xy; float ax = abs(p.x);
+			float zona = smoothstep(1.603, 1.588, p.y + ax * 0.05) * smoothstep(0.0, 0.02, rp.z);
+			float bigode = smoothstep(0.030, 0.026, ax) * smoothstep(0.0060, 0.0044, abs(p.y - 1.6035 + 0.0045 * smoothstep(0.004, 0.028, ax)) * (1.0 + 0.9 * smoothstep(0.014, 0.030, ax)));
+			float lado = smoothstep(0.052, 0.062, ax) * smoothstep(1.660, 1.640, p.y);
+			float cav = smoothstep(0.022, 0.014, ax) * smoothstep(1.588, 1.582, p.y);
+			float boca = 1.0 - smoothstep(0.022, 0.016, ax) * sino(p.y, 1.5905, 0.0055);
+			if (beard > 1.5) {
+				// por baixo das mechas: a mesma área delas, sem borda dura
+				float topo = mix(1.594, 1.654, smoothstep(0.044, 0.012, rp.z));
+				zona = smoothstep(topo + 0.001, topo - 0.007, p.y) * smoothstep(0.022, 0.030, ax) * (1.0 - smoothstep(0.079, 0.081, ax) * step(1.598, p.y));
+				zona = max(zona, smoothstep(1.5795, 1.5745, p.y) * smoothstep(0.032, 0.026, ax) * smoothstep(0.012, 0.022, rp.z));
+				lado = 0.0;
+				bigode = smoothstep(0.027, 0.023, ax) * smoothstep(0.0046, 0.0030, abs(p.y - 1.5975 + 0.10 * max(ax - 0.010, 0.0)));
+				cav = smoothstep(0.022, 0.018, ax) * smoothstep(1.5795, 1.5745, p.y) * smoothstep(0.012, 0.022, rp.z);
+				boca = 1.0;
+			}
+			float b = beard < 1.5 ? 0.30 * max(zona, max(bigode, lado)) * boca : (beard < 2.5 ? 0.92 * cav : (beard < 3.5 ? 0.94 * max(zona * boca, max(bigode, lado)) : 0.94 * bigode));
+			float fio = 0.86 + 0.28 * h2(vec2(floor(p.x * 900.0), floor(p.y * 180.0)));
+			c = mix(c, pelo * fio, b);
+		}
 	if (rosto > 0.5 && rp.z > -0.01) {
 		vec2 p = rp.xy; float ax = abs(p.x);
 		float cor_k = max(blush, corado);
@@ -64,16 +85,6 @@ void fragment() {
 			float r = seg(vec2(ax, p.y), vec2(0.021, 1.618), vec2(0.031, 1.594), 0.0013) + 0.8 * seg(vec2(ax, p.y), vec2(0.022, 1.632), vec2(0.044, 1.626), 0.0011) + 0.7 * seg(vec2(ax, p.y), vec2(0.062, 1.652), vec2(0.071, 1.660), 0.0010) + 0.7 * seg(vec2(ax, p.y), vec2(0.062, 1.648), vec2(0.072, 1.645), 0.0010);
 			r += 0.5 * smoothstep(0.0010, 0.0004, abs(p.y - 1.722 - 0.12 * ax * ax * 20.0)) * smoothstep(0.042, 0.030, ax) + 0.5 * smoothstep(0.0010, 0.0004, abs(p.y - 1.733 - 0.10 * ax * ax * 20.0)) * smoothstep(0.036, 0.024, ax);
 			c *= 1.0 - 0.42 * age * min(r, 1.0);
-		}
-		if (beard > 0.5) {
-			float zona = smoothstep(1.603, 1.588, p.y + ax * 0.05) * smoothstep(0.0, 0.02, rp.z);
-			float bigode = smoothstep(0.030, 0.026, ax) * smoothstep(0.0060, 0.0044, abs(p.y - 1.6035 + 0.0045 * smoothstep(0.004, 0.028, ax)) * (1.0 + 0.9 * smoothstep(0.014, 0.030, ax)));
-			float lado = smoothstep(0.052, 0.062, ax) * smoothstep(1.660, 1.640, p.y);
-			float cav = smoothstep(0.022, 0.014, ax) * smoothstep(1.588, 1.582, p.y);
-			float boca = 1.0 - smoothstep(0.022, 0.016, ax) * sino(p.y, 1.5905, 0.0055);
-			float b = beard < 1.5 ? 0.30 * max(zona, max(bigode, lado)) * boca : (beard < 2.5 ? 0.92 * cav : (beard < 3.5 ? 0.94 * max(zona * boca, max(bigode, lado)) : 0.94 * bigode));
-			float fio = 0.86 + 0.28 * h2(vec2(floor(p.x * 900.0), floor(p.y * 180.0)));
-			c = mix(c, pelo * fio, b);
 		}
 		int m = int(marks + 0.5);
 		float k = 0.0;

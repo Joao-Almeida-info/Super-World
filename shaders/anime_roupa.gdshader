@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode specular_disabled, ambient_light_disabled, cull_disabled;
 #include "res://shaders/anime.gdshaderinc"
+#include "res://shaders/garra.gdshaderinc"
 uniform sampler2D tex : filter_linear_mipmap, repeat_disable;
 uniform vec3 c1 : source_color = vec3(0.2, 0.3, 0.6);
 uniform vec3 c2 : source_color = vec3(0.9);
@@ -21,6 +22,7 @@ void vertex() {
 	VERTEX += barriga(rp);
 	cede(VERTEX, rp);
 	VERTEX += NORMAL * folga * (bainha > 0.1 ? smoothstep(0.94, 0.82, rp.y) : 1.0);      // a folga vem depois de ceder: onde o braço aperta, o pano continua por cima da pele
+	agarra(VERTEX, NORMAL, rp);
 	if (solta > 0.0) {
 		float k = solta * smoothstep(0.98, 0.30, rp.y);
 		VERTEX += (pull - vec3(0.0, -1.0, 0.0)) * vec3(0.16, 0.05, 0.16) * k;
@@ -72,6 +74,7 @@ void fragment() {
 	vec3 dob = vec3(clamp(t.r / 0.80, 0.0, 1.25));
 	vec3 fundo = c * mix(vec3(0.62, 0.60, 0.74), vec3(0.72, 0.70, 0.82), dot(c, vec3(0.33)));
 	c = mix(fundo, c, smoothstep(0.35, 1.02, dob.r)) * mix(1.0, dob.r, 0.35);
+	c *= 1.0 - 0.50 * garra_prega(rp);
 	if (!FRONT_FACING) c *= 0.55;
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = n;

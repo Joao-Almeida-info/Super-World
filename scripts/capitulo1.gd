@@ -8,7 +8,7 @@ const LAMPIAO := [Vector3(-0.25, -0.8, -0.55), Color(1.0, 0.86, 0.70), 0.46]
 const PORAO := [Vector3(0.3, -0.7, -0.6), Color(0.84, 0.86, 1.0), 0.30]
 const BETO := {"kid": 1, "alt": 140, "build": 0, "corpo": 2, "hair": 0, "hairc": 1, "face": 5, "eyes": 3, "cut": 0, "c1": 10, "c2": 7, "c3": 3, "skin": 3}
 const ATENDENTE := {"corpo": 3, "build": 1, "height": 1, "hair": 9, "hairc": 1, "beard": 4, "face": 4, "eyes": 5, "mood": 4, "cut": 3, "c1": 7, "c2": 6, "skin": 2}
-const CAIO := {"corpo": 0, "build": 3, "height": 2, "hair": 15, "hairc": 1, "beard": 3, "face": 2, "eyes": 5, "mood": 0, "cut": 4, "c1": 6, "c2": 1, "c3": 6, "skin": 3, "marks": 1}
+const CAIO := {"base": 1, "auto": 0, "sex": 0, "rosto": 0, "corpo": 0, "build": 3, "height": 2, "hair": 15, "hairc": 1, "beard": 3, "face": 2, "eyes": 5, "mood": 0, "cut": 4, "cima": 13, "est": 0, "baixo": 0, "pes": 2, "luva": 0, "c1": 1, "c2": 6, "c3": 6, "b1": 7, "b2": 7, "s1": 8, "skin": 3, "marks": 1}
 const FREGUES := [
 	{"corpo": 3, "build": 3, "height": 2, "hair": 7, "hairc": 11, "beard": 3, "face": 2, "eyes": 7, "cut": 2, "c1": 1, "c2": 6, "skin": 2},
 	{"corpo": 1, "sex": 1, "build": 1, "hair": 3, "hairc": 4, "eyes": 8, "cut": 3, "c1": 4, "c2": 6, "skin": 4},
@@ -389,7 +389,7 @@ static func _surra() -> Array:
 		["w", 2.1, {"plano": {"de": "", "cam": Vector3(4.15, 0.85, 3.15), "cam2": Vector3(4.35, 0.80, 2.95), "alvo": "", "fora": Vector3(5.2, 0.68, 0.1), "fov": 40.0, "foco": "j", "abre": 0.35}}],
 	]
 	# cada toque é um soco: os dois primeiros secos, os do meio com o corpo todo, os últimos já sem braço
-	var golpes := [["r", 0.80], ["r", 0.92], ["l", 1.0], ["r", 1.12], ["l", 0.92], ["r", 0.72]]
+	var golpes := [["r", 0.80], ["r", 0.92], ["r", 1.0], ["r", 1.12], ["r", 0.92], ["r", 0.72]]      # a esquerda não larga a camisa
 	for q in golpes.size():
 		var g: Array = golpes[q]
 		var o := {}
@@ -405,7 +405,7 @@ static func _surra() -> Array:
 		p.append(["w", [0.62, 0.70, 0.95, 1.25, 1.05, 1.30][q]])
 	p.append_array([
 		# o sétimo sobe, treme, e o quadro abre para o menino. O botão continua na tela, e ninguém avisa nada
-		["x", "x", "chama", _arma.bind("l", 1.0)], ["x", "x", "som", "an_vacuo", 0.7, 0.0], ["x", "x", "chama", _menino],
+		["x", "x", "chama", _arma.bind("r", 1.0)], ["x", "x", "som", "an_vacuo", 0.7, 0.0], ["x", "x", "chama", _menino],
 		["w", 1.1, {"plano": {"de": "", "cam": Vector3(6.55, 0.55, 1.05), "cam2": Vector3(6.45, 0.56, 1.0), "alvo": "", "fora": Vector3(5.05, 0.86, 0.05), "fov": 36.0, "foco": "j", "abre": 0.7, "cor": 0.4}}],
 		["x", "x", "chama", _treme.bind(1.0)], ["x+", 0.5, "x", "chama", _olha_menino],
 		["w", 2.0, {"plano": {"de": "", "cam": Vector3(2.35, 0.55, 3.05), "cam2": Vector3(2.50, 0.53, 2.80), "alvo": "", "fora": Vector3(3.75, 0.55, 0.50), "fov": 44.0, "foco": "b", "abre": 0.8, "cor": 0.35}}],

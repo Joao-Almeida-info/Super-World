@@ -508,7 +508,7 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 		[3.6, stand, "io"]])
 	# protege os olhos do sol e procura algo ao longe
 	# a mão encosta na testa e fica; quem vira é o tronco, com a cabeça junto
-	var brow := reach(-1.0, Vector3(-0.155, 1.70, 0.105), Vector3(-1.0, 0.1, 0.35))
+	var brow := reach(-1.0, Vector3(-0.140, 1.676, 0.118), Vector3(-0.75, -0.75, 0.10))
 	var scout := p(stand, {"spine": Vector3(3, 12, -2), "head": Vector3(-2, 3, 0), "fist": 0.06, "ar": brow})
 	_add(sk, "scout", [[0.0, stand], [0.55, scout, "io"], [1.3, p(scout, {"spine": Vector3(4, 14, -2)})], [2.1, p(scout, {"spine": Vector3(4, -14, 1), "head": Vector3(-3, -3, 0)}), "io"], [3.0, p(scout, {"spine": Vector3(5, -17, 1), "head": Vector3(-4, -4, 0)})], [3.7, stand, "io"]])
 	# braços cruzados de verdade: um por cima do outro, encostados no peito

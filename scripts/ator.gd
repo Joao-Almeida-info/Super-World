@@ -78,6 +78,44 @@ func _aura_filme(cor: Color, tam: float) -> void:
 	set_aura(tam > 0.0, cor, tam)
 
 
+# ---------- alguém segura a camisa
+const Garra := preload("res://scripts/garra.gd")
+var garra_p := Vector3.ZERO         # o ponto do pano, no corpo parado
+var garra_m: Array = []             # pano e traço dele
+func prepara_garra(perto: Vector3) -> void:
+	garra_m.clear()
+	for g in find_children("*", "MeshInstance3D", true, false):
+		if g.mesh == null or g.mesh.get_surface_count() != 1:
+			continue
+		var m = g.get_active_material(0)
+		if not (m is ShaderMaterial and m.shader and m.shader.resource_path.ends_with("anime_roupa.gdshader")) or float(m.get_shader_parameter("peca")) > 2.5:
+			continue
+		var r: Array = Garra.refina(g.mesh, perto)
+		if r.is_empty():
+			continue
+		g.mesh = r[0]
+		g.set_surface_override_material(0, m)
+		garra_p = r[1]
+		garra_m.append(m)
+		if m.next_pass:
+			garra_m.append(m.next_pass)
+
+
+# para onde o pano vai, no mundo, e quanto (1 = dentro da mão, 0 = solto)
+func agarra(para: Vector3, k: float, amassado := 0.0) -> void:
+	if garra_m.is_empty():
+		return
+	var i := skeleton.find_bone("spine_03")
+	var pose := skeleton.get_bone_global_pose(i) * skeleton.get_bone_global_rest(i).affine_inverse()
+	var v := skeleton.global_transform.affine_inverse() * para - pose * garra_p
+	var b := pose.basis.orthonormalized()
+	for m in garra_m:
+		m.set_shader_parameter("garra", Vector4(garra_p.x, garra_p.y, garra_p.z, k))
+		m.set_shader_parameter("garra_v", v)
+		m.set_shader_parameter("garra_b", b)
+		m.set_shader_parameter("amassado", amassado)
+
+
 # o punho entra: a barriga e a roupa por cima afundam juntas
 var mats_corpo: Array = []
 func afunda(k: float, para: Vector3) -> void:
