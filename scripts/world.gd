@@ -255,6 +255,8 @@ func set_quality(q: int) -> void:
 	campo.size([0, 22, 34, 44, 60][cq], maxi(cq - 1, 0))
 	for x in [mata_mat, foto_mat]:
 		x.set_shader_parameter("lod", Vector2(PERTO[arv_q], MEIO[arv_q]))
+	for a in get_tree().get_nodes_in_group("arvore_solta"):
+		_solta_lod(a)
 	var det := 1.0 if m.nivel("g_det") > 0 else 0.0
 	pinta_chao(det < 0.5)
 	for x in [ground_mat, liso_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat, tuft_mat, far_mat, mid_mat]:
@@ -1446,8 +1448,20 @@ func _arvores_perto(pos: Vector3, delta: float) -> void:
 
 
 # árvore solta (praça, quintal): as mesmas três distâncias
+# no Baixo, com a tela menor, a de perto e a do meio dão o mesmo desenho já a 6,5 m, com um terço dos triângulos
+const SOLTA := [6.5, 11.0, 11.0, 11.0]
+
+
+func _solta_lod(n: Node3D) -> void:
+	var a: float = SOLTA[arv_q] * float(n.get_meta("k"))
+	(n.get_child(0) as MeshInstance3D).visibility_range_end = a
+	(n.get_child(1) as MeshInstance3D).visibility_range_begin = a
+
+
 func arvore(kind: int, k := 1.0) -> Node3D:
 	var n := Node3D.new()
+	n.set_meta("k", k)
+	n.add_to_group("arvore_solta")
 	for i in 4:
 		var x := MeshInstance3D.new()
 		x.mesh = trees[kind][mini(i, 2)]
@@ -1456,6 +1470,7 @@ func arvore(kind: int, k := 1.0) -> Node3D:
 		x.visibility_range_begin = [0.0, 11.0 * k, 48.0 * k, 0.0][i]
 		x.visibility_range_end = [11.0 * k, 48.0 * k, 0.0, 48.0 * k][i]
 		n.add_child(x)
+	_solta_lod(n)
 	return n
 
 
