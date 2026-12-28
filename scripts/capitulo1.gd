@@ -175,6 +175,23 @@ static func reencontro(main, joao: Dictionary) -> Dictionary:
 		"gente": {"j": [joao, Vector3(-0.62, 0, 0), E, 0.4], "n": [_g(main, CAIO), S, D, 1.3], "b": [_g(main, BETO), Vector3(-4.2, 0, 2.6), E, 0.7]}, "passos": p})
 
 
+# o pau caído no mato, onde a mão dele vai achar
+static func _pau_chao(F, onde: Vector3) -> void:
+	var v = F.get_node_or_null("pau_chao")
+	if v:
+		v.name = "x"
+		v.queue_free()
+	if onde == Vector3.INF:
+		return
+	var o: Node3D = F.main.Objetos.make("pau")
+	o.name = "pau_chao"
+	F.add_child(o)
+	o.position = onde
+	var g: Vector3 = o.global_position
+	o.global_position.y = F.main.world.ground(g.x, g.z) + 0.05
+	o.rotation = Vector3(PI * 0.5, 0.5, 0)
+
+
 # pau na mão: preso ao osso, para acompanhar o golpe inteiro
 static func _pau(F, k: String, tipo: String) -> void:
 	var a = F.A[k]
@@ -221,9 +238,9 @@ static func _surra() -> Array:
 		["w", 2.7, {"plano": {"de": "", "cam": Vector3(0.45, 0.72, 3.05), "cam2": Vector3(0.75, 0.70, 3.05), "alvo": "", "fora": Vector3(0.55, 0.80, 0), "fov": 46.0, "foco": "n", "abre": 0.35}}],
 		["x", "x", "chama", _solta_dois], ["x", "j", "poe", Vector3(-0.02, 0, 0), E], ["x", "j", "corpo", "g/calm", 0.6, 0.0], ["x", "n", "poe", Vector3(2.0, 0, -0.1), D], ["x", "n", "corpo", "p/caido", 1.0, 0.0],
 		# ---- 3. o pau: ele tateia o chão, acha, e quebra em quem não pisca
-		["x", "n", "olha", "nd"], ["x", "n", "cara", "medo", 9.0], ["x", "n", "efeito", {}], ["x", "n", "mao", "r", Vector3(2.15, 0.10, -0.55), 1.0, Vector3.ZERO, 0.8], ["x+", 0.7, "x", "chama", func(F): _pau(F, "n", "pau")], ["x+", 0.7, "x", "som", "block", 1.5, -8.0],
-		["w", 1.3, {"plano": {"de": "", "cam": Vector3(1.45, 0.60, -1.75), "cam2": Vector3(1.55, 0.52, -1.55), "alvo": "", "fora": Vector3(2.12, 0.20, -0.45), "fov": 40.0, "foco": "nd", "abre": 0.8}}],
-		["x", "n", "mao", "r", null], ["x", "n", "poe", Vector3(0.92, 0, 0), D], ["x", "n", "corpo", "OverhandThrow", 1.5, 0.0], ["x", "n", "cara", "urro", 99.0], ["x", "n", "olha", "j"], ["x", "j", "corpo", "g/calm", 0.6, 0.0], ["x", "j", "cara", "anjo", 99.0], ["x", "j", "cabeca", Vector3(0.05, 0, 0)], ["x", "j", "olha", "n"], ["x", "j", "aura", R, 0.0], ["x+", 0.1, "x", "som", "whoosh", 0.75, 2.0],
+		["x", "n", "olha", "nd"], ["x", "n", "cara", "medo", 9.0], ["x", "n", "efeito", {}], ["x", "x", "chama", _pau_chao.bind(Vector3(2.22, 0.05, -0.62))], ["x+", 0.35, "n", "mao", "r", Vector3(2.20, 0.09, -0.58), 1.0, Vector3.ZERO, 0.8], ["x+", 0.95, "x", "chama", func(F): _pau(F, "n", "pau"); _pau_chao(F, Vector3.INF)], ["x+", 0.7, "x", "som", "block", 1.5, -8.0],
+		["w", 1.3, {"plano": {"de": "", "cam": Vector3(2.55, 0.40, -1.75), "cam2": Vector3(2.48, 0.36, -1.55), "alvo": "", "fora": Vector3(2.14, 0.16, -0.50), "fov": 40.0, "foco": Vector3(2.2, 0.1, -0.6), "abre": 0.8}}],
+		["x", "n", "mao", "r", null], ["x", "n", "poe", Vector3(1.22, 0, 0.10), D], ["x", "n", "corpo", "OverhandThrow", 1.5, 0.0], ["x", "n", "cara", "urro", 99.0], ["x", "n", "olha", "j"], ["x", "j", "corpo", "g/calm", 0.6, 0.0], ["x", "j", "cara", "anjo", 99.0], ["x", "j", "cabeca", Vector3(0.05, 0, 0)], ["x", "j", "olha", "n"], ["x", "j", "aura", R, 0.0], ["x+", 0.1, "x", "som", "whoosh", 0.75, 2.0],
 		["w", 0.36, {"plano": {"de": "", "cam": Vector3(0.45, 1.35, 3.0), "alvo": "", "fora": Vector3(0.45, 1.35, 0), "fov": 40.0, "foco": "j", "abre": 0.4}}],
 		["x", "x", "farpas", "j", Vector3(-1, 0, 0.3)], ["x", "x", "chama", func(F): _pau(F, "n", "pau_meio")], ["x", "x", "som", "crack", 0.9, 5.0], ["x", "x", "som", "block", 0.8, 2.0], ["x", "x", "tranco", 1.2], ["x", "x", "clarao", 0.4], ["x", "x", "trava", 0.14], ["x", "j", "cabeca", Vector3(0.02, 0.10, 0.06)],
 		["w", 0.35],
@@ -231,10 +248,10 @@ static func _surra() -> Array:
 		["x", "n", "corpo", "p/a_recua", 0.7, 0.2], ["x", "n", "cara", "desespero", 8.0], ["x", "n", "olha", "nd"], ["x+", 0.7, "n", "olha", "j"], ["x+", 0.9, "x", "chama", func(F): _pau(F, "n", "")], ["x+", 1.1, "x", "som", "block", 1.7, -8.0],
 		["w", 1.6, {"plano": {"de": "n", "cam": Vector3(-0.62, 0.02, 0.62), "alvo": "n", "fov": 28.0, "abre": 1.2}}],
 		# ---- 4. a fuga: corre, tropeça; ele se abaixa, pega o que sobrou e vem andando
-		["x", "n", "poe", Vector3(1.1, 0, 0), E], ["x", "n", "corpo", "Jog_Fwd_Loop", 1.25, 0.0], ["x", "n", "vai", Vector3(3.9, 0, 0.1), 1.25], ["x", "n", "olha", ""], ["x+", 1.2, "n", "corpo", "p/drop", 1.0, 0.1], ["x+", 1.25, "n", "vai", Vector3(4.5, 0, 0.1), 0.35], ["x+", 1.4, "x", "som", "heavy", 1.1, -5.0], ["x+", 1.8, "n", "vira", D, 0.35], ["x+", 1.8, "n", "corpo", "p/caido", 0.8, 0.35], ["x+", 1.9, "n", "olha", "j"],
+		["x", "n", "poe", Vector3(1.1, 0, 0), E], ["x", "n", "corpo", "Jog_Fwd_Loop", 1.25, 0.0], ["x", "n", "vai", Vector3(3.9, 0, 0.1), 1.25], ["x", "n", "olha", ""], ["x+", 1.12, "x", "chama", func(F): Surra.cai(F, "n", Vector3(3.55, 0, 0.09))], ["x+", 1.52, "x", "som", "heavy", 1.1, -5.0],
 		["x+", 0.6, "j", "corpo", "p/pega", 0.9, 0.3], ["x+", 1.5, "x", "chama", func(F): _pau(F, "j", "pau_meio")], ["x+", 1.5, "x", "som", "block", 1.4, -8.0], ["x+", 2.0, "j", "corpo", "g/calm", 0.6, 0.5],
 		["w", 2.7, {"plano": {"de": "", "cam": Vector3(-1.3, 1.25, 2.5), "cam2": Vector3(-1.1, 1.20, 2.4), "alvo": "", "fora": Vector3(1.1, 0.95, 0), "fov": 44.0, "foco": "j", "abre": 0.3}}],
-		["x", "j", "corpo", "Walk_Formal_Loop", 0.62, 0.4], ["x", "j", "vai", Vector3(4.15, 0, 0.05), 11.6], ["x", "j", "cara", "anjo", 99.0], ["x", "n", "vai", Vector3(5.0, 0, 0.1), 3.6],
+		["x", "j", "corpo", "Walk_Formal_Loop", 0.62, 0.4], ["x", "j", "vai", Vector3(4.15, 0, 0.05), 11.6], ["x", "j", "cara", "anjo", 99.0], ["x", "x", "chama", func(F): Surra.livra(F, "n"); F.S = null], ["x", "n", "poe", Vector3(4.5, 0, 0.1), D], ["x", "n", "corpo", "p/caido", 0.8, 0.0], ["x", "n", "olha", "j"], ["x", "n", "vai", Vector3(5.0, 0, 0.1), 3.6],
 		["x+", 0.6, "x", "som", "pisada", 1.0, -4.0], ["x+", 1.7, "x", "som", "pisada", 0.95, -4.0], ["x+", 2.8, "x", "som", "pisada", 1.0, -3.0],
 		# de trás do vilão: ele pequeno e longe, vindo
 		["w", 3.0, {"plano": {"de": "n", "cam": Vector3(0.62, 0.25, 0.42), "cam2": Vector3(0.62, 0.18, 0.40), "alvo": "j", "fora": Vector3(0.5, -0.45, 0), "fov": 36.0, "foco": "j", "abre": 0.7}}],

@@ -374,6 +374,55 @@ func heroi_pe(c) -> void:
 	c.perna("r", tr.lerp(Vector3(-1.32, 0.13, 0.04), tro).lerp(joelho, joe), Vector3(1.0, 0.1 + 0.9 * joe, 0.20 * (1.0 - joe)), Vector3(1.0, -0.05 - 0.75 * solta - 1.6 * joe, 0.25 * (1.0 - joe)).normalized(), Vector3(0.75 * solta + 1.6 * joe, 1.0, 0).normalized())
 
 
+# corre, o pé prende, as mãos chegam antes do peito; e ele se vira no chão para ver quem vem
+var tp := 99.0
+func tropeca(c) -> void:
+	var u := t - tp
+	var pel: Vector3 = K(u, [[0.0, Vector3(0, 0.93, 0)], [0.16, Vector3(0.34, 0.84, 0)], [0.40, Vector3(0.80, 0.44, 0), "i"], [0.52, Vector3(0.92, 0.36, 0), "o"], [0.90, Vector3(0.98, 0.42, 0)], [1.30, Vector3(1.10, 0.26, 0.02)], [1.55, Vector3(1.18, 0.135, 0.0), "i"], [2.2, Vector3(1.26, 0.135, 0.0)]])
+	var vira: float = K(u, [[0.0, 90.0], [0.80, 90.0], [1.18, 20.0], [1.55, -90.0]])
+	var inc: float = K(u, [[0.0, 14.0], [0.16, 34.0, "i"], [0.42, 78.0], [0.60, 70.0], [0.85, 62.0], [1.18, 18.0], [1.55, -34.0]])
+	var tr: float = K(u, [[0.0, 10.0], [0.20, 14.0], [0.42, -14.0], [0.62, 14.0], [1.18, 26.0], [1.55, 14.0]])
+	c.quadril(pel, _giro(vira, inc))
+	c.tronco(Vector3(tr, 0, 0))
+	c.cabeca(Vector3(K(u, [[0.0, -10.0], [0.42, -44.0], [0.62, -8.0], [1.0, 10.0], [1.55, 14.0]]), 0, 0))
+	for sd in ["l", "r"]:
+		var s := 1.0 if sd == "l" else -1.0
+		# enquanto olha para +X a esquerda dele é -Z; virado, vira +Z
+		var chao := Vector3(1.42, 0.055, -0.24 * s)
+		var atras := pel + Vector3(0.42, 0.0, 0.30 * s)
+		atras.y = 0.055
+		var corre: Vector3 = pel + Vector3(0.22 * s, 0.20, -0.25 * s)
+		var m: Vector3 = K(u, [[0.0, corre], [0.18, pel + Vector3(0.55, 0.20, -0.26 * s), "o"], [0.40, chao, "i"], [0.85, chao], [1.18, Vector3(1.30, 0.30, 0.05 + 0.30 * s)], [1.55, atras]])
+		if u > 1.55:
+			m = atras
+		var ap := smoothstep(0.1, 0.35, u)
+		var dedo: Vector3 = Vector3(0.6, -0.6, 0).lerp(Vector3(1.0, 0.0, -0.3 * s), ap).lerp(Vector3(0.6, 0.0, 0.8 * s), smoothstep(1.0, 1.5, u))
+		c.braco(sd, m, Vector3(-0.3, 0.2, -1.0 * s).lerp(Vector3(0.3, 0.2, 1.0 * s), smoothstep(0.95, 1.45, u)), dedo, Vector3(0, 1, 0), 0.10, Vector3.ZERO, 0.1)
+		# o pé direito prende na terra; o esquerdo ainda tenta o passo
+		var an: Vector3
+		if s < 0.0:
+			an = K(u, [[0.0, Vector3(-0.42, 0.12, 0.10)], [0.22, Vector3(-0.30, 0.13, 0.10)], [0.44, Vector3(0.10, 0.12, 0.13)], [0.85, Vector3(0.42, 0.08, 0.13)], [1.18, Vector3(0.72, 0.10, 0.02)], [1.55, Vector3(0.62, 0.080, -0.18)], [2.2, Vector3(0.60, 0.080, -0.18)]])
+		else:
+			an = K(u, [[0.0, Vector3(0.30, 0.20, -0.10)], [0.20, Vector3(0.52, 0.10, -0.12)], [0.44, Vector3(0.30, 0.13, -0.14)], [0.85, Vector3(0.50, 0.08, -0.14)], [1.18, Vector3(0.88, 0.16, 0.38)], [1.55, Vector3(0.50, 0.080, 0.20)], [2.2, Vector3(0.44, 0.080, 0.20)]])
+		var fim := smoothstep(1.05, 1.5, u)
+		var pt := Vector3(1.0, -0.4, 0).lerp(Vector3(-0.6, -0.8, 0), smoothstep(0.2, 0.5, u)).lerp(Vector3(-0.8, 0.55, 0.2 * s), fim)
+		var pe := Vector3(0.3, 1, 0).lerp(Vector3(0.6, -0.7, 0), smoothstep(0.2, 0.5, u)).lerp(Vector3(0.5, 0.8, 0), fim)
+		c.perna(sd, an, Vector3(1.0, -0.35, -0.15 * s).lerp(Vector3(-0.2, 1.0, 0.22 * s), fim), pt.normalized(), pe.normalized())
+
+
+static func cai(F_, k: String, onde: Vector3) -> void:
+	var S = load("res://scripts/surra.gd").new()
+	S.F = F_
+	F_.S = S
+	S.tp = 0.0
+	var b := Node3D.new()
+	F_.add_child(b)
+	b.position = onde
+	S.assenta(b)
+	S.liga(k, b, S.tropeca)
+	F_.S_ordem = [k]
+
+
 static func de_pe(F_, quem_apanha: String, quem_bate: String, onde: Vector3) -> void:
 	var S = load("res://scripts/surra.gd").new()
 	S.F = F_
