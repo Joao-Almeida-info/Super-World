@@ -54,6 +54,9 @@ var caiu := Callable()      # a cabeça encontra o chão
 var espera := false
 func passo(delta: float) -> void:
 	var t0 := t
+	# pendurado no punho o tempo quase para: é onde dói
+	if t - hb > 0.07 and t - hb < 0.82:
+		delta *= 0.34
 	t += delta
 	susto_m *= exp(-delta * 4.0)
 	olha_k = move_toward(olha_k, 0.0 if olha_para == Vector3.INF else 1.0, delta * 2.2)
@@ -248,6 +251,140 @@ func menino(c) -> void:
 		var joe := Vector3(0.15 * s, 0.44, 0.24) * k
 		c.braco(sd, ore.lerp(joe, ol), Vector3(0.45 * s, -0.9, 0.75), Vector3(0.0, 0.85, -0.5).lerp(Vector3(-0.5 * s, 0.0, 0.8), ol), Vector3(s, 0.1, 0.1).lerp(Vector3(0.0, 1.0, 0.2), ol), 0.12, Vector3(0, 8.0, 9.0 + 16.0 * susto) * (1.0 - ol))
 		c.perna(sd, Vector3(0.12 * s, 0.085, 0.02) * k, Vector3(0.22 * s, 0.6, 1.0), Vector3(0.22 * s, -0.05, 1.0), Vector3(0, 1, 0))
+
+
+# ------------------------------------------------------------------ em pé: o soco que levanta do chão, e a joelhada
+# Origem = pés de quem apanha. Ele olha para -X; o outro vem de -X olhando para +X.
+var hb := 99.0              # hora do soco na barriga
+var hj := 99.0              # hora da joelhada
+var ventre := Vector3.ZERO
+var ombro_v := Vector3.ZERO
+var cara_v := Vector3.ZERO
+
+static func _giro(yaw: float, frente: float, lado := 0.0) -> Basis:
+	return Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.RIGHT, deg_to_rad(frente)) * Basis(Vector3.BACK, deg_to_rad(lado))
+
+
+func vilao_pe(c) -> void:
+	var u := t - hb
+	var k := t - hj
+	var resp := sin(t * TAU * 1.1)
+	var pend := 1.0 if u > 0.14 and u < 0.95 else 0.0          # pendurado no punho: treme
+	var vib := pend * sin(t * 58.0) * 0.004
+	var pel: Vector3 = K(u, [[-0.3, Vector3(0, 0.985, 0)], [0.0, Vector3(0.0, 0.985, 0)], [0.05, Vector3(0.10, 1.0, 0), "o"], [0.20, Vector3(0.13, 1.09, 0), "o"], [0.92, Vector3(0.12, 1.07, 0)], [1.12, Vector3(0.10, 0.84, 0), "i"], [1.42, Vector3(0.06, 0.475, 0.0), "i"], [1.56, Vector3(0.06, 0.495, 0.0)]])
+	var incl: float = K(u, [[0.0, 0.0], [0.06, 16.0, "o"], [0.25, 24.0], [0.95, 20.0], [1.42, 26.0]])
+	var tr: float = K(u, [[0.0, -4.0], [0.07, 50.0, "o"], [0.25, 60.0, "o"], [0.90, 52.0], [1.42, 58.0], [1.9, 48.0]])
+	var cab: float = K(u, [[0.0, -4.0], [0.045, -34.0, "o"], [0.17, 30.0, "o"], [0.34, 12.0], [0.9, -6.0], [1.42, 34.0], [2.2, 22.0]])
+	# a joelhada desmonta tudo para trás: a cabeça vai primeiro, o peito atrás dela, o quadril por último
+	var voa := 0.0
+	if k > 0.0:
+		pel = K(k, [[0.0, pel], [0.10, Vector3(0.12, 0.60, 0), "o"], [0.30, Vector3(0.46, 0.42, 0)], [0.46, Vector3(0.66, 0.145, 0), "i"], [0.56, Vector3(0.70, 0.175, 0), "o"], [0.68, Vector3(0.72, 0.135, 0), "i"]])
+		incl = K(k, [[0.0, incl], [0.12, -8.0, "o"], [0.32, -52.0], [0.46, -78.0, "i"], [0.60, -88.0]])
+		tr = K(k, [[0.0, tr], [0.09, -14.0, "o"], [0.30, -20.0], [0.46, 10.0], [0.62, 4.0], [1.3, 12.0]])
+		cab = K(k, [[0.0, cab], [0.05, -48.0, "o"], [0.30, -34.0], [0.46, 16.0, "i"], [0.55, -16.0, "o"], [0.68, 6.0], [1.4, 10.0]])
+		voa = smoothstep(0.0, 0.12, k)
+	c.quadril(pel + Vector3(0, vib, vib * 0.5), _giro(-90.0, incl, 2.0 * pend * sin(t * 9.0)))
+	c.tronco(Vector3(tr + 1.6 * resp * float(u > 1.3), 0, 0))
+	c.cabeca(Vector3(cab, 6.0 * smoothstep(0.1, 0.5, u), 0))
+	ventre = c.onde("spine_02", Vector3(0.0, 0.0, 0.115))
+	ombro_v = c.onde("spine_03", Vector3(-0.15, 0.20, -0.01))
+	cara_v = c.onde("Head", Vector3(0.0, 0.06, 0.10))
+	for sd in ["l", "r"]:
+		var s := 1.0 if sd == "l" else -1.0          # esquerda dele = +Z
+		var solto: Vector3 = Vector3(-0.10, 0.84, 0.33 * s)
+		var joga: Vector3 = Vector3(-0.52, 1.02, 0.24 * s)
+		var agarra: Vector3 = ventre + Vector3(-0.17, 0.06 if s > 0.0 else -0.03, 0.075 * s)
+		var aperta: Vector3 = c.onde("spine_02", Vector3(0.07 * s, -0.02 + 0.03 * s, 0.165))
+		var m: Vector3 = K(u, [[0.0, solto], [0.09, joga, "o"], [0.22, joga + Vector3(0, -0.10, 0)], [0.46, agarra], [0.94, agarra], [1.25, aperta]])
+		if u > 1.25:
+			m = aperta
+		if u > 0.46 and u < 0.94:
+			m = agarra
+		if k > 0.0:
+			var caido := Vector3(0.95, 0.06, 0.46 * s)
+			m = K(k, [[0.0, m], [0.16, pel + Vector3(-0.25, 0.42, 0.50 * s), "o"], [0.36, pel + Vector3(0.15, 0.55, 0.62 * s)], [0.56, Vector3(1.10, 0.06, 0.60 * s), "i"], [0.68, Vector3(1.10, 0.09, 0.58 * s)], [0.9, caido]])
+			m.y = maxf(m.y, 0.055)
+		var seg := smoothstep(0.30, 0.46, u) * (1.0 - smoothstep(0.90, 1.0, u))
+		var dedo: Vector3 = Vector3(-0.2, -1.0, 0.0).lerp(Vector3(-0.9, 0.1, -0.3 * s), smoothstep(0.0, 0.08, u))
+		dedo = dedo.lerp(Vector3(0.1, -0.35, -1.0 * s), smoothstep(0.30, 0.46, u))
+		var costas: Vector3 = Vector3(0.0, 0.0, s).lerp(Vector3(-0.6, 0.8, 0.0), smoothstep(0.0, 0.3, u))
+		dedo = dedo.lerp(Vector3(0.6, 0.1, 0.8 * s), voa)
+		costas = costas.lerp(Vector3(0, 1, 0), voa)
+		c.braco(sd, m, Vector3(0.5, -0.7, 0.75 * s).lerp(Vector3(0.2, -0.3, s), voa), dedo, costas, lerpf(lerpf(0.30, 0.05, smoothstep(0.0, 0.05, u)), 0.70, seg) * (1.0 - 0.8 * voa), Vector3(0, 10.0 * seg, 0), 0.25)
+		# pernas: o pé sai do chão pendurado, volta, o joelho cede
+		var tz := 0.135 * s
+		var an: Vector3 = K(u, [[0.0, Vector3(0.02 + 0.03 * s, 0.085, tz)], [0.06, Vector3(0.05 + 0.03 * s, 0.10, tz)], [0.22, Vector3(0.13 + 0.05 * s, 0.205, tz * 0.8), "o"], [0.92, Vector3(0.11 + 0.03 * s, 0.185, tz * 0.8)], [1.08, Vector3(0.12 + 0.03 * s, 0.10, tz), "i"], [1.42, Vector3(0.44, 0.080, tz)]])
+		var pt: Vector3 = K(u, [[0.0, Vector3(-1, -0.05, 0.25 * s)], [0.22, Vector3(-0.45, -0.95, 0.05 * s)], [0.92, Vector3(-0.45, -0.95, 0.05 * s)], [1.08, Vector3(-1, -0.3, 0.1 * s)], [1.25, Vector3(-0.1, -1.0, 0.0)], [1.42, Vector3(1.0, -0.15, 0.0)]])
+		var pe: Vector3 = K(u, [[0.0, Vector3(0, 1, 0)], [0.22, Vector3(-0.95, 0.45, 0)], [0.92, Vector3(-0.95, 0.45, 0)], [1.08, Vector3(-0.3, 1, 0)], [1.25, Vector3(-1.0, 0.1, 0)], [1.42, Vector3(-0.1, -1.0, 0.0)]])
+		var jo := Vector3(-1.0, 0.10, 0.22 * s)
+		if k > 0.0:
+			an = K(k, [[0.0, an], [0.16, Vector3(0.36, 0.14, tz * 1.2)], [0.40, Vector3(0.12, 0.24 + 0.05 * s, tz * 1.5)], [0.60, Vector3(0.04 + 0.10 * s, 0.080, tz * 1.6), "i"]])
+			pt = K(k, [[0.0, pt], [0.16, Vector3(0.1, -1.0, 0.0)], [0.40, Vector3(-0.8, 0.2, 0.2 * s)], [0.60, Vector3(-0.35, 0.90, 0.28 * s)]])
+			pe = K(k, [[0.0, pe], [0.16, Vector3(-1.0, 0.0, 0)], [0.40, Vector3(-0.2, 1.0, 0)], [0.60, Vector3(-0.9, -0.35, 0)]])
+			jo = jo.lerp(Vector3(-0.15, 1.0, 0.25 * s), smoothstep(0.1, 0.4, k))
+		c.perna(sd, an, jo, pt.normalized(), pe.normalized())
+
+
+func heroi_pe(c) -> void:
+	var u := t - hb
+	var k := t - hj
+	var resp := sin(t * TAU * 0.42)
+	# o soco: o quadril entra antes do ombro, o braço vai por último; depois as pernas esticam e levantam o homem
+	var pel: Vector3 = K(u, [[-0.45, Vector3(-0.80, 0.925, -0.10)], [-0.16, Vector3(-0.88, 0.80, -0.12)], [0.0, Vector3(-0.68, 0.80, -0.20), "i"], [0.06, Vector3(-0.645, 0.815, -0.22), "o"], [0.22, Vector3(-0.625, 0.895, -0.24), "o"], [0.92, Vector3(-0.64, 0.88, -0.24)], [1.35, Vector3(-0.98, 0.925, -0.16)]])
+	var gir: float = K(u, [[-0.45, 0.0], [-0.16, -34.0], [-0.04, 14.0, "i"], [0.05, 26.0, "o"], [0.92, 20.0], [1.4, 0.0]])
+	var inc: float = K(u, [[-0.45, 2.0], [-0.16, 16.0], [0.0, 14.0], [0.22, 2.0, "o"], [0.92, 4.0], [1.4, 2.0]])
+	var tor: float = K(u, [[-0.45, 0.0], [-0.13, -30.0], [0.0, 16.0, "i"], [0.05, 26.0, "o"], [0.92, 18.0], [1.4, 0.0]])
+	var cur: float = K(u, [[-0.45, 4.0], [-0.16, 20.0], [0.0, 22.0], [0.22, 6.0, "o"], [0.92, 8.0], [1.4, 5.0]])
+	var tro: float = K(k, [[-0.42, 0.0], [-0.16, 1.0], [0.05, 0.6], [0.45, 0.0]])          # puxa para baixo
+	var joe: float = K(k, [[-0.22, 0.0], [0.0, 1.0, "i"], [0.10, 1.0], [0.42, 0.0]])
+	pel = pel.lerp(Vector3(-1.00, 0.89, -0.10), tro).lerp(Vector3(-0.90, 0.945, -0.10), joe)
+	c.quadril(pel, _giro(90.0 + gir + 16.0 * joe, inc - 14.0 * joe + 8.0 * tro))
+	c.tronco(Vector3(cur + 1.2 * resp + 16.0 * tro + 8.0 * joe, tor - 6.0 * joe, 0), [0.26, 0.33, 0.41])
+	c.cabeca_para(cara_v if u > -0.1 else ventre + Vector3(0, 0.35, 0), Vector3(3.0, 0, 0))
+	# a direita bate: mora embaixo, sobe para dentro da barriga com a palma para cima
+	var guarda: Vector3 = pel + Vector3(0.04, -0.09, 0.29)
+	var funda: float = K(u, [[-0.02, 0.0], [0.05, 0.085, "o"], [0.22, 0.105], [0.80, 0.095], [0.98, -0.05]])
+	var dentro: Vector3 = ventre + Vector3(-0.035 + funda, -0.015, 0.0)
+	var m: Vector3 = guarda
+	if u < 0.0:
+		m = K(u, [[-0.45, guarda], [-0.16, Vector3(-1.00, 0.80, 0.24)], [0.0, dentro, "i"]])
+	elif u < 0.80:
+		m = dentro
+	else:
+		m = dentro.lerp(guarda, smoothstep(0.80, 1.45, u))
+	var nuca: Vector3 = cara_v + Vector3(0.12, 0.10, 0.0)
+	var puxa := clampf(tro, 0.0, 1.0)
+	m = m.lerp(nuca + Vector3(0, 0, 0.06), puxa)
+	var sobe := smoothstep(-0.16, 0.0, u) * (1.0 - smoothstep(0.85, 1.4, u))
+	if puxa > 0.02:
+		c.braco("r", m, Vector3(-0.3, -0.5, 1.0), Vector3(0.75, 0.0, -0.55), Vector3(0.45, 0.6, 0.5), lerpf(0.9, 0.55, puxa), Vector3(0, 10.0 * puxa, 0), 0.2)
+	else:
+		c.braco("r", m, Vector3(-0.8, -0.75, 0.45), Vector3(0.2, -1.0, 0.0).lerp(Vector3(0.9, 0.35, 0.0), sobe), Vector3(0.1, 0.1, 1.0).lerp(Vector3(0.25, -1.0, 0.15), sobe), 1.0, Vector3(0, 16.0 * sobe, 0), -1.0 if u < 1.0 else 0.3)
+	# a esquerda segura o ombro dele: é o que não deixa o corpo escapar do soco
+	var seg := smoothstep(-0.06, 0.10, u) * (1.0 - smoothstep(0.86, 1.05, u))
+	var me: Vector3 = (pel + Vector3(0.04, -0.09, -0.29)).lerp(ombro_v + Vector3(-0.02, 0.045, 0.0), seg).lerp(nuca + Vector3(0, 0, -0.06), puxa)
+	c.braco("l", me, Vector3(-0.4, -0.6, -1.0), Vector3(0.15, -1.0, 0.1).lerp(Vector3(0.9, -0.25, 0.25), maxf(seg, puxa)), Vector3(0.0, 0.1, -1.0).lerp(Vector3(0.1, 1.0, 0.0), maxf(seg, puxa)), lerpf(0.55, 0.62, seg), Vector3(0, 12.0 * maxf(seg, puxa), 0), 0.2)
+	# pernas: passo comprido, calcanhar de trás levanta com o golpe
+	var fr: Vector3 = K(u, [[-0.45, Vector3(-0.66, 0.085, -0.13)], [-0.16, Vector3(-0.46, 0.085, -0.34)], [0.95, Vector3(-0.46, 0.085, -0.34)], [1.12, Vector3(-0.72, 0.13, -0.32)], [1.35, Vector3(-0.90, 0.085, -0.28)]])
+	var tr: Vector3 = K(u, [[-0.45, Vector3(-0.82, 0.085, 0.13)], [-0.16, Vector3(-1.09, 0.10, 0.09)], [0.10, Vector3(-1.04, 0.15, 0.05)], [0.95, Vector3(-1.00, 0.14, 0.05)], [1.35, Vector3(-1.06, 0.085, -0.02)]])
+	var solta := smoothstep(-0.02, 0.12, u) * (1.0 - smoothstep(0.95, 1.3, u))
+	fr = fr.lerp(Vector3(-0.93, 0.085, -0.20), maxf(tro, joe))
+	c.perna("l", fr, Vector3(1.0, 0.1, -0.18), Vector3(1.0, -0.05, -0.20), Vector3(0, 1, 0))
+	var joelho := Vector3(-0.60, 0.42, 0.02)
+	c.perna("r", tr.lerp(Vector3(-1.32, 0.13, 0.04), tro).lerp(joelho, joe), Vector3(1.0, 0.1 + 0.9 * joe, 0.20 * (1.0 - joe)), Vector3(1.0, -0.05 - 0.75 * solta - 1.6 * joe, 0.25 * (1.0 - joe)).normalized(), Vector3(0.75 * solta + 1.6 * joe, 1.0, 0).normalized())
+
+
+static func de_pe(F_, quem_apanha: String, quem_bate: String, onde: Vector3) -> void:
+	var S = load("res://scripts/surra.gd").new()
+	S.F = F_
+	F_.S = S
+	var b := Node3D.new()
+	F_.add_child(b)
+	b.position = onde
+	S.assenta(b)
+	S.liga(quem_apanha, b, S.vilao_pe)
+	S.liga(quem_bate, b, S.heroi_pe)
+	F_.S_ordem = [quem_apanha, quem_bate]
 
 
 # ------------------------------------------------------------------ no filme

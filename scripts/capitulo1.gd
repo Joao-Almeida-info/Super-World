@@ -203,26 +203,23 @@ static func _surra() -> Array:
 		["x", "j", "efeito", {"iris": 0.23, "vida": 0.0, "pavor": 0.7}], ["x+", 0.2, "x", "som", "coracao", 0.8, 2.0], ["x+", 1.1, "x", "som", "coracao", 0.8, 4.0],
 		["w", 1.6, {"plano": {"de": "j", "cam": Vector3(0.40, 0.0, 0.18), "cam2": Vector3(0.30, 0.01, 0.13), "alvo": "j", "fora": Vector3(0, -0.03, 0), "fov": 23.0, "abre": 1.6, "mao": 0.0, "cor": 0.45}}],
 		["b"],
-		# ---- 1. a barriga
-		["x", "j", "cara", "raiva", 99.0], ["x", "j", "aura", R, 1.4], ["x", "n", "mao", "l", null], ["x", "b", "mao", "r", null], ["x", "b", "poe", Vector3(-1.6, 0, 0.9), E], ["x", "b", "corpo", "p/block", 0.7, 0.0], ["x", "b", "cara", "medo", 99.0], ["x", "b", "olha", "j"], ["x", "b", "cabeca", Vector3.ZERO],
-		["x", "j", "poe", Vector3(-0.02, 0, 0), E], ["x", "n", "poe", Vector3(0.62, 0, 0), D], ["x", "n", "olha", ""], ["x", "n", "cabeca", Vector3.ZERO], ["x", "j", "olha", ""], ["x", "j", "cabeca", Vector3(0.10, 0, 0)],
-		["x", "j", "corpo", "p/upper", 1.7, 0.0], ["x", "n", "corpo", "g/calm", 1.0, 0.0], ["x", "x", "som", "whoosh", 0.7, 0.0],
-		["w", 0.16, {"plano": {"de": "", "cam": Vector3(-0.35, 0.92, 2.3), "cam2": Vector3(-0.15, 1.00, 1.9), "alvo": "", "fora": Vector3(0.36, 1.26, 0), "fov": 40.0, "foco": "n", "abre": 0.5, "torta": 0.08}}],
-		["x", "n", "corpo", "p/hurt_gut", 0.45, 0.04], ["x", "n", "cara", "urro", 99.0], ["x", "n", "efeito", {"iris": 0.25, "vida": 0.0}], ["x", "x", "som", "heavy", 0.62, 4.0], ["x", "x", "som", "an_impacto", 0.6, 0.0], ["x", "x", "clarao", 0.9], ["x", "x", "tinta"], ["x", "x", "tranco", 1.6], ["x", "x", "raios", 1.0],
-		["x", "n", "afunda", 0.17, 0.10, Vector3.RIGHT], ["x", "j", "mao", "r", "nb", 1.0, Vector3(-0.055, -0.02, 0.01), 1.0],
-		["w", 0.10], ["x", "x", "trava", 0.32],
-		# de perto: o punho enterrado até o pulso
-		["x", "x", "raios", 0.0],
-		["w", 1.0, {"plano": {"de": "nb", "cam": Vector3(-0.42, 0.10, 0.88), "cam2": Vector3(-0.36, 0.08, 0.70), "alvo": "nb", "fora": Vector3(-0.09, 0.0, 0), "fov": 32.0, "foco": "nb", "abre": 0.8, "torta": -0.06, "cor": 0.6}}],
-		["w", 0.9, {"plano": {"de": "n", "cam": Vector3(-0.42, 0.02, 0.72), "cam2": Vector3(-0.36, 0.0, 0.62), "alvo": "n", "fov": 30.0, "abre": 1.2, "cor": 0.6}}],
-		# levanta o homem do chão com o punho ainda dentro, e solta
-		["x", "n", "alto", 0.10], ["x+", 0.08, "n", "alto", 0.20], ["x+", 0.16, "n", "alto", 0.28], ["x+", 0.8, "n", "alto", 0.14], ["x+", 0.88, "n", "alto", 0.0], ["x+", 0.74, "n", "afunda", 0.0, 0.35, Vector3.RIGHT], ["x+", 0.74, "j", "mao", "r", null], ["x+", 0.9, "n", "corpo", "p/a_joelho", 0.8, 0.12], ["x+", 0.95, "x", "som", "heavy", 0.9, -4.0], ["x+", 0.95, "x", "tranco", 0.6],
-		["w", 1.7, {"plano": {"de": "", "cam": Vector3(-0.6, 0.45, 2.9), "cam2": Vector3(-0.5, 0.50, 2.7), "alvo": "", "fora": Vector3(0.35, 1.15, 0), "fov": 42.0, "foco": "n", "abre": 0.4}}],
+		# ---- 1. a barriga: o punho entra, o homem dobra em volta dele, sai do chão, e só depois o corpo entende (surra.gd)
+		["x", "j", "cara", "raiva", 99.0], ["x", "j", "aura", R, 1.4], ["x", "b", "mao", "r", null], ["x", "b", "poe", Vector3(-1.6, 0, 1.3), E], ["x", "b", "corpo", "p/block", 0.7, 0.0], ["x", "b", "cara", "medo", 99.0], ["x", "b", "olha", "j"], ["x", "b", "cabeca", Vector3.ZERO],
+		["x", "n", "olha", ""], ["x", "n", "cabeca", Vector3.ZERO], ["x", "j", "olha", ""], ["x", "j", "cabeca", Vector3.ZERO],
+		["x", "x", "chama", _em_pe], ["x+", 0.24, "x", "som", "whoosh", 0.7, 0.0],
+		["x+", 0.42, "n", "cara", "urro", 99.0], ["x+", 0.42, "n", "efeito", {"iris": 0.25, "vida": 0.0}], ["x+", 0.42, "x", "som", "heavy", 0.62, 4.0], ["x+", 0.42, "x", "som", "an_impacto", 0.6, 0.0], ["x+", 0.42, "x", "clarao", 0.8], ["x+", 0.42, "x", "tinta"], ["x+", 0.42, "x", "tranco", 1.6], ["x+", 0.40, "n", "afunda", 0.17, 0.08, Vector3.RIGHT], ["x+", 0.47, "x", "trava", 0.30],
+		["w", 0.95, {"plano": {"de": "", "cam": Vector3(-0.15, 0.95, 2.75), "cam2": Vector3(-0.05, 0.98, 2.5), "alvo": "", "fora": Vector3(0.28, 1.05, 0), "fov": 42.0, "foco": "n", "abre": 0.4, "torta": 0.04}}],
+		# de perto: o punho enterrado até o pulso, as duas mãos dele agarrando o braço
+		["w", 1.0, {"plano": {"de": "nb", "cam": Vector3(-0.30, 0.02, 1.05), "cam2": Vector3(-0.26, 0.01, 0.92), "alvo": "nb", "fora": Vector3(-0.16, -0.06, 0), "fov": 34.0, "foco": "nb", "abre": 0.7, "torta": -0.05, "cor": 0.6}}],
+		["x+", 0.95, "n", "afunda", 0.0, 0.35, Vector3.RIGHT], ["x+", 1.62, "x", "som", "heavy", 0.9, -5.0], ["x+", 1.62, "x", "tranco", 0.5], ["x+", 1.7, "n", "cara", "aperta", 7.0], ["x", "j", "cara", "anjo", 4.0],
+		# solta: os joelhos batem no chão
+		["w", 2.9, {"plano": {"de": "", "cam": Vector3(1.05, 0.62, 2.55), "cam2": Vector3(0.85, 0.66, 2.45), "alvo": "", "fora": Vector3(0.18, 0.92, 0), "fov": 44.0, "foco": "n", "abre": 0.4}}],
 		["b"],
-		# ---- 2. o joelho
-		["x", "j", "corpo", "p/knee", 1.5, 0.0], ["x", "x", "som", "whoosh", 0.8, 0.0], ["w", 0.17, {"plano": {"de": "", "cam": Vector3(0.0, 1.15, 2.4), "alvo": "", "fora": Vector3(0.7, 1.05, 0), "fov": 42.0, "foco": "j", "abre": 0.4, "torta": -0.10}}],
-		["x", "n", "corpo", "p/hurt_back", 1.0, 0.0], ["x", "x", "som", "hit2", 0.75, 3.0], ["x", "x", "som", "crack", 1.2, -6.0], ["x", "x", "tranco", 1.3], ["x", "x", "clarao", 0.5], ["x", "x", "trava", 0.16], ["x", "n", "vai", Vector3(2.0, 0, -0.1), 0.5], ["x+", 0.42, "n", "corpo", "p/caido", 1.0, 0.1], ["x+", 0.44, "x", "som", "heavy", 1.0, -5.0], ["x+", 0.44, "x", "tranco", 0.5], ["x", "n", "pele", "blood", 0.0, 0.8, 0.4],
-		["w", 1.5],
+		# ---- 2. o joelho: as duas mãos na nuca, e o rosto desce para encontrar
+		["x", "x", "chama", func(F): F.S.hj = F.S.t + 0.46], ["x", "j", "cara", "raiva", 9.0], ["x+", 0.30, "x", "som", "whoosh", 0.8, 0.0],
+		["x+", 0.46, "x", "som", "hit2", 0.75, 3.0], ["x+", 0.46, "x", "som", "crack", 1.2, -8.0], ["x+", 0.46, "x", "tranco", 1.3], ["x+", 0.46, "x", "clarao", 0.4], ["x+", 0.50, "x", "trava", 0.14], ["x+", 0.46, "n", "pele", "blood", 0.0, 0.4, 0.3], ["x+", 0.46, "n", "cara", "dor", 20.0], ["x+", 0.95, "x", "som", "heavy", 1.0, -4.0], ["x+", 0.95, "x", "tranco", 0.6], ["x+", 1.4, "j", "cara", "anjo", 4.0],
+		["w", 2.7, {"plano": {"de": "", "cam": Vector3(0.45, 0.72, 3.05), "cam2": Vector3(0.75, 0.70, 3.05), "alvo": "", "fora": Vector3(0.55, 0.80, 0), "fov": 46.0, "foco": "n", "abre": 0.35}}],
+		["x", "x", "chama", _solta_dois], ["x", "j", "poe", Vector3(-0.02, 0, 0), E], ["x", "j", "corpo", "g/calm", 0.6, 0.0], ["x", "n", "poe", Vector3(2.0, 0, -0.1), D], ["x", "n", "corpo", "p/caido", 1.0, 0.0],
 		# ---- 3. o pau: ele tateia o chão, acha, e quebra em quem não pisca
 		["x", "n", "olha", "nd"], ["x", "n", "cara", "medo", 9.0], ["x", "n", "efeito", {}], ["x", "n", "mao", "r", Vector3(2.15, 0.10, -0.55), 1.0, Vector3.ZERO, 0.8], ["x+", 0.7, "x", "chama", func(F): _pau(F, "n", "pau")], ["x+", 0.7, "x", "som", "block", 1.5, -8.0],
 		["w", 1.3, {"plano": {"de": "", "cam": Vector3(1.45, 0.60, -1.75), "cam2": Vector3(1.55, 0.52, -1.55), "alvo": "", "fora": Vector3(2.12, 0.20, -0.45), "fov": 40.0, "foco": "nd", "abre": 0.8}}],
@@ -306,6 +303,17 @@ static func _surra() -> Array:
 		["w", 4.2, {"plano": {"de": "", "cam": Vector3(3.6, 1.7, 4.9), "cam2": Vector3(3.5, 2.0, 5.8), "alvo": "", "fora": Vector3(3.6, 0.7, 0.3), "fov": 40.0, "foco": "j", "abre": 0.3}}],
 	])
 	return p
+
+
+static func _em_pe(F) -> void:
+	Surra.de_pe(F, "n", "j", Vector3(0.62, 0, 0))
+	F.S.hb = 0.42
+
+
+static func _solta_dois(F) -> void:
+	Surra.livra(F, "n")
+	Surra.livra(F, "j")
+	F.S = null
 
 
 const CHAO := Vector3(5.05, 0, 0.10)
