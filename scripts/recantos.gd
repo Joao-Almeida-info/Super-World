@@ -15,7 +15,7 @@ const VER := {
 	"poco": ["Gritar no poço", ["Você grita. O eco espera você terminar e responde: 'Fala baixo.'", "Você joga uma moeda. O poço devolve duas. Você olha para os lados e vai embora rápido."]],
 	"espantalho": ["Olhar o espantalho", ["Tem um corvo dormindo no ombro dele. Os dois parecem bem casados.", "O espantalho tá com o seu cartaz de procurado no bolso."]],
 	"carroca": ["Olhar a carroça", ["Quebrou a roda. Deixaram um bilhete: 'Volto já.' O bilhete tem musgo.", "Só sobraram abóboras. Alguém fez uma cara em cada uma. Todas parecem o mesmo cunhado."]],
-	"varal": ["Olhar o varal", ["Cinco camisas e uma meia. A outra meia é um mistério maior que a porta do Barão.", "Uma das camisas tem um remendo no lugar do coração. Costurado com capricho."]],
+	"varal": ["Olhar o varal", ["Cinco camisas e uma meia.", "Uma das camisas tem um remendo no lugar do coração. Costurado com capricho."]],
 	"moinho": ["Ouvir o moinho", ["As pás rangem no ritmo de uma música. Você conhece essa música e não sabe de onde.", "Lá dentro alguém ronca mais alto que a pedra."]],
 	"feno": ["Mexer no feno", ["Tem um buraco do tamanho de uma pessoa. E uma galinha ofendida.", "Você acha uma agulha. Sério. De primeira."]],
 	"colmeia": ["Chegar perto", ["Uma abelha pousa no seu nariz, te avalia e desiste.", "A placa diz: 'Elas sabem quando você tem medo.' Você não tem. Elas também sabem disso."]],
@@ -46,7 +46,7 @@ const VER := {
 	"correntes": ["Puxar a corrente", ["Do outro lado alguma coisa puxa de volta, sem força, como quem dá boa-noite.", "O cadeado tá aberto. A corrente continua ali por costume."]],
 	"forja": ["Olhar a bigorna", ["Uma espada pela metade. Do lado, uma panela inteira. Alguém mudou de ideia a tempo.", "O martelo ainda tá morno."]],
 	"guiche": ["Pegar uma senha", ["'Próximo!' Não tem ninguém. Você é o número 4.081. O painel marca 12.", "Um carimbo de INDEFERIDO e, na gaveta, um pedido de demissão. Indeferido."]],
-	"caldeirao": ["Provar o caldo", ["Feijoada. Quarenta pratos lavados e empilhados. Você sabe exatamente quem passou por aqui.", "Raspa de panela. A melhor parte."]],
+	"caldeirao": ["Provar o caldo", ["Feijoada. Ainda tá quente.", "Raspa de panela. A melhor parte."]],
 }
 var leaves := Color(0.36, 0.58, 0.28, 0.3)
 

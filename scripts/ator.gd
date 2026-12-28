@@ -48,8 +48,19 @@ func _hands(delta: float) -> void:
 		_arm(sd, inv * (q[0] as Vector3), q[1], hand)
 		# sem direção pedida, a mão continua a linha do antebraço
 		_wrist(sd, lerpf(48.0, 62.0 if hand != null else 14.0, q[1]))
-		if q.size() > 4 and q[4] >= 0.0:
+		if q.size() > 4 and q[4] == 4.0:
+			_quatro(sd)
+		elif q.size() > 4 and q[4] >= 0.0:
 			_fingers(sd, q[4], q.size() > 5 and q[5])
+
+
+# quatro dedos abertos, o polegar dobrado
+func _quatro(sd: String) -> void:
+	_fingers(sd, 0.0)
+	for j in 3:
+		var i := skeleton.find_bone("thumb_0%d_%s" % [j + 1, sd])
+		var pr := skeleton.get_bone_global_rest(skeleton.get_bone_parent(i)).basis.orthonormalized()
+		skeleton.set_bone_pose_rotation(i, (pr.inverse() * Poses.polegar(skeleton, sd, j, 0.95) * pr * skeleton.get_bone_rest(i).basis.orthonormalized()).get_rotation_quaternion())
 
 
 func _aura_filme(cor: Color, tam: float) -> void:

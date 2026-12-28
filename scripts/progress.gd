@@ -25,7 +25,7 @@ var job := {}           # pedido de vila em andamento
 
 
 func max_flasks() -> int:
-	return 3 + chapter
+	return 3 + maxi(chapter, int(n.get("cap_era", 0)))
 
 
 const PER_LEVEL := 3
@@ -103,6 +103,15 @@ func load_file() -> void:
 	rest = d.get("rest", {})
 	lost = d.get("lost", {})
 	job = d.get("job", {})
+	if not n.has("hist2"):
+		# a história foi trocada: recomeça no capítulo 1, e tudo que é do corpo fica (nível, pontos, achados, bolinhos)
+		if chapter > 0 or step > 0 or ended != "":
+			n["cap_era"] = chapter if ended == "" else 4
+		n["hist2"] = 1
+		chapter = 0
+		step = 0
+		ended = ""
+		spared = []
 
 
 func reset() -> void:
@@ -112,7 +121,7 @@ func reset() -> void:
 	points = 0
 	gym = {}
 	found = {}
-	n = {}
+	n = {"hist2": 1}
 	wanted = {}
 	hunt = ""
 	titles = []

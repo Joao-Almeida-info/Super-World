@@ -140,6 +140,8 @@ const GRIP := {
 	"cafe": ["haste", Vector3(-0.010, -0.005, 0), null],
 	"macaneta": ["palma", Vector3(0, -0.055, 0), null],
 	"moedas": ["palma", Vector3(0, 0.040, 0), null],
+	"moedas3": ["palma", Vector3(0, 0.040, 0), null],
+	"campainha": ["palma", Vector3(0, -0.018, 0), null],
 	"feijoada": ["base", Vector3(-0.075, -0.030, 0), Vector3(0.075, -0.030, 0)],
 	"prato": ["base", Vector3(-0.075, -0.030, 0), Vector3(0.075, -0.030, 0)],
 	"panela": ["alca", Vector3(-0.205, 0.012, 0), Vector3(0.205, 0.012, 0)],
@@ -343,6 +345,36 @@ static func _make(id: String) -> Node3D:
 			n.set_meta("l", Vector3(0.05, -0.05, 0))
 			n.set_meta("at", Vector3(0, 1.36, 0.36))
 			n.set_meta("zoom", 0.8)
+		"campainha":
+			# a campainha da bicicleta do Beto
+			_tube(n, Vector3(0, -0.010, 0), 0.034, 0.030, 0.014, STEEL.darkened(0.35))
+			_ball(n, Vector3(0, 0.0, 0), Vector3(0.036, 0.030, 0.036), Color(0.86, 0.88, 0.92))
+			_ball(n, Vector3(0, 0.031, 0), Vector3(0.006, 0.005, 0.006), STEEL.darkened(0.4), false)
+			_box(n, Vector3(0.040, -0.006, 0.010), Vector3(0.030, 0.007, 0.010), STEEL.darkened(0.2), Vector3(0, -0.3, 0))
+			n.set_meta("at", Vector3(-0.10, 1.28, 0.40))
+			n.set_meta("zoom", 0.40)
+			n.set_meta("dir", Vector3(0, 0.6, 1))
+		"moedas3":
+			for q in [[-0.026, 0.0, 0.004], [0.024, 0.005, 0.010], [0.0, 0.010, -0.022]]:
+				_tube(n, Vector3(q[0] * 1.3, q[1] + 0.05, q[2] * 1.3), 0.024, 0.024, 0.006, GOLD, Vector3(0.10, 0, 0.08))
+			n.set_meta("at", Vector3(-0.10, 1.26, 0.40))
+			n.set_meta("zoom", 0.46)
+			n.set_meta("dir", Vector3(0, 0.9, 1))
+		"brann":
+			# o cartaz que ele arranca do mural
+			_sheet(n, 0.30, 0.42, Color(0.88, 0.80, 0.62))
+			_text(n, "PROCURA-SE", Vector3(0, 0.172, 0.005), 0.040, Color(0.58, 0.10, 0.09))
+			_ball(n, Vector3(0, 0.035, 0.003), Vector3(0.074, 0.084, 0.003), Color(0.40, 0.36, 0.34), false)
+			for x in [-0.027, 0.027]:
+				_box(n, Vector3(x, 0.046, 0.0068), Vector3(0.022, 0.006, 0.001), INK, Vector3.ZERO, false)
+			_text(n, "BRANN", Vector3(0, -0.090, 0.005), 0.050)
+			_text(n, "RANK SS", Vector3(0, -0.145, 0.005), 0.036, Color(0.58, 0.10, 0.09))
+			n.set_meta("zoom", 0.80)
+		"lista":
+			_sheet(n, 0.20, 0.27, Color(0.86, 0.78, 0.60))
+			_text(n, "Procura-se:\nmenino de Umbra.\n\nNão chora.", Vector3(0, 0.035, 0.005), 0.0235, Color(0.20, 0.12, 0.10))
+			_lines(n, 0.20, -0.075, 2)
+			n.set_meta("zoom", 0.55)
 		"cartaz":
 			_sheet(n, 0.32, 0.44, Color(0.93, 0.84, 0.62))
 			_text(n, "PROCURA-SE", Vector3(0, 0.178, 0.005), 0.042, Color(0.70, 0.12, 0.10))

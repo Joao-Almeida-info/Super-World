@@ -195,6 +195,8 @@ func _ready() -> void:
 	_to_spawn()
 	if devagar: await _folego()
 	if ajustes.v["legenda_cena"] < 0.0:
+		ajustes.v["legenda_cena"] = 1.0      # a história nova é só legenda: não há o que perguntar
+	if false:
 		var e = load("res://scripts/escolha.gd").new()
 		e.main = self
 		hud.visible = false
@@ -1134,7 +1136,7 @@ func _begin(test: bool) -> void:
 		perf.label.visible = true
 		perf.start()
 	else:
-		_msg(Story.CH[progress.chapter]["title"] if progress.ended == "" else "O mundo inteiro é seu. E tem um prato guardado.", 4.0)
+		_msg(Story.CH[progress.chapter]["title"] if progress.ended == "" else "O mundo inteiro é seu.", 4.0)
 
 
 # CENAS, no menu: leva ao planeta e ao lugar da cena, com quem participa dela; o progresso não muda
@@ -1153,6 +1155,23 @@ func watch(k: int, part: String) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var planet0: int = world.planet
+	if part.begins_with("f:"):
+		_begin(false)
+		msg_timer = 0.05
+		if world.planet != k:
+			change_planet(k)
+		else:
+			_to_spawn()
+		for i in 25:
+			await get_tree().process_frame
+		await cenas([part.substr(2)], k)
+		if world.planet != planet0:
+			change_planet(planet0)
+		_to_menu()
+		lift(1.0)
+		watching = false
+		menu.scene_done()
+		return
 	var sx: Dictionary = saga.find(part.substr(2)) if part.begins_with("x:") else {}
 	if not sx.is_empty():
 		k = saga.planet_of(sx)
@@ -1244,7 +1263,7 @@ func watch(k: int, part: String) -> void:
 		await get_tree().process_frame
 	create_tween().tween_property(curtain, "modulate:a", 0.0, 0.5)
 	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	await _cena(who, k if sx.is_empty() else -1, part, lines)
+	await _say(who, lines)
 	curtain.mouse_filter = Control.MOUSE_FILTER_STOP
 	curtain.visible = true
 	curtain.modulate.a = 1.0
@@ -2341,7 +2360,7 @@ func _spawn_enemy(boss := {}) -> void:
 
 func _start_arena(pl: Dictionary) -> void:
 	var ch: Dictionary = Story.CH[world.planet]
-	var main_boss: bool = progress.chapter == world.planet and progress.step == 3 and goal.get("id", "") == pl["id"]
+	var main_boss: bool = not espera_cap() and progress.chapter == world.planet and progress.step == 3 and goal.get("id", "") == pl["id"]
 	fight = {"id": pl["id"], "kind": "arena", "left": 0, "at": pl["pos"], "story": main_boss}
 	fight_wait = 99.0
 	hatred = false
@@ -2352,10 +2371,7 @@ func _start_arena(pl: Dictionary) -> void:
 			# quem foi poupado chega antes e enfraquece Vorath
 			power *= 1.0 - 0.09 * progress.spared.size()
 		_spawn_enemy({"name": ch["boss"], "look": ch["look"], "hp": power, "style": ["muralha", "trovao", "piao", "fera", "mestre"][world.planet]})
-		var lines: Array = ch["pre"].duplicate()
-		if world.planet == 4 and not progress.spared.is_empty():
-			lines.insert(lines.find("#silencio"), "(Na arquibancada: %s. Vorath olha para lá mais de uma vez.)" % ", ".join(progress.spared))
-		await _say(ch["boss"], lines)
+		await cenas(["masmorra"])
 		if pounce and is_instance_valid(enemy):
 			pounce = false
 			locked = true
@@ -2553,7 +2569,7 @@ func _fight_won() -> void:
 			if progress.job.get("tipo", "") == "bando" and progress.job.get("id", "") == f["id"]:
 				_job_done()
 			if progress.step == 1 and progress.chapter == world.planet and goal.get("id", "") == f["id"]:
-				await _say(Story.CH[world.planet].get("camp_by", ""), Story.CH[world.planet]["camp"])
+				await cenas(["reencontro"])
 				_next_step()
 		"arena":
 			_gain(160 + 60 * world.planet)
@@ -2577,20 +2593,7 @@ func _grav_scene() -> void:
 
 
 func _boss_choice() -> void:
-	var ch: Dictionary = Story.CH[world.planet]
-	talking = true
-	var c: int = await talk.ask(ch["boss"], "%s não levanta. Ainda está respirando fundo." % str(ch["boss"]).get_slice(",", 0), ["Ajudar a levantar (+ fama, e a pessoa fica do seu lado)", "Pedir revanche (+%d de experiência)" % (300 + 100 * world.planet)])
-	if c == 0:
-		progress.honor += 15
-		progress.spared.append(str(ch["boss"]).get_slice(",", 0))
-		await talk.say("", ch["spare"])
-	else:
-		progress.honor -= 15
-		_gain(300 + 100 * world.planet)
-		await talk.say("", ch["absorb"])
-	if ch.has("depois"):
-		await _after(ch)
-	talking = false
+	await cenas(["lista"])
 	_next_step()
 
 
@@ -2625,16 +2628,48 @@ func punch_gag() -> void:
 	lift(0.7)
 
 
-# cenas que já foram filmadas passam no lugar da conversa
-func _cena(who: String, k: int, part: String, lines: Array) -> void:
-	if k == 0 and part == "intro":
-		# a primeira cena do jogo é filmada; a conversa continua de onde ela para
-		await filme(load("res://scripts/filme_abertura.gd").roteiro(player.look, Story.CH[0]["mlook"]), Vector3(world.spawn.x - world.ox, 0, world.spawn.y - world.oz), 0.0, who)
-		lines = lines.slice(lines.find("<abre>@Ah, tá! Então dá tempo!") + 1)
-	elif k == 4 and part == "end":
-		await filme(load("res://scripts/filme_porta.gd").roteiro(self), Vector3(world.spawn.x - world.ox, 0, world.spawn.y - world.oz) + PORTA_EM, 0.0, "", true)
-		return
-	await _say(who, lines)
+# ---------- A NOVA HISTÓRIA ----------
+# capítulos já prontos no jogo; daí para a frente a história espera a próxima atualização
+const PRONTO := 1
+const CAPS := ["res://scripts/capitulo1.gd"]
+
+
+func espera_cap() -> bool:
+	return progress.ended == "" and progress.chapter >= PRONTO
+
+
+# passa as cenas filmadas do capítulo, uma atrás da outra
+func cenas(nomes: Array, cap := -1) -> void:
+	talking = true
+	var C = load(CAPS[progress.chapter if cap < 0 else cap])
+	for i in nomes.size():
+		var r: Dictionary = C.call(nomes[i], self, player.look)
+		var at: Vector3 = player.global_position
+		if r.get("pisa", false):
+			at = _plano(at)
+		await filme(r, at, 0.0, "", i + 1 < nomes.size())
+		talking = true
+	talking = false
+
+
+# o pedaço mais plano aqui por perto, para a cena não ficar torta no morro
+func _plano(at: Vector3) -> Vector3:
+	var best := at
+	var menor := 1e9
+	for i in 45:
+		var a := i * 2.4
+		var p := at + Vector3(cos(a), 0, sin(a)) * (1.3 * sqrt(float(i)) * 2.2)
+		var h: float = world.ground(p.x, p.z)
+		var pior := absf(h - at.y) * 0.05 + i * 0.012
+		for q in [Vector3(-3, 0, 0), Vector3(3, 0, 0), Vector3(-1.5, 0, 0), Vector3(1.5, 0, 0), Vector3(0, 0, 2.5), Vector3(0, 0, -2.5), Vector3(-6, 0, 0)]:
+			pior = maxf(pior, absf(world.ground(p.x + q.x, p.z + q.z) - h))
+		if h < 1.5:
+			pior += 50.0
+		if pior < menor:
+			menor = pior
+			best = p
+	best.y = world.ground(best.x, best.z)
+	return best
 
 
 const PORTA_EM := Vector3(150, 0, -75)      # longe da vila, em campo aberto
@@ -2655,11 +2690,9 @@ func filme(roteiro: Dictionary, at: Vector3, yaw: float, who := "", preto := fal
 	F.main = self
 	add_child(F)
 	at.y = world.ground(at.x, at.z)
-	var sumiu: Array = []
-	for c in places.get_children():
-		if c is Node3D and c.visible and "who" in c and (c.who == who or c.global_position.distance_to(at) < 4.0):
-			sumiu.append(c)
-			c.visible = false
+	F.limpa = roteiro.get("limpa", 4.0)
+	F.quem = who
+	F.esvazia(at)
 	F.roda(roteiro, at, yaw)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -2668,10 +2701,8 @@ func filme(roteiro: Dictionary, at: Vector3, yaw: float, who := "", preto := fal
 	await F.fim
 	curtain.visible = true
 	curtain.modulate.a = 1.0
+	F.volta_gente()
 	F.queue_free()
-	for c in sumiu:
-		if is_instance_valid(c):
-			c.visible = true
 	talking = false
 	if not preto:
 		lift(0.8)
@@ -2699,7 +2730,7 @@ func _next_step() -> void:
 			progress.chapter += 1
 			progress.step = 0
 			progress.flasks = progress.max_flasks()
-			_msg("%s\nPróximo planeta: %s" % [Story.CH[progress.chapter]["title"], World.Planets.LIST[progress.chapter]["name"]], 6.0)
+			_msg("FIM DO CAPÍTULO %d\n%s: em breve" % [progress.chapter, Story.CH[progress.chapter]["title"]] if espera_cap() else "%s\nPróximo planeta: %s" % [Story.CH[progress.chapter]["title"], World.Planets.LIST[progress.chapter]["name"]], 7.0)
 		else:
 			progress.step = 4
 	goal_key = ""
@@ -2716,15 +2747,15 @@ func _goal_update() -> void:
 	goal = saga.goal()
 	if not goal.is_empty() or not saga.pending().is_empty():
 		return
-	if progress.ended != "" or progress.chapter != world.planet:
+	if progress.ended != "" or progress.chapter != world.planet or espera_cap():
 		return
 	match progress.step:
-		0, 4:
+		0:
+			goal = {"pos": world.spawn + Vector2(-4.5, 4.9), "id": "mural"}
+		2, 4:
 			goal = {"pos": world.spawn + Vector2(3.5, -4), "id": "inicio"}
 		1:
 			goal = world.nearest("acampamento", world.spawn, progress.cleared)
-		2:
-			goal = {"pos": room_abs(), "id": "camara"} if progress.chapter == 1 else world.nearest("santuario", world.to_abs(player.global_position))
 		3:
 			goal = world.nearest("arena", world.spawn, progress.cleared)
 
@@ -2747,14 +2778,12 @@ func _hud_goal() -> void:
 		t = "Exploração livre"
 	elif saga.goal_text() != "":
 		t = saga.goal_text()
+	elif espera_cap():
+		t = "%s: em breve. Até lá, treine, voe e cace os procurados" % ch["title"]
 	elif progress.chapter != world.planet:
 		t = "Viaje para %s: suba voando até o espaço, ou abra o mapa" % World.Planets.LIST[progress.chapter]["name"]
 	else:
-		t = Story.STEPS[progress.step] if progress.chapter != 1 or progress.step != 2 else "Entre na câmara de gravidade do Tavo"
-		if progress.step in [0, 4]:
-			t = t % ch["mentor"]
-		elif progress.step == 3:
-			t = t % ch["boss"]
+		t = Story.STEPS[progress.step]
 	if not goal.is_empty():
 		var d: float = goal["pos"].distance_to(world.to_abs(player.global_position))
 		t += "  -  " + ("%d m" % int(d) if d < 1000.0 else "%.1f km" % (d / 1000.0))
@@ -2900,7 +2929,11 @@ func _use() -> void:
 			ceu.mount()
 		"mural":
 			await _agir(u, "p/le", 1.2)
-			livro.open_it(0)
+			if goal.get("id", "") == "mural":
+				await cenas(["contrato"])
+				_next_step()
+			else:
+				livro.open_it(0)
 		"recanto":
 			var ac: Array = RECANTO.get(u["tipo"], ["p/espia", 0.9])
 			await _agir(u, ac[0], ac[1])
@@ -2958,22 +2991,20 @@ func _use() -> void:
 func _mentor(who: String) -> void:
 	if await saga.mentor(who):
 		return
-	var ch: Dictionary = Story.CH[world.planet]
-	if progress.chapter != world.planet or progress.ended != "":
-		await _say(who, [Story.MENTOR[0 if progress.ended == "" else 1]])
+	if progress.chapter != world.planet or progress.ended != "" or espera_cap():
+		await _say(who, [Story.MENTOR[0 if world.planet == 0 else 1]])
 		return
 	match progress.step:
 		0:
-			await _cena(who, world.planet, "intro", ch["intro"])
+			await _say(who, [Story.MENTOR[2]])
+		2:
+			await cenas(["faixa"])
 			_next_step()
 		4:
-			await _cena(who, world.planet, "end", ch["end"])
-			if progress.chapter == 4:
-				await _ending(who)
-			else:
-				_next_step()
+			await cenas(["volta", "mesa"])
+			_next_step()
 		_:
-			await _say(who, [Story.MENTOR[2]])
+			await _say(who, [Story.MENTOR[3]])
 
 
 func _ending(who: String) -> void:
@@ -3007,7 +3038,7 @@ func _shrine() -> void:
 	fx.sound("rest")
 	fx.ring(player.global_position + Vector3(0, 0.3, 0), Color(0.4, 0.95, 1.0, 0.9), 6.0, 0.9)
 	progress.save()
-	if progress.step == 2 and progress.chapter == world.planet and progress.chapter != 1:
+	if false:
 		await talk.say("", Story.CH[world.planet]["shrine"])
 		_next_step()
 	var opt := ["Abrir a ficha (%d ponto%s)" % [progress.points, "" if progress.points == 1 else "s"], "Levantar"] if progress.points > 0 else ["Levantar"]

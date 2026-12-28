@@ -22,7 +22,7 @@ const FINDS := [
 	["Placa de contramão", Vector3(600, 1900, -9800), "placa", "Você estava na contramão o tempo todo."],
 	["Boia de salva-vidas", Vector3(11500, -1700, -16200), "boia", "Para quem?"],
 	["Planetinha musical", Vector3(-9600, 2100, -14800), "mini", "Se encostar o ouvido, toca a música do menu."],
-	["Nave dos Cobradores", Vector3(20800, 400, -3600), "nave", "Vazia. Todo mundo no horário de almoço."],
+	["Nave dos bandidos", Vector3(20800, 400, -3600), "nave", "Vazia. As cordas ainda estão penduradas."],
 	["Pedra com o seu rosto", Vector3(-2600, 2600, 3100), "rosto", "Coincidência. Provavelmente."],
 ]
 # corridas: ponto de partida e de chegada (o caminho serpenteia)

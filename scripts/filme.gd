@@ -36,6 +36,8 @@ var hidden: Array = []
 var hora0 := 0.4
 var vento0 := 0.0
 var pular: Label
+var alto := {}        # quem está em cima de alguma coisa
+var maos := {}
 var toque := -1.0             # há quanto tempo o dedo está segurando para pular
 var layer: CanvasLayer
 var sub: RichTextLabel              # legenda, só para quem pediu
@@ -73,6 +75,11 @@ const CARA := {
 	"adeus": [0.94, 0.94, 0.34, 0.55, -0.75, 0.0, 1.22, 0.92, 0.10, 0.0, 0.0, 0.0],
 	"morto": [0.0, 0.0, 0.0, 0.06, -0.10, 0.0, 1.02, 0.20, 0.03, 0.0, 0.0, 0.0],
 	"urro": [0.74, 0.74, 0.60, 0.95, -1.10, 0.0, 1.20, -0.60, 0.95, 0.0, 0.0, 0.0],
+	# frio: ele nunca demonstra nada
+	"frio": [0.74, 0.74, 0.12, -0.10, 0.06, 0.0, 0.94, -0.06, 0.0, 0.0, 0.0, 0.0],
+	# anjo caído: o olhar pesa por baixo da sobrancelha, a boca meio aberta, sem força
+	"anjo": [0.66, 0.66, 0.10, -0.42, 0.46, 0.0, 0.92, -0.16, 0.10, 0.0, 0.0, 0.0],
+	"deboche": [0.62, 0.70, 0.25, 0.10, 0.10, 0.55, 1.06, 0.42, 0.0, 0.16, 0.0, 0.0],
 	"cansada": [0.50, 0.50, 0.10, 0.22, -0.20, 0.0, 0.92, -0.32, 0.0, 0.0, 0.0, 0.0],
 }
 
@@ -119,7 +126,7 @@ func _ready() -> void:
 
 func roda(r: Dictionary, at: Vector3, yaw: float) -> void:
 	R = r
-	bocas = JSON.parse_string(FileAccess.get_file_as_string(r["boca"])) if FileAccess.file_exists(r["boca"]) else {}
+	bocas = JSON.parse_string(FileAccess.get_file_as_string(r["boca"])) if r["boca"] != "" and FileAccess.file_exists(r["boca"]) else {}
 	for id in r["texto"]:
 		if not bocas.has(id):
 			bocas[id] = _chute(r["texto"][id], r.get("segura", {}).get(id, 1.0))
@@ -130,6 +137,7 @@ func roda(r: Dictionary, at: Vector3, yaw: float) -> void:
 			for z in range(-7, 20, 3):
 				var q := at + Basis(Vector3.UP, yaw) * Vector3(x, 0, z)
 				at.y = maxf(at.y, main.world.ground(q.x, q.z) + 0.10)
+	at.y += r.get("sobe", 0.0)      # interior: longe do poço e das casas da vila de verdade
 	global_position = at
 	rotation.y = yaw
 	t = 0.0
@@ -186,6 +194,7 @@ func roda(r: Dictionary, at: Vector3, yaw: float) -> void:
 	sub.scroll_active = false
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sub.add_theme_font_size_override("normal_font_size", 27)
+	sub.add_theme_font_size_override("italics_font_size", 27)
 	sub.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.04))
 	sub.add_theme_constant_override("outline_size", 9)
 	sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -221,8 +230,40 @@ func _input(ev: InputEvent) -> void:
 	if not on:
 		return
 	if ev is InputEventScreenTouch or ev is InputEventMouseButton or ev is InputEventJoypadButton:
+		if not ev.pressed and toque >= 0.0 and toque < 0.35:
+			_adianta()
 		toque = 0.0 if ev.pressed else -1.0
 	get_viewport().set_input_as_handled()
+
+
+# gente da vila que está no caminho some enquanto a cena passa, inclusive quem chega depois que ela começou
+var sumiu: Array = []
+var limpa := 4.0
+var quem := ""
+var varre := 0.0
+
+func esvazia(at: Vector3) -> void:
+	for c in main.places.find_children("*", "CharacterBody3D", true, false):
+		if "who" in c and c.process_mode != Node.PROCESS_MODE_DISABLED and (c.who == quem or c.global_position.distance_to(at) < limpa):
+			sumiu.append([c, c.visible])
+			c.visible = false
+			c.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func volta_gente() -> void:
+	for c in sumiu:
+		if is_instance_valid(c[0]):
+			c[0].visible = c[1]
+			c[0].process_mode = Node.PROCESS_MODE_INHERIT
+	sumiu.clear()
+
+
+# um toque passa para a próxima fala; segurar pula a cena
+func _adianta() -> void:
+	for m in R.get("marcos", []):
+		if m > t + 0.05:
+			t = m
+			return
 
 
 func acaba() -> void:
@@ -263,6 +304,10 @@ func _process(delta: float) -> void:
 		return
 	t += delta
 	sub_t -= delta
+	varre -= delta
+	if varre < 0.0 and limpa > 4.0:
+		varre = 0.4
+		esvazia(global_position)
 	if R.has("hora"):
 		main.world.clock = R["hora"]
 	if toque >= 0.0:
@@ -301,6 +346,11 @@ func _process(delta: float) -> void:
 			pele.erase(m)
 	if R.has("quadro"):
 		R["quadro"].call(self, delta)
+	if R.get("pisa", false):
+		# cena no chão de verdade: cada um pisa na altura do terreno onde está
+		for k in A:
+			var g: Vector3 = A[k].global_position
+			A[k].global_position.y = main.world.ground(g.x, g.z) + alto.get(k, 0.0)
 	for k in A:
 		_pessoa(k, delta)
 	_camera(delta)
@@ -319,12 +369,33 @@ func _fato(e: Array) -> void:
 				s["voz"].play()
 			s["id"] = e[3]
 			s["ini"] = e[0]
-			if main.ajustes.v["legenda_cena"] > 0.5 and R["texto"].has(e[3]):
+			if (main.ajustes.v["legenda_cena"] > 0.5 or R.get("legenda", false)) and R["texto"].has(e[3]):
 				# como em cinema de jogo: nome em cor, fala em branco, embaixo e sem caixa
 				var nm: Array = R["nomes"][e[1]]
 				sub.text = "[center][color=#%s]%s[/color]   %s[/center]" % [(nm[1] as Color).to_html(false), nm[0], R.get("texto", {}).get(e[3], "")]
-				sub_t = float(bocas[e[3]]["dur"]) + 0.35
+				sub_t = maxf(float(bocas[e[3]]["dur"]) + 0.35, R.get("tempo", {}).get(e[3], 0.0))
 				sub_fala = float(bocas[e[3]]["dur"])
+		"pensa":
+			# pensamento: em itálico, sem nome e sem boca
+			sub.text = "[center][i][color=#bfe4ff]%s[/color][/i][/center]" % R["texto"][e[3]]
+			sub_t = R["tempo"][e[3]]
+			sub_fala = sub_t
+		"mao":
+			# mão que vai até um lugar: [lado, onde (nome ou ponto), força, desvio, dedos]; sem lugar, solta
+			if e.size() < 5 or e[4] == null:
+				if maos.has(e[1]) and maos[e[1]].has(e[3]):
+					maos[e[1]][e[3]][1] = 0.0
+			else:
+				if not maos.has(e[1]):
+					maos[e[1]] = {}
+				var antes: Array = maos[e[1]].get(e[3], [null, 0.0, Vector3.ZERO, 0.0, 0.0])
+				maos[e[1]][e[3]] = [e[4], e[5] if e.size() > 5 else 1.0, e[6] if e.size() > 6 else Vector3.ZERO, e[7] if e.size() > 7 else 0.3, antes[4]]
+		"alto":
+			alto[e[1]] = e[3]
+		"tranco":
+			tranco = e[3]
+		"chama":
+			(e[3] as Callable).call(self)
 		"corpo":
 			a.play(e[3], (e[4] if e.size() > 4 else 1.0) * (0.62 if e[3] == "g/calm" else 1.0), true, e[5] if e.size() > 5 else 0.45)
 			if e.size() > 5 and e[5] < 0.05:
@@ -420,6 +491,16 @@ func _quebra(at: Vector3) -> void:
 
 func _pessoa(k: String, delta: float) -> void:
 	var a = A[k]
+	for sd in maos.get(k, {}).keys():
+		var q: Array = maos[k][sd]
+		q[4] = move_toward(q[4], q[1], delta * 2.6)
+		if q[4] <= 0.0 and q[1] <= 0.0:
+			maos[k].erase(sd)
+			a.reach.erase(sd)
+			continue
+		var onde: Vector3 = (q[0] if q[0] is Vector3 else point(q[0])) + q[2]
+		var f: float = q[4] * q[4] * (3.0 - 2.0 * q[4])
+		a.reach[sd] = [to_global(onde), f, null, null, q[3]]
 	var s: Dictionary = st[k]
 	# rosto: chega na expressão aos poucos; sobrancelha vai na frente, boca depois
 	for i in 12:
@@ -551,7 +632,7 @@ func _camera(delta: float) -> void:
 	cam.rotate_object_local(Vector3.FORWARD, p.get("torta", 0.0))
 	cam.fov = lerpf(p["fov"], p.get("fov2", p["fov"]), lerpf(u, e, 0.6))
 	cam.make_current()
-	var fp := point(p.get("foco", p["alvo"]))
+	var fp: Vector3 = p["foco"] if p.get("foco") is Vector3 else point(p.get("foco", p["alvo"]))
 	if p.has("foco2"):
 		fp = fp.lerp(point(p["foco2"]), smoothstep(p["puxa"][0], p["puxa"][1], t - p["t"]))
 	var fd := maxf(0.12, (to_global(fp) - cam.global_position).dot(-cam.global_transform.basis.z) - 0.05)

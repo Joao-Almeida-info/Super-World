@@ -534,6 +534,7 @@ func _build_sets() -> void:
 		_box(st, Vector3(0, 0.03, 0), Vector3(0.27, 0.03, 0.21), cream)
 		_box(st, Vector3(-0.05, 0.11, 0), Vector3(0.12, 0.05, 0.05), red, Basis(Vector3.BACK, 0.6))
 		_box(st, Vector3(0.05, 0.11, 0), Vector3(0.12, 0.05, 0.05), red, Basis(Vector3.BACK, -0.6)))
+	sets["marmita"].mesh = null      # saiu da história
 	# as nuvens de atravessar agora são as do céu, de vapor
 	sets["nuvens"] = Node3D.new()
 	main.add_child(sets["nuvens"])
