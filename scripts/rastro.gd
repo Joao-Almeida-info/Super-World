@@ -114,7 +114,7 @@ func _homem(at: Vector3, i: int) -> Node3D:
 	P.st = SurfaceTool.new()
 	P.st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	P.tubo(Vector3(0, 0.65, 0.20), 0.09, 0.075, 1.5, Color(0.42, 0.29, 0.18), 7)
-	for y in [0.42, 0.47, 0.52]:
+	for y in [0.20, 0.25, 0.30]:
 		P.tubo(Vector3(0, y, 0.20), 0.11, 0.11, 0.035, Color(0.72, 0.58, 0.36), 9)
 	var mi := MeshInstance3D.new()
 	mi.mesh = P.st.commit()
@@ -132,7 +132,9 @@ func _homem(at: Vector3, i: int) -> Node3D:
 	a.apply_look(Look.full(d))
 	a.grounded = true
 	a.who = ["Lenhador", "Oleiro"][i % 2]
-	a.play("p/senta", 0.7, true, 0.0)
+	a.play("p/calm", 0.7, true, 0.0)
+	a.guia = load("res://scripts/corpo.gd").new(a, o)
+	a.guia_f = load("res://scripts/surra.gd").atado
 	return o
 
 

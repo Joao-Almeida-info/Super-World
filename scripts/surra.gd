@@ -425,6 +425,34 @@ static func cai(F_, k: String, onde: Vector3) -> void:
 	F_.S_ordem = [k]
 
 
+# ------------------------------------------------------------------ amarrados. Frente do lugar = -Z
+# sentado contra a estaca, os braços presos atrás dela, a cabeça caída
+static func atado(c) -> void:
+	var tt := Time.get_ticks_msec() * 0.001
+	var r := sin(tt * 1.7)
+	c.quadril(Vector3(0, 0.115, 0.045), _giro(180.0, -14.0))
+	c.tronco(Vector3(26.0 + 2.0 * r, 3.0, -4.0))
+	c.cabeca(Vector3(34.0 + 1.5 * r, 9.0, 6.0))
+	for sd in ["l", "r"]:
+		var s := -1.0 if sd == "l" else 1.0
+		c.braco(sd, Vector3(0.045 * s, 0.24 - 0.03 * s, 0.35), Vector3(0.9 * s, -0.1, 0.45), Vector3(-0.55 * s, -0.75, 0.1), Vector3(0.1 * s, 0.1, 1.0), 0.35, Vector3(0, -22.0, 0), 0.1)
+	c.perna("l", Vector3(-0.17, 0.080, -0.86), Vector3(-0.35, 1.0, 0.0), Vector3(-0.35, 0.90, -0.25), Vector3(0, 0.35, 0.9))
+	c.perna("r", Vector3(0.20, 0.085, -0.52), Vector3(0.30, 1.0, -0.2), Vector3(0.20, 0.02, -1.0), Vector3(0, 1, 0))
+
+
+# de bruços, os pulsos cruzados nas costas, o rosto para o lado
+static func embrulhado(c) -> void:
+	var tt := Time.get_ticks_msec() * 0.001 + float(c.a.get_instance_id() % 7)
+	var r := sin(tt * 1.5)
+	c.quadril(Vector3(0, 0.125, 0.25), Basis(Vector3(-1, 0, 0), Vector3(0, 0, -1), Vector3(0, -1, 0)) * Basis(Vector3.UP, deg_to_rad(7.0)))
+	c.tronco(Vector3(-5.0 - 0.8 * r, 3.0, 5.0))
+	c.cabeca(Vector3(-13.0, 66.0, 0.0))
+	for sd in ["l", "r"]:
+		var s := -1.0 if sd == "l" else 1.0
+		c.braco(sd, Vector3(-0.045 * s, 0.285 + 0.02 * s, 0.10), Vector3(1.0 * s, 0.25, 0.15), Vector3(-0.85 * s, 0.05, 0.45), Vector3(0, 1.0, 0.1), 0.42, Vector3(0, -16.0, 0), 0.1)
+		c.perna(sd, Vector3(0.075 * s, 0.11, 1.08 - 0.03 * s), Vector3(0.1 * s, -1.0, 0.0), Vector3(0.1 * s, -0.55, 0.85), Vector3(0, -0.85, -0.5))
+
+
 static func de_pe(F_, quem_apanha: String, quem_bate: String, onde: Vector3) -> void:
 	var S = load("res://scripts/surra.gd").new()
 	S.F = F_

@@ -669,30 +669,33 @@ func _derruba(i: int) -> void:
 
 
 func _amarra(a, nova: bool) -> void:
-	a.play("p/deita", 1.0, true, 0.0)
-	a.anim.seek(1.0, true)
-	a.anim.speed_scale = 0.0
+	a.play("p/calm", 1.0, true, 0.0)
+	if a.guia == null:
+		a.guia = load("res://scripts/corpo.gd").new(a, a)
+		a.guia_f = load("res://scripts/surra.gd").embrulhado
 	if not nova or a.skeleton.has_node("corda"):
 		return
-	var at := BoneAttachment3D.new()
-	at.name = "corda"
-	at.bone_name = "spine_02"
-	a.skeleton.add_child(at)
-	for y in [-0.04, 0.04, 0.12]:
-		var t := TorusMesh.new()
-		t.inner_radius = 0.200
-		t.outer_radius = 0.226
-		t.rings = 18
-		t.ring_segments = 5
-		var mi := MeshInstance3D.new()
-		mi.mesh = t
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.70, 0.56, 0.34)
-		m.roughness = 1.0
-		mi.material_override = m
-		mi.position = Vector3(0, y, 0.0)
-		mi.scale = Vector3(1.05, 1.0, 0.80)
-		at.add_child(mi)
+	# a corda dá três voltas nos pulsos e duas nos tornozelos
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.74, 0.60, 0.38)
+	m.roughness = 1.0
+	for q in [["corda", "hand_l", 3, 0.062, Vector3(-0.012, -0.01, 0.0)], ["corda2", "foot_l", 2, 0.082, Vector3(-0.055, -0.02, 0.0)]]:
+		var at := BoneAttachment3D.new()
+		at.name = q[0]
+		at.bone_name = q[1]
+		a.skeleton.add_child(at)
+		for y in q[2]:
+			var t := TorusMesh.new()
+			t.inner_radius = q[3] - 0.018
+			t.outer_radius = q[3]
+			t.rings = 14
+			t.ring_segments = 5
+			var mi := MeshInstance3D.new()
+			mi.mesh = t
+			mi.material_override = m
+			mi.position = q[4] + Vector3(0, 0.016 * y, 0)
+			mi.rotation = Vector3(0.12 * (y - 1), 0, 0.16 * (y - 1))
+			at.add_child(mi)
 
 
 # ------------------------------------------------------------------ o que o botão faz aqui
