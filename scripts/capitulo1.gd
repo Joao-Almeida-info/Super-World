@@ -587,9 +587,9 @@ static func faixa(main, joao: Dictionary) -> Dictionary:
 			# ela para de enrolar
 			["x", "i", "mao", "r", "jd", 1.0, Vector3(0.03, 0.04, 0.0), 0.7], ["x", "i", "cara", "entende", 3.0],
 			["w", 1.6, {"plano": {"de": "i", "cam": Vector3(-0.58, 0.0, 0.66), "alvo": "i", "fov": 22.0, "abre": 1.4}}],
-			["f", "i", "Ele tá comendo?", {"plano": "rosto", "cara": "medo", "olha": "jd"}],
+			["f", "i", "Ele tá comendo?", {"plano": {"de": "i", "cam": Vector3(-0.70, 0.02, 0.78), "alvo": "i", "fov": 25.0, "abre": 1.3}, "cara": "medo", "olha": "j", "cabeca": Vector3(-0.02, 0, 0)}],
 			["w", 2.0, {"plano": {"de": "j", "cam": Vector3(0.62, -0.05, 0.60), "alvo": "j", "fov": 24.0, "abre": 1.4}}],
-			["x", "i", "cara", "seca", 4.0],
+			["x", "i", "cara", "seca", 4.0], ["x", "i", "olha", "jd"], ["x", "i", "cabeca", Vector3(0.24, 0, 0)],
 			["f", "j", "O pai do Beto tá com o Brann.", {"plano": "dois"}],
 			["x", "i", "mao", "r", "jd", 1.0, Vector3(0.02, 0.05, 0.02), 0.6],
 			["f", "i", "Não. Esse serviço você não vai fazer.", {"plano": "perto", "olha": "j", "cabeca": Vector3(0.02, 0, 0)}],
