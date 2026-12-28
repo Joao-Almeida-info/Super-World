@@ -580,6 +580,8 @@ func tick(delta: float) -> void:
 		return
 	# vigias: enxergam na frente, escutam quem corre
 	var vel := Vector2(pl.velocity.x, pl.velocity.z).length()
+	# de capuz, no escuro, eles só veem de perto
+	var alcance := 4.6 if pl.tem_capuz else 7.0
 	for i in gente.size():
 		var g: Dictionary = gente[i]
 		if not g["vivo"]:
@@ -591,7 +593,7 @@ func tick(delta: float) -> void:
 			continue
 		var frente := Vector3(-sin(NOVE[i][3]), 0, -cos(NOVE[i][3]))
 		var dorme: bool = NOVE[i][4] == "p/senta"
-		var viu: bool = not dorme and dist < 7.0 and frente.dot(d / maxf(dist, 0.01)) > 0.45
+		var viu: bool = not dorme and dist < alcance and frente.dot(d / maxf(dist, 0.01)) > 0.45
 		var ouviu: bool = vel > 4.6 and dist < (3.2 if dorme else 5.0) or pl.action in ["atk", "flurry", "beam"] and dist < 8.0
 		if viu or ouviu or dist < 0.9:
 			_alarme(g["grupo"], i)

@@ -5,7 +5,7 @@ const Look = preload("res://scripts/look.gd")
 const VIDRO := Color(0.93, 0.95, 0.98, 0.90)
 const TINTA := Color(0.17, 0.19, 0.25)
 const AMBAR := Color(0.96, 0.62, 0.14)
-const ABAS := [["equipar", "ficha", "Equipar"], ["status", "use", "Status"], ["livro", "caca", "Livro"], ["mapa", "lock", "Mapa"], ["ajustes", "menu", "Ajustes"], ["sair", "fly", "Sair"]]
+const ABAS := [["equipar", "m_equipar", "Equipar"], ["status", "m_status", "Status"], ["livro", "m_livro", "Livro"], ["mapa", "m_mapa", "Mapa"], ["ajustes", "m_ajustes", "Ajustes"], ["sair", "m_sair", "Sair"]]
 # parte do corpo -> [nome, lista]
 const PARTES := [["acess", "Rosto"], ["acess2", "Mais um"], ["extra", "Cabeça"], ["pescoco", "Pescoço"], ["acc", "Costas"], ["cinto", "Cinto"], ["luva", "Braços"]]
 var main
@@ -249,10 +249,17 @@ func _equipar() -> void:
 	g.add_theme_constant_override("v_separation", 7)
 	sc.add_child(g)
 	var L := nomes(parte)
+	# o que está vestido vem primeiro, depois o que é dele, e por último o que ainda está com alguém
+	var ordem: Array = []
 	for i in range(1, L.size()):
 		if L[i] == "Capuz":
 			continue
 		var dono: String = main.aventura.owner_of("acess:%d" % i) if parte.begins_with("acess") else ""
+		ordem.append([(0 if int(d.get(parte, 0)) == i else 1) if dono == "" else 2, i, dono])
+	ordem.sort()
+	for q in ordem:
+		var i: int = q[1]
+		var dono: String = q[2]
 		var tem: bool = int(d.get(parte, 0)) == i
 		var b := _b(L[i] if dono == "" else "Com %s" % dono, Vector2(0, 56), tem, func(): _veste(parte, 0 if tem else i))
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
