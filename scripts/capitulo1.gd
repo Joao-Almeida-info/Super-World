@@ -171,7 +171,7 @@ static func reencontro(main, joao: Dictionary) -> Dictionary:
 		["f", "b", "Ai! Ai, ai, para!", {"plano": {"de": "b", "cam": Vector3(0.34, 0.05, 0.72), "alvo": "b", "fov": 26.0, "abre": 1.2}, "cara": "desespero"}],
 	]
 	p.append_array(_surra())
-	return _base(main, {"pisa": true, "afasta": 38.0, "teima": _teima, "mao_vel": 7.0, "limpa": 16.0, "hora": 0.48, "expo": 1.12, "tam": {"b": 0.72, "n": 1.06},
+	return _base(main, {"pisa": true, "afasta": 38.0, "teima": _teima, "mao_vel": 7.0, "limpa": 16.0, "hora": 0.48, "expo": 1.0, "tam": {"b": 0.72, "n": 1.06},
 		"gente": {"j": [joao, Vector3(-0.62, 0, 0), E, 0.4], "n": [_g(main, CAIO), S, D, 1.3], "b": [_g(main, BETO), Vector3(-4.2, 0, 2.6), E, 0.7]}, "passos": p})
 
 
