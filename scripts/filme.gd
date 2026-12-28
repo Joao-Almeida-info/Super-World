@@ -363,6 +363,8 @@ func acaba() -> void:
 	for c in hidden:
 		c.visible = true
 	hidden.clear()
+	S = null
+	S_ordem = []
 	A.clear()
 	main.camera.make_current()
 	fim.emit()
@@ -472,6 +474,13 @@ func _process(delta: float) -> void:
 			A[k].global_position.y = main.world.ground(g.x, g.z) + alto.get(k, 0.0)
 	for k in A:
 		_pessoa(k, delta)
+	if S != null:
+		# dois corpos presos um no outro: primeiro quem apanha, depois quem bate, no mesmo quadro
+		if trava <= 0.0:
+			S.passo(delta)
+		for k in S_ordem:
+			A[k]._body_layers()
+			A[k]._soft(delta)      # cara, olhos, cabelo, cauda e pano vão atrás do corpo guiado
 	_camera(delta)
 	if t > R["dura"]:
 		acaba()
@@ -626,6 +635,8 @@ func _quebra(at: Vector3) -> void:
 
 
 var fundos := {}
+var S = null               # surra.gd: corpos guiados
+var S_ordem: Array = []
 func _pessoa(k: String, delta: float) -> void:
 	var a = A[k]
 	if fundos.has(k):
@@ -781,7 +792,7 @@ func _camera(delta: float) -> void:
 	lente.set_shader_parameter("foco", foco)
 	lente.set_shader_parameter("abre", p.get("abre", 1.0))
 	lente.set_shader_parameter("cor", lerpf(p.get("cor", 0.90), p.get("cor2", p.get("cor", 0.90)), u))
-	lente.set_shader_parameter("exposicao", p.get("expo", 0.87))
+	lente.set_shader_parameter("exposicao", p.get("expo", R.get("expo", 0.87)))
 	lente.set_shader_parameter("contraste", p.get("contraste", 1.0))
 	branco = maxf(0.0, branco - delta * branco_v)
 	lente.set_shader_parameter("branco", branco)

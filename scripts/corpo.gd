@@ -172,7 +172,10 @@ func braco(sd: String, alvo: Vector3, cotovelo: Vector3, dedos: Vector3, costas:
 		rh = Basis(rh.get_rotation_quaternion().slerp(rf.get_rotation_quaternion(), solto))
 	_poe(H, rh)
 	P[H] = wr
-	a._fingers(sd, fecha)
+	if solto < 0.0 or fecha >= 0.95:
+		_punho(sd)
+	else:
+		a._fingers(sd, fecha)
 
 
 # perna: onde fica o TORNOZELO, para onde o joelho aponta, para onde vai a ponta do pé e para onde olha o peito do pé
@@ -213,3 +216,37 @@ func perna(sd: String, tornozelo: Vector3, joelho: Vector3, ponta: Vector3, peit
 # onde ficou um osso, de volta no espaço da cena
 func onde(n: String, soma := Vector3.ZERO) -> Vector3:
 	return G.affine_inverse() * (P[n] + (R[n] as Basis) * soma)
+
+
+# punho de bater: quatro dedos enrolados até a palma, nós alinhados, polegar por cima
+const PUNHO := {"index": [84.0, 94.0, 40.0], "middle": [84.0, 96.0, 42.0], "ring": [86.0, 96.0, 42.0], "pinky": [88.0, 94.0, 40.0]}
+func _punho(sd: String) -> void:
+	a._fingers(sd, 1.0)
+	for f in PUNHO:
+		# os dedos parados abrem em leque; no punho todos enrolam no mesmo eixo, o da largura da mão
+		var raiz := _rest(f + "_01_" + sd)
+		var d0 := (_rest(f + "_02_" + sd) - raiz).normalized()
+		var reto := Basis(Quaternion(d0, Vector3(signf(d0.x), 0, 0)))
+		for j in 3:
+			var i := _i("%s_0%d_%s" % [f, j + 1, sd])
+			if i < 0:
+				continue
+			var pr := sk.get_bone_global_rest(sk.get_bone_parent(i)).basis.orthonormalized()
+			var c := Basis(Vector3(0, 0, 1), deg_to_rad(PUNHO[f][j]) * (-1.0 if sd == "l" else 1.0))
+			if j == 0:
+				c = c * reto
+			sk.set_bone_pose_rotation(i, (pr.inverse() * c * pr * sk.get_bone_rest(i).basis.orthonormalized()).get_rotation_quaternion())
+	# polegar: deita atravessado por cima dos dedos do meio, encostado neles
+	var acc := Basis()
+	for j in 3:
+		var i := _i("thumb_0%d_%s" % [j + 1, sd])
+		var g := _rest("thumb_0%d_%s" % [j + 1, sd])
+		var d: Vector3 = (_rest("thumb_0%d_%s" % [j + 2, sd]) - g).normalized() if j < 2 else (g - _rest("thumb_02_" + sd)).normalized()
+		var para := (POLEGAR[j] as Vector3).normalized() * Vector3(1.0 if sd == "l" else -1.0, 1.0, 1.0)
+		var c := Basis(Quaternion(d, (acc.inverse() * para).normalized()))
+		acc = acc * c
+		var pr := sk.get_bone_global_rest(sk.get_bone_parent(i)).basis.orthonormalized()
+		sk.set_bone_pose_rotation(i, (pr.inverse() * c * pr * sk.get_bone_rest(i).basis.orthonormalized()).get_rotation_quaternion())
+
+
+static var POLEGAR := [Vector3(0.50, -0.70, -0.10), Vector3(0.18, -0.02, -0.96), Vector3(-0.38, 0.30, -0.85)]
