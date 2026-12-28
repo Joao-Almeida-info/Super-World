@@ -650,6 +650,8 @@ func som_passo(at: Vector3, tom := 1.0, vol := 0.0) -> void:
 	if main.world.is_water(at.x, at.z) or main.agua.swim or main.agua.lamina != null and main.agua.lamina.dentro:
 		return
 	var n := "passo_neve" if main.world.planet == 2 else ("passo_mato" if main.world.planet in [0, 3] and not on_solid else "passo_chao")
+	if main.masmorra != null:
+		n = main.masmorra.PISO
 	main.fx.sound(n, tom, vol)
 
 
@@ -661,9 +663,15 @@ func main_joy() -> float:
 	return get_parent().joy_vec.length()
 
 
+var bolso := 0
 func _pisa(_lado: String, at: Vector3) -> void:
 	if dead or flying or not grounded:
 		return
+	if get_parent().campainha_no_bolso():
+		# ela bate no bolso a cada passada larga, e não deixa esquecer
+		bolso += 1
+		if bolso % 4 == 0:
+			get_parent().fx.sound("campainha", randf_range(0.94, 1.0), -24.0)
 	var sp := Vector2(velocity.x, velocity.z).length()
 	som_passo(at, lerpf(1.08, 0.88, clampf(sp / 11.0, 0.0, 1.0)), lerpf(-19.0, -9.0, clampf(sp / 9.0, 0.0, 1.0)))
 	# cada pisada afunda o corpo na mola e a câmera sente de leve

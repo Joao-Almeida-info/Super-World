@@ -232,6 +232,29 @@ func house(at: Vector3, yaw: float, k: int, shop := "") -> void:
 			bench(at + b * Vector3(wx, 0, d * 0.5 + 0.7), yaw)
 
 
+# a casa da guilda: placa larga em cima da porta e o punho de ferro pendurado para a rua
+var guilda: Array = []
+func _placa_guilda(at: Vector3, yaw: float, k: int) -> Array:
+	var b := Basis(Vector3.UP, yaw)
+	var w := 5.6 + (k % 3) * 0.9
+	var d := 6.0 + (k % 2) * 1.4
+	var dx := -w * 0.18 if k % 2 == 0 else w * 0.16
+	var f := d * 0.5
+	_box(st, at + b * Vector3(dx, 3.02, f + 0.62), Vector3(2.7, 0.62, 0.10), wood.darkened(0.25), yaw)
+	_box(st, at + b * Vector3(dx, 3.02, f + 0.68), Vector3(2.5, 0.46, 0.06), Color(0.72, 0.18, 0.14, 0.8), yaw)
+	# espadas não: três moedas e um punho
+	for q in [-0.85, 0.0, 0.85]:
+		_ball(at + b * Vector3(dx + q, 3.02, f + 0.73), Vector3(0.15, 0.15, 0.04), Color(0.95, 0.78, 0.32), 8, 4)
+	_box(st, at + b * Vector3(dx + 1.75, 3.55, f + 0.9), Vector3(0.07, 0.07, 1.5), Color(0.16, 0.14, 0.17), yaw)
+	_box(st, at + b * Vector3(dx + 1.75, 2.85, f + 1.25), Vector3(0.10, 0.80, 0.74), wood.lightened(0.18), yaw)
+	_box(st, at + b * Vector3(dx + 1.75, 2.86, f + 1.25), Vector3(0.16, 0.32, 0.36), Color(0.20, 0.19, 0.23), yaw)
+	for q in 4:
+		_box(st, at + b * Vector3(dx + 1.75, 3.05, f + 1.115 + q * 0.09), Vector3(0.17, 0.12, 0.075), Color(0.27, 0.26, 0.30), yaw)
+	# a luz de dentro vaza por baixo da porta
+	_box(gl, at + b * Vector3(dx, 0.46, f + 0.30), Vector3(1.15, 0.05, 0.22), Color(1.0, 0.76, 0.36), yaw)
+	return [at + b * Vector3(dx, 0, f + 1.9), yaw]
+
+
 func _stall_front(at: Vector3, b: Basis, yaw: float, shop: String) -> void:
 	_box(dt, at + b * Vector3(0, 0.95, 0.35), Vector3(2.2, 0.14, 0.8), wood.lightened(0.15), yaw)
 	_box(dt, at + b * Vector3(0, 0.5, 0.35), Vector3(2.0, 0.9, 0.6), wood, yaw)
@@ -587,6 +610,8 @@ func make(planet: int, v: int, rock_: Color) -> Dictionary:
 		var a := TAU * (i + 0.5) / 8.0 + rng.randf_range(-0.05, 0.05)
 		var r := 21.5 + (i % 3) * 2.6
 		house(Vector3(sin(a) * r, 0, cos(a) * r), a + PI, i + v * 2, shops[(i + v) % 8])
+		if i == 7:
+			guilda = _placa_guilda(Vector3(sin(a) * r, 0, cos(a) * r), a + PI, i + v * 2)
 	# segunda roda: mais casas, a torre, o moinho e as hortas
 	for i in 14:
 		var a := TAU * (i + 0.5) / 14.0
@@ -650,4 +675,4 @@ func make(planet: int, v: int, rock_: Color) -> Dictionary:
 		q[0].index()
 		q[1].index()
 		out.append([q[0].commit(), q[1].commit()])
-	return {"mesh": out, "glow": gl.commit(), "boxes": boxes, "rocks": rocks, "fires": fires, "trees": trees}
+	return {"mesh": out, "glow": gl.commit(), "boxes": boxes, "rocks": rocks, "fires": fires, "trees": trees, "guilda": guilda}

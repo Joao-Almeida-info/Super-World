@@ -2299,6 +2299,14 @@ func _world_logic(delta: float) -> void:
 	if livre.on:
 		use_now = {"kind": "livre", "id": "", "label": "Treino"}
 	_segue_rastro()
+	if campainha_no_bolso() and not is_instance_valid(enemy) and fight.is_empty():
+		if not progress.n.has("bolso"):
+			progress.n["bolso"] = 1
+			_msg("A campainha vai no bolso. A cada passo, ela toca um pouco.", 4.5)
+		# o menino está na cerca da entrada: a cena é lá, sem precisar procurar ninguém
+		if player.grounded and not player.flying and world.to_abs(player.global_position).distance_to(world.spawn) < 54.0:
+			_chegada()
+			return
 	buttons["use"].visible = not use_now.is_empty()
 	if not use_now.is_empty():
 		buttons["use"].set_caption(str(use_now["label"]))
@@ -2386,6 +2394,17 @@ func _spawn_enemy(boss := {}) -> void:
 		bark([Story.MOB_HELLO[randi() % Story.MOB_HELLO.size()]])
 
 
+func campainha_no_bolso() -> bool:
+	return progress.chapter == 0 and progress.step == 4 and world.planet == 0 and progress.ended == "" and masmorra == null and not talking and not espera_cap()
+
+
+func _chegada() -> void:
+	talking = true
+	_free_touch()
+	await cenas(["volta", "mesa"])
+	_next_step()
+
+
 # passo 1: os sulcos da carroça, da vila até o acampamento
 func _segue_rastro() -> void:
 	var quer: bool = progress.chapter == 0 and progress.step == 1 and world.planet == 0 and progress.ended == "" and not espera_cap()
@@ -2435,8 +2454,15 @@ func _desce() -> void:
 		at = world.to_abs(boca.global_position)
 	await veil(Color.BLACK, 0.5)
 	curtain.mouse_filter = Control.MOUSE_FILTER_STOP
-	for i in 5:
-		get_tree().create_timer(0.42 * i).timeout.connect(func(): fx.sound("passo_chao", 0.9 - 0.04 * i, 2.0 - i))
+	# os passos na escada só param quando o chão de baixo está pronto
+	var desce := [true]
+	var degrau := func() -> void:
+		var i := 0
+		while desce[0]:
+			fx.sound("passo_chao", maxf(0.70, 0.94 - 0.03 * i), maxf(-6.0, 2.0 - i))
+			i += 1
+			await get_tree().create_timer(0.44).timeout
+	degrau.call()
 	if is_instance_valid(boca):
 		boca.queue_free()
 		boca = null
@@ -2444,7 +2470,8 @@ func _desce() -> void:
 	masmorra = load("res://scripts/masmorra.gd").new()
 	add_child(masmorra)
 	await masmorra.entra(self, at)
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.9).timeout
+	desce[0] = false
 	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	talking = false
 	lift(0.9)
@@ -2873,7 +2900,7 @@ func _goal_update() -> void:
 		return
 	match progress.step:
 		0:
-			goal = {"pos": world.spawn + Vector2(-4.5, 4.9), "id": "mural"}
+			goal = {"pos": places.porta_guilda if places.porta_guilda != Vector2.INF else world.spawn + Vector2(-4.5, 4.9), "id": "guilda"}
 		2, 4:
 			goal = {"pos": world.spawn + Vector2(3.5, -4), "id": "inicio"}
 		1:
@@ -3030,6 +3057,19 @@ func _use() -> void:
 		"masmorra":
 			if masmorra != null:
 				await masmorra.usa(u)
+		"guilda":
+			talking = true
+			_free_touch()
+			fx.sound("porta_abre", 1.0, -2.0)
+			await veil(Color.BLACK, 0.4)
+			curtain.mouse_filter = Control.MOUSE_FILTER_STOP
+			masmorra = load("res://scripts/guilda.gd").new()
+			add_child(masmorra)
+			await masmorra.entra(self, Vector2.ZERO)
+			fx.sound("porta_fecha", 1.0, -6.0)
+			curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			talking = false
+			lift(0.6)
 		"rastro":
 			await rastro.usa(u)
 		"descer":
@@ -3065,11 +3105,9 @@ func _use() -> void:
 			ceu.mount()
 		"mural":
 			await _agir(u, "p/le", 1.2)
-			if goal.get("id", "") == "mural":
-				await cenas(["contrato"])
-				_next_step()
-			else:
-				livro.open_it(0)
+			if progress.chapter == 0 and progress.step == 0 and not espera_cap():
+				_msg("Aqui é só a cara dos procurados. Serviço se pega na guilda.", 3.0)
+			livro.open_it(0)
 		"recanto":
 			var ac: Array = RECANTO.get(u["tipo"], ["p/espia", 0.9])
 			await _agir(u, ac[0], ac[1])

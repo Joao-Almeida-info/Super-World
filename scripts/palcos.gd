@@ -354,3 +354,24 @@ func quintal() -> void:
 	cx(Vector3(-0.2, 1.92, 2.6), Vector3(6.8, 0.012, 0.012), Color(0.75, 0.70, 0.60), Vector3.ZERO, 0.0)
 	for q in [[-2.4, 0.62, Color(0.86, 0.84, 0.78)], [-1.4, 0.48, Color(0.55, 0.30, 0.26)], [0.6, 0.80, Color(0.82, 0.78, 0.68)], [1.9, 0.40, Color(0.32, 0.42, 0.50)]]:
 		cx(Vector3(q[0], 1.90 - q[1] * 0.5, 2.6), Vector3(0.62, q[1], 0.02), q[2], Vector3(0.05, 0, 0.02), 0.0)
+
+
+# a parede da frente da guilda, com a porta: nas cenas a câmera fica no lugar dela
+func guilda_frente() -> void:
+	var W := Color(0.50, 0.34, 0.21)
+	for i in 43:
+		var x := -5.88 + i * 0.28
+		if absf(x) < 0.78:
+			cx(Vector3(x, 3.0, 5.0), Vector3(0.272, 1.6, 0.10), W, Vector3.ZERO, 0.24)
+		else:
+			cx(Vector3(x, 1.9, 5.0), Vector3(0.272, 3.8, 0.10), W, Vector3.ZERO, 0.24)
+	for i in 5:
+		cx(Vector3(-0.56 + i * 0.28, 1.08, 5.02), Vector3(0.27, 2.16, 0.07), Color(0.36, 0.22, 0.13), Vector3.ZERO, 0.15)
+	for x in [-0.82, 0.82]:
+		cx(Vector3(x, 1.12, 4.93), Vector3(0.14, 2.3, 0.14), W.darkened(0.4))
+	cx(Vector3(0, 2.26, 4.93), Vector3(1.8, 0.14, 0.14), W.darkened(0.4))
+	tubo(Vector3(0.46, 1.05, 4.94), 0.045, 0.045, 0.05, Color(0.72, 0.60, 0.34))
+	for x in [-3.6, 3.6]:
+		cx(Vector3(x, 1.8, 4.93), Vector3(1.5, 1.0, 0.03), Color(0.62, 0.74, 0.86), Vector3.ZERO, 0.0)
+		for q in [[0.0, 0.54, 1.66, 0.09], [0.0, -0.54, 1.66, 0.09], [-0.79, 0.0, 0.09, 1.1], [0.79, 0.0, 0.09, 1.1], [0.0, 0.0, 0.05, 1.0], [0.0, 0.0, 1.5, 0.05]]:
+			cx(Vector3(x + q[0], 1.8 + q[1], 4.90), Vector3(q[2], q[3], 0.07), W.darkened(0.45))

@@ -2,7 +2,7 @@ extends RefCounted
 # Quem é quem em cada planeta, e as falas soltas do mundo. As cenas da história ficam em capitulo1.gd em diante.
 # As falas compridas aqui de dentro (intro, pre, end...) são da história antiga e não tocam mais; saem quando o capítulo novo entrar.
 
-const STEPS := ["Procure um serviço no mural da guilda, na vila", "Siga o rastro do pai do Beto até o acampamento dos bandidos", "Volte para casa", "Encontre a masmorra do Brann", "Volte para a vila"]
+const STEPS := ["Entre na guilda e procure um serviço", "Siga o rastro do pai do Beto até o acampamento dos bandidos", "Volte para casa", "Encontre a masmorra do Brann", "Volte para a vila. O Beto está esperando"]
 const CH := [
 	{
 		"title": "Capítulo 1: Três moedas", "mentor": "Mestra Ione", "boss": "Brann",

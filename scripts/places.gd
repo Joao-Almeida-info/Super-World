@@ -218,6 +218,7 @@ func inside(p: Vector3, r: float) -> Dictionary:
 	return {}
 
 
+var porta_guilda := Vector2.INF
 func _begin_mesh() -> void:
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -327,6 +328,11 @@ func _build(pl: Dictionary) -> Node3D:
 			if pl.get("home", false) and w.planet == 0:
 				main.dia.place_table(n, self)
 			_use(n, Vector3(-4.5, 0, 4.9), {"kind": "mural", "label": "Procurados"})
+			if pl.get("home", false) and w.planet == 0 and not (m.get("guilda", []) as Array).is_empty():
+				var g: Array = m["guilda"]
+				_use(n, g[0], {"kind": "guilda", "label": "Entrar"})
+				porta_guilda = pl["pos"] + Vector2(g[0].x, g[0].z)
+				main.goal_key = ""
 		"santuario":
 			_use(n, Vector3(0, 0, 2.4), {"kind": "santuario", "label": "Fonte de ki"})
 		"arena":

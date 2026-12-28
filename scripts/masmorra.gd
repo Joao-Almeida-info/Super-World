@@ -5,6 +5,7 @@ const Ator = preload("res://scripts/ator.gd")
 const Look = preload("res://scripts/look.gd")
 const ALTO := 300.0          # fica longe do relevo, e a câmera só enxerga 60 m
 const TETO := 3.5
+const PISO := "passo_chao"
 const PEDRA := Color(0.36, 0.35, 0.39)
 # salas: x0, x1, z0, z1. Onde duas se encostam, há passagem
 const SALAS := [
