@@ -759,7 +759,7 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 	var misericordia: bool = main.player.fim_k > 1.0 and main.player.action == "atk"
 	if state == "recover":
 		amount *= 1.5  # punir na recuperação dá mais dano
-	if not boss.is_empty():
+	if not boss.is_empty() and not boss.has("fraco"):
 		# adiantado em relação à música, ele aguenta mais; no ritmo, o golpe entra inteiro
 		var least := clampf(1.0 - song_t / maxf(beat, 0.1), 0.0, 1.0)
 		var cheio := amount
@@ -768,6 +768,8 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 		if least > 0.0:
 			amount = minf(amount, maxf(hp - 1.0, 0.0))
 	hp -= amount
+	if boss.has("piso"):
+		hp = maxf(hp, max_hp * float(boss["piso"]))      # quem decide a hora de parar é ele
 	poise += amount
 	# pego no meio do próprio ataque: a pancada pesa mais
 	var counter: bool = state in ["windup", "swing"] and blow["n"] != ""
@@ -782,7 +784,7 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 	if randf() < 0.3:
 		main.fx.voice("voz_dor1", tone * 0.85, -5.0)
 	# o chefe muda de ritmo com a música: segunda parte e refrão final
-	if not boss.is_empty() and hp > 0.0 and (phase == 1 and hp < max_hp * 0.6 or phase == 2 and hp < max_hp * 0.25):
+	if not boss.is_empty() and not boss.has("fraco") and hp > 0.0 and (phase == 1 and hp < max_hp * 0.6 or phase == 2 and hp < max_hp * 0.25):
 		phase += 1
 		main.boss_phase(self)
 		_start("estouro")

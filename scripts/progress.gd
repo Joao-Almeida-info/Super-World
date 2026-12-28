@@ -112,6 +112,12 @@ func load_file() -> void:
 		step = 0
 		ended = ""
 		spared = []
+	if not n.has("hist3"):
+		# o capítulo 1 agora se joga: quem só tinha assistido começa de novo, com o mesmo corpo
+		n["hist3"] = 1
+		if chapter <= 1 and ended == "":
+			chapter = 0
+			step = 0
 
 
 func reset() -> void:
@@ -121,7 +127,7 @@ func reset() -> void:
 	points = 0
 	gym = {}
 	found = {}
-	n = {"hist2": 1}
+	n = {"hist2": 1, "hist3": 1}
 	wanted = {}
 	hunt = ""
 	titles = []

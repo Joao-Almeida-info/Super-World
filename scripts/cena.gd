@@ -49,7 +49,8 @@ func _faz(d: Dictionary) -> Dictionary:
 				# espera o toque da pessoa ("para": espera ela parar de tocar)
 				if not R.has("botoes"):
 					R["botoes"] = []
-				R["botoes"].append([t, e[1] if e.size() > 1 else "bate"])
+				# "segura": segurar o botão por tantos segundos
+				R["botoes"].append([t, e[1] if e.size() > 1 else "bate", e[2] if e.size() > 2 else 0.0])
 				t += 0.02
 			"p":
 				_pensa(e[1], e[2] if e.size() > 2 else {})

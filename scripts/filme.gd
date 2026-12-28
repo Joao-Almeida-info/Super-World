@@ -233,8 +233,12 @@ func _input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventScreenTouch or ev is InputEventMouseButton or ev is InputEventJoypadButton:
 		if espera_i >= 0 or parando:
-			if ev.pressed:
+			segurando = ev.pressed
+			if ev.pressed and not _e_de_segurar():
 				_aperta()
+			toque = -1.0          # com o botão na tela, segurar não pula a cena
+			get_viewport().set_input_as_handled()
+			return
 		elif not ev.pressed and toque >= 0.0 and toque < 0.35:
 			_adianta()
 		toque = 0.0 if ev.pressed else -1.0
@@ -273,6 +277,13 @@ var feitos := {}
 var botao: Control
 var bot_pulso := 0.0
 var trava := 0.0          # o golpe segura a imagem: ninguém se mexe
+
+var segurando := false
+var aperto := 0.0         # quanto já aguentou, 0 a 1
+
+func _e_de_segurar() -> bool:
+	return espera_i >= 0 and R["botoes"][espera_i][1] == "segura"
+
 
 func _aperta() -> void:
 	bot_pulso = 1.0
@@ -322,6 +333,13 @@ func _desenha_botao() -> void:
 	botao.draw_arc(Vector2.ZERO, raio, 0.0, TAU, 48, c, 5.0, true)
 	if espera_i >= 0:
 		botao.draw_arc(Vector2.ZERO, raio + 10.0 + 16.0 * bate, 0.0, TAU, 48, Color(c, 0.5 * (1.0 - bate)), 3.0, true)
+	if _e_de_segurar():
+		botao.draw_arc(Vector2.ZERO, raio + 12.0, -PI * 0.5, -PI * 0.5 + TAU * aperto, 64, Color(1.0, 0.93, 0.85), 9.0, true)
+		var fo := ThemeDB.fallback_font
+		var tx := "AGUENTAR"
+		var lg := fo.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+		botao.draw_string_outline(fo, Vector2(-lg * 0.5, -raio - 30.0), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 8, Color(0, 0, 0, 0.9))
+		botao.draw_string(fo, Vector2(-lg * 0.5, -raio - 30.0), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1, 1, 1))
 	var ic: Texture2D = punho
 	if ic:
 		botao.draw_texture_rect(ic, Rect2(-raio * 0.95, -raio * 0.95, raio * 1.9, raio * 1.9), false, Color(1, 1, 1, 0.95))
@@ -367,6 +385,8 @@ func acaba() -> void:
 	for c in hidden:
 		c.visible = true
 	hidden.clear()
+	for k in A:
+		A[k].guia = null
 	S = null
 	S_ordem = []
 	A.clear()
@@ -419,7 +439,17 @@ func _process(delta: float) -> void:
 					else:
 						espera_i = i
 					break
-		if espera_i >= 0:
+		if _e_de_segurar():
+			t = R["botoes"][espera_i][0]
+			aperto = clampf(aperto + (delta / float(R["botoes"][espera_i][2]) if segurando else -delta * 0.30), 0.0, 1.0)
+			tranco = maxf(tranco, 0.10 + 0.42 * aperto * aperto if segurando else 0.0)
+			if segurando and randf() < delta * 5.0:
+				main.ajustes.buzz(int(12 + 40 * aperto))
+			if aperto >= 1.0:
+				feitos[espera_i] = true
+				espera_i = -1
+				segurando = false
+		elif espera_i >= 0:
 			t = R["botoes"][espera_i][0]
 		elif parando:
 			quieto += delta

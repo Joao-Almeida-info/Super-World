@@ -665,7 +665,10 @@ var g_x := INF
 var g_z := INF
 var g_y := 0.0
 var g_q := -1
+var chao_fixo := -INF          # dentro da masmorra o chão é a laje, não o morro lá embaixo
 func ground(x: float, z: float) -> float:
+	if chao_fixo != -INF:
+		return chao_fixo
 	if x == g_x and z == g_z and g_q == Engine.get_process_frames():
 		return g_y
 	var y := _ground(x, z)

@@ -61,6 +61,8 @@ var ko_t := 0.0
 var ko_e: Node3D = null
 var level_t := 0.0
 var in_room := false
+var rastro = null              # a trilha até o acampamento, no passo 1
+var masmorra = null            # a masmorra do Brann, quando se está dentro dela
 var wins := 0
 var msg_timer := 0.0
 var bark_l
@@ -1140,7 +1142,20 @@ func _begin(test: bool) -> void:
 		perf.label.visible = true
 		perf.start()
 	else:
+		if progress.chapter == 0 and progress.step == 0 and progress.ended == "" and world.planet == 0 and not progress.n.has("infancia"):
+			_infancia.call_deferred()
+			return
 		_msg(Story.CH[progress.chapter]["title"] if progress.ended == "" else "O mundo inteiro é seu.", 4.0)
+
+
+# o jogo abre com ele criança
+func _infancia() -> void:
+	progress.n["infancia"] = 1
+	hud.visible = false
+	await cenas(["infancia", "jantar"])
+	hud.visible = true
+	progress.save()
+	_msg(Story.CH[0]["title"], 4.0)
 
 
 # CENAS, no menu: leva ao planeta e ao lugar da cena, com quem participa dela; o progresso não muda
@@ -1341,6 +1356,8 @@ func test_done() -> void:
 func _to_menu() -> void:
 	if livre.on:
 		livre.para()
+	if masmorra != null:
+		masmorra.sai()
 	espaco.leave()
 	progress.save()
 	fight = {}
@@ -1904,7 +1921,7 @@ func _process(delta: float) -> void:
 	joy_knob.position = joy_base.position + Vector2(55, 55) + joy_vec * 60.0
 
 	if started and not testing and player and not player_dead:
-		in_room = player.global_position.distance_to(room.global_position) < 4.8
+		in_room = masmorra != null or player.global_position.distance_to(room.global_position) < 4.8
 		if in_room and not talking and progress.ended == "" and progress.chapter == 1 and world.planet == 1 and progress.step == 2:
 			_grav_scene()
 		if not talking:
@@ -2257,6 +2274,10 @@ func _world_logic(delta: float) -> void:
 	if save_t > 30.0:
 		save_t = 0.0
 		progress.save()
+	if masmorra != null:
+		if masmorra.on:
+			masmorra.tick(delta)
+		return
 	use_now = places.near(player.global_position) if player.altitude() < 4.0 and not is_instance_valid(enemy) else {}
 	if in_room and not treino.on and not is_instance_valid(enemy):
 		use_now = {"kind": "camara", "id": "", "label": "Treinar"}
@@ -2277,6 +2298,7 @@ func _world_logic(delta: float) -> void:
 		use_now = {"kind": "dragao", "id": "", "label": "Subir"}
 	if livre.on:
 		use_now = {"kind": "livre", "id": "", "label": "Treino"}
+	_segue_rastro()
 	buttons["use"].visible = not use_now.is_empty()
 	if not use_now.is_empty():
 		buttons["use"].set_caption(str(use_now["label"]))
@@ -2309,6 +2331,8 @@ func _world_logic(delta: float) -> void:
 			_msg("COBRADORES!", 2.0)
 			return
 		if pl["kind"] == "arena" and player.altitude() < 12.0 and places.inside(player.global_position, 21.0) == pl:
+			if _boca(pl):
+				return
 			_start_arena(pl)
 			return
 	# emboscadas são raras e nunca perto de vilas ou santuários
@@ -2360,6 +2384,80 @@ func _spawn_enemy(boss := {}) -> void:
 	bark_at = 0
 	if boss.is_empty() and not testing and randf() < 0.4 and fight.get("kind", "") != "torre":
 		bark([Story.MOB_HELLO[randi() % Story.MOB_HELLO.size()]])
+
+
+# passo 1: os sulcos da carroça, da vila até o acampamento
+func _segue_rastro() -> void:
+	var quer: bool = progress.chapter == 0 and progress.step == 1 and world.planet == 0 and progress.ended == "" and not espera_cap()
+	if not quer:
+		if rastro != null:
+			rastro.queue_free()
+			rastro = null
+		return
+	if rastro == null:
+		var ac: Dictionary = world.nearest("acampamento", world.spawn, progress.cleared)
+		if ac.is_empty():
+			return
+		rastro = load("res://scripts/rastro.gd").new()
+		add_child(rastro)
+		rastro.comeca(self, world.spawn + Vector2(8, -6), ac["pos"])
+		goal_key = ""
+	rastro.tick()
+	var u: Dictionary = rastro.uso()
+	if not u.is_empty() and not is_instance_valid(enemy):
+		use_now = u
+
+
+# a entrada da masmorra: um buraco de pedra no chão da arena velha, com a escada descendo
+var boca: Node3D = null
+func _boca(pl: Dictionary) -> bool:
+	if espera_cap() or progress.chapter != 0 or world.planet != 0 or progress.step != 3 or goal.get("id", "") != pl["id"]:
+		return false
+	var at := Vector3(pl["pos"].x - world.ox, 0, pl["pos"].y - world.oz)
+	at.y = world.ground(at.x, at.z)
+	if not is_instance_valid(boca):
+		boca = Node3D.new()
+		add_child(boca)
+		load("res://scripts/palcos.gd").new()._faz("boca", boca)
+	boca.global_position = at
+	if player.global_position.distance_to(at) < 5.5:
+		use_now = {"kind": "descer", "id": "", "label": "Descer"}
+		buttons["use"].visible = true
+		buttons["use"].set_caption("Descer")
+	return true
+
+
+func _desce() -> void:
+	talking = true
+	_free_touch()
+	var at: Vector2 = world.to_abs(player.global_position)
+	if is_instance_valid(boca):
+		at = world.to_abs(boca.global_position)
+	await veil(Color.BLACK, 0.5)
+	curtain.mouse_filter = Control.MOUSE_FILTER_STOP
+	for i in 5:
+		get_tree().create_timer(0.42 * i).timeout.connect(func(): fx.sound("passo_chao", 0.9 - 0.04 * i, 2.0 - i))
+	if is_instance_valid(boca):
+		boca.queue_free()
+		boca = null
+	player.flying = false
+	masmorra = load("res://scripts/masmorra.gd").new()
+	add_child(masmorra)
+	await masmorra.entra(self, at)
+	await get_tree().create_timer(0.5).timeout
+	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	talking = false
+	lift(0.9)
+	_msg("Faz frio aqui embaixo.", 2.5)
+
+
+# um piscar de tela preta: alguém sai sem que se veja sumir
+func _curtain_corta() -> void:
+	_curtain()
+	curtain.color = Color.BLACK
+	curtain.visible = true
+	curtain.modulate.a = 1.0
+	lift(0.7)
 
 
 func _start_arena(pl: Dictionary) -> void:
@@ -2551,6 +2649,8 @@ func _odio(e) -> void:
 
 
 func boss_phase(e) -> void:
+	if e.boss.has("fraco"):
+		return
 	if e.phase == 2 and world.planet == 4 and fight.get("story", false):
 		_odio.call_deferred(e)
 		return
@@ -2572,7 +2672,7 @@ func _fight_won() -> void:
 			fx.sound("quest")
 			if progress.job.get("tipo", "") == "bando" and progress.job.get("id", "") == f["id"]:
 				_job_done()
-			if progress.step == 1 and progress.chapter == world.planet and goal.get("id", "") == f["id"]:
+			if progress.step == 1 and progress.chapter == world.planet and (goal.get("id", "") == f["id"] or progress.chapter == 0):
 				await cenas(["reencontro"])
 				_next_step()
 		"arena":
@@ -2778,6 +2878,8 @@ func _goal_update() -> void:
 			goal = {"pos": world.spawn + Vector2(3.5, -4), "id": "inicio"}
 		1:
 			goal = world.nearest("acampamento", world.spawn, progress.cleared)
+			if rastro != null and rastro.alvo() != Vector2.INF:
+				goal = {"pos": rastro.alvo(), "id": "rastro"}
 		3:
 			goal = world.nearest("arena", world.spawn, progress.cleared)
 
@@ -2806,6 +2908,11 @@ func _hud_goal() -> void:
 		t = "Viaje para %s: suba voando até o espaço, ou abra o mapa" % World.Planets.LIST[progress.chapter]["name"]
 	else:
 		t = Story.STEPS[progress.step]
+		if goal.get("id", "") == "rastro":
+			t = "Siga os sulcos da carroça"
+	if masmorra != null:
+		goal_label.text = masmorra.objetivo()
+		return
 	if not goal.is_empty():
 		var d: float = goal["pos"].distance_to(world.to_abs(player.global_position))
 		t += "  -  " + ("%d m" % int(d) if d < 1000.0 else "%.1f km" % (d / 1000.0))
@@ -2920,6 +3027,13 @@ func _use() -> void:
 		return
 	buttons["use"].visible = false
 	match u["kind"]:
+		"masmorra":
+			if masmorra != null:
+				await masmorra.usa(u)
+		"rastro":
+			await rastro.usa(u)
+		"descer":
+			await _desce()
 		"livre":
 			await livre.painel()
 		"camara":
@@ -3197,13 +3311,13 @@ func _golpes(delta: float) -> void:
 
 func on_enemy_defeated(dead_enemy: Node3D) -> void:
 	wins += 1
-	if dead_enemy.boss.is_empty() and not testing:
+	if (dead_enemy.boss.is_empty() or dead_enemy.boss.has("fraco")) and not testing:
 		# capanga também merece um fim: meio segundo mais lento e o corpo voa
 		fx.slowmo(0.32, 0.34)
 		fx.shake(0.4)
 		soco_fov(7.0)
 		ajustes.buzz(90)
-	if not dead_enemy.boss.is_empty() and not testing:
+	if not dead_enemy.boss.is_empty() and not dead_enemy.boss.has("fraco") and not testing:
 		# último golpe: o tempo para e a câmera desce
 		ko_t = 1.5
 		ko_e = dead_enemy
@@ -3238,6 +3352,11 @@ func on_player_defeated() -> void:
 
 func _respawn_player() -> void:
 	if not started:
+		return
+	if masmorra != null:
+		masmorra.recomeca()
+		player.revive()
+		player_dead = false
 		return
 	if int(progress.rest.get("planeta", -1)) == world.planet:
 		travel(Vector2(progress.rest["x"], progress.rest["z"]))

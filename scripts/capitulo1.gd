@@ -14,6 +14,7 @@ const FREGUES := [
 	{"corpo": 1, "sex": 1, "build": 1, "hair": 3, "hairc": 4, "eyes": 8, "cut": 3, "c1": 4, "c2": 6, "skin": 4},
 	{"corpo": 0, "build": 2, "hair": 18, "hairc": 1, "eyes": 4, "cut": 5, "c1": 2, "c2": 7, "skin": 3}]
 const CLARO := Color(0.95, 0.80, 0.45)
+const CAIO_MENINO := {"kid": 1, "alt": 148, "build": 0, "corpo": 1, "hair": 15, "hairc": 1, "beard": 0, "face": 2, "eyes": 5, "mood": 2, "cut": 0, "base": 1, "cima": 13, "baixo": 2, "pes": 3, "c1": 6, "c2": 6, "c3": 6, "b1": 30, "skin": 3, "marks": 0}
 const CORES := {"b": ["Beto", Color(1.0, 0.78, 0.45)], "i": ["Ione", Color(0.80, 0.72, 1.0)], "t": ["Atendente", Color(0.78, 0.88, 0.70)], "n": ["Caio", Color(1.0, 0.55, 0.48)], "r": ["Brann", Color(0.72, 0.76, 0.84)]}
 
 
@@ -72,6 +73,116 @@ static func _barro(F) -> void:
 			var g := q * 2.4
 			m.position = Vector3(cos(g) * 0.056, 0.03 + 0.40 * q / 34.0, sin(g) * 0.056)
 			at.add_child(m)
+
+
+# ------------------------------------------------------------------ 0. criança
+static func _menor(joao: Dictionary) -> Dictionary:
+	# o mesmo rosto, o mesmo cabelo, sem nada do que ele só foi ter depois
+	var d := joao.duplicate()
+	d.merge({"kid": 1, "alt": 118, "build": 0, "corpo": 2, "acess": 0, "acess2": 0, "acc": 0, "extra": 0 if int(joao.get("extra", 0)) in [8, 13] else int(joao.get("extra", 0)), "beard": 0, "luva": 0, "cinto": 0, "marks": 0, "cima": 13, "est": 0, "baixo": 2, "pes": 3, "c1": 28, "b1": 8, "mood": 4}, true)
+	for k in ["t1", "t2", "t3", "t4", "t5", "e1", "e2", "e3"]:
+		d.erase(k)
+	return d
+
+
+static func _noite(F, k: float, dur := 0.0) -> void:
+	var r = F.layer.get_node_or_null("noite")
+	if r == null:
+		r = ColorRect.new()
+		r.name = "noite"
+		r.color = Color.BLACK
+		r.set_anchors_preset(Control.PRESET_FULL_RECT)
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		F.layer.add_child(r)
+		F.layer.move_child(r, 0)
+		r.modulate.a = 1.0 - k
+	if dur <= 0.0:
+		r.modulate.a = k
+	else:
+		F.create_tween().tween_property(r, "modulate:a", k, dur)
+
+
+static func _dedos(F) -> void:
+	Surra.dedos(F, "j", "n", Vector3.ZERO, 0.70)
+	F.S.dobra = 0.16
+
+
+static func _dia(F, hora: float) -> void:
+	F.R["hora"] = hora
+	F.aperto = 0.0
+	F.S.dobra = 0.16
+
+
+static func _quebrou(F) -> void:
+	F.S.estalo = F.S.t
+	F.S.dobra = 1.0
+	F.main.ajustes.buzz(260)
+
+
+# no chão do quintal, três dias seguidos. Um botão só, e ele não faz nada além de aguentar
+static func infancia(main, joao: Dictionary) -> Dictionary:
+	var mao := {"de": "", "cam": Vector3(0.62, 0.46, -0.98), "cam2": Vector3(0.58, 0.44, -0.86), "alvo": "", "fora": Vector3(0.25, 0.22, -0.20), "fov": 34.0, "foco": Vector3(0.28, 0.25, -0.2), "abre": 0.9}
+	var rosto := {"de": "", "cam": Vector3(0.78, 0.40, 0.92), "cam2": Vector3(0.74, 0.38, 0.84), "alvo": "j", "fora": Vector3(0, 0.0, 0), "fov": 30.0, "abre": 1.1}
+	var dele := {"de": "", "cam": Vector3(1.05, 0.22, 0.50), "cam2": Vector3(1.0, 0.22, 0.46), "alvo": "n", "fora": Vector3(0, -0.04, 0), "fov": 32.0, "abre": 0.9}
+	var longe := {"de": "", "cam": Vector3(0.5, 0.95, -3.4), "cam2": Vector3(0.45, 0.85, -3.0), "alvo": "", "fora": Vector3(0.15, 0.42, 0), "fov": 36.0, "foco": "n", "abre": 0.4}
+	return _base(main, {
+		"palco": true, "sobe": 90.0, "monta": Palcos.faz("quintal"), "fundo": {"passaros": -16.0}, "hora": 0.36, "expo": 1.0, "mao_vel": 7.0, "tam": {"j": 0.66, "n": 0.82},
+		"sol": [Vector3(-0.62, -0.62, 0.30), Color(1.0, 0.94, 0.84), 1.0],
+		"gente": {"j": [_menor(joao), Vector3.ZERO, E, 0.4], "n": [_g(main, CAIO_MENINO), Vector3.ZERO, E, 1.3]},
+		"passos": [
+			["x", "x", "chama", _dedos], ["x", "x", "musica", "silencio"], ["x", "j", "cara", "frio", 99.0], ["x", "n", "cara", "raiva", 99.0], ["x", "j", "olha", ""], ["x", "n", "olha", ""],
+			["w", 2.6, {"plano": longe}],
+			["f", "n", "Chora.", {"plano": dele, "cara": "raiva", "dura": 1.8}],
+			["w", 0.5, {"plano": mao}],
+			["b", "segura", 2.6],
+			["f", "n", "Chora que eu paro.", {"plano": dele, "cara": "indignado", "dura": 2.2}],
+			["w", 1.8, {"plano": rosto}],
+			["x", "x", "chama", _noite.bind(1.0, 0.35)], ["w", 0.9],
+			# o segundo dia
+			["x", "x", "chama", _dia.bind(0.52)], ["x", "x", "chama", _noite.bind(0.0, 0.35)],
+			["f", "n", "Todo mundo chora. Eu chorei.", {"plano": dele, "cara": "raiva", "dura": 2.6}],
+			["w", 0.4, {"plano": rosto}], ["x", "j", "cara", "seca", 3.0],
+			["b", "segura", 3.8],
+			["x", "n", "cara", "desespero", 3.0],
+			["w", 1.6, {"plano": dele}],
+			["x", "x", "chama", _noite.bind(1.0, 0.35)], ["w", 0.9],
+			# o terceiro
+			["x", "x", "chama", _dia.bind(0.70)], ["x", "x", "chama", _noite.bind(0.0, 0.35)], ["x", "n", "cara", "desespero", 9.0],
+			["w", 1.1, {"plano": longe}],
+			["f", "n", "Chora! Por favor, chora!", {"plano": dele, "cara": "desespero", "dura": 2.0}],
+			["w", 0.3, {"plano": mao}],
+			["b", "segura", 4.6],
+			["x", "x", "chama", _quebrou], ["x", "x", "som", "osso", 0.8, 4.0], ["x", "x", "tranco", 0.8], ["x", "j", "cara", "aperta", 30.0], ["x", "n", "cara", "susto", 20.0],
+			["w", 0.22], ["x", "x", "chama", _noite.bind(1.0, 0.0)], ["w", 1.6],
+		]})
+
+
+static func _pratos(F) -> void:
+	for q in [Vector3(-0.12, 0.775, -0.1), Vector3(0.25, 0.775, -0.35), Vector3(0.55, 0.775, 0.18), Vector3(0.15, 0.775, 0.2)]:
+		var o: Node3D = F.main.Objetos.make("prato")
+		F.add_child(o)
+		o.position = q
+
+
+# na mesa, com todo mundo comendo. Ela vê a mão
+static func jantar(main, joao: Dictionary) -> Dictionary:
+	return _base(main, {
+		"palco": true, "sobe": 90.0, "monta": Palcos.faz("casa"), "fundo": {"fire": -24.0}, "sol": LAMPIAO, "hora": 0.80, "tam": {"j": 0.66, "n": 0.82},
+		"gente": {"j": [_menor(joao), Vector3(-0.78, 0, -0.1), E, 0.4], "n": [_g(main, CAIO_MENINO), Vector3(1.48, 0, -0.1), D, 1.3], "i": [main.Story.CH[0]["mlook"], Vector3(0.45, 0, -1.02), PI, 3.1]},
+		"passos": [
+			["x", "x", "chama", _pratos], ["x", "x", "musica", "silencio"], ["x", "j", "corpo", "Sitting_Idle_Loop", 0.8, 0.0], ["x", "n", "corpo", "Sitting_Idle_Loop", 0.9, 0.0], ["x", "n", "pega", "prato"], ["x", "n", "olha", "cn"], ["x", "n", "cabeca", Vector3(0.18, 0, 0)],
+			["x", "j", "cara", "frio", 99.0], ["x", "i", "cara", "seca", 99.0], ["x", "n", "cara", "culpa", 99.0], ["x", "j", "mao", "r", Vector3(-0.62, 0.56, 0.10), 1.0, Vector3.ZERO, 0.1], ["x", "j", "olha", Vector3(0.3, 0.78, -0.1)], ["x", "i", "olha", "j"], ["x+", 0.6, "x", "som", "caneca", 1.0, -10.0], ["x+", 1.9, "x", "som", "caneca", 0.95, -12.0],
+			["w", 3.0, {"plano": {"de": "", "cam": Vector3(0.35, 1.42, 3.5), "cam2": Vector3(0.35, 1.36, 3.1), "alvo": "", "fora": Vector3(0.35, 0.95, -0.4), "fov": 40.0, "foco": "j", "abre": 0.4}}],
+			["x", "i", "vira", -2.3, 0.5], ["x", "i", "cabeca", Vector3(0.20, 0, 0)],
+			["w", 1.6, {"plano": {"de": "jd", "cam": Vector3(0.10, 0.34, 0.62), "alvo": "jd", "fov": 30.0, "abre": 1.1}}],
+			["f", "i", "Que mão é essa?", {"plano": {"de": "i", "cam": Vector3(-0.42, -0.12, 0.92), "alvo": "i", "fov": 27.0, "abre": 1.1}, "cara": "desconfia"}],
+			["x", "x", "som", "caneca", 0.8, -14.0], ["x", "n", "olha", "j"], ["x", "n", "cabeca", Vector3(0.05, 0, 0)],
+			["w", 1.5, {"plano": {"de": "j", "cam": Vector3(0.55, 0.02, 0.62), "alvo": "j", "fov": 27.0, "abre": 1.2}}],
+			["f", "j", "Caí.", {"plano": {"de": "j", "cam": Vector3(0.52, 0.02, 0.58), "alvo": "j", "fov": 26.0, "abre": 1.2}, "dura": 1.6}],
+			["x", "n", "cara", "entende", 3.0],
+			["w", 3.4, {"plano": {"de": "n", "cam": Vector3(-0.62, 0.02, 0.60), "cam2": Vector3(-0.52, 0.02, 0.50), "alvo": "n", "fov": 27.0, "abre": 1.3}}],
+			["w", 2.6, {"plano": {"de": "", "cam": Vector3(0.35, 1.36, 3.1), "cam2": Vector3(0.35, 1.44, 3.7), "alvo": "", "fora": Vector3(0.35, 0.95, -0.4), "fov": 40.0, "foco": "j", "abre": 0.4}}],
+		]})
 
 
 # ------------------------------------------------------------------ 1. o contrato
@@ -472,6 +583,13 @@ static func faixa(main, joao: Dictionary) -> Dictionary:
 			["x", "i", "poe", Vector3(-0.18, 0, 0.75), D], ["x", "i", "olha", "jd"], ["x", "i", "cabeca", Vector3(0.24, 0, 0)], ["x", "i", "cara", "seca", 99.0], ["x", "j", "mao", "r", Vector3(-0.68, 1.02, 0.86), 1.0, Vector3.ZERO, 0.25], ["x", "i", "mao", "l", "jd", 1.0, Vector3(0.05, 0.015, 0.03), 0.4], ["x", "i", "mao", "r", "jd", 1.0, Vector3(0.04, 0.06, -0.05), 0.5],
 			["x+", 0.5, "x", "chama", _faixa], ["x+", 0.5, "x", "som", "pano", 1.1, -4.0], ["x+", 1.5, "x", "som", "pano", 1.3, -7.0],
 			["w", 2.2, {"plano": {"de": "jd", "cam": Vector3(0.05, 0.22, 0.66), "cam2": Vector3(0.03, 0.20, 0.58), "alvo": "jd", "fov": 30.0, "abre": 1.1}}],
+			["f", "j", "Eu vi o Caio.", {"plano": "perto"}],
+			# ela para de enrolar
+			["x", "i", "mao", "r", "jd", 1.0, Vector3(0.03, 0.04, 0.0), 0.7], ["x", "i", "cara", "entende", 3.0],
+			["w", 1.6, {"plano": {"de": "i", "cam": Vector3(-0.58, 0.0, 0.66), "alvo": "i", "fov": 22.0, "abre": 1.4}}],
+			["f", "i", "Ele tá comendo?", {"plano": "rosto", "cara": "medo", "olha": "jd"}],
+			["w", 2.0, {"plano": {"de": "j", "cam": Vector3(0.62, -0.05, 0.60), "alvo": "j", "fov": 24.0, "abre": 1.4}}],
+			["x", "i", "cara", "seca", 4.0],
 			["f", "j", "O pai do Beto tá com o Brann.", {"plano": "dois"}],
 			["x", "i", "mao", "r", "jd", 1.0, Vector3(0.02, 0.05, 0.02), 0.6],
 			["f", "i", "Não. Esse serviço você não vai fazer.", {"plano": "perto", "olha": "j", "cabeca": Vector3(0.02, 0, 0)}],

@@ -59,6 +59,8 @@ func passo(delta: float) -> void:
 		delta *= 0.34
 	t += delta
 	susto_m *= exp(-delta * 4.0)
+	if F != null and F.get("aperto") != null and F._e_de_segurar():
+		dobra = lerpf(dobra, 0.18 + 0.82 * F.aperto, 1.0 - exp(-9.0 * delta))
 	olha_k = move_toward(olha_k, 0.0 if olha_para == Vector3.INF else 1.0, delta * 2.2)
 	for s in socos:
 		if s[0] > t0 and s[0] <= t and not espera and bateu.is_valid():
@@ -434,6 +436,58 @@ static func de_pe(F_, quem_apanha: String, quem_bate: String, onde: Vector3) -> 
 	S.liga(quem_apanha, b, S.vilao_pe)
 	S.liga(quem_bate, b, S.heroi_pe)
 	F_.S_ordem = [quem_apanha, quem_bate]
+
+
+# ------------------------------------------------------------------ criança: um prende o outro no chão e dobra dois dedos para trás
+var dobra := 0.0            # 0 a 1
+var estalo := 99.0          # hora em que quebra
+var pulso_m := Vector3.ZERO
+func preso(c) -> void:
+	var k := dobra
+	var resp := sin(t * TAU * lerpf(0.5, 1.0, k))
+	var q := pulso(t - estalo, 0.02, 0.35)
+	var bas := Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
+	c.quadril(Vector3(0.0, 0.135 + 0.006 * resp, 0.0), bas * Basis(Vector3.UP, deg_to_rad(-6.0)))
+	c.tronco(Vector3(7.0 + 1.6 * resp + 12.0 * q, -8.0 - 4.0 * k, 0))
+	# não grita: vira o rosto para o outro lado e trava o pescoço
+	c.cabeca(Vector3(10.0 - 6.0 * k + 14.0 * q, 20.0 + 26.0 * k, 5.0 * k + 0.6 * k * sin(t * 47.0)))
+	pulso_m = Vector3(0.40, 0.30 + 0.004 * k * sin(t * 53.0), -0.30)
+	c.braco("r", pulso_m, Vector3(-0.4, -0.15, -0.8), Vector3(0.10, 0.98, 0.0), Vector3(-0.95, 0.10, 0.2), 0.14, Vector3.ZERO, 0.0)
+	c.dobra_dedos("r", ["ring", "pinky"], 58.0 * k + 45.0 * q + (34.0 if t > estalo else 0.0))
+	# a outra mão arranha a terra
+	c.braco("l", Vector3(0.12 + 0.03 * k, 0.055, 0.40), Vector3(-0.2, 0.2, 1.0), Vector3(0.6, -0.2, 0.3), Vector3(0, 1, 0.1), 0.15 + 0.6 * k, Vector3.ZERO, 0.2)
+	for sd in ["l", "r"]:
+		var s := 1.0 if sd == "l" else -1.0
+		c.perna(sd, Vector3(-0.72 + 0.10 * k * (1.0 if s > 0.0 else 0.2) - 0.05 * s, 0.075, 0.17 * s), Vector3(-0.1, 1.0, 0.3 * s), Vector3(-0.35, 0.90, 0.25 * s), Vector3(-0.9, -0.35, 0.1 * s))
+
+
+func quem_prende(c) -> void:
+	var k := dobra
+	var resp := sin(t * TAU * 0.55 + 1.0)
+	var bas := Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0))
+	bas = Basis(Vector3.UP, deg_to_rad(12.0)) * bas * Basis(Vector3.RIGHT, deg_to_rad(20.0 + 8.0 * k))
+	c.quadril(Vector3(-0.08, 0.375 + 0.004 * resp, -0.03), bas)
+	c.tronco(Vector3(20.0 + 12.0 * k + 1.5 * resp, 8.0, -4.0))
+	c.cabeca_para(nariz if olha_k < 0.5 else pulso_m, Vector3(0, 0, 4.0))
+	nariz = Vector3(0.62, 0.22, 0.02)
+	# a direita prende o pulso no lugar; a esquerda empurra os dois dedos
+	c.braco("l", pulso_m + Vector3(-0.015, 0.085 + 0.02 * k, -0.035), Vector3(-0.5, 0.5, -1.0), Vector3(0.85, 0.25 - 0.5 * k, 0.45), Vector3(-0.2, 0.9, -0.4), 0.72, Vector3(0, 10.0, 0), 0.0)
+	c.braco("r", pulso_m + Vector3(-0.03, -0.085, 0.02), Vector3(-0.6, -0.2, 0.9), Vector3(0.70, -0.10, -0.70), Vector3(-0.2, 0.9, 0.3), 0.74, Vector3(0, 12.0, 0), 0.0)
+	for z in [1.0, -1.0]:
+		c.perna("r" if z > 0.0 else "l", Vector3(-0.37, 0.075, 0.235 * z), Vector3(1.0, -0.35, 0.42 * z), Vector3(-1.0, -0.12, 0.0), Vector3(0.05, -1.0, 0.0))
+
+
+static func dedos(F_, embaixo: String, em_cima: String, onde: Vector3, escala: float) -> void:
+	var S = load("res://scripts/surra.gd").new()
+	S.F = F_
+	F_.S = S
+	var b := Node3D.new()
+	F_.add_child(b)
+	b.position = onde
+	b.scale = Vector3.ONE * escala
+	S.liga(embaixo, b, S.preso)
+	S.liga(em_cima, b, S.quem_prende)
+	F_.S_ordem = [embaixo, em_cima]
 
 
 # ------------------------------------------------------------------ no filme

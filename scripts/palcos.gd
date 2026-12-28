@@ -301,3 +301,56 @@ func cerca() -> void:
 		if i < 5:
 			for y in [0.42, 0.80]:
 				cx(Vector3(x + 0.75, y, -0.75), Vector3(1.50, 0.10, 0.07), Color(0.52, 0.37, 0.23), Vector3(0, 0, rng.randf_range(-0.03, 0.03)))
+
+
+# ------------------------------------------------------------------ a boca da masmorra, no chão da arena velha
+func boca() -> void:
+	var P := Color(0.52, 0.50, 0.48)
+	# moldura de lajes em volta do buraco
+	for q in [[Vector3(-1.55, 0.16, 0), Vector3(0.7, 0.36, 4.2)], [Vector3(1.55, 0.16, 0), Vector3(0.7, 0.36, 4.2)], [Vector3(0, 0.16, -2.0), Vector3(3.8, 0.36, 0.7)]]:
+		cx(q[0], q[1], P, Vector3.ZERO, 0.15)
+	cx(Vector3(0, 0.05, 0.1), Vector3(2.4, 0.12, 3.7), Color(0.05, 0.05, 0.07), Vector3.ZERO, 0.0)
+	for i in 5:
+		cx(Vector3(0, 0.30 - i * 0.045, 1.7 - i * 0.42), Vector3(2.4, 0.05, 0.40), P.darkened(0.18 + i * 0.15), Vector3.ZERO, 0.0)
+	# o portal: dois pilares e a trave rachada
+	for x in [-1.55, 1.55]:
+		cx(Vector3(x, 1.25, -2.0), Vector3(0.62, 2.5, 0.62), P.darkened(0.08), Vector3(0, 0.05 * x, 0.02 * x), 0.15)
+	cx(Vector3(0.05, 2.62, -2.0), Vector3(4.3, 0.42, 0.74), P, Vector3(0, 0, 0.025), 0.1)
+	cx(Vector3(0, 1.2, -2.05), Vector3(2.5, 2.4, 0.15), Color(0.03, 0.03, 0.05), Vector3.ZERO, 0.0)
+	for q in [Vector3(-2.4, 0.18, 1.5), Vector3(2.5, 0.14, -0.6), Vector3(2.2, 0.2, 2.0)]:
+		cx(q, Vector3(0.7, 0.45, 0.6), P.darkened(0.1), Vector3(0.3, q.x, 0.2), 0.2)
+
+
+# ------------------------------------------------------------------ o quintal de Ione, anos atrás
+func quintal() -> void:
+	cx(Vector3(0, -0.5, 2.0), Vector3(40, 1.0, 40), Color(0.46, 0.36, 0.24), Vector3.ZERO, 0.0)
+	# chão batido com tufos de mato nas beiradas
+	for i in 150:
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(2.2, 12.0)
+		var p := Vector3(cos(a) * r, 0.0, sin(a) * r)
+		for k in 4:
+			cx(p + Vector3(rng.randf_range(-0.12, 0.12), 0.09, rng.randf_range(-0.12, 0.12)), Vector3(0.025, rng.randf_range(0.14, 0.32), 0.02), Color(0.36, 0.50, 0.20), Vector3(rng.randf_range(-0.5, 0.5), a, rng.randf_range(-0.5, 0.5)), 0.3)
+	for i in 40:
+		cx(Vector3(rng.randf_range(-3.5, 3.5), 0.005, rng.randf_range(-3.5, 3.5)), Vector3(0.07, 0.03, 0.05), Color(0.55, 0.50, 0.44), Vector3(0, rng.randf() * 3.0, 0), 0.3)
+	# a parede da casa, de um lado, e a cerca do outro: dos dois lados da ação há alguma coisa
+	for z in [4.2, -7.5]:
+		var c := Color(0.72, 0.64, 0.52) if z > 0.0 else Color(0.66, 0.60, 0.52)
+		cx(Vector3(0.4, 1.5, z), Vector3(9.0, 3.0, 0.2), c, Vector3.ZERO, 0.0)
+		cx(Vector3(0.4, 0.45, z - signf(z) * 0.12), Vector3(9.0, 0.9, 0.05), Color(0.46, 0.33, 0.22), Vector3.ZERO, 0.0)
+		cx(Vector3(0.4, 3.2, z - signf(z) * 0.3), Vector3(9.8, 0.16, 1.3), Color(0.48, 0.25, 0.18), Vector3(0.30 * signf(z), 0, 0), 0.0)
+		cx(Vector3(-1.6, 1.05, z - signf(z) * 0.13), Vector3(0.95, 2.1, 0.08), Color(0.40, 0.26, 0.16), Vector3.ZERO, 0.0)
+		cx(Vector3(1.9, 1.6, z - signf(z) * 0.13), Vector3(1.0, 0.8, 0.06), Color(0.30, 0.34, 0.40), Vector3.ZERO, 0.0)
+		for q in [[0.0, 0.44, 1.12, 0.08], [0.0, -0.44, 1.12, 0.08], [-0.53, 0.0, 0.08, 0.9], [0.53, 0.0, 0.08, 0.9], [0.0, 0.0, 0.05, 0.8]]:
+			cx(Vector3(1.9 + q[0], 1.6 + q[1], z - signf(z) * 0.17), Vector3(q[2], q[3], 0.06), Color(0.34, 0.22, 0.14))
+	for sd in [-1.0, 1.0]:
+		for i in 12:
+			cx(Vector3(sd * 6.5, 0.6, -6.5 + i * 0.95), Vector3(0.10, 1.2, 0.12), Color(0.42, 0.29, 0.18), Vector3.ZERO, 0.2)
+		for y in [0.45, 0.95]:
+			cx(Vector3(sd * 6.5, y, -1.3), Vector3(0.06, 0.10, 11.4), Color(0.46, 0.32, 0.20), Vector3.ZERO, 0.1)
+	# varal
+	for x in [-3.6, 3.2]:
+		cx(Vector3(x, 1.0, 2.6), Vector3(0.09, 2.0, 0.09), Color(0.40, 0.28, 0.18))
+	cx(Vector3(-0.2, 1.92, 2.6), Vector3(6.8, 0.012, 0.012), Color(0.75, 0.70, 0.60), Vector3.ZERO, 0.0)
+	for q in [[-2.4, 0.62, Color(0.86, 0.84, 0.78)], [-1.4, 0.48, Color(0.55, 0.30, 0.26)], [0.6, 0.80, Color(0.82, 0.78, 0.68)], [1.9, 0.40, Color(0.32, 0.42, 0.50)]]:
+		cx(Vector3(q[0], 1.90 - q[1] * 0.5, 2.6), Vector3(0.62, q[1], 0.02), q[2], Vector3(0.05, 0, 0.02), 0.0)

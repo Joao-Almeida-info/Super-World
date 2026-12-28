@@ -250,3 +250,15 @@ func _punho(sd: String) -> void:
 
 
 static var POLEGAR := [Vector3(0.50, -0.70, -0.10), Vector3(0.18, -0.02, -0.96), Vector3(-0.38, 0.30, -0.85)]
+
+
+# dedos levados para trás, contra a junta: só os pedidos, em graus na primeira junta
+func dobra_dedos(sd: String, quais: Array, graus: float) -> void:
+	for f in quais:
+		for j in 2:
+			var i := _i("%s_0%d_%s" % [f, j + 1, sd])
+			if i < 0:
+				continue
+			var pr := sk.get_bone_global_rest(sk.get_bone_parent(i)).basis.orthonormalized()
+			var c := Basis(Vector3(0, 0, 1), deg_to_rad(-graus * (1.0 if j == 0 else 0.25)) * (-1.0 if sd == "l" else 1.0))
+			sk.set_bone_pose_rotation(i, (pr.inverse() * c * pr * sk.get_bone_rest(i).basis.orthonormalized()).get_rotation_quaternion())

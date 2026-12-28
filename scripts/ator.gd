@@ -1,5 +1,6 @@
 extends "res://scripts/fighter.gd"
 # Boneco de cena: só anima, sem mente própria.
+var who := ""
 var reach := {}      # lado -> [ponto no mundo, força]: mão que vai até um lugar
 var air := false
 var eyes_to := Vector2.INF
@@ -8,7 +9,7 @@ var guia_f := Callable()
 
 
 func _body_layers() -> void:
-	if guia == null:
+	if guia == null or not guia_f.is_valid():
 		super()
 		return
 	guia.comeca()
