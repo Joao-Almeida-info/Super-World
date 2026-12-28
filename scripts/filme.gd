@@ -629,6 +629,8 @@ func _fato(e: Array) -> void:
 			st[e[1]]["olha"] = e[3]
 		"cabeca":
 			st[e[1]]["cabq"] = e[3]
+		"encara":
+			a.blink_t = e[3]          # segundos sem piscar
 		"pisca":
 			a.blink_t = -0.001
 		"pega":
