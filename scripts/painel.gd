@@ -5,7 +5,7 @@ const Look = preload("res://scripts/look.gd")
 const VIDRO := Color(0.93, 0.95, 0.98, 0.90)
 const TINTA := Color(0.17, 0.19, 0.25)
 const AMBAR := Color(0.96, 0.62, 0.14)
-const ABAS := [["equipar", "m_equipar", "Equipar"], ["status", "m_status", "Status"], ["livro", "m_livro", "Livro"], ["mapa", "m_mapa", "Mapa"], ["ajustes", "m_ajustes", "Ajustes"], ["sair", "m_sair", "Sair"]]
+const ABAS := [["equipar", "m_equipar", "Equipar"], ["status", "m_status", "Status"], ["livro", "m_livro", "Livro"], ["mapa", "m_mapa", "Mapa"], ["online", "m_online", "Jogar junto"], ["ajustes", "m_ajustes", "Ajustes"], ["sair", "m_sair", "Sair"]]
 # parte do corpo -> [nome, lista]
 const PARTES := [["acess", "Rosto"], ["acess2", "Mais um"], ["extra", "Cabeça"], ["pescoco", "Pescoço"], ["acc", "Costas"], ["cinto", "Cinto"], ["luva", "Braços"]]
 var main
@@ -77,7 +77,7 @@ func open_it() -> void:
 	saindo = false
 	visible = true
 	main.fx.sound("bipe", 1.7, -8.0)
-	_aba(aba if aba in ["equipar", "ajustes"] else "equipar", false)
+	_aba(aba if aba in ["equipar", "ajustes", "online"] else "equipar", false)
 
 
 func close_it() -> void:
@@ -208,7 +208,7 @@ func _enche() -> void:
 		c.queue_free()
 	var topo := HBoxContainer.new()
 	corpo.add_child(topo)
-	nome = _l("Equipar" if aba == "equipar" else "Ajustes", 27)
+	nome = _l({"equipar": "Equipar", "online": "Jogar junto"}.get(aba, "Ajustes"), 27)
 	nome.size_flags_horizontal = SIZE_EXPAND_FILL
 	topo.add_child(nome)
 	topo.add_child(_b("X", Vector2(52, 46), false, close_it))
@@ -218,6 +218,8 @@ func _enche() -> void:
 	corpo.add_child(risco)
 	if aba == "equipar":
 		_equipar()
+	elif aba == "online":
+		_online()
 	else:
 		_ajustes()
 
@@ -283,6 +285,7 @@ func _veste(k: String, i: int) -> void:
 	var v: float = pl.hp
 	var s: float = pl.stamina
 	pl.set_look(d)
+	main.online.trocou_roupa()
 	pl.hp = v
 	pl.stamina = s
 	main.creator.d = d
@@ -293,6 +296,91 @@ func _veste(k: String, i: int) -> void:
 	main.fx.ring(pl.global_position + Vector3(0, 0.15, 0), Color(1.0, 0.82, 0.45, 0.9), 1.6, 0.5)
 	main.ajustes.buzz(18)
 	_enche.call_deferred()
+
+
+# ---------- jogar junto: criar sala, digitar o código, e a lista de aliados
+var digita := false
+var codigo := ""
+func _online() -> void:
+	var o = main.online
+	o.mudou = func():
+		if visible and aba == "online" and not saindo:
+			_enche.call_deferred()
+	if o.estado == "":
+		if digita:
+			_teclado()
+			return
+		corpo.add_child(_texto("Um cria a sala e passa o código. O outro digita. Os dois ficam no mesmo mundo."))
+		corpo.add_child(_b("Criar sala", Vector2(0, 64), true, func(): o.cria()))
+		corpo.add_child(_b("Entrar com código", Vector2(0, 64), false, func():
+			digita = true
+			codigo = ""
+			_enche.call_deferred()))
+		if o.aviso != "":
+			corpo.add_child(_texto(o.aviso))
+		return
+	digita = false
+	var c := _l("Sala  %s %s" % [o.codigo.left(3), o.codigo.right(3)], 34)
+	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	corpo.add_child(c)
+	if not o.ligado():
+		corpo.add_child(_texto(o.aviso))
+	elif o.aliados.is_empty():
+		corpo.add_child(_texto("Passe esse número para o seu amigo. Ele abre este menu, toca em Entrar com código e digita."))
+	for id in o.aliados:
+		var al: Dictionary = o.aliados[id]
+		var topo := HBoxContainer.new()
+		var cor := ColorRect.new()
+		cor.color = o.cor(id)
+		cor.custom_minimum_size = Vector2(8, 34)
+		topo.add_child(cor)
+		topo.add_child(_l("  %s   nível %d%s" % [al["nome"], al["nivel"], "" if al.get("eu_v", 0) + al.get("ele_v", 0) == 0 else "     X1: você %d x %d" % [al.get("eu_v", 0), al.get("ele_v", 0)]], 21))
+		corpo.add_child(topo)
+		var fila := HBoxContainer.new()
+		fila.add_theme_constant_override("separation", 7)
+		corpo.add_child(fila)
+		var ir := _b("Ir até ele", Vector2(0, 54), false, func():
+			_fecha()
+			o.vai_ate(id))
+		var du := _b("Parar o X1" if o.duelo == id else ("Aceitar X1" if o.pedido == id else ("Esperando..." if o.pedi == id else "Chamar pro X1")), Vector2(0, 54), o.pedido == id, func():
+			_fecha()
+			if o.duelo == id:
+				o.larga()
+			else:
+				o.chama(id))
+		for b in [ir, du]:
+			b.size_flags_horizontal = SIZE_EXPAND_FILL
+			fila.add_child(b)
+	corpo.add_child(_b("Sair da sala", Vector2(0, 50), false, func(): o.sai()))
+
+
+func _texto(s: String) -> Label:
+	var l := _l(s, 18, Color(TINTA, 0.8))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+func _teclado() -> void:
+	var v := _l((codigo + "______").left(6).insert(3, " "), 40)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	corpo.add_child(v)
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 7)
+	g.add_theme_constant_override("v_separation", 7)
+	corpo.add_child(g)
+	for k in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Voltar", "0", "Apagar"]:
+		var b := _b(k, Vector2(0, 56), false, func():
+			match k:
+				"Voltar": digita = false
+				"Apagar": codigo = codigo.left(-1)
+				_: codigo = (codigo + k).left(6)
+			if codigo.length() == 6:
+				digita = false
+				main.online.entra(codigo)
+			_enche.call_deferred())
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		g.add_child(b)
 
 
 func _ajustes() -> void:

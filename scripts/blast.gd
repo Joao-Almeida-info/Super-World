@@ -10,6 +10,7 @@ var age := 0.0
 
 var grande := 1.0
 var vermelha := false
+var enfeite := false         # tiro do amigo: só desenho, quem conta o acerto é o celular dele
 static var bola: SphereMesh
 static var aro: SphereMesh
 static var tintas := {}
@@ -29,7 +30,7 @@ static func _tinta(c: Color, halo: bool) -> StandardMaterial3D:
 
 
 func cor() -> Color:
-	return (Color(1.0, 0.10, 0.08) if vermelha else Color(1.0, 0.6, 0.15)) if from_player else Color(1.0, 0.3, 0.9)
+	return (Color(1.0, 0.10, 0.08) if vermelha else Color(1.0, 0.6, 0.15)) if from_player or enfeite else Color(1.0, 0.3, 0.9)
 
 
 func _ready() -> void:
@@ -85,12 +86,12 @@ func _passo(delta: float) -> void:
 	life -= delta
 	# choque entre esferas de ki
 	for other in get_tree().get_nodes_in_group("blast"):
-		if other != self and not other.is_queued_for_deletion() and other.from_player != from_player and global_position.distance_to(other.global_position) < 0.9:
+		if other != self and not enfeite and not other.enfeite and not other.is_queued_for_deletion() and other.from_player != from_player and global_position.distance_to(other.global_position) < 0.9:
 			main.fx.explosion((global_position + other.global_position) * 0.5, Color(0.8, 0.6, 1.0), 0.7)
 			other.queue_free()
 			queue_free()
 			return
-	var target = main.enemy if from_player else main.player
+	var target = main.enemy if from_player else (null if enfeite else main.player)
 	if is_instance_valid(target) and not target.dead:
 		if global_position.distance_to(target.global_position + Vector3(0, 1.0, 0)) < (1.0 if from_player else 0.8) * lerpf(1.0, grande, 0.4):
 			if from_player:

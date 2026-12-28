@@ -1,0 +1,98 @@
+extends SceneTree
+# bateria: cada linha é uma prova. ok/falhou, e no fim o total
+var ok := 0; var ruins: Array = []; var main; var f := 0; var et := 0; var q: Array = []; var F = null; var t0 := 0; var cena := ""; var P := load("res://scripts/progress.gd"); var andar := 0; var M; var rng := RandomNumberGenerator.new(); var maxt := 0.0
+func prova(n: String, c: bool): 
+	if c: ok += 1
+	else: ruins.append(n); print("# FALHOU ", n)
+func _filme():
+	for c in main.get_children():
+		if c.has_method("acaba") and c.has_method("roda") and is_instance_valid(c): return c
+	return null
+func save(d): var fl = FileAccess.open("user://progresso.json", FileAccess.WRITE); fl.store_string(JSON.stringify(d)); fl.close()
+func _process(_d):
+	f += 1
+	if f == 1:
+		save({"level": 15, "chapter": 0, "step": 0, "cleared": {}, "n": {"hist2": 1, "hist3": 1, "infancia": 1}})
+		main = load("res://scenes/jogo.tscn").instantiate(); root.add_child(main); return false
+	if f == 20: main.intro.stop(); main._begin(false)
+	if f < 60: return false
+	match et:
+		0:
+			# sons: todas as tomadas existem, têm duração e não estouram
+			for n in main.fx.streams:
+				var s = main.fx.streams[n]
+				for x in (s if s is Array else [s]): prova("som " + n, x != null and x.get_length() > 0.02 and x.get_length() < 60.0)
+			for n in main.fx.TOMADAS:
+				if main.fx.TOMADAS[n] > 1:
+					var a = main.fx._tomada(n); var b = main.fx._tomada(n); prova("tomada repetida " + n, a != b)
+			# saves de várias épocas
+			for c in [[{"chapter": 3, "step": 2, "n": {}}, 0, 0], [{"chapter": 1, "step": 0, "n": {"hist2": 1}}, 0, 0], [{"chapter": 0, "step": 3, "n": {"hist2": 1}}, 0, 0], [{"chapter": 1, "step": 0, "n": {"hist2": 1, "hist3": 1}}, 1, 0], [{"chapter": 0, "step": 3, "n": {"hist2": 1, "hist3": 1}}, 0, 3]]:
+				save(c[0].merged({"level": 15, "cleared": {}})); var p = P.new(); p.load_file()
+				prova("save %s -> %d/%d nivel %d" % [c[0], p.chapter, p.step, p.level], p.chapter == c[1] and p.step == c[2] and p.level == 15)
+			q = ["infancia", "jantar", "contrato", "reencontro", "faixa", "masmorra", "lista", "volta", "mesa"]; et = 1
+		1:
+			if F != null and is_instance_valid(F) and F.on:
+				if F._e_de_segurar(): F.segurando = true
+				elif F.espera_i >= 0: F._aperta()
+				maxt = maxf(maxt, F.t)
+				for k in F.A:
+					var h: Vector3 = F.A[k].bone_at("Head")
+					if not h.is_finite() or h.distance_to(F.global_position) > 60.0: prova("cabeça perdida em %s/%s" % [cena, k], false); F.acaba()
+				return false
+			if F != null:
+				prova("cena %s até o fim (%.1f s)" % [cena, maxt], maxt > 10.0); F = null; maxt = 0.0
+			if main.talking: return false
+			if q.is_empty(): et = 2; return false
+			cena = q.pop_front(); main.cenas([cena], 0); t0 = f
+			et = 11
+		11:
+			F = _filme()
+			if F != null and F.on: et = 1
+			elif f - t0 > 400: prova("cena %s abre" % cena, false); F = null; et = 1
+		2:
+			if main.talking: return false
+			main.progress.step = 3; main.goal_key = ""; main._goal_update(); main.travel(main.goal["pos"]); main._desce(); et = 3
+		3:
+			if main.talking or main.masmorra == null: return false
+			M = main.masmorra
+			var bem := 0
+			for i in 400:
+				var p := Vector3(rng.randf_range(-9, 9), 0, rng.randf_range(-64, 3))
+				if M.dentro(p, -0.4) and M.sala(p) >= 0: bem += 1
+			prova("planta tem lugar para andar", bem > 80)
+			for i in 9: prova("bandido %d dentro" % i, M.dentro(M.NOVE[i][2], -0.3)); prova("bandido %d com casa" % i, M.gente[i]["vivo"])
+			for x in M.PRESOS: prova("preso dentro " + x[0], M.dentro(x[1], -0.3))
+			for x in M.PISTAS: prova("pista dentro " + x["pensa"].left(12), M.dentro(x["em"], 0.0))
+			for x in M.TOCHAS: prova("tocha na parede %s" % x, M.dentro(x, 0.0) and not M.dentro(x, -0.5))
+			prova("nove", M.gente.size() == 9)
+			for g in M.gente: g["vivo"] = false
+			main.player.max_hp = 9999; main.player.hp = 9999; M._poe(Vector3(0, 0, -5)); andar = 0; et = 4
+		4:
+			# empurra o herói para todo lado, rápido, por 1500 quadros: nunca pode sair das paredes
+			andar += 1
+			if andar % 25 == 0: 
+				var a := rng.randf() * TAU; main.joy_vec = Vector2(cos(a), sin(a))
+			if andar % 90 == 0: main.player.velocity += Vector3(rng.randf_range(-30, 30), 6, rng.randf_range(-30, 30))
+			var p: Vector3 = M.to_local(main.player.global_position)
+			if not M.dentro(p, 0.35) or p.y > 3.6 or p.y < -0.5: prova("saiu da parede em %s" % p, false); andar = 9999
+			if andar == 1500: prova("1500 quadros sem atravessar parede", true)
+			if andar >= 1500: main.joy_vec = Vector2.ZERO; main.on_player_defeated(); t0 = f; et = 5
+		5:
+			if f - t0 < 320: return false
+			prova("volta da queda", not main.player_dead and M.sala(M.to_local(main.player.global_position)) == 0)
+			M.sai(); et = 6; t0 = f
+		6:
+			if f - t0 < 30: return false
+			prova("chão do mundo voltou", main.world.chao_fixo == -INF and absf(main.player.global_position.y - main.world.ground(main.player.global_position.x, main.player.global_position.z)) < 3.0)
+			prova("câmera voltou", main.camera.far > 1000.0); prova("eco desligado", main.fx.eco.wet == 0.0)
+			var K = load("res://scripts/look.gd")
+			for r in K.RACES:
+				var d = K.preset(r); d["acess"] = K.ACESS.find("Capuz"); main.player.set_look(K.full(d)); prova("capuz em " + r, main.player.tem_capuz)
+				d["acess"] = 0; main.player.set_look(K.full(d)); prova("sem capuz em " + r, not main.player.tem_capuz)
+			for g in 3: main.set_gfx(g); prova("gráfico %d" % g, main.gfx == g)
+			for k in ["equipar", "ajustes"]:
+				main.painel.open_it(); main.painel._aba(k); prova("menu " + k, main.painel.visible); main.painel._fecha(); prova("menu fecha " + k, not main.talking)
+			for pt in main.painel.PARTES:
+				main.painel.open_it(); main.painel.parte = pt[0]; main.painel._veste(pt[0], 1); prova("veste " + pt[0], int(main.player.look[pt[0]]) == 1); main.painel._veste(pt[0], 0); main.painel._fecha()
+			print("# TOTAL %d provas ok, %d ruins" % [ok, ruins.size()]); return true
+	return f > 40000

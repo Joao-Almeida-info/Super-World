@@ -156,6 +156,10 @@ func _draw() -> void:
 			_dot(_to_px(target), Color(0.3, 1.0, 0.6), "Destino" if not mini else "")
 		if mini and is_instance_valid(main.enemy) and not main.enemy.dead:
 			_dot(_to_px(world.to_abs(main.enemy.global_position)), Color(1.0, 0.15, 0.2), "")
+		for id in main.online.aliados:
+			var al: Dictionary = main.online.aliados[id]
+			if al["planeta"] == world.planet:
+				_dot(_to_px(al["lugar"]), main.online.cor(id), al["nome"] if not mini else "")
 		var f: Vector3 = -main.player.global_transform.basis.z
 		var d := Vector2(f.x, f.z).normalized()
 		var s := Vector2(-d.y, d.x)

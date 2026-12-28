@@ -110,9 +110,11 @@ func veste() -> void:
 		"atirador": d.merge({"corpo": 1, "aba": 2, "acess": 12, "cima": 11, "luva": 5}, true)
 		"piao": d.merge({"corpo": 1, "baixo": 7, "b1": 5, "faixa": 1, "cima": 13, "pescoco": 0, "acess": 0}, true)
 		"fera": d.merge({"corpo": 0, "build": 2, "cima": 0 if d["sex"] == 0 else 17, "pescoco": 0, "baixo": 7, "b1": 38, "luva": 4, "luvac": 27, "marks": 3, "c3": 1, "acess": 4, "mood": 7}, true)
+	visual_pronto = d
 	apply_look(d)
 
 
+var visual_pronto := {}       # para o amigo desenhar o mesmo capanga
 func anim_set() -> Array:
 	return ["idle", "jab", "cross", "hook", "upper", "body", "kick", "knee", "palm", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "trote", "run", "rush", "rush", "fold",
 		"caido", "ergue", "hurt_head", "hurt_l", "hurt_r", "dobrado", "hurt_gut", "hurt_up", "hurt_down", "hurt_back", "tired", "block", "dodge_l", "dodge_r", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]

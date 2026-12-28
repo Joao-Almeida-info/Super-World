@@ -20,6 +20,7 @@ const TURBO_SPEED := 170.0
 
 var player
 var enemy
+var online = null          # jogar junto
 var camera: Camera3D
 var started := false
 var joy_vec := Vector2.ZERO
@@ -800,6 +801,9 @@ func _build_ui() -> void:
 	elenco.main = self
 	add_child(elenco)
 	if devagar: await _folego()
+	online = load("res://scripts/online.gd").new()
+	online.main = self
+	add_child(online)
 	lab = load("res://scripts/lab.gd").new()
 	lab.main = self
 	add_child(lab)
@@ -1296,9 +1300,7 @@ func watch(k: int, part: String) -> void:
 	if is_instance_valid(baby):
 		baby.queue_free()
 		baby = null
-	if is_instance_valid(enemy):
-		enemy.queue_free()
-	enemy = null
+	_remove_enemy()
 	if world.planet != planet0:
 		change_planet(planet0)
 	_to_menu()
@@ -1793,6 +1795,8 @@ func spawn_beam(from: Node3D, from_player: bool, damage: float) -> Node3D:
 		b.dir = (target.global_position + Vector3(0, 1.1, 0) - b.origin).normalized()
 	add_child(b)
 	if from_player:
+		if online != null:
+			online.onda(b.origin, b.dir)
 		beam_p = b
 		# o inimigo já estava carregando a dele: solta na hora e as duas se chocam
 		if is_instance_valid(enemy) and enemy.move == "onda" and enemy.state == "windup":
@@ -1803,6 +1807,19 @@ func spawn_beam(from: Node3D, from_player: bool, damage: float) -> Node3D:
 	fx.shake(0.25)
 	fx.ring(b.origin, b.color, 2.5)
 	return b
+
+
+func onda_de_fora(o: Vector3, dir: Vector3, c: Color) -> void:
+	var b := Node3D.new()
+	b.set_script(Beam)
+	b.from_player = false
+	b.enfeite = true
+	b.damage = 0.0
+	b.color = c
+	b.origin = o
+	b.dir = dir
+	add_child(b)
+	fx.sound("blast", 0.6, -4.0)
 
 
 func beam_hit(b: Node3D, target) -> void:
@@ -1977,6 +1994,10 @@ func _msg(text: String, seconds: float) -> void:
 
 
 func _remove_enemy() -> void:
+	if is_instance_valid(enemy) and enemy.get("remoto") == true:
+		enemy = null      # o corpo é do amigo: só larga
+		online.larga()
+		return
 	if is_instance_valid(enemy):
 		enemy.queue_free()
 	enemy = null
@@ -2296,6 +2317,8 @@ func _world_logic(delta: float) -> void:
 		use_now = sg
 	if use_now.is_empty() and ceu.near() and not is_instance_valid(enemy):
 		use_now = {"kind": "dragao", "id": "", "label": "Subir"}
+	if online.pedido != "" and not is_instance_valid(enemy):
+		use_now = {"kind": "duelo", "id": "", "label": "Aceitar X1"}
 	if livre.on:
 		use_now = {"kind": "livre", "id": "", "label": "Treino"}
 	_segue_rastro()
@@ -2838,6 +2861,7 @@ func filme(roteiro: Dictionary, at: Vector3, yaw: float, who := "", preto := fal
 	var F = load("res://scripts/filme.gd").new()
 	F.main = self
 	add_child(F)
+	F.add_to_group("filme_on")
 	at.y = world.ground(at.x, at.z)
 	F.limpa = roteiro.get("limpa", 4.0)
 	F.quem = who
@@ -3054,6 +3078,8 @@ func _use() -> void:
 		return
 	buttons["use"].visible = false
 	match u["kind"]:
+		"duelo":
+			online.aceita()
 		"masmorra":
 			if masmorra != null:
 				await masmorra.usa(u)
@@ -3295,9 +3321,12 @@ func _job_done() -> void:
 	progress.save()
 
 
-func spawn_blast(origin: Vector3, dir: Vector3, damage: float, from_player: bool, grande := 1.0, vermelha := false) -> void:
+func spawn_blast(origin: Vector3, dir: Vector3, damage: float, from_player: bool, grande := 1.0, vermelha := false, de_fora := false) -> void:
+	if from_player and online != null:
+		online.atirei(origin, dir, grande, vermelha)
 	var b := MeshInstance3D.new()
 	b.set_script(Blast)
+	b.enfeite = de_fora
 	b.dir = dir
 	b.damage = damage
 	b.from_player = from_player
@@ -3378,6 +3407,8 @@ func on_enemy_defeated(dead_enemy: Node3D) -> void:
 
 func on_player_defeated() -> void:
 	if player_dead:
+		return
+	if online != null and online.perdi():
 		return
 	player_dead = true
 	aventura.add("nocautes")

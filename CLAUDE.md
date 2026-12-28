@@ -1,0 +1,48 @@
+# Super World: guia para quem for mexer (gente ou Claude)
+
+Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizador `gl_compatibility`). O dono é o João; ele decide história, visual e o que entra. Fale com ele em português simples, sem jargão. Ele joga no celular e não usa PC.
+
+## Antes de tudo
+- **A `main` vai direto para o celular de quem joga.** Todo push na `main` publica uma atualização. Trabalhe em uma branch e abra um pull request; quem junta é o João, depois de jogar.
+- Puxe a `main` antes de começar: outra pessoa (ou outro Claude) pode ter publicado.
+- Poucas atualizações, bem testadas, cada uma com várias melhorias.
+- Nunca ponha senha, chave privada ou o keystore do APK no repositório, que é público. A chave `sb_publishable_...` do código é pública de propósito.
+- História, falas e personagens: pergunte ao João antes de mudar.
+
+## Regras da casa
+- O jogo é 3D: confira modelo, mão e animação de todos os lados, nunca só de frente.
+- Toda ação tem uma reação. Tudo precisa de um motivo.
+- Animação escrita com cuidado de corpo humano: ombro, cotovelo, punho, dedo, peso.
+- Rostos e corpos são estilo anime. Folha e pétala são malha, nunca imagem PNG.
+- Não ganhe FPS deixando feio. Só o gráfico Baixo pode simplificar. Meta: 60 FPS no Baixo em um realme Note 70 (Mali-G57, fraco).
+- Não copie personagem, golpe ou música de outra obra. Material de fora só com licença livre, com crédito em `sounds/CREDITOS.txt` ou no README.
+- Choro, riso e respiração são voz de ator, não efeito sonoro. Não gaste créditos de voz sem o João aprovar.
+- Falas simples e com sentimento. Sem frase de efeito.
+
+## Onde fica cada coisa (`scripts/`)
+- `main.gd`: o jogo todo (câmera, botões, lutas, missões). `player.gd`: o herói. `enemy.gd`: inimigos. `fighter.gd`: corpo comum a todos.
+- `anime.gd` monta rosto, cabelo e roupa; `barba.gd` faz barba e cabelo raspado em mechas; `garra.gd` afina a malha da camisa que alguém agarra.
+- `poses.gd` e `pulos.gd`: animações feitas em código. `corpo.gd` + `surra.gd`: corpos guiados nas cenas (diz onde vai a mão, os ossos se resolvem).
+- `cena.gd`, `filme.gd`, `capitulo1.gd`: as cenas. `story.gd`, `progress.gd`: capítulos e o que fica salvo.
+- `guilda.gd`, `masmorra.gd`, `rastro.gd`: lugares jogáveis do capítulo 1.
+- `online.gd` (sala e mensagens), `parca.gd` (corpo do amigo), `aliados.gd` (nome, vida, seta): jogar junto.
+- `painel.gd`: menu de dentro do jogo. `world.gd`, `cidade.gd`, `mata.gd`: mundo.
+
+## Tropeços conhecidos
+- Em GDScript, `:=` falha quando a função chamada não tem tipo. Escreva o tipo.
+- Shader ou ícone novo precisa de `godot --headless --import` antes de rodar.
+- Ator guiado precisa de `_body_layers()` e depois `_soft(delta)`, senão rosto, cabelo e rabo ficam parados.
+- Lugares fechados ficam 300 m acima do chão e usam `main.masmorra`.
+- Mudou o formato das mensagens do online? Aumente `V` em `online.gd`.
+
+## Testar
+```
+godot --headless --import
+godot --headless --fixed-fps 60 --path . -s tools/testes/testes.gd
+```
+A última linha tem que dizer `0 ruins`. O teste usa o progresso salvo da pasta do usuário: rode com `XDG_DATA_HOME` apontando para uma pasta vazia.
+
+`tools/testes/rede.gd` põe dois jogadores na mesma sala: abra dois processos com `QUEM=a` e `QUEM=b` e a mesma `SALA=123456`.
+
+## Publicar (só o João, ou com o sim dele)
+Aumente `config/version` e `config/build` em `project.godot` e junte na `main`. O GitHub monta tudo, e o jogo se atualiza ao abrir.

@@ -11,6 +11,7 @@ var life := 1.2
 var hit_done := false
 var clashing := false
 var t := 0.0
+var enfeite := false         # onda do amigo: só desenho
 var core: MeshInstance3D
 var outer: MeshInstance3D
 var head: MeshInstance3D
@@ -68,7 +69,7 @@ func _enter_tree() -> void:
 
 func _passo(delta: float) -> void:
 	var main = get_parent()
-	var target = main.enemy if from_player else main.player
+	var target = null if enfeite else (main.enemy if from_player else main.player)
 	t += delta
 	if not clashing:
 		life -= delta
