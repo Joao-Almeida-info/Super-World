@@ -41,6 +41,7 @@ var treino
 var espaco
 var epilogo
 var ficha
+var painel
 var livro
 var gestos
 var foto
@@ -868,6 +869,9 @@ func _build_ui() -> void:
 	ficha = load("res://scripts/ficha.gd").new()
 	ficha.main = self
 	ui.add_child(ficha)
+	painel = load("res://scripts/painel.gd").new()
+	painel.main = self
+	ui.add_child(painel)
 	ui.add_child(livro)
 	if devagar: await _folego()
 	talk = Talk.new()
@@ -1468,7 +1472,7 @@ func key_down(key: String) -> void:
 			_msg("Esquerdo acelera e gira. Direito aponta" if player.caca else "Voo normal", 1.4)
 			fx.sound("kistart" if player.caca else "dodge", 1.3, -5.0)
 		"menu":
-			_to_menu()
+			painel.open_it()
 		"ficha":
 			ficha.open_it()
 		"gesto":
@@ -1737,7 +1741,7 @@ func _passo(delta: float) -> void:
 	if foto.on:
 		world.update(player.global_position)
 		return
-	if corte.frame() or epilogo.frame() or ficha.frame(delta) or livro.visible or _ko_camera(delta) or _talk_camera(delta):
+	if corte.frame() or epilogo.frame() or ficha.frame(delta) or painel.frame(delta) or livro.visible or _ko_camera(delta) or _talk_camera(delta):
 		world.update(player.global_position)
 		return
 	camera.global_position = pos
@@ -2646,7 +2650,25 @@ func cenas(nomes: Array, cap := -1) -> void:
 		var r: Dictionary = C.call(nomes[i], self, player.look)
 		var at: Vector3 = player.global_position
 		if r.get("pisa", false):
-			at = _plano(at)
+			if r.has("afasta"):
+				# longe das barracas: a cena precisa de campo aberto
+				var melhor := 1e9
+				var ido := at
+				for k in 12:
+					var q := at + Vector3(cos(k * TAU / 12.0), 0, sin(k * TAU / 12.0)) * float(r["afasta"])
+					q = _plano(q)
+					var ruim := 0.0
+					for x in [-3.0, 1.0, 3.0, 5.0, 7.0]:
+						for z in [-3.0, 0.0, 3.0]:
+							ruim = maxf(ruim, absf(world.ground(q.x + x, q.z + z) - q.y))
+					if q.y < 1.5:
+						ruim += 50.0
+					if ruim < melhor:
+						melhor = ruim
+						ido = q
+				at = ido
+			else:
+				at = _plano(at)
 		await filme(r, at, 0.0, "", i + 1 < nomes.size())
 		talking = true
 	talking = false

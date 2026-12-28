@@ -23,6 +23,7 @@ uniform float esforco = 0.0;
 uniform vec4 couro : source_color = vec4(0.0);     // raiz do cabelo pintada na cabeça
 uniform float gola = 0.0;
 uniform vec3 gola_cor : source_color = vec3(1.0);
+uniform float capuz = 0.0;       // sombra do capuz no rosto
 uniform float descalco = 0.0;
 uniform float manga_x = 0.0;     // braço coberto até aqui: a pele não fura a manga
 uniform float sola = -1.0;      // daí para baixo é calçado
@@ -147,6 +148,7 @@ void fragment() {
 		float k = smoothstep(hl - 0.002, hl + 0.004, rp.y) * (1.0 - step(0.079, ax) * step(rp.y, 1.695) * step(-0.078, z));
 		c = mix(c, couro.rgb * (0.85 + 0.2 * h2(vec2(floor(rp.x * 700.0), floor(z * 700.0)))), k * couro.a);
 	}
+	if (capuz > 0.5 && rp.y > 1.50) c *= mix(vec3(1.0), vec3(0.40, 0.38, 0.48), smoothstep(-0.0015, 0.0015, rp.y - 1.674 + rp.x * 0.62) * smoothstep(1.52, 1.56, rp.y));
 	vec3 em; acaba(c, NORMAL, VIEW, em);
 	ALBEDO = c; EMISSION = em; ROUGHNESS = 1.0;
 }

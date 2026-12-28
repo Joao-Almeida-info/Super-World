@@ -35,7 +35,16 @@ uniform int toca_n = 0;
 uniform vec4 toca_a[2];      // uma ponta do antebraço, e a grossura
 uniform vec3 toca_b[2];
 uniform vec3 toca_f[2];      // o lado de fora do corpo, em cada braço
+uniform vec4 soco = vec4(0.0);       // onde o punho entrou (no corpo parado) e quanto afundou
+uniform vec3 soco_d = vec3(0.0);     // para onde ele empurra
 void cede(inout vec3 v, vec3 r) {
+	if (soco.w > 0.0) {
+		vec3 q = r - soco.xyz;
+		q.z *= 0.75;
+		float d2 = dot(q, q);
+		// o fundo acompanha o punho, a beira sobe e o resto da barriga treme atrás
+		v += soco_d * soco.w * (exp(-d2 / 0.0062) - 0.22 * exp(-(sqrt(d2) - 0.135) * (sqrt(d2) - 0.135) / 0.0016));
+	}
 	if (toca_n < 1 || r.y < 0.98 || (r.y > 1.2 && abs(r.x) > 0.17)) return;
 	for (int i = 0; i < toca_n; i++) {
 		vec3 e = toca_b[i] - toca_a[i].xyz;

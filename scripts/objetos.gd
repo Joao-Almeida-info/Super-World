@@ -141,6 +141,8 @@ const GRIP := {
 	"macaneta": ["palma", Vector3(0, -0.055, 0), null],
 	"moedas": ["palma", Vector3(0, 0.040, 0), null],
 	"moedas3": ["palma", Vector3(0, 0.040, 0), null],
+	"pau": ["haste", Vector3(0, 0.0, 0), null],
+	"pau_meio": ["haste", Vector3(0, 0.0, 0), null],
 	"campainha": ["palma", Vector3(0, -0.018, 0), null],
 	"feijoada": ["base", Vector3(-0.075, -0.030, 0), Vector3(0.075, -0.030, 0)],
 	"prato": ["base", Vector3(-0.075, -0.030, 0), Vector3(0.075, -0.030, 0)],
@@ -345,6 +347,15 @@ static func _make(id: String) -> Node3D:
 			n.set_meta("l", Vector3(0.05, -0.05, 0))
 			n.set_meta("at", Vector3(0, 1.36, 0.36))
 			n.set_meta("zoom", 0.8)
+		"pau", "pau_meio":
+			var L := 0.92 if k == "pau" else 0.50
+			for i in 5:
+				_tube(n, Vector3(0.006 * sin(i * 2.1), -0.10 + L * (i + 0.5) / 5.0, 0.005 * cos(i * 1.7)), 0.027 - 0.0015 * i, 0.028 - 0.0015 * i, L / 5.0 + 0.004, Color(0.47, 0.32, 0.19).darkened(0.05 * (i % 2)))
+			_tube(n, Vector3(0.026, 0.20, 0.0), 0.005, 0.012, 0.06, Color(0.42, 0.28, 0.16), Vector3(0, 0, -0.9))
+			if k == "pau_meio":
+				for q in [[-0.012, 0.05], [0.010, 0.09], [0.0, 0.035]]:
+					_tube(n, Vector3(q[0], -0.10 + L + q[1] * 0.4, 0), 0.0, 0.009, q[1], Color(0.80, 0.62, 0.40), Vector3.ZERO, false)
+			n.set_meta("at", Vector3(-0.18, 1.25, 0.32))
 		"campainha":
 			# a campainha da bicicleta do Beto
 			_tube(n, Vector3(0, -0.010, 0), 0.034, 0.030, 0.014, STEEL.darkened(0.35))

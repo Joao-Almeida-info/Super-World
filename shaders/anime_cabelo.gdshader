@@ -6,6 +6,7 @@ uniform sampler2D tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 color : source_color = vec3(0.2);
 uniform vec4 tip : source_color = vec4(0.0);
 uniform vec4 mecha_cor : source_color = vec4(0.0);   // mechas de outra cor
+uniform float capuz = 0.0;
 uniform float couro = 0.0;
 void vertex() {
 	rp = CUSTOM0.xyz;
@@ -32,7 +33,7 @@ void fragment() {
 	float ny = normalize(rp - vec3(0.0, 1.70, -0.03)).y + (l - 0.9) * 0.10;
 	float anel = smoothstep(0.52, 0.58, ny) * smoothstep(0.74, 0.67, ny) * step(0.15, n.z);
 	c = mix(c, min(hue * 1.45 + 0.20, vec3(1.0)), anel * 0.65 * step(couro, 0.5));
-	vec3 em; acaba(c, n, VIEW, em);
+	vec3 em; if (capuz > 0.5) c *= vec3(0.52, 0.50, 0.60); acaba(c, n, VIEW, em);
 	ALBEDO = c; EMISSION = em; ROUGHNESS = 1.0;
 }
 void light() { toon_light(NORMAL, LIGHT, VIEW, (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION), LIGHT_COLOR * (LIGHT_IS_DIRECTIONAL ? 0.92 : 0.50), DIFFUSE_LIGHT); }

@@ -341,7 +341,10 @@ func apply_look(d: Dictionary) -> void:
 	coat = 1.0 if d["acc"] in [1, 5, 7] else 0.0
 	if style != "Careca" and not Anime.CABELOS.has(style):
 		_hair(style, hairc, Look.cor(d, "tipc", Color(0, 0, 0, 0)))
-	_extra(Look.EXTRAS[d["extra"]], hairc, skin, suit[2])
+	var capuz: bool = Look.ACESS[d["acess"]] == "Capuz" or Look.ACESS[int(d.get("acess2", 0))] == "Capuz"
+	tem_capuz = capuz
+	if not capuz:
+		_extra(Look.EXTRAS[d["extra"]], hairc, skin, suit[2])
 	var ja: Array = skeleton.get_children()
 	_tail(Look.TAILS[d["tail"]], hairc, skin)
 	_accessory(Look.ACCS[d["acc"]], suit, skin)
@@ -360,6 +363,8 @@ func apply_look(d: Dictionary) -> void:
 			x.visible = true
 		cloth[0].visible = d["cut"] != 5
 		_frame_bones(woman, minf(Look.shape(d).x, 1.0))
+	if tem_capuz:
+		Capuz.recolhe(self)
 	aura_b = Color(0, 0, 0, 0) if d["aura2"] == 0 else Look.AURAS[d["aura2"] - 1]
 	embers = d["aurat"] == 2
 	if ki_fx:
@@ -426,6 +431,9 @@ func mostra_costas(livre: bool) -> void:
 
 func _trinket(kind: String, suit: Array, skin: Color) -> void:
 	if kind == "Nada":
+		return
+	if kind == "Capuz":
+		Capuz.veste(self, suit[2].lerp(Color(0.075, 0.07, 0.085), 0.93))
 		return
 	var h := _holder("spine_03" if kind.begins_with("Colar") else "Head")
 	var solid := func(c: Color) -> Material: return _plain(c, 0.0, false, 0.0)
@@ -905,7 +913,12 @@ func _extra2(kind: String, hairc: Color, _skin: Color, accent: Color) -> void:
 func _acc2(kind: String, suit: Array) -> void:
 	match kind:
 		"Capa longa":
-			_cape(suit[2], suit[1], -0.235, 0.235, 1.34)
+			if tem_capuz:
+				# com capuz a capa é a mesma peça, do mesmo pano
+				var preto: Color = suit[2].lerp(Color(0.075, 0.07, 0.085), 0.93)
+				_cape(preto, preto.lightened(0.10), -0.235, 0.235, 1.34)
+			else:
+				_cape(suit[2], suit[1], -0.235, 0.235, 1.34)
 		"Cachecol longo":
 			_scarf(suit[1])
 			_ribbon("spine_03", Vector3(0.0, 1.545, -0.128 - thick * 0.6), Vector3(0, 0, -1), Vector3(1, 0, 0), 1.05, 0.13, suit[1], suit[2])
@@ -1188,6 +1201,8 @@ var form := 0
 var rise := 0.0
 var surge_now := 0.0
 var hair_node: MeshInstance3D
+var tem_capuz := false
+const Capuz = preload("res://scripts/capuz.gd")
 var hair_style := ""
 var base_hair := Color.BLACK
 var base_tip := Color(0, 0, 0, 0)
@@ -1207,6 +1222,8 @@ func set_form(n: int, aura := Color(1.0, 0.8, 0.12)) -> void:
 	rise = [0.0, 0.7, 1.1, 0.4][n]
 	if hair_node and is_instance_valid(hair_node):
 		hair_node.mesh = Hair.mesh(hair_style if n == 0 else Hair.FORMS[n - 1])
+		if tem_capuz:
+			Capuz.recolhe(self)
 	var c := form_color(aura, base_hair)
 	var hair_c: Color = [base_hair, c, Color(0.97, 0.98, 1.0), Color(0.97, 0.98, 1.0)][n]
 	var tip: Color = [base_tip, Color(1.0, 0.97, 0.72, 0.6), Color(c.r, c.g, c.b, 1.0), Color(0.86, 0.93, 1.0, 1.0)][n]

@@ -230,7 +230,10 @@ func _input(ev: InputEvent) -> void:
 	if not on:
 		return
 	if ev is InputEventScreenTouch or ev is InputEventMouseButton or ev is InputEventJoypadButton:
-		if not ev.pressed and toque >= 0.0 and toque < 0.35:
+		if espera_i >= 0 or parando:
+			if ev.pressed:
+				_aperta()
+		elif not ev.pressed and toque >= 0.0 and toque < 0.35:
 			_adianta()
 		toque = 0.0 if ev.pressed else -1.0
 	get_viewport().set_input_as_handled()
@@ -256,6 +259,89 @@ func volta_gente() -> void:
 			c[0].visible = c[1]
 			c[0].process_mode = Node.PROCESS_MODE_INHERIT
 	sumiu.clear()
+
+
+# ---------- a cena que se joga com um botão só ----------
+# R["botoes"]: [tempo, "bate"] o relógio espera o toque; [tempo, "para"] só anda quando a pessoa para de apertar
+var espera_i := -1
+var parando := false
+var quieto := 0.0
+var teimou := 0
+var feitos := {}
+var botao: Control
+var bot_pulso := 0.0
+var trava := 0.0          # o golpe segura a imagem: ninguém se mexe
+
+func _aperta() -> void:
+	bot_pulso = 1.0
+	main.ajustes.buzz(28)
+	if parando:
+		quieto = 0.0
+		teimou += 1
+		if R.has("teima"):
+			R["teima"].call(self, teimou)
+		return
+	feitos[espera_i] = true
+	espera_i = -1
+
+
+func _para_em() -> float:
+	for b in R["botoes"]:
+		if b[1] == "para":
+			return b[0]
+	return 0.0
+
+
+func _botao(delta: float) -> void:
+	bot_pulso = maxf(0.0, bot_pulso - delta * 4.0)
+	var quer: bool = espera_i >= 0 or parando
+	if botao == null:
+		if not quer:
+			return
+		botao = Control.new()
+		botao.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		botao.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		botao.position += Vector2(-150, -150)
+		botao.modulate.a = 0.0
+		botao.draw.connect(_desenha_botao)
+		layer.add_child(botao)
+	botao.modulate.a = move_toward(botao.modulate.a, 1.0 if quer else 0.25 * float(espera_i < 0 and not feitos.is_empty() and feitos.size() < R["botoes"].size()), delta * 5.0)
+	botao.queue_redraw()
+
+
+func _desenha_botao() -> void:
+	# o mesmo punho do botão de atacar, batendo como um coração
+	var bate := 0.5 + 0.5 * sin(t * 0.0 + Time.get_ticks_msec() * 0.0065)
+	var raio := 62.0 + 5.0 * bate - 12.0 * bot_pulso
+	var c := Color(0.95, 0.30, 0.20)
+	if parando:
+		c = c.lerp(Color(0.62, 0.62, 0.66), clampf(quieto / 2.4, 0.0, 1.0))
+	botao.draw_circle(Vector2.ZERO, raio, Color(0.05, 0.03, 0.05, 0.62))
+	botao.draw_arc(Vector2.ZERO, raio, 0.0, TAU, 48, c, 5.0, true)
+	if espera_i >= 0:
+		botao.draw_arc(Vector2.ZERO, raio + 10.0 + 16.0 * bate, 0.0, TAU, 48, Color(c, 0.5 * (1.0 - bate)), 3.0, true)
+	var ic: Texture2D = punho
+	if ic:
+		botao.draw_texture_rect(ic, Rect2(-raio * 0.95, -raio * 0.95, raio * 1.9, raio * 1.9), false, Color(1, 1, 1, 0.95))
+
+var punho: Texture2D
+
+
+# farpas de madeira quando o pau quebra
+func _farpas(at: Vector3, dir: Vector3) -> void:
+	for i in 16:
+		var m := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(randf_range(0.008, 0.024), randf_range(0.05, 0.20), randf_range(0.006, 0.018))
+		m.mesh = b
+		var k := StandardMaterial3D.new()
+		k.albedo_color = Color(0.60, 0.43, 0.26).darkened(randf() * 0.35)
+		k.roughness = 1.0
+		m.material_override = k
+		add_child(m)
+		m.global_position = at + Vector3(randf_range(-0.1, 0.1), randf_range(-0.12, 0.12), randf_range(-0.1, 0.1))
+		m.rotation = Vector3(randf(), randf(), randf()) * TAU
+		bits.append([m, global_transform.basis * (dir * randf_range(0.6, 3.2) + Vector3(randf_range(-1.3, 1.3), randf_range(0.5, 3.0), randf_range(-1.0, 1.6))), Vector3(randf(), randf(), randf()) * 16.0, 0])
 
 
 # um toque passa para a próxima fala; segurar pula a cena
@@ -293,6 +379,8 @@ func point(n: String) -> Vector3:
 	if n.length() == 2 and A.has(n[0]) and n[1] in "ud":
 		# mão esquerda (u) ou direita (d) de alguém
 		return to_local(A[n[0]].bone_at("hand_l" if n[1] == "u" else "hand_r"))
+	if n.length() == 2 and n[1] == "b" and n != "cb" and A.has(n[0]):
+		return to_local(A[n[0]].bone_at("spine_02"))      # a barriga
 	if n.length() == 2 and n[0] == "c" and A.has(n[1]):
 		var a = A[n.substr(1)]
 		return to_local(a.carry.global_position) if is_instance_valid(a.carry) else head(n.substr(1)) + Vector3(0, -0.5, 0.0)
@@ -302,7 +390,38 @@ func point(n: String) -> Vector3:
 func _process(delta: float) -> void:
 	if not on:
 		return
-	t += delta
+	if trava > 0.0:
+		# a pancada segura tudo por um instante
+		trava -= delta
+		for k in A:
+			A[k].anim.speed_scale = 0.0
+		if trava <= 0.0:
+			for k in A:
+				A[k].anim.speed_scale = 0.0 if st[k].get("congela", false) else 1.0
+	else:
+		t += delta
+	if R.has("botoes"):
+		if punho == null:
+			punho = load("res://icons/atk.svg")
+		if espera_i < 0 and not parando:
+			for i in R["botoes"].size():
+				if not feitos.has(i) and t >= R["botoes"][i][0]:
+					if R["botoes"][i][1] == "para":
+						parando = true
+						quieto = 0.0
+						feitos[i] = true
+					else:
+						espera_i = i
+					break
+		if espera_i >= 0:
+			t = R["botoes"][espera_i][0]
+		elif parando:
+			quieto += delta
+			t = minf(t, _para_em() + 0.0)
+			if quieto > 2.6 or teimou >= 9:
+				parando = false
+				t = _para_em() + 0.01
+		_botao(delta)
 	sub_t -= delta
 	varre -= delta
 	if varre < 0.0 and limpa > 4.0:
@@ -392,11 +511,28 @@ func _fato(e: Array) -> void:
 				maos[e[1]][e[3]] = [e[4], e[5] if e.size() > 5 else 1.0, e[6] if e.size() > 6 else Vector3.ZERO, e[7] if e.size() > 7 else 0.3, antes[4]]
 		"alto":
 			alto[e[1]] = e[3]
+		"trava":
+			trava = e[3]
+		"afunda":
+			# [quanto, em quanto tempo, para que lado]
+			fundos[e[1]] = [e[3], maxf(e[4], 0.01), e[5] if e.size() > 5 else Vector3.RIGHT, (fundos.get(e[1], [0, 0, 0, 0.0]) as Array)[3]]
+		"farpas":
+			_farpas(to_global(point(e[3]) if e[3] is String else e[3]), e[4])
 		"tranco":
 			tranco = e[3]
 		"chama":
 			(e[3] as Callable).call(self)
+		"congela":
+			# para na pose, no instante pedido da animação
+			a.play(e[3], 1.0, true, 0.0)
+			a.anim.seek(e[4], true)
+			a.anim.speed_scale = 0.0
+			a.still_head = 0.0
+			st[e[1]]["congela"] = true
 		"corpo":
+			if st[e[1]].get("congela", false):
+				st[e[1]]["congela"] = false
+				a.anim.speed_scale = 1.0
 			a.play(e[3], (e[4] if e.size() > 4 else 1.0) * (0.62 if e[3] == "g/calm" else 1.0), true, e[5] if e.size() > 5 else 0.45)
 			if e.size() > 5 and e[5] < 0.05:
 				a.anim.advance(0.0)      # corte seco: a pose nova já no primeiro quadro
@@ -489,11 +625,16 @@ func _quebra(at: Vector3) -> void:
 		bits.append([m, global_transform.basis * Vector3(randf_range(-0.4, 0.9), randf_range(0.6, 1.5), randf_range(-0.2, 0.9)), Vector3(randf(), randf(), randf()) * 11.0, 0])
 
 
+var fundos := {}
 func _pessoa(k: String, delta: float) -> void:
 	var a = A[k]
+	if fundos.has(k):
+		var q: Array = fundos[k]
+		q[3] = move_toward(q[3], q[0], delta * 0.16 / q[1])
+		a.afunda(q[3], global_transform.basis * (q[2] as Vector3))
 	for sd in maos.get(k, {}).keys():
 		var q: Array = maos[k][sd]
-		q[4] = move_toward(q[4], q[1], delta * 2.6)
+		q[4] = move_toward(q[4], q[1], delta * R.get("mao_vel", 2.6))
 		if q[4] <= 0.0 and q[1] <= 0.0:
 			maos[k].erase(sd)
 			a.reach.erase(sd)

@@ -65,3 +65,24 @@ func _quatro(sd: String) -> void:
 
 func _aura_filme(cor: Color, tam: float) -> void:
 	set_aura(tam > 0.0, cor, tam)
+
+
+# o punho entra: a barriga e a roupa por cima afundam juntas
+var mats_corpo: Array = []
+func afunda(k: float, para: Vector3) -> void:
+	if mats_corpo.is_empty():
+		for g in find_children("*", "GeometryInstance3D", true, false):
+			var L: Array = [g.material_override]
+			if g is MeshInstance3D and g.mesh:
+				for i in g.mesh.get_surface_count():
+					L.append(g.get_active_material(i))
+			for m in L:
+				while m is ShaderMaterial and m.shader:
+					var n: String = m.shader.resource_path
+					if (n.ends_with("anime_pele.gdshader") or n.ends_with("anime_roupa.gdshader") or n.ends_with("anime_traco.gdshader")) and not m in mats_corpo:
+						mats_corpo.append(m)
+					m = m.next_pass
+	var d := (skeleton.global_transform.basis.inverse() * para).normalized()
+	for m in mats_corpo:
+		m.set_shader_parameter("soco", Vector4(0.0, 1.13, 0.12, k))
+		m.set_shader_parameter("soco_d", d)

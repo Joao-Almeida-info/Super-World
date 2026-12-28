@@ -45,6 +45,12 @@ func _faz(d: Dictionary) -> Dictionary:
 				t += e[1]
 			"f":
 				_fala(e[1], e[2], e[3] if e.size() > 3 else {})
+			"b":
+				# espera o toque da pessoa ("para": espera ela parar de tocar)
+				if not R.has("botoes"):
+					R["botoes"] = []
+				R["botoes"].append([t, e[1] if e.size() > 1 else "bate"])
+				t += 0.02
 			"p":
 				_pensa(e[1], e[2] if e.size() > 2 else {})
 	R["dura"] = t + 1.0

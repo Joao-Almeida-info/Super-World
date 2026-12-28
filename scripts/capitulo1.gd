@@ -169,51 +169,149 @@ static func reencontro(main, joao: Dictionary) -> Dictionary:
 		["w", 1.9, {"plano": {"de": "bd", "cam": Vector3(-0.06, 0.12, 0.70), "cam2": Vector3(-0.05, 0.10, 0.60), "alvo": "bd", "fov": 27.0, "abre": 1.1}}],
 		["x", "b", "cara", "dor", 6.0], ["x", "b", "mao", "r", Vector3(0.16, 1.12, 0.24), 1.0, Vector3.ZERO, 0.0], ["x", "b", "cabeca", Vector3(-0.18, 0, 0.12)],
 		["f", "b", "Ai! Ai, ai, para!", {"plano": {"de": "b", "cam": Vector3(0.34, 0.05, 0.72), "alvo": "b", "fov": 26.0, "abre": 1.2}, "cara": "desespero"}],
-		# a raiva
-		["x", "j", "efeito", {"iris": 0.23, "vida": 0.0, "pavor": 0.7}],
-		["w", 1.5, {"plano": {"de": "j", "cam": Vector3(0.40, 0.0, 0.18), "cam2": Vector3(0.30, 0.01, 0.13), "alvo": "j", "fora": Vector3(0, -0.03, 0), "fov": 23.0, "abre": 1.6, "mao": 0.0, "cor": 0.45}}],
-		["x", "j", "cara", "raiva", 99.0], ["x", "j", "aura", Color(0.42, 0.015, 0.03), 1.5], ["x", "x", "clarao", 1.0], ["x", "x", "tinta"], ["x", "x", "tranco", 1.5], ["x", "x", "som", "an_impacto", 0.7, 2.0], ["x", "x", "som", "heavy", 0.7, 3.0],
-		["x", "n", "mao", "l", null], ["x", "b", "mao", "r", null], ["x", "b", "poe", Vector3(-1.55, 0, 0.85), E], ["x", "b", "corpo", "p/block", 0.7, 0.0], ["x", "b", "cara", "medo", 99.0], ["x", "b", "olha", "j"], ["x", "b", "cabeca", Vector3.ZERO],
-		["x", "j", "poe", Vector3(0.02, 0, 0), E], ["x", "j", "corpo", "p/upper", 1.5, 0.0], ["x", "n", "corpo", "p/hurt_gut", 0.7, 0.0], ["x", "n", "cara", "urro", 99.0], ["x", "n", "olha", ""], ["x", "n", "cabeca", Vector3.ZERO],
-		["x", "n", "alto", 0.55], ["x+", 0.5, "n", "alto", 0.25], ["x+", 0.62, "n", "alto", 0.0],
-		["w", 0.75, {"plano": {"de": "", "cam": Vector3(-0.5, 0.70, 3.2), "cam2": Vector3(-0.4, 0.75, 2.9), "alvo": "", "fora": Vector3(0.35, 1.45, 0), "fov": 46.0, "foco": "j", "abre": 0.4, "torta": 0.10}}],
 	]
-	# sem técnica: um soco atrás do outro, e o homem não consegue nem cair
-	var golpes := ["p/jab", "p/cross", "p/hook", "p/upper"]
-	var dores := ["p/hurt_l", "p/hurt_head", "p/hurt_r", "p/hurt_gut"]
-	for q in 22:
-		p.append(["x", "j", "corpo", golpes[(q * 3) % 4], 2.6, 0.03])
-		p.append(["x", "n", "corpo", dores[(q * 5 + 1) % 4], 1.8, 0.03])
-		p.append(["x", "x", "som", ["hit", "hit2", "heavy"][q % 3], 0.85 + 0.03 * (q % 5), -2.0])
-		p.append(["x", "x", "tranco", 0.55])
-		if q in [2, 17]:
-			p.append(["x", "x", "tinta"])
+	p.append_array(_surra())
+	return _base(main, {"pisa": true, "afasta": 38.0, "teima": _teima, "mao_vel": 7.0, "limpa": 16.0, "hora": 0.48, "tam": {"b": 0.72, "n": 1.06},
+		"gente": {"j": [joao, Vector3(-0.62, 0, 0), E, 0.4], "n": [_g(main, BANDIDO), S, D, 1.3], "b": [_g(main, BETO), Vector3(-4.2, 0, 2.6), E, 0.7]}, "passos": p})
+
+
+# pau na mão: preso ao osso, para acompanhar o golpe inteiro
+static func _pau(F, k: String, tipo: String) -> void:
+	var a = F.A[k]
+	var velho = a.skeleton.get_node_or_null("pau")
+	if velho:
+		velho.name = "pau_velho"
+		velho.queue_free()
+	if tipo == "":
+		return
+	var at := BoneAttachment3D.new()
+	at.name = "pau"
+	at.bone_name = "hand_r"
+	a.skeleton.add_child(at)
+	var o: Node3D = F.main.Objetos.make(tipo)
+	at.add_child(o)
+	# atravessado na palma, saindo pelo lado do polegar
+	o.position = Vector3(0.0, 0.085, 0.030)
+	o.rotation = Vector3(PI * 0.5, 0, 0)
+
+
+# a surra: um botão só. Quem aperta decide quando; quem para é a pessoa que joga
+static func _surra() -> Array:
+	const R := Color(0.42, 0.015, 0.03)
+	var p: Array = [
+		# o olho: o botão aparece sozinho na tela
+		["x", "j", "efeito", {"iris": 0.23, "vida": 0.0, "pavor": 0.7}], ["x+", 0.2, "x", "som", "coracao", 0.8, 2.0], ["x+", 1.1, "x", "som", "coracao", 0.8, 4.0],
+		["w", 1.6, {"plano": {"de": "j", "cam": Vector3(0.40, 0.0, 0.18), "cam2": Vector3(0.30, 0.01, 0.13), "alvo": "j", "fora": Vector3(0, -0.03, 0), "fov": 23.0, "abre": 1.6, "mao": 0.0, "cor": 0.45}}],
+		["b"],
+		# ---- 1. a barriga
+		["x", "j", "cara", "raiva", 99.0], ["x", "j", "aura", R, 1.4], ["x", "n", "mao", "l", null], ["x", "b", "mao", "r", null], ["x", "b", "poe", Vector3(-1.6, 0, 0.9), E], ["x", "b", "corpo", "p/block", 0.7, 0.0], ["x", "b", "cara", "medo", 99.0], ["x", "b", "olha", "j"], ["x", "b", "cabeca", Vector3.ZERO],
+		["x", "j", "poe", Vector3(-0.02, 0, 0), E], ["x", "n", "poe", Vector3(0.62, 0, 0), D], ["x", "n", "olha", ""], ["x", "n", "cabeca", Vector3.ZERO], ["x", "j", "olha", ""], ["x", "j", "cabeca", Vector3(0.10, 0, 0)],
+		["x", "j", "corpo", "p/upper", 1.7, 0.0], ["x", "n", "corpo", "g/calm", 1.0, 0.0], ["x", "x", "som", "whoosh", 0.7, 0.0],
+		["w", 0.16, {"plano": {"de": "", "cam": Vector3(-0.35, 0.92, 2.3), "cam2": Vector3(-0.15, 1.00, 1.9), "alvo": "", "fora": Vector3(0.36, 1.26, 0), "fov": 40.0, "foco": "n", "abre": 0.5, "torta": 0.08}}],
+		["x", "n", "corpo", "p/hurt_gut", 0.45, 0.04], ["x", "n", "cara", "urro", 99.0], ["x", "n", "efeito", {"iris": 0.25, "vida": 0.0}], ["x", "x", "som", "heavy", 0.62, 4.0], ["x", "x", "som", "an_impacto", 0.6, 0.0], ["x", "x", "clarao", 0.9], ["x", "x", "tinta"], ["x", "x", "tranco", 1.6], ["x", "x", "raios", 1.0],
+		["x", "n", "afunda", 0.17, 0.10, Vector3.RIGHT], ["x", "j", "mao", "r", "nb", 1.0, Vector3(-0.055, -0.02, 0.01), 1.0],
+		["w", 0.10], ["x", "x", "trava", 0.32],
+		# de perto: o punho enterrado até o pulso
+		["x", "x", "raios", 0.0],
+		["w", 1.0, {"plano": {"de": "nb", "cam": Vector3(-0.42, 0.10, 0.88), "cam2": Vector3(-0.36, 0.08, 0.70), "alvo": "nb", "fora": Vector3(-0.09, 0.0, 0), "fov": 32.0, "foco": "nb", "abre": 0.8, "torta": -0.06, "cor": 0.6}}],
+		["w", 0.9, {"plano": {"de": "n", "cam": Vector3(-0.42, 0.02, 0.72), "cam2": Vector3(-0.36, 0.0, 0.62), "alvo": "n", "fov": 30.0, "abre": 1.2, "cor": 0.6}}],
+		# levanta o homem do chão com o punho ainda dentro, e solta
+		["x", "n", "alto", 0.10], ["x+", 0.08, "n", "alto", 0.20], ["x+", 0.16, "n", "alto", 0.28], ["x+", 0.8, "n", "alto", 0.14], ["x+", 0.88, "n", "alto", 0.0], ["x+", 0.74, "n", "afunda", 0.0, 0.35, Vector3.RIGHT], ["x+", 0.74, "j", "mao", "r", null], ["x+", 0.9, "n", "corpo", "p/a_joelho", 0.8, 0.12], ["x+", 0.95, "x", "som", "heavy", 0.9, -4.0], ["x+", 0.95, "x", "tranco", 0.6],
+		["w", 1.7, {"plano": {"de": "", "cam": Vector3(-0.6, 0.45, 2.9), "cam2": Vector3(-0.5, 0.50, 2.7), "alvo": "", "fora": Vector3(0.35, 1.15, 0), "fov": 42.0, "foco": "n", "abre": 0.4}}],
+		["b"],
+		# ---- 2. o joelho
+		["x", "j", "corpo", "p/knee", 1.5, 0.0], ["x", "x", "som", "whoosh", 0.8, 0.0], ["w", 0.17, {"plano": {"de": "", "cam": Vector3(0.0, 1.15, 2.4), "alvo": "", "fora": Vector3(0.7, 1.05, 0), "fov": 42.0, "foco": "j", "abre": 0.4, "torta": -0.10}}],
+		["x", "n", "corpo", "p/hurt_back", 1.0, 0.0], ["x", "x", "som", "hit2", 0.75, 3.0], ["x", "x", "som", "crack", 1.2, -6.0], ["x", "x", "tranco", 1.3], ["x", "x", "clarao", 0.5], ["x", "x", "trava", 0.16], ["x", "n", "vai", Vector3(2.0, 0, -0.1), 0.5], ["x+", 0.42, "n", "corpo", "p/caido", 1.0, 0.1], ["x+", 0.44, "x", "som", "heavy", 1.0, -5.0], ["x+", 0.44, "x", "tranco", 0.5], ["x", "n", "pele", "blood", 0.0, 0.8, 0.4],
+		["w", 1.5],
+		# ---- 3. o pau: ele tateia o chão, acha, e quebra em quem não pisca
+		["x", "n", "olha", "nd"], ["x", "n", "cara", "medo", 9.0], ["x", "n", "efeito", {}], ["x", "n", "mao", "r", Vector3(2.15, 0.10, -0.55), 1.0, Vector3.ZERO, 0.8], ["x+", 0.7, "x", "chama", func(F): _pau(F, "n", "pau")], ["x+", 0.7, "x", "som", "block", 1.5, -8.0],
+		["w", 1.3, {"plano": {"de": "", "cam": Vector3(1.45, 0.60, -1.75), "cam2": Vector3(1.55, 0.52, -1.55), "alvo": "", "fora": Vector3(2.12, 0.20, -0.45), "fov": 40.0, "foco": "nd", "abre": 0.8}}],
+		["x", "n", "mao", "r", null], ["x", "n", "poe", Vector3(0.92, 0, 0), D], ["x", "n", "corpo", "OverhandThrow", 1.5, 0.0], ["x", "n", "cara", "urro", 99.0], ["x", "n", "olha", "j"], ["x", "j", "corpo", "g/calm", 0.6, 0.0], ["x", "j", "cara", "anjo", 99.0], ["x", "j", "cabeca", Vector3(0.05, 0, 0)], ["x", "j", "olha", "n"], ["x", "j", "aura", R, 0.0], ["x+", 0.1, "x", "som", "whoosh", 0.75, 2.0],
+		["w", 0.36, {"plano": {"de": "", "cam": Vector3(0.45, 1.35, 3.0), "alvo": "", "fora": Vector3(0.45, 1.35, 0), "fov": 40.0, "foco": "j", "abre": 0.4}}],
+		["x", "x", "farpas", "j", Vector3(-1, 0, 0.3)], ["x", "x", "chama", func(F): _pau(F, "n", "pau_meio")], ["x", "x", "som", "crack", 0.9, 5.0], ["x", "x", "som", "block", 0.8, 2.0], ["x", "x", "tranco", 1.2], ["x", "x", "clarao", 0.4], ["x", "x", "trava", 0.14], ["x", "j", "cabeca", Vector3(0.02, 0.10, 0.06)],
+		["w", 0.35],
+		["w", 1.9, {"plano": {"de": "j", "cam": Vector3(0.46, -0.02, 0.24), "cam2": Vector3(0.42, -0.02, 0.21), "alvo": "j", "fov": 26.0, "abre": 1.5, "mao": 0.0, "cor": 0.6}}],
+		["x", "n", "corpo", "p/a_recua", 0.7, 0.2], ["x", "n", "cara", "desespero", 8.0], ["x", "n", "olha", "nd"], ["x+", 0.7, "n", "olha", "j"], ["x+", 0.9, "x", "chama", func(F): _pau(F, "n", "")], ["x+", 1.1, "x", "som", "block", 1.7, -8.0],
+		["w", 1.6, {"plano": {"de": "n", "cam": Vector3(-0.62, 0.02, 0.62), "alvo": "n", "fov": 28.0, "abre": 1.2}}],
+		# ---- 4. a fuga: corre, tropeça; ele se abaixa, pega o que sobrou e vem andando
+		["x", "n", "poe", Vector3(1.1, 0, 0), E], ["x", "n", "corpo", "Jog_Fwd_Loop", 1.25, 0.0], ["x", "n", "vai", Vector3(3.9, 0, 0.1), 1.25], ["x", "n", "olha", ""], ["x+", 1.2, "n", "corpo", "p/drop", 1.0, 0.1], ["x+", 1.25, "n", "vai", Vector3(4.5, 0, 0.1), 0.35], ["x+", 1.4, "x", "som", "heavy", 1.1, -5.0], ["x+", 1.8, "n", "vira", D, 0.35], ["x+", 1.8, "n", "corpo", "p/caido", 0.8, 0.35], ["x+", 1.9, "n", "olha", "j"],
+		["x+", 0.6, "j", "corpo", "p/pega", 0.9, 0.3], ["x+", 1.5, "x", "chama", func(F): _pau(F, "j", "pau_meio")], ["x+", 1.5, "x", "som", "block", 1.4, -8.0], ["x+", 2.0, "j", "corpo", "g/calm", 0.6, 0.5],
+		["w", 2.7, {"plano": {"de": "", "cam": Vector3(-1.3, 1.25, 2.5), "cam2": Vector3(-1.1, 1.20, 2.4), "alvo": "", "fora": Vector3(1.1, 0.95, 0), "fov": 44.0, "foco": "j", "abre": 0.3}}],
+		["x", "j", "corpo", "Walk_Formal_Loop", 0.62, 0.4], ["x", "j", "vai", Vector3(4.15, 0, 0.05), 11.6], ["x", "j", "cara", "anjo", 99.0], ["x", "n", "vai", Vector3(5.0, 0, 0.1), 3.6],
+		["x+", 0.6, "x", "som", "pisada", 1.0, -4.0], ["x+", 1.7, "x", "som", "pisada", 0.95, -4.0], ["x+", 2.8, "x", "som", "pisada", 1.0, -3.0],
+		# de trás do vilão: ele pequeno e longe, vindo
+		["w", 3.0, {"plano": {"de": "n", "cam": Vector3(0.62, 0.25, 0.42), "cam2": Vector3(0.62, 0.18, 0.40), "alvo": "j", "fora": Vector3(0.5, -0.45, 0), "fov": 36.0, "foco": "j", "abre": 0.7}}],
+		["f", "n", "Espera. Espera! A gente era criança!", {"plano": {"de": "n", "cam": Vector3(-0.72, 0.18, 0.62), "alvo": "n", "fov": 30.0, "abre": 1.1}, "cara": "desespero"}],
+		# só os pés
+		["x", "x", "som", "pisada", 0.95, -1.0], ["x+", 0.95, "x", "som", "pisada", 0.9, -1.0],
+		["w", 1.9, {"plano": {"de": "", "cam": Vector3(3.0, 0.16, 1.35), "cam2": Vector3(3.2, 0.16, 1.30), "alvo": "", "fora": Vector3(2.7, 0.30, 0.0), "fov": 40.0, "foco": Vector3(2.7, 0.2, 0.0), "abre": 0.7}}],
+		["f", "n", "Fala alguma coisa! Fala!", {"plano": {"de": "n", "cam": Vector3(-0.60, 0.20, 0.55), "alvo": "n", "fov": 28.0, "abre": 1.2}, "cara": "chora"}],
+		["w", 1.5, {"plano": {"de": "j", "cam": Vector3(0.66, -0.28, 0.42), "alvo": "j", "fov": 30.0, "abre": 1.0, "cor": 0.6}}],
+		# chegou. ele vira para se arrastar
+		["x", "j", "poe", Vector3(4.15, 0, 0.05), E], ["x", "j", "corpo", "g/calm", 0.5, 0.3], ["x", "n", "poe", Vector3(5.0, 0, 0.1), D],
+		["w", 0.9, {"plano": {"de": "", "cam": Vector3(4.5, 1.15, 3.0), "alvo": "", "fora": Vector3(4.6, 1.0, 0), "fov": 42.0, "foco": "j", "abre": 0.4}}],
+		["b"],
+		# ---- 5. o pau quebra nele
+		["x", "j", "corpo", "OverhandThrow", 1.5, 0.05], ["x", "j", "cara", "raiva", 99.0], ["x+", 0.1, "x", "som", "whoosh", 0.7, 2.0], ["w", 0.34],
+		["x", "x", "farpas", Vector3(4.80, 1.0, 0.1), Vector3(1, 0, 0.3)], ["x", "x", "chama", func(F): _pau(F, "j", "")], ["x", "x", "som", "crack", 0.8, 6.0], ["x", "x", "som", "heavy", 0.8, 3.0], ["x", "x", "tinta"], ["x", "x", "tranco", 1.5], ["x", "x", "trava", 0.22],
+		["x", "n", "corpo", "p/deita", 0.8, 0.12], ["x", "n", "vira", E, 0.15], ["x", "n", "cara", "dor", 30.0], ["x", "n", "olha", ""],
+		["w", 1.3],
+		# ---- 6. no chão
+		["x", "j", "poe", Vector3(4.52, 0, 0.42), E + 0.55], ["x", "j", "congela", "p/carinho", 1.4], ["x", "j", "olha", "n"], ["x", "j", "cabeca", Vector3(0.10, 0, 0)],
+		["w", 0.7, {"plano": {"de": "", "cam": Vector3(4.3, 1.05, 3.0), "alvo": "", "fora": Vector3(4.75, 0.72, 0.1), "fov": 40.0, "foco": "j", "abre": 0.5}}],
+	]
+	# cada toque é um soco, e o mundo vai ficando surdo
+	for q in 7:
+		var sd: String = "r" if q % 2 == 0 else "l"
 		var o := {}
-		if q == 0:
-			o = {"plano": {"de": "", "cam": Vector3(0.15, 1.45, 3.0), "cam2": Vector3(0.15, 1.40, 2.6), "alvo": "", "fora": Vector3(0.38, 1.42, 0), "fov": 42.0, "foco": "j", "abre": 0.5, "torta": -0.08}}
+		if q == 2:
+			o = {"plano": {"de": "j", "cam": Vector3(0.80, -0.16, 0.62), "alvo": "j", "fov": 30.0, "abre": 1.1, "cor": 0.6}}
+		elif q == 4:
+			o = {"plano": {"de": "", "cam": Vector3(4.2, 0.70, 2.4), "alvo": "", "fora": Vector3(4.75, 0.74, 0.1), "fov": 40.0, "foco": "j", "abre": 0.6, "cor": 0.4}}
 		elif q == 6:
-			o = {"plano": {"de": "j", "cam": Vector3(0.10, -0.10, 0.98), "alvo": "j", "fov": 28.0, "abre": 1.2, "torta": 0.08, "cor": 0.6}}
-		elif q == 11:
-			o = {"plano": {"de": "n", "cam": Vector3(-0.55, 0.10, 0.80), "alvo": "n", "fov": 30.0, "abre": 1.0, "torta": -0.10}}
-		elif q == 16:
-			o = {"plano": {"de": "", "cam": Vector3(-1.3, 0.80, 2.4), "alvo": "", "fora": Vector3(0.25, 1.48, 0), "fov": 42.0, "foco": "j", "abre": 0.5, "torta": 0.12}}
-		p.append(["w", 0.125, o] if not o.is_empty() else ["w", 0.125])
+			o = {"plano": {"de": "j", "cam": Vector3(0.62, -0.12, 0.40), "alvo": "j", "fov": 27.0, "abre": 1.3, "cor": 0.25}}
+		p.append(["x", "j", "mao", sd, "n", 1.0, Vector3(-0.20, 0.62, 0.10), 1.0])
+		p.append(["w", 0.22, o] if not o.is_empty() else ["w", 0.22])
+		p.append(["b"])
+		p.append(["x", "j", "mao", sd, "n", 1.0, Vector3(0.0, 0.10, 0.03), 1.0])
+		p.append(["w", 0.10])
+		p.append(["x", "x", "som", ["hit", "hit2", "heavy"][q % 3], 0.85 - q * 0.07, 3.0 - q * 3.0])
+		p.append(["x", "x", "tranco", 0.9 - q * 0.08])
+		p.append(["x", "n", "cabeca", Vector3(0, 0.45 if q % 2 == 0 else -0.45, 0)])
+		p.append(["x", "x", "trava", 0.05])
+		p.append(["w", 0.16])
+		p.append(["x", "j", "mao", sd, null])
+		if q == 4:
+			# fora do quadro: o menino já está encolhido, de mão nos ouvidos, quando a câmera chega nele
+			p.append_array([["x", "b", "poe", Vector3(2.7, 0, 0.95), E], ["x", "b", "congela", "p/carinho", 1.4], ["x", "b", "olha", ""], ["x", "b", "cabeca", Vector3(0.45, 0, 0)], ["x", "b", "cara", "aperta", 99.0], ["x", "b", "pele", "tears", 0.0, 0.8, 0.8],
+				["x", "b", "mao", "l", "b", 1.0, Vector3(0.0, 0.0, 0.11), 0.25], ["x", "b", "mao", "r", "b", 1.0, Vector3(0.0, 0.0, -0.11), 0.25]])
 	p.append_array([
-		# o que o para
-		["x", "j", "corpo", "p/charge", 0.5, 0.1], ["x", "n", "corpo", "p/tired", 0.5, 0.2], ["x", "b", "corpo", "p/block", 0.6, 0.2], ["x", "b", "cara", "desespero", 99.0], ["x", "b", "pele", "tears", 0.0, 0.7, 0.8],
-		["f", "b", "Moço...", {"plano": {"de": "b", "cam": Vector3(0.62, 0.12, 0.72), "alvo": "b", "fov": 27.0, "abre": 1.2}, "dura": 1.7}],
-		["x", "j", "olha", "b"], ["x", "j", "vira", 2.07, 0.35], ["x", "x", "som", "an_vacuo", 0.8, -2.0],
-		["w", 1.6, {"plano": {"de": "j", "cam": Vector3(-0.30, -0.08, 1.0), "alvo": "j", "fov": 24.0, "abre": 1.3, "cor": 0.7}}],
-		["x", "j", "aura", Color(0.42, 0.015, 0.03), 0.0], ["x", "j", "corpo", "g/calm", 1.0, 0.6], ["x", "j", "mao", "l", Vector3(-0.24, 1.30, 0.26), 1.0, Vector3.ZERO, 0.25], ["x", "j", "olha", "ju"], ["x", "j", "cabeca", Vector3(0.10, 0, 0)], ["x", "j", "cara", "entende", 4.0], ["x", "j", "efeito", {"iris": 0.7}],
-		["x", "n", "corpo", "p/caido", 0.8, 0.5], ["x", "n", "vai", Vector3(1.55, 0, -0.1), 0.5], ["x", "n", "cara", "dor", 5.0], ["x+", 0.4, "x", "som", "queda", 0.9, -2.0],
-		["w", 2.3, {"plano": {"de": "ju", "cam": Vector3(-0.10, 0.10, 0.72), "alvo": "ju", "fora": Vector3(0.03, 0.05, 0), "fov": 34.0, "abre": 1.0}}],
+		# ---- 7. o Beto. O botão continua na tela, e ninguém avisa nada
+		["x", "x", "som", "an_vacuo", 0.7, 0.0], 
+		["x", "j", "mao", "r", "n", 1.0, Vector3(-0.22, 0.80, 0.12), 1.0], ["x", "j", "olha", "b"],
+		["w", 1.6, {"plano": {"de": "", "cam": Vector3(1.75, 0.80, 2.45), "cam2": Vector3(1.85, 0.76, 2.30), "alvo": "", "fora": Vector3(3.15, 0.62, 0.7), "fov": 40.0, "foco": "b", "abre": 1.0, "cor": 0.35}}],
+		["b", "para"],
+		# parou
+		["x", "j", "mao", "r", null], ["x", "j", "cara", "entende", 4.0], ["x", "j", "efeito", {"iris": 0.7}], ["x", "b", "mao", "l", null], ["x", "b", "mao", "r", null], ["x", "b", "cabeca", Vector3(0.15, 0, 0)], ["x+", 0.6, "b", "olha", "j"], ["x", "b", "cara", "medo", 4.0],
+		["f", "b", "Moço...", {"plano": {"de": "b", "cam": Vector3(0.44, 0.04, 0.86), "alvo": "b", "fov": 28.0, "abre": 1.2, "cor": 0.5}, "dura": 1.9}],
+		["x", "b", "corpo", "g/calm", 0.8, 0.6], ["x", "j", "corpo", "g/calm", 0.8, 0.7], ["x", "j", "vira", 1.85, 0.6], ["x+", 0.6, "j", "mao", "l", Vector3(4.22, 1.28, 0.70), 1.0, Vector3.ZERO, 0.25], ["x+", 0.6, "j", "olha", "ju"], ["x+", 0.6, "j", "cabeca", Vector3(0.10, 0, 0)],
+		["w", 1.0, {"plano": {"de": "", "cam": Vector3(3.9, 1.25, 3.2), "alvo": "", "fora": Vector3(4.6, 1.0, 0.2), "fov": 40.0, "foco": "j", "abre": 0.4, "cor": 0.6}}],
+		["w", 2.0, {"plano": {"de": "ju", "cam": Vector3(-0.10, 0.10, 0.72), "alvo": "ju", "fora": Vector3(0.03, 0.05, 0), "fov": 34.0, "abre": 1.0}}],
 		["x", "j", "cara", "frio", 3.0], ["x", "j", "efeito", {}],
 		["w", 2.2, {"plano": {"de": "j", "cam": Vector3(-0.28, -0.08, 0.96), "cam2": Vector3(-0.30, -0.08, 1.04), "alvo": "j", "fov": 25.0, "abre": 1.3}}],
 		["x", "j", "mao", "l", null], ["x", "j", "cabeca", Vector3.ZERO],
-		["w", 2.6, {"plano": {"de": "", "cam": Vector3(0.0, 1.9, 4.6), "cam2": Vector3(0.0, 2.1, 5.3), "alvo": "", "fora": Vector3(0.1, 0.8, 0), "fov": 38.0, "foco": "j", "abre": 0.3}}],
+		["w", 2.6, {"plano": {"de": "", "cam": Vector3(3.6, 1.9, 4.8), "cam2": Vector3(3.6, 2.1, 5.5), "alvo": "", "fora": Vector3(3.9, 0.7, 0.3), "fov": 38.0, "foco": "j", "abre": 0.3}}],
 	])
-	return _base(main, {"pisa": true, "limpa": 16.0, "hora": 0.48, "tam": {"b": 0.72, "n": 1.06},
-		"gente": {"j": [joao, Vector3(-0.62, 0, 0), E, 0.4], "n": [_g(main, BANDIDO), S, D, 1.3], "b": [_g(main, BETO), Vector3(-4.2, 0, 2.6), E, 0.7]}, "passos": p})
+	return p
+
+
+# quem insiste no botão: o punho sobe, treme e não desce; o menino se encolhe mais
+static func _teima(F, n: int) -> void:
+	F.main.fx.sound("coracao", 0.8, minf(6.0, -2.0 + n))
+	F.tranco = 0.25
+	F.st["b"]["cabq"] = Vector3(minf(0.75, 0.45 + 0.05 * n), 0.10 * (1.0 if n % 2 == 0 else -1.0), 0)
+	if F.maos.has("j") and F.maos["j"].has("r"):
+		F.maos["j"]["r"][2] = Vector3(-0.22, 0.80 + 0.03 * (n % 2), 0.12)
 
 
 # o cuspe: uma gota só, que escorre devagar pelo rosto
@@ -326,7 +424,7 @@ static func lista(main, joao: Dictionary) -> Dictionary:
 		"palco": true, "sobe": 90.0, "monta": Palcos.faz("masmorra"), "sol": PORAO, "hora": 0.02, "tam": {"r": 1.22},
 		"gente": {"j": [joao, Vector3(-0.95, 0, 0.35), E, 0.4], "r": [main.Story.CH[0]["look"], Vector3(1.05, 0, 1.05), D, 1.3]},
 		"passos": [
-			["x", "x", "chama", _faixa], ["x", "j", "cara", "frio", 99.0], ["x", "r", "cara", "cansada", 99.0], ["x", "j", "olha", "r"], ["x", "r", "corpo", "p/a_joelho", 0.6, 0.0], ["x", "r", "olha", "j"], ["x", "x", "musica", "silencio"],
+			["x", "x", "chama", _faixa], ["x", "j", "cara", "frio", 99.0], ["x", "r", "cara", "cansada", 99.0], ["x", "j", "olha", "r"], ["x", "r", "congela", "p/carinho", 1.4], ["x", "r", "olha", "j"], ["x", "x", "musica", "silencio"],
 			["w", 2.2, {"plano": {"de": "", "cam": Vector3(0.0, 1.6, 4.7), "cam2": Vector3(0.0, 1.5, 4.3), "alvo": "", "fora": Vector3(0.05, 1.0, 0.4), "fov": 40.0, "foco": "r", "abre": 0.4}}],
 			["f", "j", "Você parou de lutar no meio.", {"plano": "rosto"}],
 			["f", "r", "Parei.", {"plano": "perto", "cara": "seca"}],
@@ -406,7 +504,6 @@ static func mesa(main, joao: Dictionary) -> Dictionary:
 			["w", 1.7, {"plano": {"de": "", "cam": Vector3(0.9, 1.5, 1.9), "alvo": "i", "fora": Vector3(0, -0.10, 0), "fov": 36.0, "abre": 0.6}}],
 			# ele come soluçando
 			["x", "b", "poe", Vector3(-0.78, 0, -0.1), E], ["x", "b", "corpo", "Sitting_Idle_Loop", 0.9, 0.0], ["x", "b", "pega", "prato"], ["x", "b", "olha", "cb"], ["x", "b", "cabeca", Vector3(0.20, 0, 0)], ["x", "j", "poe", Vector3(-2.2, 0, -0.75), E - 0.1],
-			["x", "x", "som", "tosse", 1.7, -14.0],
 			["w", 2.6, {"plano": {"de": "", "cam": Vector3(0.35, 1.38, 1.75), "cam2": Vector3(0.25, 1.32, 1.55), "alvo": "b", "fora": Vector3(0.10, -0.12, 0), "fov": 34.0, "abre": 0.8}}],
 			# a mão vai até a cabeça dele e para
 			["x", "j", "corpo", "Walk_Loop", 0.7, 0.2], ["x", "j", "vai", Vector3(-1.16, 0, -0.50), 1.6], ["x+", 1.5, "j", "corpo", "g/calm", 1.0, 0.4], ["x", "j", "olha", "b"], ["x", "i", "vira", 1.9, 0.5],
