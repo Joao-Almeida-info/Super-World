@@ -3,6 +3,16 @@ extends "res://scripts/fighter.gd"
 var reach := {}      # lado -> [ponto no mundo, força]: mão que vai até um lugar
 var air := false
 var eyes_to := Vector2.INF
+var guia = null      # corpo guiado: quando existe, é ele quem manda em todos os ossos
+var guia_f := Callable()
+
+
+func _body_layers() -> void:
+	if guia == null:
+		super()
+		return
+	guia.comeca()
+	guia_f.call(guia)
 
 
 func in_air() -> bool:
