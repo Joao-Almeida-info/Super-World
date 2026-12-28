@@ -1,0 +1,352 @@
+extends Control
+# O menu de dentro do jogo: vidro claro que desce ao lado do herói. O mundo continua rodando atrás.
+const C = preload("res://scripts/creator.gd")
+const Look = preload("res://scripts/look.gd")
+const VIDRO := Color(0.93, 0.95, 0.98, 0.90)
+const TINTA := Color(0.17, 0.19, 0.25)
+const AMBAR := Color(0.96, 0.62, 0.14)
+const ABAS := [["equipar", "ficha", "Equipar"], ["status", "use", "Status"], ["livro", "caca", "Livro"], ["mapa", "lock", "Mapa"], ["ajustes", "menu", "Ajustes"], ["sair", "fly", "Sair"]]
+# parte do corpo -> [nome, lista]
+const PARTES := [["acess", "Rosto"], ["acess2", "Mais um"], ["extra", "Cabeça"], ["pescoco", "Pescoço"], ["acc", "Costas"], ["cinto", "Cinto"], ["luva", "Braços"]]
+var main
+var t := 0.0             # tempo desde que abriu
+var saindo := false
+var aba := "equipar"
+var parte := "acess"
+var bolas: Array = []    # botões redondos da coluna
+var caixa: PanelContainer
+var corpo: VBoxContainer
+var linha: Control
+var nome: Label
+var varre := 9.0
+
+
+static func nomes(k: String) -> Array:
+	return {"acess": Look.ACESS, "acess2": Look.ACESS, "extra": Look.EXTRAS, "pescoco": Look.PESCOCOS, "acc": Look.ACCS, "cinto": Look.CINTOS, "luva": Look.LUVAS}[k]
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_STOP
+	visible = false
+	gui_input.connect(func(e):
+		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed and t > 0.4:
+			close_it())
+	for i in ABAS.size():
+		var b := Button.new()
+		b.focus_mode = FOCUS_NONE
+		b.custom_minimum_size = Vector2(76, 76)
+		b.size = Vector2(76, 76)
+		b.icon = load("res://icons/%s.svg" % ABAS[i][1])
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.pressed.connect(_aba.bind(ABAS[i][0]))
+		add_child(b)
+		bolas.append(b)
+	caixa = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = VIDRO
+	sb.set_corner_radius_all(4)
+	sb.set_content_margin_all(18)
+	sb.shadow_color = Color(0.0, 0.05, 0.12, 0.28)
+	sb.shadow_size = 14
+	caixa.add_theme_stylebox_override("panel", sb)
+	add_child(caixa)
+	caixa.anchor_left = 0.545
+	caixa.anchor_right = 0.975
+	caixa.anchor_top = 0.07
+	caixa.anchor_bottom = 0.93
+	corpo = VBoxContainer.new()
+	corpo.add_theme_constant_override("separation", 9)
+	caixa.add_child(corpo)
+	linha = Control.new()
+	linha.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	linha.mouse_filter = MOUSE_FILTER_IGNORE
+	linha.draw.connect(_desenha)
+	add_child(linha)
+
+
+func open_it() -> void:
+	if main.talking or main.player_dead or main.clash or is_instance_valid(main.enemy):
+		main._msg("Agora não: tem briga!", 1.2)
+		return
+	main.talking = true
+	main._free_touch()
+	main.hud.visible = false
+	t = 0.0
+	saindo = false
+	visible = true
+	main.fx.sound("bipe", 1.7, -8.0)
+	_aba(aba if aba in ["equipar", "ajustes"] else "equipar", false)
+
+
+func close_it() -> void:
+	if saindo:
+		return
+	saindo = true
+	t = 0.0
+	main.fx.sound("bipe", 1.1, -10.0)
+
+
+func _fecha() -> void:
+	visible = false
+	saindo = false
+	main.talking = false
+	main.hud.visible = true
+	main.progress.save()
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	t += delta
+	varre += delta
+	var tela := get_viewport_rect().size
+	var x := tela.x * 0.468
+	for i in bolas.size():
+		# a coluna desce de uma vez, uma bola depois da outra
+		var u := clampf((t - 0.035 * i) / 0.22, 0.0, 1.0)
+		if saindo:
+			u = 1.0 - clampf(t / 0.16, 0.0, 1.0)
+		u = 1.0 - pow(1.0 - u, 3.0)
+		var passo := minf(92.0, (tela.y - 60.0) / bolas.size())
+		var y0 := tela.y * 0.5 - passo * (bolas.size() - 1) * 0.5
+		bolas[i].position = Vector2(x - 38.0, lerpf(y0 - 60.0, y0 + passo * i, u) - 38.0)
+		bolas[i].modulate.a = u
+	var w := clampf((t - 0.16) / 0.20, 0.0, 1.0) if not saindo else 1.0 - clampf(t / 0.14, 0.0, 1.0)
+	w = 1.0 - pow(1.0 - w, 3.0)
+	caixa.modulate.a = w
+	caixa.pivot_offset = Vector2(0, caixa.size.y * 0.5)
+	caixa.scale = Vector2(1.0, lerpf(0.02, 1.0, w))
+	linha.queue_redraw()
+	if saindo and t > 0.18:
+		_fecha()
+
+
+# o fio que liga a bola escolhida ao painel
+func _desenha() -> void:
+	if saindo or t < 0.3:
+		return
+	var i := 0
+	for q in ABAS.size():
+		if ABAS[q][0] == aba:
+			i = q
+	var b: Button = bolas[i]
+	var a: Vector2 = b.position + Vector2(76, 38)
+	var x1 := caixa.position.x
+	linha.draw_line(a + Vector2(3, 0), Vector2(x1, a.y), Color(AMBAR, 0.9), 3.0, true)
+	linha.draw_colored_polygon(PackedVector2Array([Vector2(x1 - 12, a.y - 10), Vector2(x1 + 1, a.y), Vector2(x1 - 12, a.y + 10)]), AMBAR)
+
+
+func _estilo(b: Button, ligado: bool, redondo := false) -> void:
+	for s in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = AMBAR if ligado or s == "pressed" else (Color(0.97, 0.98, 1.0, 0.92) if redondo else Color(0.80, 0.84, 0.90, 0.75))
+		if s == "disabled":
+			sb.bg_color = Color(0.74, 0.77, 0.82, 0.40)
+		sb.set_corner_radius_all(38 if redondo else 3)
+		sb.set_content_margin_all(18 if redondo else 7)
+		if redondo:
+			sb.set_border_width_all(3)
+			sb.border_color = Color(1, 1, 1, 0.95) if ligado else Color(0.72, 0.77, 0.86, 0.9)
+		b.add_theme_stylebox_override(s, sb)
+	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(s, Color.WHITE if ligado else TINTA)
+	b.add_theme_color_override("font_disabled_color", Color(TINTA, 0.42))
+	for s in ["icon_normal_color", "icon_hover_color", "icon_pressed_color"]:
+		b.add_theme_color_override(s, Color.WHITE if ligado else Color(0.30, 0.34, 0.42))
+
+
+func _l(txt: String, tam: int, cor := TINTA) -> Label:
+	var l := Label.new()
+	l.text = txt
+	l.add_theme_font_size_override("font_size", tam)
+	l.add_theme_color_override("font_color", cor)
+	return l
+
+
+func _b(txt: String, tam: Vector2, ligado: bool, f: Callable) -> Button:
+	var b := Button.new()
+	b.text = txt
+	b.focus_mode = FOCUS_NONE
+	b.custom_minimum_size = tam
+	b.mouse_filter = MOUSE_FILTER_PASS
+	b.add_theme_font_size_override("font_size", 19)
+	b.clip_text = true
+	_estilo(b, ligado)
+	b.pressed.connect(f)
+	return b
+
+
+func _aba(k: String, som := true) -> void:
+	if saindo:
+		return
+	if som:
+		main.fx.sound("bipe", 2.0, -10.0)
+	match k:
+		"status", "livro", "mapa":
+			_fecha()
+			if k == "status":
+				main.ficha.open_it()
+			elif k == "livro":
+				main.livro.open_it(0)
+			else:
+				main._open_map(true)
+			return
+		"sair":
+			_fecha()
+			main._to_menu()
+			return
+	aba = k
+	for i in ABAS.size():
+		_estilo(bolas[i], ABAS[i][0] == aba, true)
+	_enche()
+
+
+func _enche() -> void:
+	for c in corpo.get_children():
+		c.queue_free()
+	var topo := HBoxContainer.new()
+	corpo.add_child(topo)
+	nome = _l("Equipar" if aba == "equipar" else "Ajustes", 27)
+	nome.size_flags_horizontal = SIZE_EXPAND_FILL
+	topo.add_child(nome)
+	topo.add_child(_b("X", Vector2(52, 46), false, close_it))
+	var risco := ColorRect.new()
+	risco.color = Color(TINTA, 0.25)
+	risco.custom_minimum_size.y = 2
+	corpo.add_child(risco)
+	if aba == "equipar":
+		_equipar()
+	else:
+		_ajustes()
+
+
+func _equipar() -> void:
+	var d: Dictionary = main.player.look
+	# o capuz tem botão próprio: põe e tira sem procurar
+	var cap: int = Look.ACESS.find("Capuz")
+	var com: bool = int(d["acess"]) == cap or int(d.get("acess2", 0)) == cap
+	var bc := _b("Tirar o capuz" if com else "Pôr o capuz", Vector2(0, 54), com, func(): _capuz(cap, com))
+	corpo.add_child(bc)
+	var fila := HFlowContainer.new()
+	fila.add_theme_constant_override("h_separation", 6)
+	fila.add_theme_constant_override("v_separation", 6)
+	corpo.add_child(fila)
+	for p in PARTES:
+		fila.add_child(_b(p[1], Vector2(112, 44), p[0] == parte, func():
+			parte = p[0]
+			main.fx.sound("bipe", 2.2, -12.0)
+			_enche.call_deferred()))
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	corpo.add_child(sc)
+	var g := GridContainer.new()
+	g.columns = 2
+	g.size_flags_horizontal = SIZE_EXPAND_FILL
+	g.add_theme_constant_override("h_separation", 7)
+	g.add_theme_constant_override("v_separation", 7)
+	sc.add_child(g)
+	var L := nomes(parte)
+	for i in range(1, L.size()):
+		if L[i] == "Capuz":
+			continue
+		var dono: String = main.aventura.owner_of("acess:%d" % i) if parte.begins_with("acess") else ""
+		var tem: bool = int(d.get(parte, 0)) == i
+		var b := _b(L[i] if dono == "" else "Com %s" % dono, Vector2(0, 56), tem, func(): _veste(parte, 0 if tem else i))
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.disabled = dono != ""
+		g.add_child(b)
+
+
+func _capuz(cap: int, com: bool) -> void:
+	var d: Dictionary = main.player.look
+	if com:
+		_veste("acess" if int(d["acess"]) == cap else "acess2", 0)
+	else:
+		# entra no lugar vazio; com os dois cheios, sai o segundo
+		_veste("acess" if int(d["acess"]) == 0 else "acess2", cap)
+
+
+func _veste(k: String, i: int) -> void:
+	var pl = main.player
+	var d: Dictionary = pl.look.duplicate()
+	d[k] = i
+	var v: float = pl.hp
+	var s: float = pl.stamina
+	pl.set_look(d)
+	pl.hp = v
+	pl.stamina = s
+	main.creator.d = d
+	Look.save(d)
+	varre = 0.0
+	main.fx.sound("pano", 1.1, -2.0)
+	main.fx.sound("bipe", 2.4, -12.0)
+	main.fx.ring(pl.global_position + Vector3(0, 0.15, 0), Color(1.0, 0.82, 0.45, 0.9), 1.6, 0.5)
+	main.ajustes.buzz(18)
+	_enche.call_deferred()
+
+
+func _ajustes() -> void:
+	var a = main.ajustes
+	for r in [["Música", "musica", 0.0, 1.0], ["Efeitos", "efeitos", 0.0, 1.0], ["Vozes", "voz", 0.0, 1.0], ["Câmera", "camera", 0.4, 2.0]]:
+		var h := HBoxContainer.new()
+		var l := _l(r[0], 20)
+		l.custom_minimum_size.x = 120
+		h.add_child(l)
+		var s := HSlider.new()
+		s.min_value = r[2]
+		s.max_value = r[3]
+		s.step = 0.05
+		s.value = a.v[r[1]]
+		s.custom_minimum_size = Vector2(0, 46)
+		s.size_flags_horizontal = SIZE_EXPAND_FILL
+		s.value_changed.connect(func(x):
+			a.v[r[1]] = x
+			a.save()
+			main._layout())
+		h.add_child(s)
+		corpo.add_child(h)
+	corpo.add_child(_l("Gráficos", 20))
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 7)
+	corpo.add_child(fila)
+	for i in 4:
+		var b := _b(["Baixo", "Médio", "Alto", "Anime"][i], Vector2(0, 52), not main.pessoal() and main.escolhido == i, func():
+			main.set_gfx(i)
+			_enche.call_deferred())
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		fila.add_child(b)
+	corpo.add_child(_l("O resto dos ajustes fica no menu inicial.", 16, Color(TINTA, 0.65)))
+
+
+# o herói fica de pé à esquerda, olhando para a frente
+func frame(_delta: float) -> bool:
+	if not visible:
+		return false
+	var pl = main.player
+	var f: Vector3 = -pl.global_transform.basis.z
+	var lado: Vector3 = f.cross(Vector3.UP)
+	var k := smoothstep(0.0, 0.35, t) if not saindo else 1.0
+	var perto := 1.0 if aba == "equipar" and parte in ["acess", "acess2", "extra", "pescoco"] else 0.0
+	foco = lerpf(foco, perto, 1.0 - exp(-6.0 * _delta))
+	var alto: float = pl.model.scale.y
+	var mid: Vector3 = pl.global_position + Vector3(0, lerpf(1.0, 1.48, foco) * alto, 0)
+	var dist := lerpf(4.4, lerpf(3.4, 1.9, foco), k)
+	var tras := PI if aba == "equipar" and parte == "acc" else 0.0
+	giro = lerp_angle(giro, tras, 1.0 - exp(-5.0 * _delta))
+	var dir := f.rotated(Vector3.UP, giro)
+	var ld := lado.rotated(Vector3.UP, giro)
+	var at: Vector3 = mid + dir * dist + Vector3(0, 0.12, 0)
+	at.y = maxf(at.y, main.world.ground(at.x, at.z) + 0.3)
+	var c: Camera3D = main.camera
+	c.global_position = at
+	c.look_at(mid - ld * dist * 0.30, Vector3.UP)
+	c.fov = 42.0
+	c.h_offset = 0.0
+	c.v_offset = 0.0
+	return true
+
+var foco := 0.0
+var giro := 0.0
