@@ -130,7 +130,9 @@ func _ready() -> void:
 	for q in ["casca", "grain", "sway"]:
 		mata_mat.set_shader_parameter(q, tree_mat.get_shader_parameter(q))
 	for m in [foto_mat, pino_mat, bosque_mat]:
-		m.shader = load("res://shaders/arvore_foto.gdshader")
+		m.shader = load("res://shaders/arvore_foto%s.gdshader" % ("" if luz_velha else "_u"))
+		if not luz_velha:
+			luz_propria.append(m)
 		m.set_shader_parameter("vultos", tex["vultos"])
 	campo.setup(self, grain)
 	add_child(campo)
@@ -198,9 +200,17 @@ func pinta_chao(leve: bool, luz := true) -> void:
 
 
 # sol, névoa e até duas lâmpadas (aura, lanterna) para o chão que faz a própria luz
+static var luz_velha := OS.get_environment("SW_LUZ") == "0"      # só para comparar
+var luz_propria: Array = []      # quem está longe demais para ter sombra ou lâmpada e faz a própria conta do sol
 const SOL_K := PI            # o motor multiplica toda luz por isto
 func _luz_chao() -> void:
-	if not chao_u or not is_inside_tree() or empty:
+	if not is_inside_tree() or empty:
+		return
+	var sc0: Color = sun.light_color.srgb_to_linear() * (sun.light_energy if sun.visible else 0.0)
+	for m in luz_propria:
+		Tinta.poe(m, "sol_dir", sun.global_transform.basis.z.normalized().snapped(Vector3.ONE * 0.002))
+		Tinta.poe(m, "sol_cor", (Vector3(sc0.r, sc0.g, sc0.b) * SOL_K).snapped(Vector3.ONE * 0.004))
+	if not chao_u:
 		return
 	var sc: Color = sun.light_color.srgb_to_linear() * (sun.light_energy if sun.visible else 0.0)
 	var sv := Vector3(sc.r, sc.g, sc.b)

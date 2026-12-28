@@ -24,7 +24,9 @@ var cascata
 
 func setup(m) -> void:
 	main = m
-	mat.shader = load("res://shaders/serra.gdshader")
+	mat.shader = load("res://shaders/serra%s.gdshader" % ("" if main.world.luz_velha else "_u"))
+	if not main.world.luz_velha:
+		main.world.luz_propria.append(mat)
 	mat.set_shader_parameter("grain", main.world.ground_mat.get_shader_parameter("grain"))
 	mat.set_shader_parameter("chao", main.world.tex["chao"])
 	for i in KINDS * 2 + 2:

@@ -8,6 +8,15 @@ uniform vec3 quem = vec3(0.0, -9999.0, 0.0);       // o herói: o bambu abre par
 uniform vec3 vazio = vec3(0.0, 0.0, -1.0);     // quadrado onde o mapa de perto já tem as árvores dele
 uniform sampler2D vultos : filter_linear_mipmap, repeat_disable;
 #endif
+#ifdef CONTA
+uniform vec3 sol_dir = vec3(0.0, 1.0, 0.0);
+uniform vec3 sol_cor = vec3(1.0);
+// o motor lê a cor como "de tela" e soma a luz em conta linear: aqui a soma é a mesma, e a volta também
+vec3 reta(vec3 x) { return x * (x * (x * 0.305306 + 0.682171) + 0.0125229); }
+vec3 junta(vec3 sombra, vec3 cc, vec3 sol) {
+	return max(1.055 * pow(max(reta(sombra) + reta(cc) * sol, vec3(0.0)), vec3(0.416667)) - 0.055, vec3(0.0));
+}
+#endif
 uniform float sway = 1.0;
 uniform vec3 olho;             // onde está a câmera (na conta da sombra a câmera é o sol)
 uniform vec3 centro;           // em volta de onde foi feita a lista das árvores inteiras
@@ -155,13 +164,22 @@ void fragment() {
 		c *= mix(0.45, 1.0, inner);
 	}
 #endif
-	NORMAL = n;
 	c *= mix(vec3(0.50, 0.56, 0.66), vec3(1.0), sol_n);
+#ifdef CONTA
+	// longe não há sombra nem lâmpada: a conta do sol é feita aqui mesmo, sem passar pela luz inteira do motor
+	vec3 ls = mat3(VIEW_MATRIX) * sol_dir;
+	float kk = leaf > 0.5 ? clamp(dot(n, ls) * 0.80 + 0.20, 0.0, 1.0) : clamp(dot(n, ls), 0.0, 1.0);
+	float th = leaf > 0.5 ? pow(max(dot(-VIEW, ls), 0.0), 3.0) * 0.60 : 0.0;
+	ALBEDO = junta(c * amb, c, sol_cor * (kk * 1.05 + th));
+#else
+	NORMAL = n;
 	ALBEDO = c;
 	EMISSION = c * amb;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+#endif
 }
+#ifndef CONTA
 void light() {
 	float d = dot(NORMAL, LIGHT);
 	// a copa já traz a própria sombra calculada; a do sol só completa
@@ -171,3 +189,4 @@ void light() {
 	float thru = leaf > 0.5 ? pow(max(dot(-VIEW, LIGHT), 0.0), 3.0) * 0.60 : 0.0;
 	DIFFUSE_LIGHT += LIGHT_COLOR * (k * 1.05 + thru) * a;
 }
+#endif
