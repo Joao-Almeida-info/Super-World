@@ -36,31 +36,64 @@ func monta(dono) -> void:
 	rastro = Rastro.new()
 	add_child(rastro)
 	top_level = true
-	if malhas.is_empty():
-		malhas = [_lamina(), _tubo([[-0.44, 0.030, 0.012], [-0.45, 0.100, 0.021], [-0.468, 0.118, 0.022], [-0.486, 0.100, 0.022], [-0.500, 0.026, 0.018]]),
-			_tubo([[-0.495, 0.018, 0.016], [-0.56, 0.0205, 0.018], [-0.62, 0.018, 0.016], [-0.70, 0.0205, 0.018], [-0.79, 0.017, 0.015]]), _tubo([[-0.785, 0.006, 0.006], [-0.795, 0.027, 0.024], [-0.815, 0.030, 0.027], [-0.835, 0.020, 0.018], [-0.842, 0.002, 0.002]]), _sulco()]
-	var cor := [Color(0.62, 0.68, 0.76), Color(0.78, 0.55, 0.22), Color(0.22, 0.13, 0.10), Color(0.78, 0.55, 0.22)]
-	for i in 4:
-		f._part(self, malhas[i], f._plain(cor[i], 0.0, false, 0.0))
-	preload("res://scripts/objetos.gd").funde(self)
+	var id := ""
+	var pai = f.get_parent()
+	if pai and pai.get("player") == f and pai.get("progress"):
+		id = pai.progress.espada
 	brilho = StandardMaterial3D.new()
 	brilho.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	brilho.albedo_color = Color(0.62, 0.90, 1.0)
-	var s := MeshInstance3D.new()
-	s.mesh = malhas[4]
-	s.material_override = brilho
-	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(s)
+	veste(id)
 
 
-static func _lamina() -> ArrayMesh:
+var corpo_e: Node3D
+var luz_e := Color(0.62, 0.90, 1.0)
+func veste(id: String) -> void:
+	if corpo_e:
+		corpo_e.queue_free()
+	corpo_e = modelo(id, f, brilho)
+	add_child(corpo_e)
+	luz_e = Espadas.de(id)["luz"]
+	brilho.albedo_color = luz_e
+
+
+# a espada pronta, para ficar na mão de alguém ou cravada no chão
+const Espadas = preload("res://scripts/espadas.gd")
+static func modelo(id: String, quem, sulco: StandardMaterial3D = null) -> Node3D:
+	var e: Dictionary = Espadas.de(id)
+	var n := Node3D.new()
+	var k: Array = [e["larg"], e["curva"]]
+	var lam := _lamina(k[0], k[1])
+	if malhas.is_empty():
+		malhas = [_tubo([[-0.44, 0.030, 0.012], [-0.45, 0.100, 0.021], [-0.468, 0.118, 0.022], [-0.486, 0.100, 0.022], [-0.500, 0.026, 0.018]]),
+			_tubo([[-0.495, 0.018, 0.016], [-0.56, 0.0205, 0.018], [-0.62, 0.018, 0.016], [-0.70, 0.0205, 0.018], [-0.79, 0.017, 0.015]]), _tubo([[-0.785, 0.006, 0.006], [-0.795, 0.027, 0.024], [-0.815, 0.030, 0.027], [-0.835, 0.020, 0.018], [-0.842, 0.002, 0.002]]), _sulco()]
+	var cor: Array = e["cor"]
+	quem._part(n, lam, quem._plain(cor[0], 0.0, false, 0.0))
+	quem._part(n, malhas[0], quem._plain(cor[1], 0.0, false, 0.0))
+	quem._part(n, malhas[1], quem._plain(cor[2], 0.0, false, 0.0))
+	quem._part(n, malhas[2], quem._plain(cor[1], 0.0, false, 0.0))
+	preload("res://scripts/objetos.gd").funde(n)
+	if sulco == null:
+		sulco = StandardMaterial3D.new()
+		sulco.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sulco.albedo_color = e["luz"]
+	if float(e["curva"]) == 0.0:
+		var s := MeshInstance3D.new()
+		s.mesh = malhas[3]
+		s.material_override = sulco
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(s)
+	return n
+
+
+static func _lamina(larg := 1.0, curva := 0.0) -> ArrayMesh:
 	# ponta em +Z. Corte: fio, bisel, dorso alto com um sulco no meio
 	var perfil := [Vector2(-1, 0), Vector2(-0.70, 0.62), Vector2(-0.14, 1.0), Vector2(0.14, 1.0), Vector2(0.70, 0.62), Vector2(1, 0), Vector2(0.70, -0.62), Vector2(0.14, -1.0), Vector2(-0.14, -1.0), Vector2(-0.70, -0.62)]
 	var fatias: Array = []
 	for i in 7:
 		var u := i / 6.0
 		fatias.append([lerpf(1.0, 0.80, u), 0.064 * pow(sin(u * PI * 0.5), 0.8), 0.010 * minf(1.0, u * 1.5 + 0.1)])
-	fatias.append([0.2, 0.061, 0.011])
+	for z in ([0.5, 0.2, -0.1] if curva != 0.0 else [0.2]):
+		fatias.append([z, 0.061, 0.011])
 	fatias.append([-0.46, 0.057, 0.012])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -72,7 +105,8 @@ static func _lamina() -> ArrayMesh:
 			for par in [[i, j], [i, (j + 1) % n], [i + 1, (j + 1) % n], [i + 1, j]]:
 				var a: Array = fatias[par[0]]
 				var p: Vector2 = perfil[par[1]]
-				q.append(Vector3(p.x * maxf(a[1], 0.0005), p.y * a[2], a[0]))
+				var t: float = (float(a[0]) + 0.46) / 1.46
+				q.append(Vector3(p.x * maxf(a[1] * larg, 0.0005) + curva * t * t, p.y * a[2] * (0.6 + 0.4 * larg), a[0]))
 			for t in [0, 2, 1, 0, 3, 2]:
 				st.add_vertex(q[t])
 	st.generate_normals()
@@ -110,7 +144,7 @@ func _process(delta: float) -> void:
 		return
 	visible = f.is_visible_in_tree() and f.visible
 	var em_pe: bool = String(f.anim.assigned_animation).begins_with("p/esp_")
-	var no_ar: bool = em_pe or f.get("flying") == true and not f.dead
+	var no_ar: bool = em_pe or f.get("flying") == true and f.get("race") in ["Humano", null] and not f.dead
 	if f.get("action") == "takeoff" and float(f.t) > 0.12:
 		no_ar = true            # ele ainda está agachando e ela já vem
 	ligada = no_ar
@@ -190,7 +224,7 @@ func _process(delta: float) -> void:
 	if corta or not rastro.pts.is_empty():
 		rastro.cor(cor_corte())
 		rastro.anda(global_transform, corta, 0.16 * esc * alvo, 1.0 * esc * alvo, 0.0 if f.hold > 0.0 else delta)
-	brilho.albedo_color = Color(0.62, 0.90, 1.0) * (0.35 + 0.75 * maxf(k, 1.6 if corta else 0.0))
+	brilho.albedo_color = luz_e * (0.35 + 0.75 * maxf(k, 1.6 if corta else 0.0))
 
 
 func cor_corte() -> Color:

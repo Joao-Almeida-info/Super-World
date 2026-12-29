@@ -712,7 +712,9 @@ func _tab(i: int) -> void:
 
 # troca a aparência sem perder o nome
 func _swap(n: Dictionary) -> void:
-	for k in ["name", "typed"]:
+	if d.has("nasceu"):
+		n["race"] = d["nasceu"]      # herói pronto empresta a cara, não o sangue
+	for k in ["name", "typed", "nasceu", "sorte"]:
 		if d.has(k):
 			n[k] = d[k]
 	d = n
@@ -750,6 +752,11 @@ func _step(k: String, by: int) -> void:
 		if not d.get("typed", false):
 			d["name"] = Look.HEROES[hero_i]["name"]
 			name_e.text = d["name"]
+	elif k == "race" and d.has("nasceu") and int(d.get("sorte", 0)) < 3:
+		nasce()
+		return
+	elif k == "race" and d.has("nasceu"):
+		locked = "Raça é de nascença: não se troca"
 	elif k == "race":
 		_swap(Look.preset(Look.RACES[posmod(Look.RACES.find(d["race"]) + by, Look.RACES.size())]))
 		hero_i = -1
@@ -783,6 +790,30 @@ func _step(k: String, by: int) -> void:
 	main.player.pose_preview({"conj": "cut", "cima": "cut", "baixo": "cut", "est": "cut", "paleta": "c1", "base": "race"}.get(k, k))
 	if k == "voice":
 		main.fx.voice("voz_golpe3", main.player.tone)
+
+
+# a raça é sorteada, em até três nascimentos. Quem já existia continua como era, se quiser
+var parto: Control
+func nasce(novo := false) -> void:
+	if parto != null and is_instance_valid(parto):
+		return
+	parto = load("res://scripts/nascer.gd").new()
+	parto.main = main
+	parto.usadas = int(d.get("sorte", 0))
+	parto.atual = "" if novo else str(d["race"])
+	parto.ja = [] if novo else [str(d["race"])]
+	add_child(parto)
+	parto.pronto.connect(func(r: String):
+		var usou: int = parto.usadas
+		if r != d["race"] or novo:
+			d.erase("nasceu")
+			_swap(Look.preset(r))
+			hero_i = -1
+		d["nasceu"] = r
+		d["sorte"] = usou
+		_fixa()
+		_refresh(true)
+		main.player.pose_preview("race"))
 
 
 func _refresh(apply: bool) -> void:

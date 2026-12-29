@@ -46,6 +46,7 @@ var painel
 var livro
 var gestos
 var pegadas
+var espadas
 var gelo
 var foto
 var aventura
@@ -867,6 +868,9 @@ func _build_ui() -> void:
 	pegadas = load("res://scripts/pegadas.gd").new()
 	pegadas.main = self
 	add_child(pegadas)
+	espadas = load("res://scripts/espadas.gd").new()
+	espadas.main = self
+	add_child(espadas)
 	gelo = load("res://scripts/gelo.gd").new()
 	gelo.main = self
 	add_child(gelo)
@@ -1124,6 +1128,11 @@ func show_creator() -> void:
 	menu.visible = false
 	creator.visible = true
 	creator.spin = 0.0
+	if not creator.d.has("nasceu"):
+		if FileAccess.file_exists("user://viu_abertura_4.txt") or progress.level > 1 or progress.chapter > 0:
+			creator.d["nasceu"] = creator.d["race"]      # já tinha vida antes disto: fica como está
+		else:
+			creator.nasce(true)
 
 
 func play_intro() -> void:
@@ -2357,6 +2366,8 @@ func _world_logic(delta: float) -> void:
 	var sg: Dictionary = saga.use() if not is_instance_valid(enemy) else {}
 	if not sg.is_empty():
 		use_now = sg
+	if not is_instance_valid(enemy) and player.grounded and not espadas.usa().is_empty():
+		use_now = espadas.usa()
 	if use_now.is_empty() and ceu.near() and not is_instance_valid(enemy):
 		use_now = {"kind": "dragao", "id": "", "label": "Subir"}
 	if online.pedido != "" and not is_instance_valid(enemy):
@@ -3122,6 +3133,8 @@ func _use() -> void:
 	match u["kind"]:
 		"duelo":
 			online.aceita()
+		"espada":
+			await espadas.pega(u)
 		"masmorra":
 			if masmorra != null:
 				await masmorra.usa(u)

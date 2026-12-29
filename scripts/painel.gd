@@ -231,6 +231,17 @@ func _equipar() -> void:
 	var com: bool = int(d["acess"]) == cap or int(d.get("acess2", 0)) == cap
 	var bc := _b("Tirar o capuz" if com else "Pôr o capuz", Vector2(0, 54), com, func(): _capuz(cap, com))
 	corpo.add_child(bc)
+	var minhas: Array = main.espadas.ORDEM.filter(func(x): return main.espadas.tem(x))
+	if minhas.size() > 0:
+		var fe := HFlowContainer.new()
+		fe.add_theme_constant_override("h_separation", 6)
+		fe.add_theme_constant_override("v_separation", 6)
+		corpo.add_child(fe)
+		for x in minhas:
+			fe.add_child(_b(main.espadas.de(x)["nome"], Vector2(150, 44), main.progress.espada == x, func():
+				main.espadas.usa_esta(x)
+				main.fx.sound("lam_saca", 1.0, -5.0)
+				_enche.call_deferred()))
 	var fila := HFlowContainer.new()
 	fila.add_theme_constant_override("h_separation", 6)
 	fila.add_theme_constant_override("v_separation", 6)

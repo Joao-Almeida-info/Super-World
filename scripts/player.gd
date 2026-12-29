@@ -291,10 +291,10 @@ func _start_hit(i: int) -> void:
 			chain = chain.slice(0, i) + [fim]
 	combo = i
 	var c: Array = HITS[chain[i]]
-	stamina = maxf(0.0, stamina - float(c[1]))
+	stamina = maxf(0.0, stamina - float(c[1]) * (float(lamina()["folego"]) if armado else 1.0))
 	stored = ""
 	var tm: Array = Poses.times[c[0].trim_prefix("p/")]   # armado, contato, fim do contato, fim
-	var arma: float = ARMA[chain[i]]
+	var arma: float = ARMA[chain[i]] * (float(lamina()["arma"]) if armado else 1.0)
 	hit_at = (tm[1] - 0.015) / arma
 	arm_at = tm[0] / arma
 	chain_at = hit_at + (tm[2] - tm[1]) / VOLTA + 0.02
@@ -1222,6 +1222,31 @@ func _cast(delta: float) -> void:
 # ---- espada na mão
 var arm_t := 0.0            # há quanto tempo ela não é usada
 var recusa_t := 0.0
+func lamina() -> Dictionary:
+	return preload("res://scripts/espadas.gd").de(get_parent().progress.espada)
+
+
+# cada espada deixa a sua marca no golpe
+func _lamina_bate(alvo, n: String) -> float:
+	var main = get_parent()
+	var at: Vector3 = alvo.global_position + Vector3(0, 1.1, 0)
+	var fim: bool = combo == chain.size() - 1
+	match main.progress.espada:
+		"geada":
+			main.fx.lascas(at, 8 if fim else 3, Color(0.78, 0.94, 1.0))
+		"brasa":
+			main.fx.explosion(at, Color(1.0, 0.45, 0.12), 0.55 if fim else 0.25)
+		"sino":
+			main.fx.sound("sino", 1.6 if n != "lam_5" else 1.1, -13.0 if not fim else -6.0)
+		"bigorna":
+			if fim:
+				main.fx.shake(0.45)
+				main.fx.sound("pedrao", 0.9, -5.0)
+		"mare":
+			main.fx.dust(at, 3, 1.2, Color(0.85, 0.95, 1.0, 0.6))
+	return float(lamina()["dano"])
+
+
 func tem_espada() -> bool:
 	return race == "Humano" or not get_parent().progress.espadas.is_empty()
 
@@ -1269,9 +1294,9 @@ func _espada_passo(delta: float) -> void:
 
 func _corte_ki() -> bool:
 	var main = get_parent()
-	if busy() and action != "atk" or ki < 12.0 or main.clash:
+	if busy() and action != "atk" or ki < float(lamina()["ki"]) or main.clash:
 		return false
-	ki -= 12.0
+	ki -= float(lamina()["ki"])
 	armado = true
 	arm_t = 0.0
 	var n: String = "lam_3" if anim.assigned_animation != "p/lam_3" else "lam_1"
@@ -1324,7 +1349,7 @@ func _do_hit() -> void:
 		if absf(to.y) < 1.6 and reaches(target, n) and (-global_transform.basis.z).dot(Vector3(to.x, 0, to.z).normalized()) > 0.2:
 			main.golpe_conta(combo == chain.size() - 1, fim_k > 1.0)
 			raiva.acertou()
-			target.take_damage(dmg * HITS[chain[combo]][3] * power() * fim_k, combo == chain.size() - 1, "", blow_on(target, n, clampf(float(HITS[chain[combo]][3]) / 2.4, 0.55, 1.6)))
+			target.take_damage(dmg * HITS[chain[combo]][3] * power() * fim_k * (_lamina_bate(target, n) if armado else 1.0), combo == chain.size() - 1, "", blow_on(target, n, clampf(float(HITS[chain[combo]][3]) / 2.4, 0.55, 1.6)))
 			if form > 0:
 				main.fx.fury(blow_on(target, n, 1.0)["at"], aura_color, form, combo == chain.size() - 1, grounded, global_position)
 			if combo == chain.size() - 1 and not warned.has("pers"):

@@ -1,0 +1,175 @@
+extends Node3D
+# AS OUTRAS ESPADAS. Cada uma ficou num lugar por um motivo, e cada lugar pede uma coisa diferente de quem quer levar.
+# dano, arma (rapidez), ki (preço do corte), folego (cansaço por golpe)
+const L := {
+	"": {"nome": "Espada do vento", "diz": "A que atende quando ele chama.", "cor": [Color(0.62, 0.68, 0.76), Color(0.78, 0.55, 0.22), Color(0.22, 0.13, 0.10)], "luz": Color(0.62, 0.90, 1.0), "larg": 1.0, "curva": 0.0, "dano": 1.0, "arma": 1.0, "ki": 12.0, "folego": 1.0},
+	"geada": {"nome": "Geada", "diz": "Ficou no fundo do lago desde o inverno em que a água fechou.", "cor": [Color(0.70, 0.88, 0.96), Color(0.86, 0.90, 0.95), Color(0.20, 0.30, 0.46)], "luz": Color(0.70, 0.96, 1.0), "larg": 0.92, "curva": 0.0, "dano": 1.08, "arma": 0.98, "ki": 8.0, "folego": 1.0},
+	"folha": {"nome": "Folha", "diz": "Leve. O bambuzal cresceu em volta dela e nunca encostou.", "cor": [Color(0.72, 0.80, 0.68), Color(0.36, 0.52, 0.26), Color(0.30, 0.36, 0.18)], "luz": Color(0.70, 1.0, 0.55), "larg": 0.66, "curva": 0.085, "dano": 0.88, "arma": 1.20, "ki": 12.0, "folego": 0.75},
+	"mare": {"nome": "Maré", "diz": "Enferrujou de um lado só. Do outro ainda dá para se ver.", "cor": [Color(0.46, 0.66, 0.74), Color(0.52, 0.36, 0.26), Color(0.16, 0.24, 0.30)], "luz": Color(0.35, 0.85, 0.90), "larg": 0.88, "curva": 0.055, "dano": 1.0, "arma": 1.06, "ki": 11.0, "folego": 0.60},
+	"sino": {"nome": "Bronze do templo", "diz": "Fundida com o sino velho. Quando corta, ainda toca.", "cor": [Color(0.78, 0.62, 0.36), Color(0.46, 0.32, 0.20), Color(0.40, 0.12, 0.10)], "luz": Color(1.0, 0.82, 0.42), "larg": 1.10, "curva": 0.0, "dano": 1.12, "arma": 0.95, "ki": 11.0, "folego": 1.0},
+	"bigorna": {"nome": "Bigorna", "diz": "Alguém subiu a montanha inteira para largar esse peso.", "cor": [Color(0.34, 0.35, 0.40), Color(0.24, 0.22, 0.24), Color(0.30, 0.20, 0.14)], "luz": Color(1.0, 0.55, 0.28), "larg": 1.62, "curva": 0.0, "dano": 1.34, "arma": 0.80, "ki": 14.0, "folego": 1.35},
+	"brasa": {"nome": "Brasa", "diz": "Nunca esfriou. O cabo é a única parte que dá para segurar.", "cor": [Color(0.42, 0.24, 0.22), Color(0.70, 0.34, 0.14), Color(0.16, 0.12, 0.12)], "luz": Color(1.0, 0.42, 0.10), "larg": 1.05, "curva": 0.04, "dano": 1.18, "arma": 1.0, "ki": 12.0, "folego": 1.10},
+}
+# o que falta para a pessoa levar, dito do jeito que ela sentiria
+const ORDEM := ["", "folha", "mare", "sino", "geada", "bigorna", "brasa"]
+var main
+var perto := ""
+var no: Node3D
+var espera := 0.0
+var racha_n := 0             # pancadas no gelo em cima da Geada
+var sobe := 0.0
+
+
+static func de(id: String) -> Dictionary:
+	return L.get(id, L[""])
+
+
+# onde cada uma está (no planeta). INF: não é deste mundo
+func onde(id: String) -> Vector2:
+	var w = main.world
+	if id == "geada" and w.planet == 0 and w.gelo0.x != INF:
+		return w.gelo0 + Vector2(18, -12)
+	if id == "bigorna" and w.planet == 0:
+		return w.fuji0
+	if id == "brasa" and w.planet == 1:
+		return w.fuji0
+	if w.planet == 0:
+		var t: String = {"folha": "bambuzal", "mare": "lago", "sino": "templo"}.get(id, "")
+		for s in w.sitios:
+			if s["tipo"] == t:
+				return s["pos"] + {"folha": Vector2(3.0, 2.0), "mare": Vector2(2.2, 1.6), "sino": Vector2(9.0, 9.0)}[id]
+	return Vector2(INF, INF)
+
+
+func tem(id: String) -> bool:
+	return id == "" and main.player.race == "Humano" or main.progress.espadas.has(id)
+
+
+func _process(delta: float) -> void:
+	espera -= delta
+	if espera <= 0.0:
+		espera = 0.6
+		_procura()
+	if no and is_instance_valid(no):
+		var a: Vector2 = onde(perto)
+		var w = main.world
+		var x: float = a.x - w.ox
+		var z: float = a.y - w.oz
+		no.global_position = Vector3(x, w.ground(x, z), z)
+		var luz: OmniLight3D = no.get_child(1)
+		luz.light_energy = 0.30 + 0.16 * sin(Time.get_ticks_msec() * 0.0022)
+		if perto == "geada":
+			# presa debaixo do gelo; quando ele quebra, ela sobe
+			sobe = move_toward(sobe, 1.0 if racha_n >= 3 else 0.0, delta * 0.7)
+			no.get_child(0).position.y = lerpf(-1.55, 0.62, sobe * sobe * (3.0 - 2.0 * sobe))
+
+
+func _procura() -> void:
+	var w = main.world
+	var achou := ""
+	if main.started and not main.espaco.on and main.masmorra == null and not w.empty:
+		var p: Vector2 = w.to_abs(main.player.global_position)
+		for id in ORDEM:
+			if id != "" and not main.progress.espadas.has(id) and p.distance_to(onde(id)) < 140.0:
+				achou = id
+				break
+	if achou == perto and (no != null) == (achou != ""):
+		return
+	if no:
+		no.queue_free()
+		no = null
+	perto = achou
+	racha_n = 0
+	sobe = 0.0
+	if achou == "":
+		return
+	no = Node3D.new()
+	add_child(no)
+	var e: Node3D = load("res://scripts/prancha.gd").modelo(achou, main.player)
+	e.rotation = Vector3(PI * 0.5, 0.5, 0) if achou != "sino" else Vector3(0, 0.7, PI * 0.5)
+	e.scale = Vector3.ONE * 0.78
+	e.position = Vector3(0, 0.62 if achou != "sino" else 0.55, 0)
+	no.add_child(e)
+	var l := OmniLight3D.new()
+	l.light_color = de(achou)["luz"]
+	l.omni_range = 5.0
+	l.position = Vector3(0, 0.9, 0)
+	l.shadow_enabled = false
+	l.add_to_group("lampada")
+	no.add_child(l)
+
+
+# pancada no gelo: perto dela, cada uma conta
+func racha(em: Vector3) -> void:
+	if perto == "geada" and no and em.distance_to(no.global_position) < 6.0 and racha_n < 3:
+		racha_n += 1
+		main._msg(["O gelo cedeu um pouco.", "Falta pouco.", "O gelo abriu!"][racha_n - 1], 1.8)
+		if racha_n == 3:
+			main.fx.lascas(no.global_position, 22, Color(0.75, 0.92, 1.0))
+			main.fx.shake(0.4)
+			main.fx.sound("boom", 1.4, -4.0)
+
+
+# aparece no botão de usar
+func usa() -> Dictionary:
+	if perto == "" or no == null or main.player.global_position.distance_to(no.global_position) > 3.0:
+		return {}
+	if perto == "geada" and sobe < 0.95:
+		return {}
+	return {"kind": "espada", "id": perto, "label": "Pegar espada", "node": no}
+
+
+# cada lugar pede uma coisa
+func _falta(id: String) -> String:
+	var pg = main.progress
+	match id:
+		"sino":
+			if int(pg.n.get("recantos", 0)) < 5:
+				return "Está oferecida ao templo. Quem passa correndo não leva: pare e olhe %d lugares pelo caminho." % (5 - int(pg.n.get("recantos", 0)))
+		"bigorna":
+			if int(pg.lv["forca"]) < 6:
+				return "Não sai do lugar. Os braços ainda não dão conta (Força 6)."
+		"brasa":
+			if int(pg.lv["defesa"]) < 6:
+				return "Queima a mão antes de fechar. O corpo ainda não aguenta (Defesa 6)."
+	return ""
+
+
+func pega(u: Dictionary) -> void:
+	var id: String = u["id"]
+	var pl = main.player
+	await main._agir(u, "p/pega", 0.7)
+	var f := _falta(id)
+	if f != "":
+		main.fx.sound("lam_toque", 0.6, -10.0)
+		main._msg(f, 4.5)
+		return
+	var e: Dictionary = de(id)
+	main.fx.sound("lam_saca", 0.8, 2.0)
+	main.fx.sound("lam_toque", 1.0, -2.0)
+	main.fx.flash(no.global_position + Vector3(0, 1, 0), e["luz"], 2.6)
+	main.fx.ring(no.global_position + Vector3(0, 0.1, 0), e["luz"], 3.0, 0.8)
+	main.ajustes.buzz(60)
+	main.progress.espadas.append(id)
+	no.queue_free()
+	no = null
+	perto = ""
+	usa_esta(id)
+	main.progress.n["lamina"] = 1
+	main.progress.save()
+	pl.armado = true
+	pl.arm_t = 0.0
+	pl.start_action("saca", 0.44)
+	pl.play("p/lam_saca", 1.0, true, 0.1)
+	main._gain(120)
+	main._msg("%s\n%s" % [String(e["nome"]).to_upper(), e["diz"]], 5.0)
+
+
+func usa_esta(id: String) -> void:
+	main.progress.espada = id
+	main.progress.save()
+	var pl = main.player
+	if pl.prancha == null and tem(id):
+		pl._ganha_espada()
+	if pl.prancha:
+		pl.prancha.veste(id)

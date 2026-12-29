@@ -38,6 +38,7 @@ func racha(em: Vector3, tam: float) -> void:
 	rachas.push_front([em - global_position, 0.0, tam])
 	if rachas.size() > 6:
 		rachas.pop_back()
+	main.espadas.racha(em)
 	main.fx.sound("crack", 1.35, -2.0)
 	main.fx.sound("lam_toque", 0.55, -8.0)
 	main.fx.lascas(em, int(5 + tam * 1.5), Color(0.72, 0.90, 0.98))

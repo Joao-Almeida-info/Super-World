@@ -550,6 +550,9 @@ static func limpo(d) -> Dictionary:
 			out["race"] = d["race"]
 			out["name"] = str(d.get("name", "")).left(14)
 			out["typed"] = bool(d.get("typed", false))
+			if d.get("nasceu", "") in RACES:
+				out["nasceu"] = d["nasceu"]
+				out["sorte"] = clampi(int(d.get("sorte", 0)), 0, 3)
 			if out["base"] == 0:
 				moderniza(out)
 			return out
