@@ -83,6 +83,7 @@ func tick(delta: float) -> void:
 		a.append(Vector4(toques[i][0].x, toques[i][0].z, toques[i][1], toques[i][2]) if i < toques.size() else Vector4.ZERO)
 	for l in laminas:
 		if is_instance_valid(l):
+			main.espelha(l.material_override)
 			l.material_override.set_shader_parameter("toques", a)
 			l.material_override.set_shader_parameter("toques_n", toques.size())
 			l.material_override.set_shader_parameter("chuva", chuva)

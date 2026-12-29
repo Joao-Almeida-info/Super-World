@@ -5,15 +5,20 @@ uniform float fino = 1.0;
 uniform float calm = 0.0;
 uniform float fancy = 0.0;
 uniform vec2 offset;
-uniform vec3 soil : source_color = vec3(0.46, 0.35, 0.24);
-uniform float green = 1.0;       // quanto o planeta tem mato
-uniform float snow = 0.0;        // neve: relevo macio, quase sem contraste
+uniform vec3 soil_p : source_color = vec3(0.46, 0.35, 0.24);
+uniform float green_p = 1.0;       // quanto o planeta tem mato
+uniform float snow_p = 0.0;        // neve: relevo macio, quase sem contraste
 uniform vec3 hole = vec3(0.0, 0.0, -1.0);
 uniform vec4 trilha[6];           // estradas perto: começo e fim
 uniform int trilhas = 0;
 uniform vec3 rocha : source_color = vec3(0.56, 0.46, 0.38);
 uniform vec3 pico : source_color = vec3(0.96, 0.97, 1.0);
 uniform vec3 copa : source_color = vec3(0.20, 0.45, 0.20);
+#include "res://shaders/frio.gdshaderinc"
+varying mediump vec2 frio_v;       // quanto é neve, quanto é mato
+#define snow frio_v.x
+#define green frio_v.y
+#define soil mix(soil_p, vec3(0.70, 0.78, 0.88), frio_v.x)
 varying vec2 wp;
 varying vec3 nw;
 varying vec2 sp;
@@ -26,6 +31,8 @@ varying float via_d;             // distância até a estrada mais perto
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wp = w.xz + offset;
+	frio_v.x = max(snow_p, gelo(w.xz));
+	frio_v.y = green_p * (1.0 - frio_v.x);
 	sp = w.xz;
 	wy = w.y;
 	nw = normalize(NORMAL);
@@ -146,7 +153,7 @@ void fragment() {
 	c *= mix(vec3(0.42, 0.48, 0.60), vec3(1.0), mix(sombra_n, 0.80, smoothstep(350.0, 1000.0, cam) * 0.75));
 	vec3 n = normalize(NORMAL);
 #ifndef LONGE
-	if (fancy > 0.5 && near > 0.0) { n = bump(n, VERTEX, h, 0.16 * near * (1.0 - 0.6 * snow) * (1.0 - rock) * (1.0 - 0.6 * sand)); }
+	if (fancy > 0.5 && near > 0.0) { n = bump(n, VERTEX, h, 0.16 * near * (1.0 - 0.88 * snow) * (1.0 - rock) * (1.0 - 0.6 * sand)); }
 #endif
 	// relevo da pedra em metros: de longe quem manda é o paredão, de perto a lasca
 	if (rock > 0.02) {

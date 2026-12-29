@@ -232,7 +232,7 @@ func _put(q: Vector2i) -> void:
 	var y := g.x
 	var t := FORA
 	var col := Color.WHITE
-	if y > 4.2 and y < 165.0 and r3 <= DENS[planet] and _aberto(x, z):
+	if y > 4.2 and y < 165.0 and r3 <= DENS[planet] * (1.0 - 0.95 * (world.neve(x, z) if planet == 0 else 0.0)) and _aberto(x, z) and (planet != 0 or absf(x - world.gelo0.x) > 100.0 or absf(z - world.gelo0.y) > 100.0):
 		var i := (posmod(int((z * 0.92 - x * 0.39) * 0.0067 * man_h), man_h) * man_w + posmod(int((x * 0.92 + z * 0.39) * 0.0067 * man_w), man_w)) * 4
 		var ma := manchas[i + 3] / 255.0
 		var px := (x * 0.60 - z * 0.80) * 0.0571 + (manchas[i] / 255.0 - 0.35) * 0.2

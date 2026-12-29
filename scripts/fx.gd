@@ -229,6 +229,13 @@ func impact(pos: Vector3, heavy := false, along := Vector3.ZERO) -> void:
 		tw.tween_callback(mi.queue_free)
 
 
+func bafo(pos: Vector3, para: Vector3) -> void:
+	for i in 3:
+		var mi := _card(S_DUST, pos + para * 0.03 * i, 0.10 + 0.05 * i, 2.6, 0.9 + 0.2 * i, Color(1, 1, 1, 0.20))
+		var tw := mi.create_tween()
+		tw.tween_property(mi, "global_position", pos + para * (0.20 + 0.13 * i) + Vector3(0, 0.05 + 0.05 * i, 0), 1.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+
+
 # fio de luz por onde a lâmina passou: aparece inteiro, afina e some
 func fio(pos: Vector3, along: Vector3, color: Color, size := 1.5) -> void:
 	var b := BoxMesh.new()
@@ -259,7 +266,7 @@ func dust(pos: Vector3, count: int, spread: float, color := Color(0.72, 0.64, 0.
 	if ag != null and ag.lamina != null and ag.lamina.dentro and color.r > color.b + 0.05 and pos.distance_squared_to(get_parent().player.global_position) < 16.0:
 		color = Color(0.90, 0.96, 1.0, color.a)
 	# no gelo o que sobe é neve, não terra
-	if get_parent().get("world") and get_parent().world.planet == 2 and color.r > color.b and color.r < 0.8:
+	if get_parent().get("world") and get_parent().world.frio > 0.5 and color.r > color.b and color.r < 0.8:
 		color = Color(0.95, 0.97, 1.0, color.a)
 	for i in count:
 		var a := TAU * i / count + randf()
@@ -335,6 +342,24 @@ func debris(pos: Vector3, count: int, power: float, spread := 0.8) -> void:
 		debris_list.append({"n": mi, "v": v, "life": randf_range(1.0, 1.8)})
 
 
+# lascas de gelo: claras, finas, pulam e somem
+func lascas(pos: Vector3, count: int, cor: Color) -> void:
+	for i in count:
+		var b := PrismMesh.new()
+		b.size = Vector3(randf_range(0.05, 0.16), randf_range(0.10, 0.30), 0.025)
+		var m := _mat(Color(cor.r, cor.g, cor.b, 0.85))
+		var a := randf() * TAU
+		var mi := _spawn(b, m, pos + Vector3(cos(a), 0.05, sin(a)) * 0.2)
+		mi.rotation = Vector3(randf(), randf(), randf()) * TAU
+		var fim := pos + Vector3(cos(a), 0.02, sin(a)) * randf_range(0.7, 2.2)
+		var alto := randf_range(0.4, 1.3)
+		var tw := mi.create_tween()
+		tw.tween_method(func(k: float): mi.global_position = (pos + Vector3(0, 0.05, 0)).lerp(fim, k) + Vector3(0, 4.0 * k * (1.0 - k) * alto, 0), 0.0, 1.0, 0.55)
+		tw.parallel().tween_property(mi, "rotation", mi.rotation + Vector3(9, 5, 0) * randf(), 0.55)
+		tw.tween_property(m, "albedo_color:a", 0.0, 0.8)
+		tw.tween_callback(mi.queue_free)
+
+
 # chão quebrado: buraco escuro, borda de pedras e rachaduras
 func crater(pos: Vector3, size: float) -> void:
 	var ground := Vector3(pos.x, world.ground(pos.x, pos.z) + 0.008 + craters.size() * 0.001, pos.z)
@@ -392,6 +417,11 @@ func smash_ground(pos: Vector3, size: float) -> void:
 	world.tranco(pos, 0.35 + size * 0.35, 8.0 + size * 6.0)
 	var gy: float = world.ground(pos.x, pos.z)
 	var g := Vector3(pos.x, gy + 0.1, pos.z)
+	if world.no_gelo(pos):
+		get_parent().gelo.racha(g, 2.5 + size * 3.0)
+		sound("boom", 1.5, -8.0)
+		shake(0.2)
+		return
 	if world.is_water(pos.x, pos.z):
 		g.y = 0.1
 		dust(g, 14, size * 2.0, Color(0.9, 0.97, 1.0, 0.7))

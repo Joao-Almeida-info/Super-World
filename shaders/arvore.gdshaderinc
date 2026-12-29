@@ -28,6 +28,8 @@ uniform float rajada = 0.8;                 // o mesmo vento do capim
 uniform vec2 sopro = vec2(0.89, 0.45);
 uniform vec2 offset;
 #include "res://shaders/nublado.gdshaderinc"
+#include "res://shaders/frio.gdshaderinc"
+varying mediump float nev_v;      // quanta neve parou aqui em cima
 varying float foto;
 varying float leaf;
 varying float sol_n;
@@ -64,12 +66,21 @@ void vertex() {
 		tinta = c;
 	}
 	sol_n = nublado(o);
+	nev_v = gelo(o.xz);
 	inner = UV2.x;
 	p = VERTEX;
 	inner_y = clamp(-NORMAL.z * 0.6 + 0.25 + 0.5 * exp(-max(VERTEX.y, 0.0) * 1.1), 0.0, 1.0);
 	vn = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
 	amb = ambient(normalize(MODEL_NORMAL_MATRIX * NORMAL).y) * 1.05;
 	foto = 0.0;
+#ifndef FOTO
+	// deita no que olha para cima, no lado de fora da copa; no tronco, só do lado do vento
+	if (nev_v > 0.0) {
+		vec3 nw = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+		if (leaf > 0.5) nev_v *= smoothstep(0.30, 0.85, UV2.x + 0.35 * nw.y + (var_k - 0.5) * 0.25) * (0.55 + 0.45 * step(0.3, fract(COLOR.r * 7.3)));
+		else nev_v *= smoothstep(0.25, 0.9, dot(nw, vec3(-0.75, 0.45, -0.4)));
+	}
+#endif
 	float dist = distance(o, olho);
 #ifdef FOTO
 	{
@@ -167,6 +178,11 @@ void fragment() {
 		if (fancy > 0.5) n = bump(n, -VIEW * length(VERTEX), t.a, 0.035);
 		c *= mix(0.45, 1.0, inner);
 	}
+#endif
+#ifdef FOTO
+	if (nev_v > 0.0) c = mix(c, vec3(0.66, 0.70, 0.76), nev_v * smoothstep(0.28, 0.50, texture(vultos, UV).r + n.y * 0.10));
+#else
+	if (nev_v > 0.0) c = mix(c, vec3(0.66, 0.70, 0.76), nev_v);
 #endif
 	c *= mix(vec3(0.50, 0.56, 0.66), vec3(1.0), sol_n);
 #ifdef CONTA

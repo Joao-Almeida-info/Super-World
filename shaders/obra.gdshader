@@ -10,12 +10,17 @@ uniform float fancy = 0.0;
 uniform float calm = 0.0;
 uniform float sway = 0.0;
 uniform vec2 offset;
+#include "res://shaders/frio.gdshaderinc"
+varying float nev_v;
+varying float cima;
 varying vec3 p;
 varying vec3 q;
 varying vec2 fu;          // tecido da face, já pronto
 varying float cimo;
 void vertex() {
 	p = VERTEX;
+	nev_v = gelo((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz);
+	cima = normalize(mat3(MODEL_MATRIX) * NORMAL).y;
 	q = NORMAL;
 	vec3 qn = normalize(NORMAL);
 	vec3 tu = abs(qn.y) > 0.97 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), qn));
@@ -82,6 +87,13 @@ void fragment() {
 		deep = 0.05;
 	}
 	c *= k;
+	mediump float ne = 0.0;
+	if (nev_v > 0.01) {
+		// neve no telhado, na pedra e na soleira: fina na quina, grossa no meio, e a parede fica como era
+		ne = nev_v * smoothstep(0.42, 0.72, cima + (g - 0.5) * 0.45 + (h - 0.5) * 0.12);
+		c = mix(c, vec3(0.62, 0.67, 0.74) * (0.90 + 0.2 * g), ne);
+		h = mix(h, 0.6, ne);
+	}
 	vec3 n = normalize(NORMAL);
 	if (fancy > 0.5 && deep > 0.0 && near > 0.0) { n = bump(n, VERTEX, h, deep * near); }
 	NORMAL = n;

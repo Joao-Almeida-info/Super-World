@@ -281,6 +281,7 @@ func load_planet(i: int) -> void:
 	epoch += 1
 	deep_at = Vector2(INF, INF)
 	planet = i
+	off_era = Vector2(INF, INF)
 	# cópia solta: lista constante guarda a última leitura num lugar só, e duas linhas lendo juntas estragam a memória
 	data = Planets.LIST[i].duplicate(true)
 	cache.clear()
@@ -303,16 +304,19 @@ func load_planet(i: int) -> void:
 	sky_mat.ground_bottom_color = data["hor"].darkened(0.3)
 	sea_mat.set_shader_parameter("color", data["sea"])
 	for m in [ground_mat, liso_mat, far_mat, mid_mat, tuft_mat, campo.mat, campo.perto_mat]:
+		m.set_shader_parameter("snow_p", 1.0 if planet == 2 else 0.0)
 		m.set_shader_parameter("snow", 1.0 if planet == 2 else 0.0)
 		m.set_shader_parameter("green", [1.0, 0.0, 0.0, 0.75, 0.0][planet])
+		m.set_shader_parameter("green_p", [1.0, 0.0, 0.0, 0.75, 0.0][planet])
 		m.set_shader_parameter("rocha", data["rock"])
 		m.set_shader_parameter("pico", data["peak"])
 		m.set_shader_parameter("copa", (data["leaf"] as Color).lerp(data["low"], 0.25))
-		m.set_shader_parameter("soil", [Color(0.47, 0.39, 0.29), Color(0.66, 0.36, 0.22), Color(0.70, 0.78, 0.88), Color(0.40, 0.33, 0.30), Color(0.26, 0.20, 0.24)][planet])
+		m.set_shader_parameter("soil_p", [Color(0.47, 0.39, 0.29), Color(0.66, 0.36, 0.22), Color(0.70, 0.78, 0.88), Color(0.40, 0.33, 0.30), Color(0.26, 0.20, 0.24)][planet])
 	_make_props()
 	# procura um lugar plano em terra firme para começar
 	sitios = []
 	spawn = Vector2(INF, INF)
+	gelo0 = Vector2(INF, INF)
 	fuji0 = Vector2(INF, INF)
 	for k in 9000:
 		var a := k * 2.4
@@ -329,6 +333,7 @@ func load_planet(i: int) -> void:
 		spawn_h = maxf(height(0, 0), 8.0)
 	# a montanha que se vê da vila, um pouco ao lado de onde o sol se põe
 	fuji0 = spawn + Vector2(sin(FUJI_YAW + planet * 0.5), cos(FUJI_YAW + planet * 0.5)) * 3000.0
+	_acha_neve()
 	sitios = Jardins.escolhe(self)
 	cache.clear()
 	go_to(spawn)
@@ -557,7 +562,71 @@ func _raw(x: float, z: float) -> float:
 		var d := Vector2(x - spawn.x, z - spawn.y).length()
 		if d < 320.0:
 			h = lerpf(spawn_h, h, smoothstep(110.0, 320.0, d))
+		if gelo0.x != INF:
+			# o lago congelado: fundo raso de gelo, beira que sobe em barranco macio
+			var dl := Vector2(x - gelo0.x, z - gelo0.y).length()
+			if dl < LAGO_R + 190.0:
+				h = lerpf(gelo_h + 0.9 * smoothstep(LAGO_R - 6.0, LAGO_R + 12.0, dl), h, smoothstep(LAGO_R + 14.0, LAGO_R + 190.0, dl))
 	return h
+
+
+# ---- a Serra Branca: uma região inteira de neve dentro de Terranova
+const FRIO_R := 3400.0
+var gelo0 := Vector2(INF, INF)      # o meio dela: o lago congelado
+var gelo_h := 0.0
+const LAGO_R := 95.0
+func _acha_neve() -> void:
+	if planet != 0:
+		return
+	# longe o bastante para ser viagem, perto o bastante para ir andando. Precisa de chão largo no meio e serra em volta
+	var melhor := -INF
+	var achou := gelo0
+	for k in 220:
+		var a := k * 2.39996
+		var p := (spawn + Vector2(cos(a), sin(a)) * (5200.0 + float(k % 11) * 160.0)).snapped(Vector2(CHUNK, CHUNK))
+		if p.distance_to(fuji0) < 4600.0:
+			continue
+		var h := _raw(p.x, p.y)
+		if h < 14.0 or h > 90.0:
+			continue
+		var plano := 0.0
+		var serra := 0.0
+		var mar := 0.0
+		for i in 12:
+			var d := Vector2.from_angle(i * TAU / 12.0)
+			plano = maxf(plano, absf(_raw(p.x + d.x * 150.0, p.y + d.y * 150.0) - h))
+			var l := _raw(p.x + d.x * 1500.0, p.y + d.y * 1500.0)
+			serra += clampf(l, 0.0, 260.0)
+			mar += 1.0 if l < 2.0 or _raw(p.x + d.x * 2700.0, p.y + d.y * 2700.0) < 2.0 else 0.0
+		var nota := serra * 0.10 - plano * 2.0 - mar * 22.0
+		if nota > melhor:
+			melhor = nota
+			achou = p
+			gelo_h = h
+	gelo0 = achou
+
+
+# 0 fora, 1 dentro da neve
+func neve(x: float, z: float) -> float:
+	if planet == 2:
+		return 1.0
+	if gelo0.x == INF:
+		return 0.0
+	var d := Vector2(x - gelo0.x, z - gelo0.y)
+	var l := d.length()
+	if l > FRIO_R + 700.0:
+		return 0.0
+	var a := atan2(d.y, d.x)
+	return 1.0 - smoothstep(FRIO_R - 260.0, FRIO_R + 160.0, l + 260.0 * sin(a * 3.0 + 1.0) + 140.0 * sin(a * 7.0))
+
+
+var frio := 0.0            # onde está quem joga
+func no_gelo(p: Vector3) -> bool:
+	return gelo0.x != INF and planet == 0 and chao_fixo == -INF and Vector2(p.x + ox - gelo0.x, p.z + oz - gelo0.y).length_squared() < LAGO_R * LAGO_R and p.y < gelo_h + 1.2
+
+
+func frio_em(p: Vector3) -> float:
+	return neve(p.x + ox, p.z + oz)
 
 
 const FUJI := 9000.0
@@ -603,6 +672,9 @@ func _climate(c: Color, x: float, z: float) -> Color:
 	var k := n_clim.get_noise_2d(x, z)
 	c = c.lerp(data["beach"].lerp(data["alt"], 0.35), smoothstep(0.1, 0.2, k) * 0.85)
 	c = c.lerp(data["low"].darkened(0.3), smoothstep(0.1, 0.22, -k))
+	var nv := neve(x, z)
+	if nv > 0.0 and planet != 2:
+		c = c.lerp(Color(0.9, 0.95, 1.0).lerp(Color(0.75, 0.87, 0.97), smoothstep(-0.12, 0.12, n_biome.get_noise_2d(x, z))), nv)
 	return c.lerp(data["peak"], smoothstep(0.8, 0.86, absf(z) / HALF + k * 0.25))
 
 
@@ -853,6 +925,8 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 		var pc := Vector2i(int(floor((x0 + px) / POI)), int(floor((z0 + pz) / POI)))
 		if _poi_pos(pc).distance_to(Vector2(x0 + px, z0 + pz)) < 44.0:
 			continue
+		if gelo0.x != INF and Vector2(x0 + px, z0 + pz).distance_to(gelo0) < LAGO_R + 10.0:
+			continue
 		if _ocupa(livres, px, pz, 8.5) or _na_estrada(estr, Vector2(x0 + px, z0 + pz), 3.6):
 			continue
 		var s := lerpf(0.8, 2.1, pow(rng.randf(), 1.5)) if kind == 0 else lerpf(0.5, 2.6, pow(rng.randf(), 2.2))
@@ -869,7 +943,7 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 			var pz := rng.randf() * CHUNK
 			var at := Vector2(x0 + px, z0 + pz)
 			var kk := rng.randf()
-			if not sit.is_empty() and Jardins.limpo(sit, at.x, at.y, 3.0) or kk > _mata(at.x, at.y) + 0.10 or at.distance_to(spawn) < 62.0 or _ocupa(livres, px, pz, 5.0) or _na_estrada(estr, at, 3.2) or _poi_pos(Vector2i(int(floor(at.x / POI)), int(floor(at.y / POI)))).distance_to(at) < 44.0:
+			if not sit.is_empty() and Jardins.limpo(sit, at.x, at.y, 3.0) or kk > _mata(at.x, at.y) + 0.10 or gelo0.x != INF and at.distance_to(gelo0) < LAGO_R + 10.0 or at.distance_to(spawn) < 62.0 or _ocupa(livres, px, pz, 5.0) or _na_estrada(estr, at, 3.2) or _poi_pos(Vector2i(int(floor(at.x / POI)), int(floor(at.y / POI)))).distance_to(at) < 44.0:
 				continue
 			var i := int(px / CELL)
 			var j := int(pz / CELL)
@@ -893,7 +967,7 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 			var fz := pz / CELL - j
 			var o := (j + 1) * w + i + 1
 			var h := hs[o] + (hs[o + 1] - hs[o]) * fx + (hs[o + w] - hs[o]) * fz if fx + fz <= 1.0 else hs[o + w + 1] + (hs[o + w] - hs[o + w + 1]) * (1.0 - fx) + (hs[o + 1] - hs[o + w + 1]) * (1.0 - fz)
-			if h > 4.0 and h < 150.0 and especie != 7 and (sit.is_empty() or not Jardins.limpo(sit, x0 + px, z0 + pz, 1.0)) and not _ocupa(livres, px, pz, 3.4) and not _na_estrada(estr, Vector2(x0 + px, z0 + pz), 2.0):
+			if h > 4.0 and h < 150.0 and especie != 7 and (planet != 0 or rng.randf() > neve(x0 + px, z0 + pz) * 0.92 and Vector2(x0 + px, z0 + pz).distance_to(gelo0) > LAGO_R + 6.0) and (sit.is_empty() or not Jardins.limpo(sit, x0 + px, z0 + pz, 1.0)) and not _ocupa(livres, px, pz, 3.4) and not _na_estrada(estr, Vector2(x0 + px, z0 + pz), 2.0):
 				var s := rng.randf_range(0.7, 1.5)
 				tint.append(Color(color_at(x0 + px, z0 + pz, h, 1.0), 0.0))
 				props[2].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(px, h - 0.03, pz)))
@@ -903,11 +977,12 @@ func _build_chunk(k: Vector2i, ep: int) -> void:
 		var j := rng.randi_range(4, N - 3)
 		var h := hs[(j + 1) * w + i + 1]
 		var at := Vector2(x0 + i * CELL, z0 + j * CELL)
-		if h > 5.0 and h < 160.0 and at.distance_to(spawn) > 200.0 and at.distance_to(_poi_pos(Vector2i(int(floor(at.x / POI)), int(floor(at.y / POI))))) > 110.0:
+		if h > 5.0 and h < 160.0 and at.distance_to(spawn) > 200.0 and (gelo0.x == INF or at.distance_to(gelo0) > LAGO_R + 40.0) and at.distance_to(_poi_pos(Vector2i(int(floor(at.x / POI)), int(floor(at.y / POI))))) > 110.0:
 			props[3 + rng.randi() % 3].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(i * CELL, h - 0.3, j * CELL)))
 	# SUSUKI: nas colinas abertas, longe da mata. Quatro montes por bloco, para a placa esquecer o que ficou longe
 	var susu: Array = [[], [], [], []]
-	if planet in [0, 3] and especie != 7 and n_hill.get_noise_2d(x0 * 0.35 - 2100.0, z0 * 0.35 + 700.0) > 0.02:
+	var branco := neve(x0 + CHUNK * 0.5, z0 + CHUNK * 0.5)
+	if planet in [0, 3] and branco < 0.3 and especie != 7 and n_hill.get_noise_2d(x0 * 0.35 - 2100.0, z0 * 0.35 + 700.0) > 0.02:
 		for q in 900:
 			var px := rng.randf() * CHUNK
 			var pz := rng.randf() * CHUNK
@@ -1118,6 +1193,8 @@ func _bosque(cx: float, cz: float, x0: float, z0: float) -> Dictionary:
 				if Vector2(x - spawn.x, z - spawn.y).length() < 190.0:
 					continue
 				var h := height(x, z)
+				if gelo0.x != INF and Vector2(x, z).distance_to(gelo0) < LAGO_R + 10.0:
+					continue
 				if h < 4.0 or h > 165.0:
 					continue
 				var k := Vector2i(floori(x / CHUNK / 4.0), floori(z / CHUNK / 4.0))
@@ -1212,7 +1289,9 @@ func _atualiza(pos: Vector3) -> void:
 	Tinta.poe(sea_mat, "offset", Vector2(fposmod(ox, 100000.0), fposmod(oz, 100000.0)))
 	if off_era != Vector2(ox, oz):
 		off_era = Vector2(ox, oz)
-		for m in [ground_mat, liso_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat, tuft_mat, far_mat, mid_mat]:
+		var fz := Vector4(gelo0.x - ox, gelo0.y - oz, FRIO_R, 0.0) if gelo0.x != INF else Vector4(0, 0, -1, 0)
+		for m in [ground_mat, liso_mat, prop_mat, tree_mat, mata_mat, foto_mat, pino_mat, bosque_mat, tuft_mat, far_mat, mid_mat] + luz_propria:
+			m.set_shader_parameter("frio", fz)
 			m.set_shader_parameter("offset", Vector2(fposmod(ox, 12800.0), fposmod(oz, 12800.0)))
 	if pos.distance_squared_to(quem_era) > 0.0009:
 		quem_era = pos
@@ -2010,6 +2089,8 @@ func species(k: Vector2i) -> int:
 		var s := Jardins.em(self, (k.x + 0.5) * CHUNK, (k.y + 0.5) * CHUNK)
 		if not s.is_empty() and s["tipo"] == "bambuzal":
 			return 7
+	if planet == 0 and neve((k.x + 0.5) * CHUNK, (k.y + 0.5) * CHUNK) > 0.4:
+		return 3 if absi(hash(Vector3i(floori(k.x / 4.0), floori(k.y / 4.0), 5))) % 4 != 0 else 6      # pinheiro e cedro: o que aguenta neve
 	var h := absi(hash(Vector3i(floori(k.x / 4.0), floori(k.y / 4.0), planet * 3 + 1)))
 	if int(data["prop"]) >= 2 and h % 10 < (5 if planet == 1 else 7):
 		return -1

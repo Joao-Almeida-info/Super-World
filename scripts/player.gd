@@ -692,7 +692,7 @@ func som_passo(at: Vector3, tom := 1.0, vol := 0.0) -> void:
 	var main = get_parent()
 	if main.world.is_water(at.x, at.z) or main.agua.swim or main.agua.lamina != null and main.agua.lamina.dentro:
 		return
-	var n := "passo_neve" if main.world.planet == 2 else ("passo_mato" if main.world.planet in [0, 3] and not on_solid else "passo_chao")
+	var n := ("passo_chao" if main.world.no_gelo(at) else "passo_neve") if main.world.frio > 0.5 and not on_solid else ("passo_mato" if main.world.planet in [0, 3] and not on_solid else "passo_chao")
 	if main.masmorra != null:
 		n = main.masmorra.PISO
 	main.fx.sound(n, tom, vol)
@@ -727,7 +727,7 @@ func _pisa(_lado: String, at: Vector3) -> void:
 		get_parent().fx.sound("pano", randf_range(1.15, 1.4), -13.0)
 		get_parent().fx.dust(at - d * 0.4, 3, 1.5)
 	if sp > 5.5:
-		get_parent().fx.dust(at, 1, 0.45 + sp * 0.03, Color(0.72, 0.64, 0.5, 0.26) if get_parent().world.planet != 2 else Color(0.95, 0.97, 1.0, 0.4))
+		get_parent().fx.dust(at, 1, 0.45 + sp * 0.03, Color(0.72, 0.64, 0.5, 0.26) if get_parent().world.frio < 0.5 else Color(0.95, 0.97, 1.0, 0.4))
 
 
 # ---------------------------------------------------------------- queda livre
@@ -1768,6 +1768,8 @@ func _passo_f(delta: float) -> void:
 			speed *= 0.72
 		# acelera e freia aos poucos, dá peso ao corpo
 		var k := 1.0 - exp(-lerpf(12.0, 6.5, clampf((velocity.length() - 5.0) / 6.0, 0.0, 1.0)) * delta)
+		if grounded and main.world.no_gelo(global_position):
+			k *= 0.32      # no gelo o pé não segura: arranca devagar e passa do ponto
 		var flat := Vector2(velocity.x, velocity.z)
 		# meia-volta correndo: crava o pé, o corpo ainda vai um palmo, e só então sai para o outro lado
 		freia = maxf(0.0, freia - delta)

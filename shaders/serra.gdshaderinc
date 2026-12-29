@@ -16,6 +16,8 @@ uniform float fancy = 1.0;
 uniform float mist_top = 60.0;
 uniform float mist_k = 0.8;
 #include "res://shaders/nublado.gdshaderinc"
+#include "res://shaders/frio.gdshaderinc"
+varying float nev_v;
 varying vec3 wp;
 varying float sol_n;
 varying vec3 wn;
@@ -26,6 +28,7 @@ void vertex() {
 	seed = INSTANCE_CUSTOM.x * 40.0;
 	topo = VERTEX.y;
 	sol_n = nublado(w);
+	nev_v = gelo(MODEL_MATRIX[3].xz);
 	wp = vec3(VERTEX.x * length(MODEL_MATRIX[0]), w.y, VERTEX.z * length(MODEL_MATRIX[2]));
 	NORMAL = normalize(NORMAL / vec3(dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz), dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz), dot(MODEL_MATRIX[2].xyz, MODEL_MATRIX[2].xyz)));
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
@@ -86,7 +89,7 @@ void fragment() {
 	m = max(m, (1.0 - racha) * smoothstep(0.45, 0.62, bed + (big - 0.5) * 0.3) * 0.75);
 	m = max(m, smoothstep(0.925, 0.965, topo + (mid - 0.5) * 0.085 + (junta - 0.5) * 0.12));
 	float fo = texture(chao, wp.xz * 0.11 + wp.y * vec2(0.07, 0.09)).r;
-	c = mix(c, relva(moss * moss) * (0.35 + 1.25 * fo) * (0.75 + 0.5 * mid), m);
+	c = mix(c, mix(relva(moss * moss) * (0.35 + 1.25 * fo) * (0.75 + 0.5 * mid), vec3(0.62, 0.67, 0.74) * (0.85 + 0.3 * mid), nev_v), m);
 	n = normalize(mix(n, normalize(NORMAL), m * 0.5));
 	c *= mix(vec3(0.50, 0.56, 0.66), vec3(1.0), sol_n);
 #ifndef CONTA

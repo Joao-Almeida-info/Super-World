@@ -6,9 +6,9 @@ uniform float fino = 1.0;
 uniform float calm = 0.0;
 uniform float fancy = 0.0;
 uniform vec2 offset;
-uniform vec3 soil : source_color = vec3(0.46, 0.35, 0.24);
-uniform float green = 1.0;       // quanto o planeta tem mato
-uniform float snow = 0.0;        // neve: relevo macio, quase sem contraste
+uniform vec3 soil_p : source_color = vec3(0.46, 0.35, 0.24);
+uniform float green_p = 1.0;       // quanto o planeta tem mato
+uniform float snow_p = 0.0;        // neve: relevo macio, quase sem contraste
 uniform vec3 hole = vec3(0.0, 0.0, -1.0);
 uniform vec4 trilha[6];           // estradas perto: começo e fim
 uniform int trilhas = 0;
@@ -48,6 +48,11 @@ vec3 lampadas(vec3 n) {
 	return r;
 }
 #endif
+#include "res://shaders/frio.gdshaderinc"
+varying mediump vec2 frio_v;       // quanto é neve, quanto é mato
+#define snow frio_v.x
+#define green frio_v.y
+#define soil mix(soil_p, vec3(0.70, 0.78, 0.88), frio_v.x)
 varying vec2 wp;
 varying vec3 nw;
 varying vec2 sp;
@@ -70,6 +75,8 @@ varying mediump vec4 longe_v;    // perto, miúdo que some, graúdo que entra, c
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wp = w.xz + offset;
+	frio_v.x = max(snow_p, gelo(w.xz));
+	frio_v.y = green_p * (1.0 - frio_v.x);
 	sp = w.xz;
 	wy = w.y;
 	nw = normalize(NORMAL);

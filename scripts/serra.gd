@@ -108,6 +108,10 @@ func at_cell(c: Vector2i) -> Array:
 		var kind := rng.randi() % KINDS
 		var yaw := rng.randf() * TAU
 		var deco := rng.randf()
+		if p.distance_to(w.gelo0) < w.LAGO_R + 260.0 + r and w.planet == 0:
+			continue      # o lago congelado fica aberto
+		if deco >= 0.28 and deco < 0.5 and w.planet == 0 and w.neve(p.x, p.y) > 0.05:
+			deco = 0.9        # água nenhuma corre ali
 		if p.distance_to(w.spawn) < 560.0 or not w.Jardins.em(w, p.x, p.y, r + 25.0).is_empty():
 			continue
 		var g: float = w.height(p.x, p.y)

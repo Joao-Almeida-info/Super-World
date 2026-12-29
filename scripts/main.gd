@@ -45,6 +45,8 @@ var ficha
 var painel
 var livro
 var gestos
+var pegadas
+var gelo
 var foto
 var aventura
 var vida
@@ -643,6 +645,26 @@ func travel(p: Vector2) -> void:
 	calm = 0.0
 
 
+# quem está por perto aparece deitado na água e no gelo
+func espelha(m: ShaderMaterial) -> void:
+	var g: Array = []
+	var c := PackedVector3Array()
+	for q in [player, enemy]:
+		if q != null and is_instance_valid(q) and q.is_inside_tree() and q.model.visible and g.size() < 3:
+			g.append(Vector4(q.global_position.x, q.global_position.y, q.global_position.z, 1.78 * q.model.scale.y))
+			var k: Array = q.cores_espelho()
+			for x in k:
+				c.append(Vector3(x.r, x.g, x.b))
+	var n := g.size()
+	while g.size() < 3:
+		g.append(Vector4.ZERO)
+	while c.size() < 9:
+		c.append(Vector3.ZERO)
+	m.set_shader_parameter("gente", g)
+	m.set_shader_parameter("gente_c", c)
+	m.set_shader_parameter("gente_n", n)
+
+
 # mantém a cena perto da origem: números pequenos = sem tremedeira
 func _recenter() -> void:
 	if espaco.on:
@@ -842,6 +864,12 @@ func _build_ui() -> void:
 	agua = load("res://scripts/agua.gd").new()
 	agua.main = self
 	add_child(agua)
+	pegadas = load("res://scripts/pegadas.gd").new()
+	pegadas.main = self
+	add_child(pegadas)
+	gelo = load("res://scripts/gelo.gd").new()
+	gelo.main = self
+	add_child(gelo)
 	if devagar: await _folego()
 	nuvens = load("res://scripts/nuvens.gd").new()
 	add_child(nuvens)

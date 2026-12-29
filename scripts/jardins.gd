@@ -80,7 +80,7 @@ static func _na_cela(w, c: Vector2i) -> Dictionary:
 	var p := _centro(w, c)
 	if t == "bambuzal":
 		p = p.snapped(Vector2(128, 128))
-	if p.distance_to(w.spawn) > 1900.0 and _nota(w, t, p) < (26.0 if t != "bambuzal" else 40.0):
+	if w.neve(p.x, p.y) < 0.02 and p.distance_to(w.spawn) > 1900.0 and _nota(w, t, p) < (26.0 if t != "bambuzal" else 40.0):
 		out = _ficha(w, t, p, "s%d:%d:%d" % [w.planet, c.x, c.y])
 	tranca.lock()
 	if memo.size() > 500:

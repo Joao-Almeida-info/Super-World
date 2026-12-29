@@ -2,6 +2,7 @@ shader_type spatial;
 // água parada: espelha o céu e a árvore da ilha, deixa ver o fundo na beira, e abre um anel onde cada pétala encosta
 render_mode unshaded, shadows_disabled, blend_mix, depth_draw_opaque;
 #include "res://shaders/gota.gdshaderinc"
+#include "res://shaders/espelho.gdshaderinc"
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform sampler2D vultos : filter_linear_mipmap, repeat_disable;
 uniform vec3 alto : source_color = vec3(0.2, 0.45, 0.9);
@@ -96,6 +97,10 @@ void fragment() {
 				ceu = mix(ceu, cor * dia, smoothstep(0.30, 0.60, t.a) * 0.88);
 			}
 		}
+	}
+	if (gente_n > 0 && longe < 60.0) {
+		vec4 e = espelho(wp, normalize(reflect(I, normalize(vec3(inc.x * 0.6, 1.0, inc.y * 0.6))) + vec3(0.0, 0.0001, 0.0)));
+		ceu = mix(ceu, e.rgb * e.rgb * dia, e.a * 0.80);
 	}
 	ceu += luz_sol * pow(max(dot(R, sol), 0.0), 420.0) * 1.4;
 	float ct = max(-dot(I, N), 0.0);

@@ -1549,6 +1549,12 @@ func _face(delta: float) -> void:
 		_inner(delta)
 
 var look_now := Vector2.ZERO
+var cores_e: Array = []
+func cores_espelho() -> Array:
+	if cores_e.is_empty():
+		var d = get("look")
+		cores_e = [Look.cor(d, "hairc"), Look.cor(d, "c1"), Look.cor(d, "c2")] if d is Dictionary and d.has("c1") else [Color(0.1, 0.08, 0.08), Color(0.35, 0.10, 0.10), Color(0.12, 0.10, 0.12)]
+	return cores_e
 var boceja_t := 0.0
 
 
@@ -2541,6 +2547,9 @@ func _feet(delta: float) -> void:
 		if alto < (0.150 if gravado else 0.125) * model.scale.y and not pisou[sd] and not indo:
 			pisou[sd] = true
 			if velocity.length() > 0.7:
+				var pai = get_parent()
+				if "pegadas" in pai and pai.pegadas != null and pai.world.frio > 0.3:
+					pai.pegadas.pisa(self, sd, Vector3(A.x, global_position.y + foot_y[sd], A.z), clampf(0.75 + velocity.length() * 0.03, 0.75, 1.0))
 				passo.emit(sd, Vector3(A.x, global_position.y + foot_y[sd], A.z))
 		elif alto > 0.17 * model.scale.y:
 			pisou[sd] = false

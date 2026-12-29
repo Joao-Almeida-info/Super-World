@@ -312,12 +312,16 @@ func _sky(delta: float) -> void:
 		want = 0.0 if want > 0.0 else 1.0
 		turn_t = randf_range(70.0, 130.0) if want > 0.0 else randf_range(200.0, 420.0)
 	var high: bool = main.espaco.on or main.player.global_position.y > 380.0 or main.in_room
-	weather = move_toward(weather, 0.0 if main.espaco.on or main.in_room else want, delta * (0.10 if not main.espaco.on else 1.0))
+	weather = move_toward(weather, 0.0 if main.espaco.on or main.in_room else maxf(want, 0.45 if main.world.frio > 0.5 else 0.0), delta * (0.10 if not main.espaco.on else 1.0))
 	# a chuva sai da nuvem: quem está dentro ou acima dela não toma pingo
 	var nuv: float = maxf(main.world.spawn_h, 0.0) + main.nuvens.BASE
 	var embaixo: float = 1.0 - smoothstep(nuv - 25.0, nuv + 20.0, main.camera.global_position.y)
 	var pl: int = main.world.planet
+	main.world.frio = move_toward(main.world.frio, main.world.frio_em(main.player.global_position) if not main.world.empty else 0.0, maxf(delta, 0.05) * 1.5)
+	if main.world.frio > 0.5:
+		pl = 2
 	fall.visible = weather * embaixo > 0.02
+	_frio(delta)
 	main.world.gray = weather * [0.75, 0.55, 0.5, 0.7, 0.3][pl]
 	if not fall.visible:
 		return
@@ -331,6 +335,46 @@ func _sky(delta: float) -> void:
 		if bolt_t <= 0.0:
 			bolt_t = randf_range(14.0, 34.0)
 			_thunder()
+
+
+# vento que varre a neve rente ao chão, e o bafo de quem respira nesse frio
+var rasante: MultiMeshInstance3D
+var bafo_t := 1.0
+func _frio(delta: float) -> void:
+	var on: bool = main.world.frio > 0.5 and main.camera.global_position.y - main.world.ground(main.camera.global_position.x, main.camera.global_position.z) < 26.0 and not main.in_room and main.masmorra == null
+	if on and rasante == null:
+		rasante = MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = QuadMesh.new()
+		mm.instance_count = 150
+		for i in 150:
+			mm.set_instance_transform(i, Transform3D.IDENTITY)
+		rasante.multimesh = mm
+		var q := ShaderMaterial.new()
+		q.shader = load("res://shaders/tempo.gdshader")
+		for x in [["color", Color(1, 1, 1, 0.42)], ["wind", Vector3(11.5, -1.1, 6.0)], ["size", Vector2(0.022, 1.0)], ["streak", 1.0], ["sway", 0.5]]:
+			q.set_shader_parameter(x[0], x[1])
+		rasante.material_override = q
+		rasante.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rasante.custom_aabb = AABB(Vector3(-40, -40, -40), Vector3(80, 80, 80))
+		add_child(rasante)
+	if rasante:
+		rasante.visible = on and main.gfx > 0
+		if on:
+			rasante.global_position = main.camera.global_position
+			# rajada: vem, passa e volta
+			rasante.material_override.set_shader_parameter("power", clampf(0.25 + 0.75 * sin(Time.get_ticks_msec() * 0.00045) + weather * 0.3, 0.05, 1.0))
+	if not on:
+		return
+	bafo_t -= delta
+	if bafo_t <= 0.0:
+		var p = main.player
+		bafo_t = 1.3 if p.velocity.length() > 6.0 else 2.7
+		for q in [p, main.enemy]:
+			if q != null and is_instance_valid(q) and q.model.visible and not q.dead:
+				var fr: Vector3 = -q.global_transform.basis.z
+				main.fx.bafo(q._bone_at("Head") + fr * 0.17 * q.model.scale.y - Vector3(0, 0.01, 0), fr)
 
 
 func _kind(pl: int) -> void:
@@ -361,20 +405,20 @@ func _thunder() -> void:
 # ---------- som de fundo ----------
 func _ambient(delta: float, on: bool) -> void:
 	var low: bool = on and not main.espaco.on and not main.in_room and main.player.altitude() < 60.0
-	var wet: bool = low and weather > 0.25 and main.world.planet in [0, 3]
+	var wet: bool = low and weather > 0.25 and main.world.frio < 0.5 and main.world.planet in [0, 3]
 	main.fx.loop_sound("chuva", wet)
 	if main.agua.lamina:
 		main.agua.lamina.chuva = move_toward(main.agua.lamina.chuva, 0.85 if wet else 0.0, 0.02)
 	if wet:
 		main.fx.loops["chuva"].volume_db = lerpf(-34.0, -15.0, weather)
-	var night: bool = low and main.world.night > 0.7 and main.world.planet in [0, 1, 3] and not wet
+	var night: bool = low and main.world.night > 0.7 and main.world.planet in [0, 1, 3] and not wet and main.world.frio < 0.5
 	main.fx.loop_sound("grilos", night)
 	if not low:
 		return
 	song_t -= delta
 	if song_t <= 0.0:
 		song_t = randf_range(5.0, 16.0)
-		if main.world.night < 0.3 and not wet and main.world.planet in [0, 3]:
+		if main.world.night < 0.3 and not wet and main.world.frio < 0.5 and main.world.planet in [0, 3]:
 			main.fx.sound("passaro" if randf() < 0.5 else "passaro2", randf_range(0.85, 1.2), randf_range(-19.0, -12.0))
 	# galo ao nascer do dia, só perto de vila
 	var dawn: bool = main.world.clock > 0.235 and main.world.clock < 0.28
