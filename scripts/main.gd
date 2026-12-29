@@ -46,6 +46,8 @@ var painel
 var livro
 var gestos
 var pegadas
+var casos
+var irmaos
 var espadas
 var gelo
 var foto
@@ -858,6 +860,12 @@ func _build_ui() -> void:
 	saga = load("res://scripts/saga.gd").new()
 	saga.main = self
 	add_child(saga)
+	casos = load("res://scripts/casos.gd").new()
+	casos.main = self
+	add_child(casos)
+	irmaos = load("res://scripts/irmaos.gd").new()
+	irmaos.main = self
+	add_child(irmaos)
 	if devagar: await _folego()
 	voo = load("res://scripts/voo.gd").new()
 	voo.main = self
@@ -1951,6 +1959,8 @@ func _process(delta: float) -> void:
 	if pf:
 		lab.marca("diario")
 	aventura.tick(delta)
+	casos.tick(delta)
+	irmaos.tick(delta)
 	vida.tick(delta)
 	if pf:
 		lab.marca("vida")
@@ -2366,6 +2376,12 @@ func _world_logic(delta: float) -> void:
 	var sg: Dictionary = saga.use() if not is_instance_valid(enemy) else {}
 	if not sg.is_empty():
 		use_now = sg
+	if not is_instance_valid(enemy) and player.grounded:
+		var cz: Dictionary = casos.usa()
+		if cz.is_empty():
+			cz = irmaos.usa()
+		if not cz.is_empty():
+			use_now = cz
 	if not is_instance_valid(enemy) and player.grounded and not espadas.usa().is_empty():
 		use_now = espadas.usa()
 	if use_now.is_empty() and ceu.near() and not is_instance_valid(enemy):
@@ -2787,6 +2803,10 @@ func _fight_won() -> void:
 				fx.sound("quest")
 		"saga":
 			await saga.won()
+		"caso":
+			casos.venceu()
+		"irmao":
+			await irmaos.venceu()
 		"procurado":
 			await aventura.caught(f["who"])
 	progress.save()
@@ -2989,6 +3009,8 @@ func _goal_update() -> void:
 
 
 func goal_abs() -> Vector2:
+	if goal.is_empty() and world.planet == 0 and casos != null and progress.hunt == "":
+		return casos.alvo()
 	return goal.get("pos", Vector2(INF, INF))
 
 
@@ -3007,7 +3029,7 @@ func _hud_goal() -> void:
 	elif saga.goal_text() != "":
 		t = saga.goal_text()
 	elif espera_cap():
-		t = "%s: em breve. Até lá, treine, voe e cace os procurados" % ch["title"]
+		t = "%s: em breve" % ch["title"]
 	elif progress.chapter != world.planet:
 		t = "Viaje para %s: suba voando até o espaço, ou abra o mapa" % World.Planets.LIST[progress.chapter]["name"]
 	else:
@@ -3020,6 +3042,10 @@ func _hud_goal() -> void:
 	if not goal.is_empty():
 		var d: float = goal["pos"].distance_to(world.to_abs(player.global_position))
 		t += "  -  " + ("%d m" % int(d) if d < 1000.0 else "%.1f km" % (d / 1000.0))
+	if casos.texto() != "" and (goal.is_empty() or casos.aberto()):
+		t += ("\n" if t != "" else "") + casos.texto()
+		var dc: float = casos.alvo().distance_to(world.to_abs(player.global_position))
+		t += "  -  " + ("%d m" % int(dc) if dc < 1000.0 else "%.1f km" % (dc / 1000.0))
 	if not progress.job.is_empty():
 		t += "\nPedido: %s" % progress.job["texto"]
 	var hu: String = aventura.hunt_text()
@@ -3135,6 +3161,12 @@ func _use() -> void:
 			online.aceita()
 		"espada":
 			await espadas.pega(u)
+		"caso":
+			await casos.conversa()
+		"fogueira":
+			await irmaos.senta()
+		"roda":
+			await irmaos.entra_na_roda()
 		"masmorra":
 			if masmorra != null:
 				await masmorra.usa(u)

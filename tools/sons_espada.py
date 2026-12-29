@@ -16,3 +16,23 @@ for i in range(2):
 d = 1.9; t = T(d); save("vapor", bp(nz(d), 1500, 9000) * np.clip(t / .04, 0, 1) * np.exp(-t * 1.7) + .5 * bp(nz(d), 300, 1200) * np.exp(-t * 5), .75)
 for i in range(3):
     d = .6; x = aco(d, 1180 + 170 * i, 9) + .6 * aco(d, 1737 + 90 * i, 12); n = nz(d) * np.exp(-T(d) * 160); save(f"lam_toque_{i+1}", x * .5 + n * 1.2, .7)
+
+# valsa da sanfona do seu Nonato: melodia nossa, palheta feita em conta
+def palheta(f, d, v=1.0):
+    t = T(d); y = 0
+    for k in range(1, 11):
+        if f * k < R / 2.2: y = y + np.sin(2 * np.pi * f * k * t + .3 * k) / k ** 1.15 + .8 * np.sin(2 * np.pi * f * k * 1.006 * t) / k ** 1.25
+    e = np.clip(t / .05, 0, 1) * np.clip((d - t) / .09, 0, 1) * (1 + .10 * np.sin(2 * np.pi * 5.2 * t) * np.clip(t / .3, 0, 1))
+    return y * e * v
+N = lambda m: 440 * 2 ** ((m - 69) / 12)
+q = .40; mel = [(69, 2), (72, 1), (76, 3), (74, 2), (72, 1), (71, 3), (69, 2), (71, 1), (72, 2), (74, 1), (71, 3), (68, 3), (69, 2), (72, 1), (76, 2), (77, 1), (76, 2), (74, 1), (72, 3), (71, 2), (68, 1), (69, 6)]
+acc = [(45, (57, 60, 64)), (45, (57, 60, 64)), (50, (57, 62, 65)), (52, (56, 59, 64)), (45, (57, 60, 64)), (50, (57, 62, 65)), (52, (56, 59, 64)), (52, (56, 59, 62)), (45, (57, 60, 64)), (50, (57, 62, 65)), (45, (57, 60, 64)), (52, (56, 59, 62)), (45, (57, 60, 64)), (45, (57, 60, 64))]
+o = np.zeros(int((sum(n[1] for n in mel) * q + 1.0) * R)); p = 0.0
+def bota(y, at, v):
+    i = int(at * R); y = y[:len(o) - i]; o[i:i + len(y)] += y * v
+for m, n in mel: bota(palheta(N(m), n * q * .97), p, .55); p += n * q
+for b, (g, ac) in enumerate(acc):
+    bota(palheta(N(g), q * .9), b * 3 * q, .42)
+    for k in (1, 2):
+        for a in ac: bota(palheta(N(a), q * .5), (b * 3 + k) * q, .13)
+save("sanfona", lp(o, 5200), .6)

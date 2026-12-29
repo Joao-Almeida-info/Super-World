@@ -134,6 +134,7 @@ var gym := ""            # exercício no ritmo, dentro da câmara
 var armor := 1.0
 var swift := 1.0
 
+var folego_k := 1.0
 func stats() -> void:
 	var st: Array = Look.STATS[race]
 	max_hp = st[0]
@@ -152,6 +153,13 @@ func stats() -> void:
 		run *= 1.0 + (pr.mult("veloz") - 1.0) * 0.6
 		swift = pr.mult("veloz")
 		armor = pr.mult("defesa")
+		# o que cada um dos Sete ensinou
+		dodge_cost *= 0.82 if pr.n.has("irm_Medo") else 1.0
+		folego_k = 1.25 if pr.n.has("irm_Alegria") else 1.0
+		armor *= 0.93 if pr.n.has("irm_Culpa") else 1.0
+		max_stamina += 20.0 if pr.n.has("irm_Tristeza") else 0.0
+		dmg *= 1.06 if pr.n.has("irm_Raiva") else 1.0
+		max_hp += 25.0 if pr.n.has("irm_Saudade") else 0.0
 
 
 # cada raça voa do seu jeito. O humano não voa com o corpo: a espada carrega
@@ -2156,7 +2164,7 @@ func _passo_f(delta: float) -> void:
 	if not charging:
 		ki = minf(max_ki, ki + 2.5 * delta)
 	if not blocking and not action in ["atk", "dodge"]:
-		stamina = minf(max_stamina, stamina + 24.0 * delta)
+		stamina = minf(max_stamina, stamina + 24.0 * folego_k * delta)
 
 
 # voo livre: não gasta ki e não tem teto; segue para onde a câmera aponta

@@ -113,6 +113,7 @@ func anim_set() -> Array:
 
 
 var broom: Node3D
+var fixo := ""
 var via: Array = []        # estrada por onde ele viaja
 var via_s := 0.0
 var via_d := 1.0
@@ -236,6 +237,12 @@ func _passo_f(delta: float) -> void:
 	feel = "happy" if anim.assigned_animation == "p/wave" else ("talk" if lip.x >= 0.0 else "")
 	if p.length() > 90.0:
 		anim.pause()
+		return
+	if fixo != "":
+		# sentado na roda: ninguém levanta para falar
+		gaze = main.player.global_position + Vector3(0, 0.9, 0) if p.length() < 9.0 and fixo != "p/deita" else Vector3.INF
+		play(fixo, 1.0, false, 0.3)
+		global_position.y = w.ground(global_position.x, global_position.z)
 		return
 	if main.talking and p.length() > 9.0:
 		# no fundo da conversa: fica à toa, sem gastar conta

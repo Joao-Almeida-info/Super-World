@@ -25,6 +25,7 @@ func _ready() -> void:
 			for i in TOMADAS[n]:
 				l.append(load("res://sounds/%s_%d.ogg" % [n, i + 1]))
 			streams[n] = l
+	streams["sanfona"] = load("res://sounds/sanfona.wav")
 	streams["vapor"] = load("res://sounds/vapor.wav")
 	for q in [["lam_corte", 3], ["lam_saca", 2], ["lam_toque", 3]]:
 		streams[q[0]] = range(q[1]).map(func(i): return load("res://sounds/%s_%d.wav" % [q[0], i + 1]))
@@ -53,7 +54,7 @@ func sound(n: String, pitch := 1.0, volume := 0.0) -> void:
 	next = (next + 1) % pool.size()
 	a.stream = _tomada(n)
 	a.bus = "Voz" if n.begins_with("voz") else "Efeitos"
-	a.pitch_scale = pitch * randf_range(0.93, 1.07)
+	a.pitch_scale = pitch * (randf_range(0.93, 1.07) if n != "sanfona" else 1.0)
 	a.volume_db = volume
 	a.play()
 
