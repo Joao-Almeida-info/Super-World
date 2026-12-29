@@ -1554,7 +1554,10 @@ var boceja_t := 0.0
 
 # humano voa em pé na espada; ela nasce na primeira vez que alguém precisa dela
 const Prancha = preload("res://scripts/prancha.gd")
+const Patas = preload("res://scripts/patas.gd")
+const PedraVoo = preload("res://scripts/pedra_voo.gd")
 var prancha: Node3D
+var apoio: Node3D      # o que segura as outras raças no ar: marca de pata ou pedra
 func _ganha_espada() -> void:
 	if prancha == null and is_inside_tree():
 		prancha = Prancha.new()
@@ -1565,6 +1568,10 @@ func _ganha_espada() -> void:
 func play(n: String, speed := 1.0, restart := false, blend := 0.16) -> void:
 	if n.begins_with("p/esp_") and prancha == null:
 		_ganha_espada()
+	elif apoio == null and (n.begins_with("p/fer_") or n.begins_with("p/roc_")) and is_inside_tree():
+		apoio = (Patas if n.begins_with("p/fer_") else PedraVoo).new()
+		add_child(apoio)
+		apoio.monta(self)
 	if anim.assigned_animation.begins_with("p/pulo_") and n != anim.assigned_animation:
 		anim.speed_scale = 1.0      # o passo do pulo era da física
 	if restart:

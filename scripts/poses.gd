@@ -25,7 +25,7 @@ static func polegar(sk: Skeleton3D, sd: String, j: int, curl: float) -> Basis:
 
 static var cache: AnimationLibrary
 # poses que não tocam o chão
-const AIR := ["esp_par", "esp_voa", "esp_vel", "esp_freia", "esp_monta", "hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin", "sky", "drop", "flexao", "leap", "senta", "caido", "bandeira", "no_colo", "colo", "colo_grito", "medita", "deita", "carona", "nada", "boia", "monta", "flutua", "fly_1", "fly_fast_1", "fly_2", "fly_fast_2", "fly_3", "fly_fast_3", "q_cruza", "q_relaxa", "q_mergulho", "q_senta", "q_estrela", "q_mortal", "q_soneca", "q_trono", "q_piao", "q_solta", "q_e_sky", "q_e_cruza", "q_e_relaxa", "q_e_mergulho", "q_e_senta", "q_e_estrela", "q_e_mortal", "q_e_soneca", "q_e_trono", "q_e_piao", "fonte", "retoma", "plana", "pousa_ar", "lua_sai", "lua_ar", "lua_chega", "lua_vira", "lua_mola"]
+const AIR := ["fer_voa", "fer_vel", "fer_par", "fer_freia", "fer_salta", "roc_par", "roc_voa", "roc_vel", "roc_freia", "roc_monta", "esp_par", "esp_voa", "esp_vel", "esp_freia", "esp_monta", "hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin", "sky", "drop", "flexao", "leap", "senta", "caido", "bandeira", "no_colo", "colo", "colo_grito", "medita", "deita", "carona", "nada", "boia", "monta", "flutua", "fly_1", "fly_fast_1", "fly_2", "fly_fast_2", "fly_3", "fly_fast_3", "q_cruza", "q_relaxa", "q_mergulho", "q_senta", "q_estrela", "q_mortal", "q_soneca", "q_trono", "q_piao", "q_solta", "q_e_sky", "q_e_cruza", "q_e_relaxa", "q_e_mergulho", "q_e_senta", "q_e_estrela", "q_e_mortal", "q_e_soneca", "q_e_trono", "q_e_piao", "fonte", "retoma", "plana", "pousa_ar", "lua_sai", "lua_ar", "lua_chega", "lua_vira", "lua_mola"]
 # golpes: o pé de apoio fica cravado e o quadril passa por cima dele
 const PIN := ["jab", "cross", "hook", "kick", "knee", "upper", "palm", "spin", "hammer", "body", "slam", "settle_l", "settle_r", "rest_l", "rest_r"]
 # atraso de cada junta em segundos: o quadril puxa, a mão chega por último
@@ -149,6 +149,8 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 		"ar": [Vector3(-0.46, -0.88, 0.0), Vector3(-0.18, -0.92, 0.28)], "ll": [Vector3(0.12, -0.98, 0.04), Vector3(0.03, -0.95, -0.3)], "lr": [Vector3(-0.13, -0.88, 0.42), Vector3(-0.05, -0.85, -0.5)]})
 	_add(sk, "hover", [[0.0, hover], [1.0, hover2], [2.0, hover]], true)
 	_espada(sk)
+	_ferino(sk)
+	_rochoso(sk)
 
 	# cruzeiro: peito à frente, braços soltos para trás, uma perna flexionada
 	var fly := {"fist": 0.55, "y": 0.0, "hip": Vector3(52, 0, 0), "spine": Vector3(-14, 0, 0), "head": Vector3(-36, 0, 0),
@@ -1259,6 +1261,136 @@ static func _espada(sk: Skeleton3D) -> void:
 	var tranco := pisa(sk, p(vel, {"y": -0.44, "spine": Vector3(34, 24, 0), "head": Vector3(-30, 24, 0)}), PL, PR, Vector3(-0.6, 0, 0.8), Vector3(-0.8, 0, 0.6))
 	var sobe := pisa(sk, p(voa, {"y": -0.05}), PL, PR, Vector3(-0.75, 0, 0.7), Vector3(-0.9, 0, 0.35))
 	_add(sk, "esp_monta", [[0.0, enc], [0.17, enc], [0.27, tranco, "out"], [0.40, tranco], [0.66, sobe, "io"], [0.92, voa, "io"]])
+
+
+# ponta por alvo, em metros a partir do chão do corpo: tornozelo ou punho vai até lá e o joelho ou cotovelo aponta para onde se manda
+static func perna_em(sk: Skeleton3D, d: Dictionary, sd: String, alvo: Vector3, joelho: Vector3) -> void:
+	var hip := _e(d["hip"])
+	var pel := sk.get_bone_global_rest(sk.find_bone("pelvis")).origin
+	var th := sk.get_bone_global_rest(sk.find_bone("thigh_" + sd)).origin
+	var kn := sk.get_bone_global_rest(sk.find_bone("calf_" + sd)).origin
+	var fo := sk.get_bone_global_rest(sk.find_bone("foot_" + sd)).origin
+	var l1 := th.distance_to(kn)
+	var l2 := kn.distance_to(fo)
+	var to := alvo - (pel + Vector3(0, d["y"], 0) + hip * (th - pel))
+	var n := clampf(to.length(), 0.2, (l1 + l2) * 0.985)
+	var u := to.normalized()
+	var sv := (joelho - u * joelho.dot(u)).normalized()
+	var c := acos(clampf((l1 * l1 + n * n - l2 * l2) / (2.0 * l1 * n), -1.0, 1.0))
+	var up := u * cos(c) + sv * sin(c)
+	d["l" + sd] = [hip.inverse() * up, hip.inverse() * (u * n - up * l1).normalized()]
+
+
+static func braco_em(sk: Skeleton3D, d: Dictionary, sd: String, alvo: Vector3, cotovelo: Vector3) -> void:
+	var sg := 1.0 if sd == "l" else -1.0
+	var hip := _e(d["hip"])
+	var chest := hip * _e(d["spine"])
+	var ua := Vector3(sg * 0.3, -0.6, 0.6)
+	for it in 4:
+		var at := sk.get_bone_global_rest(sk.find_bone("pelvis")).origin
+		var last := at
+		var rot := hip
+		at.y += d["y"]
+		for k in 3:
+			var o := sk.get_bone_global_rest(sk.find_bone("spine_0%d" % (k + 1))).origin
+			at += rot * (o - last)
+			last = o
+			rot = hip * _e((d["spine"] as Vector3) * (k + 1) / 3.0)
+		var co := sk.get_bone_global_rest(sk.find_bone("clavicle_" + sd)).origin
+		at += chest * (co - last)
+		at += chest * Basis(Vector3.BACK, sg * clampf(ua.y + 0.35, -0.2, 1.2) * 0.32) * Basis(Vector3.UP, -sg * clampf(ua.z, -0.8, 1.0) * 0.26) * (sk.get_bone_global_rest(sk.find_bone("upperarm_" + sd)).origin - co)
+		var l1 := 0.251
+		var l2 := 0.2436
+		var to := alvo - at
+		var n := clampf(to.length(), 0.12, (l1 + l2) * 0.985)
+		var u := to.normalized()
+		var sv := (cotovelo - u * cotovelo.dot(u)).normalized()
+		var a := acos(clampf((l1 * l1 + n * n - l2 * l2) / (2.0 * l1 * n), -1.0, 1.0))
+		var up := u * cos(a) + sv * sin(a)
+		ua = chest.inverse() * up
+		d["a" + sd] = [ua, chest.inverse() * ((at + u * n) - (at + up * l1)).normalized()]
+
+
+# quatro patas: [y, inclinação do quadril, coluna, pé esq (y,z), pé dir, mão esq, mão dir]
+static func _bicho(sk: Skeleton3D, y: float, q: float, col: float, pl: Vector2, pr: Vector2, ml: Vector2, mr: Vector2, gira := 0.0, fl := 28.0) -> Dictionary:
+	var d := {"air": true, "pes": true, "fist": 0.30, "y": y, "hip": Vector3(q, gira, 0), "spine": Vector3(col, -gira * 1.6, 0), "head": Vector3(-clampf((q + col) * 0.80, -20.0, 66.0), gira * 0.6, 0), "fl": fl, "fr": fl}
+	perna_em(sk, d, "l", Vector3(0.13, pl.x, pl.y), Vector3(0.30, 0.25, 1))
+	perna_em(sk, d, "r", Vector3(-0.13, pr.x, pr.y), Vector3(-0.30, 0.25, 1))
+	braco_em(sk, d, "l", Vector3(0.17, ml.x, ml.y), Vector3(0.55, 0.25, -1))
+	braco_em(sk, d, "r", Vector3(-0.17, mr.x, mr.y), Vector3(-0.55, 0.25, -1))
+	return d
+
+
+# FERINO: não flutua. Corre em cima do ar, de quatro, e só continua no alto porque continua batendo a pata
+static func _ferino(sk: Skeleton3D) -> void:
+	# [y, quadril, coluna, pé esq y z, pé dir y z, mão esq y z, mão dir y z, gira, ponta do pé]
+	for g in [["fer_voa", 0.56, 0.86, 0.0], ["fer_vel", 0.42, 1.12, 0.03]]:
+		var a: float = g[2]
+		var so: float = g[3]
+		var ks := [[0.0, -0.30 + so, 74, 34, 0.24, 0.16 * a, 0.20, 0.06 * a, 0.20, 0.16, 0.24, 0.05, 2, 10],
+			[0.20, -0.40, 72, 14, 0.10, 0.20 * a, 0.12, 0.02, 0.42, 0.72, 0.34, 0.58, 4, 6],
+			[0.44, -0.27 + so, 80, -14, 0.36, -0.74 * a, 0.26, -0.90 * a, 0.44, 0.98, 0.36, 0.92, -2, 52],
+			[0.64, -0.33, 86, -4, 0.62, -0.62 * a, 0.54, -0.74 * a, 0.06, 0.78, 0.10, 0.62, -4, 44],
+			[0.82, -0.34, 82, 18, 0.44, -0.16, 0.36, -0.28, 0.10, 0.30, 0.06, 0.18, 0, 24]]
+		var ch := []
+		for i in 17:
+			var u := fmod(i / 16.0, 1.0)
+			var j := 0
+			while j < 4 and u >= ks[j + 1][0]:
+				j += 1
+			var t0: float = ks[j][0]
+			var t1: float = ks[(j + 1) % 5][0] + (1.0 if j == 4 else 0.0)
+			var w := (u - t0) / (t1 - t0)
+			var v := []
+			for c in range(1, 14):
+				v.append(cubic_interpolate(float(ks[j][c]), float(ks[(j + 1) % 5][c]), float(ks[(j + 4) % 5][c]), float(ks[(j + 2) % 5][c]), w))
+			ch.append([g[1] * i / 16.0, _bicho(sk, v[0], v[1], v[2], Vector2(v[3], v[4]), Vector2(v[5], v[6]), Vector2(v[7], v[8]), Vector2(v[9], v[10]), v[11], v[12]), "lin"])
+		_add(sk, g[0], ch, true)
+	# parado ele não consegue: pisoteia o ar, uma pata de cada vez, e o corpo sobe e desce
+	var pa := []
+	for i in 4:
+		var b := [0.05, 0.05, 0.05, 0.05]
+		b[[0, 3, 1, 2][i]] = 0.30
+		pa.append(_bicho(sk, -0.44 + 0.05 * (i % 2), 58, 14, Vector2(b[0], -0.10), Vector2(b[1], 0.06), Vector2(b[2], 0.50), Vector2(b[3], 0.42), [4.0, -4.0, -3.0, 3.0][i], 8.0))
+	_add(sk, "fer_par", [[0.0, pa[0]], [0.17, pa[1], "io"], [0.34, pa[2], "io"], [0.51, pa[3], "io"], [0.68, pa[0], "io"]], true)
+	# freia cravando as quatro
+	var fr := _bicho(sk, -0.46, 40, 26, Vector2(0.07, 0.46), Vector2(0.07, 0.30), Vector2(0.06, 0.78), Vector2(0.06, 0.66), 0.0, -8.0)
+	_add(sk, "fer_freia", [[0.0, pa[1]], [0.12, fr, "out"], [0.45, p(fr, {"y": -0.43})], [0.80, pa[0], "io"]])
+	# salto: agacha como gato, estica inteiro, e a primeira patada já é no ar
+	var mola_ := _bicho(sk, -0.60, 52, 34, Vector2(0.08, 0.06), Vector2(0.08, -0.04), Vector2(0.06, 0.54), Vector2(0.06, 0.46), 0.0, 4.0)
+	var lanca := _bicho(sk, -0.05, 40, -16, Vector2(0.12, -0.50), Vector2(0.10, -0.62), Vector2(1.30, 0.62), Vector2(1.24, 0.70), 3.0, 56.0)
+	var enrola := _bicho(sk, -0.26, 70, 34, Vector2(0.30, 0.14), Vector2(0.24, 0.02), Vector2(0.44, 0.56), Vector2(0.40, 0.46), 2.0, 10.0)
+	_add(sk, "fer_salta", [[0.0, mola_], [0.20, mola_, "out"], [0.34, lanca, "out"], [0.52, lanca], [0.74, enrola, "io"], [0.86, pa[0], "io"]])
+
+
+# ROCHOSO: arranca um pedaço do chão e fica em cima. Pesado: base larga, joelho dobrado, o corpo manda na pedra
+static func _rochoso(sk: Skeleton3D) -> void:
+	var pe := func(d: Dictionary, fz: float) -> Dictionary:
+		perna_em(sk, d, "l", Vector3(0.27, 0.095, 0.08 + fz), Vector3(0.45, 0, 1))
+		perna_em(sk, d, "r", Vector3(-0.27, 0.095, -0.08 + fz), Vector3(-0.45, 0, 1))
+		d["chapa"] = [16.0, -16.0]
+		return d
+	var par: Dictionary = pe.call({"air": true, "fist": 1.0, "y": -0.09, "hip": Vector3(4, 0, 0), "spine": Vector3(4, 0, 0), "head": Vector3(-6, 0, 0),
+		"al": [Vector3(0.44, -0.88, 0.10), Vector3(0.18, -0.90, 0.38)], "ar": [Vector3(-0.44, -0.88, 0.10), Vector3(-0.18, -0.90, 0.38)]}, 0.0)
+	var par2: Dictionary = pe.call(p(par, {"y": -0.105, "spine": Vector3(1, 0, 0), "head": Vector3(-3, 0, 0), "al": [Vector3(0.48, -0.86, 0.08), Vector3(0.22, -0.90, 0.36)], "ar": [Vector3(-0.48, -0.86, 0.08), Vector3(-0.22, -0.90, 0.36)]}), 0.0)
+	_add(sk, "roc_par", [[0.0, par], [1.7, par2, "io"], [3.4, par, "io"]], true)
+	var voa: Dictionary = pe.call(p(par, {"y": -0.20, "hip": Vector3(16, 0, 0), "spine": Vector3(14, 0, 0), "head": Vector3(-24, 0, 0),
+		"al": [Vector3(0.62, -0.74, -0.10), Vector3(0.30, -0.74, 0.55)], "ar": [Vector3(-0.62, -0.74, -0.10), Vector3(-0.30, -0.74, 0.55)]}), -0.04)
+	var voa2: Dictionary = pe.call(p(voa, {"y": -0.225, "spine": Vector3(16, 0, 1.5)}), -0.04)
+	_add(sk, "roc_voa", [[0.0, voa], [0.9, voa2, "io"], [1.8, voa, "io"]], true)
+	# rápido: abaixa, uma mão agarra a beira da pedra
+	var vel: Dictionary = pe.call(p(par, {"fist": 0.55, "y": -0.47, "hip": Vector3(34, 10, 0), "spine": Vector3(34, 8, 0), "head": Vector3(-50, -14, 0), "ar": [Vector3(-0.74, -0.30, -0.60), Vector3(-0.60, -0.10, -0.80)]}), -0.10)
+	braco_em(sk, vel, "l", Vector3(0.10, 0.08, 0.66), Vector3(0.8, 0.5, 0.0))
+	var vel2 := p(vel, {"head": Vector3(-48, -14, 2)})
+	_add(sk, "roc_vel", [[0.0, vel], [0.18, vel2, "io"], [0.40, vel, "io"]], true)
+	var fre: Dictionary = pe.call(p(par, {"y": -0.30, "hip": Vector3(-14, 0, 0), "spine": Vector3(16, 0, 0), "head": Vector3(4, 0, 0),
+		"al": [Vector3(0.80, -0.30, 0.45), Vector3(0.50, 0.10, 0.86)], "ar": [Vector3(-0.80, -0.30, 0.45), Vector3(-0.50, 0.10, 0.86)]}), 0.10)
+	_add(sk, "roc_freia", [[0.0, voa], [0.20, fre, "out"], [0.55, fre], [1.1, par, "io"]])
+	# pisão: levanta o joelho, desce com o corpo todo, a terra solta e empurra ele para cima
+	var ergue: Dictionary = pe.call(p(par, {"y": -0.05, "hip": Vector3(-6, 0, 5), "spine": Vector3(-4, 0, -6), "head": Vector3(12, 0, 0), "al": [Vector3(0.70, -0.40, 0.55), Vector3(0.10, 0.60, 0.75)], "ar": [Vector3(-0.70, -0.40, 0.55), Vector3(-0.10, 0.60, 0.75)]}), 0.0)
+	perna_em(sk, ergue, "r", Vector3(-0.24, 0.62, 0.34), Vector3(-0.35, 0.3, 1))
+	var pisa_: Dictionary = pe.call(p(par, {"y": -0.42, "hip": Vector3(30, 0, 0), "spine": Vector3(26, 0, 0), "head": Vector3(-30, 0, 0), "al": [Vector3(0.66, -0.70, -0.25), Vector3(0.30, -0.95, 0.05)], "ar": [Vector3(-0.66, -0.70, -0.25), Vector3(-0.30, -0.95, 0.05)]}), 0.0)
+	_add(sk, "roc_monta", [[0.0, par], [0.26, ergue, "io"], [0.34, ergue], [0.42, pisa_, "in"], [0.66, p(pisa_, {"y": -0.45})], [1.05, voa, "io"], [1.35, par, "io"]])
 
 
 static func _asa() -> Dictionary:

@@ -15,6 +15,7 @@ var pe_l := -1
 var pe_r := -1
 var costas := -1
 var atras := Vector3.ZERO   # onde ela está quando ele é arrancado de cima
+var desvio := Vector3.ZERO
 var brilho: StandardMaterial3D
 
 
@@ -126,9 +127,12 @@ func _process(delta: float) -> void:
 	if em_pe and k > 0.8:
 		meio = meio.lerp((g * f.skeleton.get_bone_global_pose(pe_l).origin + g * f.skeleton.get_bone_global_pose(pe_r).origin) * 0.5 - b.y * 0.100 * esc - b.z * 0.04 * esc, 0.5)
 	# pancada: ele sai da lâmina, ela fica para trás e corre atrás dele
-	atras = atras.lerp(meio, 1.0 - exp(-(5.0 if not em_pe else 60.0) * delta)) if atras.distance_to(meio) < 9.0 and k >= 1.0 else meio
-	if em_pe and atras.distance_to(meio) < 0.25:
-		atras = meio
+	if em_pe or k < 1.0:
+		desvio = desvio * exp(-12.0 * delta) if desvio.length() < 9.0 else Vector3.ZERO
+		atras = meio + desvio
+	else:
+		atras = atras.lerp(meio, 1.0 - exp(-5.0 * delta))
+		desvio = atras - meio
 	var pe := Transform3D(b, atras + b.y * afunda)
 	# nas costas: atravessada, cabo por cima do ombro direito
 	var e: Transform3D = g * f.skeleton.get_bone_global_pose(costas) * f.skeleton.get_bone_global_rest(costas).affine_inverse()
