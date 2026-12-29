@@ -161,13 +161,34 @@ const NA_PATA := {"p/hover": "p/fer_par", "p/fly": "p/fer_voa", "p/fly_1": "p/fe
 	"p/fly_fast": "p/fer_vel", "p/fly_fast_1": "p/fer_vel", "p/fly_fast_2": "p/fer_vel", "p/fly_fast_3": "p/fer_vel", "p/fly_spin": "p/fer_vel", "p/fly_brake": "p/fer_freia", "p/pousa_ar": "p/fer_par", "p/retoma": "p/fer_voa"}
 const NA_PEDRA := {"p/hover": "p/roc_par", "p/fly": "p/roc_voa", "p/fly_1": "p/roc_voa", "p/fly_2": "p/roc_voa", "p/fly_3": "p/roc_voa", "p/fly_up": "p/roc_voa", "p/plana": "p/roc_voa", "p/fly_go": "p/roc_voa",
 	"p/fly_fast": "p/roc_vel", "p/fly_fast_1": "p/roc_vel", "p/fly_fast_2": "p/roc_vel", "p/fly_fast_3": "p/roc_vel", "p/fly_spin": "p/roc_vel", "p/fly_brake": "p/roc_freia", "p/pousa_ar": "p/roc_par", "p/retoma": "p/roc_voa"}
+const PREF := {"Cristalino": "cri", "Abissal": "abi", "Astral": "ast", "Autômato": "aut"}
+var na_raca := {}
+func _na_raca() -> Dictionary:
+	if na_raca.get("r", "") != race:
+		na_raca = {"r": race}
+		for k in NA_PEDRA:
+			na_raca[k] = String(NA_PEDRA[k]).replace("roc_", PREF[race] + "_")
+	return na_raca
+
+
+# o quanto a raça corre no ar: vem do que segura ela lá em cima
+func ritmo_raca() -> float:
+	if race == "Rochoso":
+		return 0.82
+	if race == "Áureo":
+		return 1.0 + 0.16 * turbo      # o corpo inteiro é ki: em linha reta ninguém pega, mas ele paga por isso
+	if apoio != null and apoio.has_method("ritmo"):
+		return apoio.ritmo()
+	return 1.0
+
+
 func na_espada() -> bool:
 	return race == "Humano"
 
 
 # cada raça voa do seu jeito; quem não está aqui ainda voa com o corpo
 func jeito_ar() -> Dictionary:
-	return NA_ESPADA if race == "Humano" else NA_PATA if race == "Ferino" else NA_PEDRA if race == "Rochoso" else {}
+	return NA_ESPADA if race == "Humano" else NA_PATA if race == "Ferino" else NA_PEDRA if race == "Rochoso" else _na_raca() if PREF.has(race) else {}
 
 
 func play(n: String, speed := 1.0, restart := false, blend := 0.16) -> void:
@@ -175,7 +196,7 @@ func play(n: String, speed := 1.0, restart := false, blend := 0.16) -> void:
 		n = jeito_ar()[n]
 		if n != "p/esp_monta" and not n.ends_with("_freia"):
 			restart = false
-			if anim.assigned_animation in ["p/esp_monta", "p/esp_freia", "p/fer_salta", "p/fer_freia", "p/roc_monta", "p/roc_freia"] and anim.is_playing() and anim.current_animation_position < anim.current_animation_length - 0.08:
+			if (anim.assigned_animation.ends_with("_freia") or anim.assigned_animation.ends_with("_sobe") or anim.assigned_animation in ["p/esp_monta", "p/esp_freia", "p/fer_salta", "p/fer_freia", "p/roc_monta", "p/roc_freia"]) and anim.is_playing() and anim.current_animation_position < anim.current_animation_length - 0.08:
 				return          # termina de se ajeitar na lâmina antes de mudar
 			blend = maxf(blend, 0.30)
 	super(n, speed, restart, blend)
@@ -545,7 +566,7 @@ func _jet_body(delta: float) -> void:
 			k *= smoothstep(0.35, 0.95, reto)
 		if not jeito_ar().is_empty():
 			# em pé na lâmina ninguém deita: ela empina até certo ponto, e a curva é o corpo inteiro que inclina
-			var lim: float = {"Rochoso": 0.32, "Ferino": 1.05}.get(race, 0.66)
+			var lim: float = {"Rochoso": 0.32, "Ferino": 1.05, "Cristalino": 1.25, "Abissal": 1.4, "Astral": 0.45, "Autômato": 1.25}.get(race, 0.66)
 			var sub := clampf(asin(clampf(velocity.y / maxf(sp, 1.0), -1.0, 1.0)), -lim, lim)
 			var lado := Vector3.UP.cross(-h).normalized()
 			goal = up.slerp(Basis(lado, Vector3.UP, -h).orthonormalized() * Basis(Vector3.RIGHT, sub) * Basis(Vector3.BACK, banco * (0.45 if race == "Rochoso" else 0.85) - roll_k * 0.35), k).orthonormalized()
@@ -841,10 +862,10 @@ func toggle_fly() -> void:
 		get_parent().fx.sound("dodge", 0.8, -2.0)
 		get_parent().fx.dust(global_position, 4, 1.2)
 	else:
-		start_action("takeoff", {"Humano": 0.74, "Ferino": 0.72, "Rochoso": 1.05}.get(race, 0.5))
+		start_action("takeoff", {"Humano": 0.74, "Ferino": 0.72, "Rochoso": 1.05, "Cristalino": 0.80, "Abissal": 0.78, "Astral": 0.95, "Autômato": 0.82}.get(race, 0.5))
 		if na_espada():
 			_ganha_espada()
-		play({"Ferino": "p/fer_salta", "Rochoso": "p/roc_monta"}.get(race, "p/takeoff"), 1.0, true, 0.08)
+		play({"Ferino": "p/fer_salta", "Rochoso": "p/roc_monta"}.get(race, "p/%s_sobe" % PREF[race] if PREF.has(race) else "p/takeoff"), 1.0, true, 0.08)
 
 
 var raiva = preload("res://scripts/raiva.gd").new(self)
@@ -1569,6 +1590,32 @@ func _update_action(delta: float) -> void:
 				main.ajustes.buzz(45)
 			if did_hit:
 				velocity.y = 8.5 * smoothstep(0.0, 0.22, t - 0.44) * (1.0 - 0.8 * smoothstep(0.75, 1.05, t))
+		"takeoff" when PREF.has(race):
+			var hora: float = {"Cristalino": 0.32, "Abissal": 0.24, "Astral": 0.34, "Autômato": 0.36}[race]
+			velocity.x = 0.0
+			velocity.z = 0.0
+			if not did_hit and t >= hora:
+				did_hit = true
+				flying = true
+				match race:
+					"Autômato":
+						# o jato empurra o chão antes de empurrar ele
+						main.fx.dust(global_position, 14, 3.0)
+						main.fx.sound("sonic", 0.7, -4.0)
+						main.fx.shake(0.3)
+						main.ajustes.buzz(35)
+					"Cristalino":
+						main.fx.dust(global_position, 9, 2.6, Color(0.92, 0.97, 1.0, 0.5))
+						main.fx.sound("pano", 0.7, -3.0)
+					"Abissal":
+						main.fx.dust(global_position, 6, 1.6)
+						main.fx.sound("mergulho", 1.2, -9.0)
+					"Astral":
+						main.fx.ring(global_position + Vector3(0, 0.1, 0), aura_color.lightened(0.4), 1.8, 0.7)
+						main.fx.sound("an_brilho", 0.8, -9.0)
+			if did_hit:
+				var w := clampf((t - hora) / 0.42, 0.0, 1.0)
+				velocity.y = {"Cristalino": 15.0, "Abissal": 18.0, "Astral": 4.5, "Autômato": 20.0}[race] * (1.0 - w * 0.9)
 		"takeoff":
 			if not did_hit and t >= 0.24:
 				did_hit = true
@@ -2128,12 +2175,16 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 				dir = c.z * minf(j.y, -absf(j.x) * 0.9 if velocity.length() > 6.0 else j.y) if j.y < 0.45 else c.z * j.y * 0.5
 			# direcional todo para a frente por um tempo liga o turbo
 			turbo = minf(1.0, turbo + delta * 0.3) if stick > 0.9 and (j.y < -0.5 or jet and j.y < 0.2 and turbo > 0.1) else maxf(0.0, turbo - delta * (0.5 if jet else 1.5))
-			want = dir * lerpf(FLY_SPEED, main.TURBO_SPEED, turbo * turbo) * swift * (0.82 if race == "Rochoso" else 1.0) * pace * (1.0 + (0.65 * main.voo.rush + 0.85 * boost_k) * turbo)
+			want = dir * lerpf(FLY_SPEED, main.TURBO_SPEED, turbo * turbo) * swift * ritmo_raca() * pace * (1.0 + (0.65 * main.voo.rush + 0.85 * boost_k) * turbo)
 			turn((-fly_b.z if absf(fly_b.z.y) < 0.95 else Vector3.ZERO) if jet else dir, delta, 9.0 if jet else 7.0)
 		else:
 			turbo = maxf(0.0, turbo - delta * 2.0)
+	if race == "Áureo" and turbo > 0.5 and not boost:
+		ki = maxf(0.0, ki - 2.4 * delta)
+		if ki <= 0.5:
+			turbo = minf(turbo, 0.5)
 	if main.btn["pulo"]:
-		want.y += lerpf(11.0, {"Humano": 38.0, "Rochoso": 32.0}.get(race, 60.0), turbo) * pace      # a espada sobe em rampa, não em pé
+		want.y += lerpf(11.0, {"Humano": 38.0, "Rochoso": 32.0, "Cristalino": 40.0, "Astral": 44.0, "Autômato": 72.0}.get(race, 60.0), turbo) * pace      # a espada sobe em rampa, não em pé
 	if main.btn["blk"] and foe == null:
 		want.y -= lerpf(13.0, 60.0, turbo) * pace
 	# arco: a velocidade gira para o novo rumo em vez de cortar caminho, e solta devagar
@@ -2245,6 +2296,10 @@ func _plana(delta: float, want: Vector3, stick: float, j: Vector2, sp0: float) -
 	var giro_max := 7.0
 	if na_espada() or race == "Ferino":
 		giro_max = 9.0
+	elif race in ["Áureo", "Autômato"]:
+		giro_max = 4.8      # quem é só empurrão faz curva aberta
+	elif race == "Abissal":
+		giro_max = 9.5
 	elif race == "Rochoso":
 		giro_max = 3.6      # pedra não faz curva fechada
 	if volta_t < 1.6:

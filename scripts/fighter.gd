@@ -1575,6 +1575,10 @@ func _ganha_espada() -> void:
 func play(n: String, speed := 1.0, restart := false, blend := 0.16) -> void:
 	if (n.begins_with("p/esp_") or n.begins_with("p/lam_")) and prancha == null:
 		_ganha_espada()
+	elif apoio == null and n.substr(2, 4) in ["cri_", "abi_", "ast_", "aut_"] and is_inside_tree():
+		apoio = preload("res://scripts/voo_raca.gd").new()
+		add_child(apoio)
+		apoio.monta(self, n.substr(2, 3))
 	elif apoio == null and (n.begins_with("p/fer_") or n.begins_with("p/roc_")) and is_inside_tree():
 		apoio = (Patas if n.begins_with("p/fer_") else PedraVoo).new()
 		add_child(apoio)

@@ -13,5 +13,6 @@ for i, (a, b) in enumerate([(900, 3800), (1200, 4600), (750, 3300)]):
 for i in range(2):
     d = .55; t = T(d); x = bp(nz(d), 2600, 8800) * np.clip(t / .05, 0, 1) * np.exp(-np.clip(t - .18, 0, 9) * 16) * (.7 + .3 * np.sin(2 * np.pi * (70 + 260 * t) * t))
     r = aco(d, 1720 + 120 * i, 7) * np.clip((t - .14) / .02, 0, 1); save(f"lam_saca_{i+1}", x * .6 + r * .35, .6)
+d = 1.9; t = T(d); save("vapor", bp(nz(d), 1500, 9000) * np.clip(t / .04, 0, 1) * np.exp(-t * 1.7) + .5 * bp(nz(d), 300, 1200) * np.exp(-t * 5), .75)
 for i in range(3):
     d = .6; x = aco(d, 1180 + 170 * i, 9) + .6 * aco(d, 1737 + 90 * i, 12); n = nz(d) * np.exp(-T(d) * 160); save(f"lam_toque_{i+1}", x * .5 + n * 1.2, .7)

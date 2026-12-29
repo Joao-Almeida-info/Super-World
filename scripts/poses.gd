@@ -25,7 +25,7 @@ static func polegar(sk: Skeleton3D, sd: String, j: int, curl: float) -> Basis:
 
 static var cache: AnimationLibrary
 # poses que não tocam o chão
-const AIR := ["fer_voa", "fer_vel", "fer_par", "fer_freia", "fer_salta", "roc_par", "roc_voa", "roc_vel", "roc_freia", "roc_monta", "esp_par", "esp_voa", "esp_vel", "esp_freia", "esp_monta", "hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin", "sky", "drop", "flexao", "leap", "senta", "caido", "bandeira", "no_colo", "colo", "colo_grito", "medita", "deita", "carona", "nada", "boia", "monta", "flutua", "fly_1", "fly_fast_1", "fly_2", "fly_fast_2", "fly_3", "fly_fast_3", "q_cruza", "q_relaxa", "q_mergulho", "q_senta", "q_estrela", "q_mortal", "q_soneca", "q_trono", "q_piao", "q_solta", "q_e_sky", "q_e_cruza", "q_e_relaxa", "q_e_mergulho", "q_e_senta", "q_e_estrela", "q_e_mortal", "q_e_soneca", "q_e_trono", "q_e_piao", "fonte", "retoma", "plana", "pousa_ar", "lua_sai", "lua_ar", "lua_chega", "lua_vira", "lua_mola"]
+const AIR := ["cri_par", "cri_voa", "cri_vel", "cri_freia", "cri_sobe", "abi_par", "abi_voa", "abi_vel", "abi_freia", "abi_sobe", "ast_par", "ast_voa", "ast_vel", "ast_freia", "ast_sobe", "aut_par", "aut_voa", "aut_vel", "aut_freia", "aut_sobe", "fer_voa", "fer_vel", "fer_par", "fer_freia", "fer_salta", "roc_par", "roc_voa", "roc_vel", "roc_freia", "roc_monta", "esp_par", "esp_voa", "esp_vel", "esp_freia", "esp_monta", "hover", "fly", "fly_fast", "fly_up", "fly_brake", "fly_go", "fly_spin", "sky", "drop", "flexao", "leap", "senta", "caido", "bandeira", "no_colo", "colo", "colo_grito", "medita", "deita", "carona", "nada", "boia", "monta", "flutua", "fly_1", "fly_fast_1", "fly_2", "fly_fast_2", "fly_3", "fly_fast_3", "q_cruza", "q_relaxa", "q_mergulho", "q_senta", "q_estrela", "q_mortal", "q_soneca", "q_trono", "q_piao", "q_solta", "q_e_sky", "q_e_cruza", "q_e_relaxa", "q_e_mergulho", "q_e_senta", "q_e_estrela", "q_e_mortal", "q_e_soneca", "q_e_trono", "q_e_piao", "fonte", "retoma", "plana", "pousa_ar", "lua_sai", "lua_ar", "lua_chega", "lua_vira", "lua_mola"]
 # golpes: o pé de apoio fica cravado e o quadril passa por cima dele
 const PIN := ["jab", "cross", "hook", "kick", "knee", "upper", "palm", "spin", "hammer", "body", "slam", "settle_l", "settle_r", "rest_l", "rest_r"]
 # atraso de cada junta em segundos: o quadril puxa, a mão chega por último
@@ -584,6 +584,10 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	_add(sk, "carinho", pk)
 	# meditando: solto no ar, sobe e desce devagar
 	var med := p(sit, {"y": -0.42, "fist": 0.15, "hip": Vector3(0, 0, 0), "spine": Vector3(0, 0, 0), "head": Vector3(8, 0, 0)})
+	_cristalino(sk)
+	_abissal(sk)
+	_astral(sk, med)
+	_automato(sk)
 	_add(sk, "medita", [[0.0, med], [1.8, p(med, {"y": -0.34, "spine": Vector3(-3, 0, 0)}), "io"], [3.6, med, "io"]], true)
 	# deitado olhando o céu, mãos atrás da cabeça e um joelho para cima
 	var lie := {"air": true, "y": -0.86, "fist": 0.4, "hip": Vector3(-88, 0, 0), "spine": Vector3(4, 0, 0), "head": Vector3(18, 0, 0),
@@ -1330,6 +1334,118 @@ static func _bicho(sk: Skeleton3D, y: float, q: float, col: float, pl: Vector2, 
 	braco_em(sk, d, "l", Vector3(0.17, ml.x, ml.y), Vector3(0.55, 0.25, -1))
 	braco_em(sk, d, "r", Vector3(-0.17, mr.x, mr.y), Vector3(-0.55, 0.25, -1))
 	return d
+
+
+# CRISTALINO: quem voa são as asas de gelo; o corpo só se entrega ao vento. Peito aberto, ombro para trás, perna solta.
+static func _cristalino(sk: Skeleton3D) -> void:
+	var par := {"air": true, "fist": 0.12, "y": 0.0, "hip": Vector3(8, -6, 0), "spine": Vector3(-10, 4, 0), "head": Vector3(2, 0, 0),
+		"al": [Vector3(0.72, -0.68, -0.14), Vector3(0.50, -0.80, 0.34)], "ar": [Vector3(-0.72, -0.68, -0.14), Vector3(-0.50, -0.80, 0.34)],
+		"ll": [Vector3(0.08, -0.90, 0.42), Vector3(0.02, -0.92, -0.38)], "lr": [Vector3(-0.08, -0.99, 0.04), Vector3(-0.03, -0.96, -0.26)], "fl": 34.0, "fr": 40.0}
+	var par2 := p(par, {"y": 0.09, "hip": Vector3(5, -6, 0), "spine": Vector3(-14, 4, 0), "head": Vector3(6, 0, 0), "al": [Vector3(0.80, -0.58, -0.18), Vector3(0.62, -0.74, 0.24)], "ar": [Vector3(-0.80, -0.58, -0.18), Vector3(-0.62, -0.74, 0.24)],
+		"ll": [Vector3(0.08, -0.93, 0.34), Vector3(0.02, -0.90, -0.44)]})
+	_add(sk, "cri_par", [[0.0, par], [0.8, par2, "io"], [1.6, par, "io"]], true)
+	var voa := p(par, {"y": 0.0, "hip": Vector3(66, 0, 0), "spine": Vector3(-20, 0, 0), "head": Vector3(-34, 0, 0),
+		"al": [Vector3(0.66, -0.66, -0.36), Vector3(0.40, -0.84, -0.30)], "ar": [Vector3(-0.66, -0.66, -0.36), Vector3(-0.40, -0.84, -0.30)],
+		"ll": [Vector3(0.07, -0.99, -0.02), Vector3(0.03, -0.97, -0.20)], "lr": [Vector3(-0.07, -0.98, -0.12), Vector3(-0.03, -0.94, -0.34)], "fl": 44.0, "fr": 46.0})
+	var voa2 := p(voa, {"y": 0.05, "hip": Vector3(63, 0, 1.5), "spine": Vector3(-23, 0, -1.5), "lr": [Vector3(-0.07, -0.99, -0.04), Vector3(-0.03, -0.97, -0.24)], "ll": [Vector3(0.07, -0.98, -0.10), Vector3(0.03, -0.95, -0.30)]})
+	_add(sk, "cri_voa", [[0.0, voa], [1.1, voa2, "io"], [2.2, voa, "io"]], true)
+	var vel := p(voa, {"hip": Vector3(82, 0, 0), "spine": Vector3(-8, 0, 0), "head": Vector3(-48, 0, 0), "al": [Vector3(0.24, -0.93, -0.28), Vector3(0.10, -0.98, -0.14)], "ar": [Vector3(-0.24, -0.93, -0.28), Vector3(-0.10, -0.98, -0.14)],
+		"ll": [Vector3(0.05, -1.0, -0.02), Vector3(0.0, -0.99, -0.08)], "lr": [Vector3(-0.05, -1.0, -0.04), Vector3(0.0, -0.99, -0.12)], "fl": 54.0, "fr": 54.0})
+	_add(sk, "cri_vel", [[0.0, vel], [0.35, p(vel, {"hip": Vector3(83, 0, 1.2)}), "io"], [0.7, vel, "io"]], true)
+	var fre := p(par, {"hip": Vector3(-26, 0, 0), "spine": Vector3(10, 0, 0), "head": Vector3(14, 0, 0), "al": [Vector3(0.86, -0.20, 0.46), Vector3(0.62, 0.20, 0.76)], "ar": [Vector3(-0.86, -0.20, 0.46), Vector3(-0.62, 0.20, 0.76)],
+		"ll": [Vector3(0.12, -0.72, 0.68), Vector3(0.05, -0.95, 0.10)], "lr": [Vector3(-0.12, -0.84, 0.52), Vector3(-0.05, -0.97, -0.10)]})
+	_add(sk, "cri_freia", [[0.0, voa], [0.20, fre, "out"], [0.50, fre], [1.0, par, "io"]])
+	# encolhe com os braços cruzados; quando abre, o gelo rasga as costas
+	var enc := {"y": -0.36, "fist": 0.6, "hip": Vector3(28, 0, 0), "spine": Vector3(30, 0, 0), "head": Vector3(20, 0, 0), "al": [Vector3(0.10, -0.60, 0.80), Vector3(-0.86, 0.34, 0.36)], "ar": [Vector3(-0.10, -0.60, 0.80), Vector3(0.86, 0.34, 0.36)],
+		"ll": [Vector3(0.24, -0.46, 0.86), Vector3(0.05, -0.86, -0.50)], "lr": [Vector3(-0.24, -0.46, 0.86), Vector3(-0.05, -0.86, -0.50)]}
+	var abre := p(par, {"hip": Vector3(-6, 0, 0), "spine": Vector3(-20, 0, 0), "head": Vector3(-14, 0, 0), "fist": 0.05, "al": [Vector3(0.90, 0.05, -0.42), Vector3(0.84, 0.36, -0.40)], "ar": [Vector3(-0.90, 0.05, -0.42), Vector3(-0.84, 0.36, -0.40)]})
+	_add(sk, "cri_sobe", [[0.0, enc], [0.26, p(enc, {"y": -0.42}), "out"], [0.40, abre, "out"], [0.58, abre], [0.90, par, "io"]])
+
+
+# ABISSAL: o ar para ele é água. A onda nasce no peito, passa pelo quadril e morre no pé, sempre atrasada
+static func _abissal(sk: Skeleton3D) -> void:
+	for g in [["abi_voa", 1.5, 1.0, 72.0], ["abi_vel", 0.82, 1.25, 80.0]]:
+		var ch := []
+		for i in 13:
+			var a := TAU * i / 12.0
+			var k: float = g[2]
+			var om := sin(a - 0.5) * 0.42 * k          # ombro: a nadadeira de raia sobe e desce
+			var an := sin(a - 1.35) * 0.62 * k         # e a mão chega depois
+			var tr := 0.0 if g[0] == "abi_voa" else 0.55
+			var br := Vector3(1.0 - tr * 0.45, om - tr * 0.55, -0.10 - tr * 0.3)
+			var mb := Vector3(1.0 - tr * 0.55, an - tr * 0.6, -0.22 - tr * 0.3)
+			# na conta do peito deitado, "para cima" do mundo são as costas: -z
+			var q := func(v: Vector3, s: float) -> Vector3: return Vector3(v.x * s, -0.25 - tr * 0.6 + v.z * 0.4, -v.y)
+			ch.append([g[1] * i / 12.0, {"air": true, "fist": 0.0, "y": 0.045 * sin(a), "hip": Vector3(float(g[3]) + sin(a - 1.0) * 11.0 * k, 0, 0), "spine": Vector3(-10.0 + sin(a + 0.3) * 13.0 * k, 0, 0), "head": Vector3(-46.0 - sin(a + 0.8) * 7.0, 0, 0),
+				"al": [q.call(br, 1.0), q.call(mb, 1.0)], "ar": [q.call(br, -1.0), q.call(mb, -1.0)],
+				"ll": [Vector3(0.05, -0.97, sin(a - 1.9) * 0.26 * k), Vector3(0.02, -0.95, -0.16 + sin(a - 2.6) * 0.34 * k)], "lr": [Vector3(-0.05, -0.97, sin(a - 1.9) * 0.26 * k), Vector3(-0.02, -0.95, -0.16 + sin(a - 2.6) * 0.34 * k)], "fl": 50.0 + sin(a - 3.2) * 16.0, "fr": 50.0 + sin(a - 3.2) * 16.0}, "lin"])
+		_add(sk, g[0], ch, true)
+	# parado: rema de leve com as mãos espalmadas, pernas em tesoura mole
+	var pc := []
+	for i in 13:
+		var a := TAU * i / 12.0
+		var ab := 0.62 + 0.30 * sin(a)
+		var fr := 0.30 + 0.34 * cos(a)
+		pc.append([2.4 * i / 12.0, {"air": true, "fist": 0.0, "y": 0.05 * sin(a + 1.2), "hip": Vector3(12.0 + 3.0 * sin(a), 0, 0), "spine": Vector3(2.0 - 4.0 * sin(a), 0, 0), "head": Vector3(-10, 0, 0),
+			"al": [Vector3(ab, -0.66, fr * 0.6), Vector3(ab * 1.1, -0.30, fr)], "ar": [Vector3(-ab, -0.66, fr * 0.6), Vector3(-ab * 1.1, -0.30, fr)], "pl": 40.0 * cos(a), "pr": 40.0 * cos(a),
+			"ll": [Vector3(0.10, -0.93, 0.18 + 0.26 * sin(a)), Vector3(0.03, -0.94, -0.26 + 0.22 * sin(a - 0.9))], "lr": [Vector3(-0.10, -0.93, 0.18 - 0.26 * sin(a)), Vector3(-0.03, -0.94, -0.26 - 0.22 * sin(a - 0.9))], "fl": 40.0, "fr": 40.0}, "lin"])
+	_add(sk, "abi_par", pc, true)
+	var g0: Dictionary = pc[0][1]
+	var fre := p(g0, {"hip": Vector3(-24, 0, 0), "spine": Vector3(20, 0, 0), "head": Vector3(4, 0, 0), "al": [Vector3(0.74, -0.10, 0.66), Vector3(0.90, 0.30, 0.30)], "ar": [Vector3(-0.74, -0.10, 0.66), Vector3(-0.90, 0.30, 0.30)],
+		"ll": [Vector3(0.12, -0.66, 0.74), Vector3(0.04, -0.98, 0.10)], "lr": [Vector3(-0.12, -0.66, 0.74), Vector3(-0.04, -0.98, 0.10)]})
+	_add(sk, "abi_freia", [[0.0, g0], [0.22, fre, "out"], [0.50, fre], [1.0, g0, "io"]])
+	# mergulha para cima: encolhe, junta as mãos em cima da cabeça e a perna bate uma vez só
+	var enc := {"y": -0.40, "fist": 0.0, "hip": Vector3(34, 0, 0), "spine": Vector3(24, 0, 0), "head": Vector3(-20, 0, 0), "al": [Vector3(0.34, -0.80, -0.50), Vector3(0.20, -0.92, -0.34)], "ar": [Vector3(-0.34, -0.80, -0.50), Vector3(-0.20, -0.92, -0.34)],
+		"ll": [Vector3(0.16, -0.40, 0.90), Vector3(0.04, -0.84, -0.54)], "lr": [Vector3(-0.16, -0.40, 0.90), Vector3(-0.04, -0.84, -0.54)]}
+	var seta := p(g0, {"y": 0.0, "hip": Vector3(-4, 0, 0), "spine": Vector3(-10, 0, 0), "head": Vector3(-18, 0, 0), "al": [Vector3(0.16, 0.98, 0.10), Vector3(-0.10, 0.99, 0.04)], "ar": [Vector3(-0.16, 0.98, 0.10), Vector3(0.10, 0.99, 0.04)],
+		"ll": [Vector3(0.03, -1.0, -0.06), Vector3(0.0, -0.98, -0.18)], "lr": [Vector3(-0.03, -1.0, -0.06), Vector3(0.0, -0.98, -0.18)], "fl": 55.0, "fr": 55.0})
+	_add(sk, "abi_sobe", [[0.0, enc], [0.22, p(enc, {"y": -0.46}), "out"], [0.36, seta, "out"], [0.62, p(seta, {"hip": Vector3(6, 0, 0), "spine": Vector3(-18, 0, 0)}), "io"], [0.95, g0, "io"]])
+
+
+# ASTRAL: não faz esforço nenhum. Senta no ar, e o céu leva
+static func _astral(sk: Skeleton3D, med: Dictionary) -> void:
+	var par := p(med, {"air": true, "y": 0.0})
+	_add(sk, "ast_par", [[0.0, par], [1.9, p(par, {"y": 0.07, "spine": Vector3(-3, 0, 0), "head": Vector3(4, 5, 2)}), "io"], [3.8, par, "io"]], true)
+	# andando: um joelho recolhido, a outra perna solta, uma mão no joelho e a outra aberta atrás
+	var voa := {"air": true, "fist": 0.12, "y": 0.0, "hip": Vector3(16, -8, 0), "spine": Vector3(6, 6, 0), "head": Vector3(-16, 2, 0),
+		"al": [Vector3(0.30, -0.70, 0.62), Vector3(-0.10, -0.24, 0.96)], "ar": [Vector3(-0.70, -0.64, -0.34), Vector3(-0.62, -0.74, 0.10)],
+		"ll": [Vector3(0.22, -0.10, 0.97), Vector3(-0.30, -0.93, -0.18)], "lr": [Vector3(-0.20, -0.24, 0.95), Vector3(0.24, -0.92, -0.32)], "fl": 34.0, "fr": 40.0}
+	_add(sk, "ast_voa", [[0.0, voa], [1.5, p(voa, {"y": 0.06, "hip": Vector3(12, -8, 2), "lr": [Vector3(-0.20, -0.30, 0.93), Vector3(0.22, -0.88, -0.42)], "head": Vector3(-12, 4, 2)}), "io"], [3.0, voa, "io"]], true)
+	# depressa: recostado de lado, como quem dorme numa rede, olhando para a frente
+	var vel := {"air": true, "fist": 0.10, "y": 0.0, "hip": Vector3(44, -16, 0), "spine": Vector3(10, 8, 0), "head": Vector3(-40, 6, 0),
+		"al": [Vector3(0.40, -0.84, 0.36), Vector3(-0.30, -0.60, 0.74)], "ar": [Vector3(-0.40, -0.90, -0.20), Vector3(-0.16, -0.98, -0.10)],
+		"ll": [Vector3(0.20, -0.40, 0.89), Vector3(-0.22, -0.92, -0.32)], "lr": [Vector3(-0.18, -0.54, 0.82), Vector3(0.18, -0.90, -0.40)], "fl": 44.0, "fr": 48.0}
+	_add(sk, "ast_vel", [[0.0, vel], [0.7, p(vel, {"y": 0.03, "hip": Vector3(42, -14, 2)}), "io"], [1.4, vel, "io"]], true)
+	var fre := p(par, {"hip": Vector3(-14, 0, 0), "spine": Vector3(-4, 0, 0), "head": Vector3(12, 0, 0), "al": [Vector3(0.70, -0.30, 0.64), Vector3(0.34, 0.60, 0.72)], "ar": [Vector3(-0.60, -0.76, 0.24), Vector3(-0.30, -0.70, 0.64)]})
+	_add(sk, "ast_freia", [[0.0, voa], [0.24, fre, "out"], [0.60, fre], [1.2, par, "io"]])
+	# de pé, fecha os olhos, abre as mãos e o chão desiste dele; no ar dobra as pernas
+	var pe := {"y": 0.0, "fist": 0.1, "hip": Vector3(0, 0, 0), "spine": Vector3(-6, 0, 0), "head": Vector3(-16, 0, 0), "al": [Vector3(0.46, -0.88, 0.10), Vector3(0.40, -0.82, 0.42)], "ar": [Vector3(-0.46, -0.88, 0.10), Vector3(-0.40, -0.82, 0.42)],
+		"ll": [Vector3(0.08, -0.99, 0.04), Vector3(0.02, -0.99, -0.08)], "lr": [Vector3(-0.08, -0.99, 0.04), Vector3(-0.02, -0.99, -0.08)]}
+	var solto := p(pe, {"air": true, "fl": 40.0, "fr": 40.0, "ll": [Vector3(0.10, -0.94, 0.30), Vector3(0.02, -0.94, -0.32)], "lr": [Vector3(-0.08, -0.98, 0.12), Vector3(-0.02, -0.95, -0.30)]})
+	_add(sk, "ast_sobe", [[0.0, pe], [0.30, p(pe, {"head": Vector3(-22, 0, 0)}), "io"], [0.55, solto, "io"], [1.05, par, "io"]])
+
+
+# AUTÔMATO: corda, engrenagem e fogo. Não flutua: se segura no próprio jato, corrigindo aos trancos
+static func _automato(sk: Skeleton3D) -> void:
+	var par := {"air": true, "fist": 0.0, "y": 0.0, "hip": Vector3(2, 0, 0), "spine": Vector3(0, 0, 0), "head": Vector3(-2, 0, 0),
+		"al": [Vector3(0.52, -0.86, 0.0), Vector3(0.46, -0.88, 0.10)], "ar": [Vector3(-0.52, -0.86, 0.0), Vector3(-0.46, -0.88, 0.10)],
+		"ll": [Vector3(0.12, -0.99, 0.06), Vector3(0.06, -1.0, -0.04)], "lr": [Vector3(-0.12, -0.99, 0.06), Vector3(-0.06, -1.0, -0.04)], "fl": 44.0, "fr": 44.0}
+	var t1 := p(par, {"y": 0.022, "hip": Vector3(4, 0, 2.5), "spine": Vector3(-2, 0, -2), "al": [Vector3(0.60, -0.80, 0.02), Vector3(0.54, -0.83, 0.10)]})
+	var t2 := p(par, {"y": -0.012, "hip": Vector3(0, 0, -2.5), "spine": Vector3(1, 0, 2), "ar": [Vector3(-0.62, -0.78, 0.02), Vector3(-0.56, -0.82, 0.10)], "head": Vector3(-2, 9, 0)})
+	# tranco curto, espera, tranco curto: máquina corrige e para
+	_add(sk, "aut_par", [[0.0, par], [0.16, t1, "out"], [0.62, t1], [0.78, t2, "out"], [1.30, t2], [1.44, par, "out"], [1.90, par]], true)
+	var voa := p(par, {"hip": Vector3(56, 0, 0), "spine": Vector3(0, 0, 0), "head": Vector3(-48, 0, 0), "al": [Vector3(0.40, -0.91, -0.06), Vector3(0.40, -0.91, -0.06)], "ar": [Vector3(-0.40, -0.91, -0.06), Vector3(-0.40, -0.91, -0.06)],
+		"ll": [Vector3(0.10, -0.99, 0.0), Vector3(0.05, -1.0, -0.02)], "lr": [Vector3(-0.10, -0.99, 0.0), Vector3(-0.05, -1.0, -0.02)]})
+	_add(sk, "aut_voa", [[0.0, voa], [0.12, p(voa, {"hip": Vector3(57, 0, 1.6), "y": 0.01}), "out"], [0.70, p(voa, {"hip": Vector3(57, 0, 1.6)})], [0.82, p(voa, {"hip": Vector3(55, 0, -1.6), "y": -0.01}), "out"], [1.40, voa]], true)
+	var vel := p(voa, {"fist": 1.0, "hip": Vector3(82, 0, 0), "head": Vector3(-70, 0, 0), "al": [Vector3(0.14, -0.99, -0.02), Vector3(0.08, -1.0, 0.0)], "ar": [Vector3(-0.14, -0.99, -0.02), Vector3(-0.08, -1.0, 0.0)], "ll": [Vector3(0.05, -1.0, 0.0), Vector3(0.02, -1.0, 0.0)], "lr": [Vector3(-0.05, -1.0, 0.0), Vector3(-0.02, -1.0, 0.0)], "fl": 58.0, "fr": 58.0})
+	_add(sk, "aut_vel", [[0.0, vel], [0.05, p(vel, {"y": 0.008}), "lin"], [0.10, vel, "lin"], [0.16, p(vel, {"y": -0.007, "hip": Vector3(82, 0, 0.8)}), "lin"], [0.22, vel, "lin"]], true)
+	# vira os pés para a frente e freia no jato
+	var fre := p(par, {"hip": Vector3(-40, 0, 0), "spine": Vector3(22, 0, 0), "head": Vector3(16, 0, 0), "al": [Vector3(0.56, -0.50, 0.66), Vector3(0.40, -0.30, 0.87)], "ar": [Vector3(-0.56, -0.50, 0.66), Vector3(-0.40, -0.30, 0.87)], "ll": [Vector3(0.14, -0.96, 0.22), Vector3(0.08, -0.99, 0.10)], "lr": [Vector3(-0.14, -0.96, 0.22), Vector3(-0.08, -0.99, 0.10)], "fl": 6.0, "fr": 6.0})
+	_add(sk, "aut_freia", [[0.0, voa], [0.16, fre, "out"], [0.52, fre], [0.80, par, "io"]])
+	# trava os joelhos, dobra o tronco, o cano abre nas costas, acende e empurra
+	var arma := {"y": -0.20, "fist": 0.3, "hip": Vector3(20, 0, 0), "spine": Vector3(22, 0, 0), "head": Vector3(-20, 0, 0), "al": [Vector3(0.52, -0.80, -0.26), Vector3(0.40, -0.90, -0.10)], "ar": [Vector3(-0.52, -0.80, -0.26), Vector3(-0.40, -0.90, -0.10)],
+		"ll": [Vector3(0.22, -0.76, 0.60), Vector3(0.05, -0.92, -0.36)], "lr": [Vector3(-0.22, -0.76, 0.60), Vector3(-0.05, -0.92, -0.36)]}
+	_add(sk, "aut_sobe", [[0.0, arma], [0.10, arma, "out"], [0.34, p(arma, {"y": -0.24}), "lin"], [0.44, par, "out"], [0.95, par]])
 
 
 # ESPADA NA MÃO. O corte nasce no pé de trás, sobe pelo quadril e só no fim chega à lâmina: por isso ela sai atrasada e passa do alvo.

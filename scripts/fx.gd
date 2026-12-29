@@ -25,6 +25,7 @@ func _ready() -> void:
 			for i in TOMADAS[n]:
 				l.append(load("res://sounds/%s_%d.ogg" % [n, i + 1]))
 			streams[n] = l
+	streams["vapor"] = load("res://sounds/vapor.wav")
 	for q in [["lam_corte", 3], ["lam_saca", 2], ["lam_toque", 3]]:
 		streams[q[0]] = range(q[1]).map(func(i): return load("res://sounds/%s_%d.wav" % [q[0], i + 1]))
 	for i in 14:
@@ -509,6 +510,22 @@ func ink(pos: Vector3, color: Color) -> void:
 
 
 # cópia congelada do lutador que some: rastro de velocidade
+# pingo que se solta de quem nada no ar e cai com o peso dele
+func gota_solta(pos: Vector3, vel: Vector3, cor: Color) -> void:
+	var s := SphereMesh.new()
+	s.radius = 0.028
+	s.height = 0.075
+	s.radial_segments = 6
+	s.rings = 3
+	var m := _mat(Color(cor.r, cor.g, cor.b, 0.85))
+	var mi := _spawn(s, m, pos)
+	var v := vel + Vector3(randf_range(-1.5, 1.5), randf_range(0.0, 1.6), randf_range(-1.5, 1.5))
+	var tw := mi.create_tween()
+	tw.tween_method(func(k: float): mi.global_position = pos + v * k + Vector3(0, -4.9 * k * k, 0), 0.0, 1.1, 1.1)
+	tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.4).set_delay(0.7)
+	tw.tween_callback(mi.queue_free)
+
+
 func ghost(f, color: Color, time := 0.28) -> void:
 	var m := _mat(Color(color.r, color.g, color.b, 0.5))
 	var copy: Node3D = f.BODY.instantiate()

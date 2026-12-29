@@ -51,6 +51,11 @@ vec3 lampadas(vec3 n) {
 #include "res://shaders/frio.gdshaderinc"
 varying mediump vec2 frio_v;       // quanto é neve, quanto é mato
 #define snow frio_v.x
+#ifdef SEMLUZ
+#define NEVE_K 0.66      // sem o passe de sombra o motor soma a luz do sol mais fraca: a neve ficava cinza
+#else
+#define NEVE_K 0.50
+#endif
 #define green frio_v.y
 #define soil mix(soil_p, vec3(0.70, 0.78, 0.88), frio_v.x)
 varying vec2 wp;
@@ -123,7 +128,7 @@ void vertex() {
 	pedra_v = rocha * rocha;
 	pedra_v = mix(vec3(dot(pedra_v, vec3(0.36, 0.5, 0.14))), pedra_v, 0.42) * vec3(0.94, 0.90, 0.88);
 #ifdef SIMPLES
-	if (snow > 0.0) mato = mix(mato, mix(mato, vec3(0.80, 0.85, 0.92), 0.55) * 0.50, snow);
+	if (snow > 0.0) mato = mix(mato, mix(mato, vec3(0.80, 0.85, 0.92), 0.55) * NEVE_K, snow);
 #endif
 #ifdef SEMLUZ
 	pos_w = w;
@@ -247,7 +252,7 @@ void fragment() {
 	}
 	mediump float h = mix(mix(dg, dd, max(sand, bare)), dr, rock);
 	if (snow > 0.0) {
-		c = mix(c, mix(c, vec3(0.80, 0.85, 0.92), 0.55) * 0.50, snow * (1.0 - rock));
+		c = mix(c, mix(c, vec3(0.80, 0.85, 0.92), 0.55) * NEVE_K, snow * (1.0 - rock));
 		c *= mix(vec3(1.0), mix(vec3(0.80, 0.84, 0.90), vec3(0.50, 0.55, 0.64), sulco), via * snow);
 	}
 	mediump float soft = (1.0 - 0.72 * snow * (1.0 - rock)) * longe_v.w;
