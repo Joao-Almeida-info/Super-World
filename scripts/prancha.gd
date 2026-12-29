@@ -31,6 +31,7 @@ func monta(dono) -> void:
 	var cor := [Color(0.62, 0.68, 0.76), Color(0.78, 0.55, 0.22), Color(0.22, 0.13, 0.10), Color(0.78, 0.55, 0.22)]
 	for i in 4:
 		f._part(self, malhas[i], f._plain(cor[i], 0.0, false, 0.0))
+	preload("res://scripts/objetos.gd").funde(self)
 	brilho = StandardMaterial3D.new()
 	brilho.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	brilho.albedo_color = Color(0.62, 0.90, 1.0)

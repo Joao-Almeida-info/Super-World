@@ -21,6 +21,51 @@ static func _m(c: Color, line := true) -> ShaderMaterial:
 	return m
 
 
+# junta numa malha só as peças simples de um móvel: mesa, copo e banco viram um desenho em vez de vinte
+const S_COR = preload("res://shaders/plain_cor.gdshader")
+static func funde(n: Node3D) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sai := []
+	for x in n.find_children("*", "MeshInstance3D", true, false):
+		var m = x.material_override
+		if not m is ShaderMaterial or m.shader != S_PLAIN or m.next_pass == null or x.mesh == null or x.get_child_count() > 0 or not x.visible:
+			continue
+		var t: Transform3D = x.transform
+		var p = x.get_parent()
+		while p != n and p is Node3D:
+			t = p.transform * t
+			p = p.get_parent()
+		var c: Color = m.get_shader_parameter("color")
+		var nb := t.basis.inverse().transposed()
+		for s in x.mesh.get_surface_count():
+			var a: Array = x.mesh.surface_get_arrays(s)
+			var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+			var ix = a[Mesh.ARRAY_INDEX]
+			for i in (ix if ix != null and not ix.is_empty() else range(vs.size())):
+				st.set_color(c)
+				st.set_normal((nb * ns[i]).normalized())
+				st.add_vertex(t * vs[i])
+		sai.append(x)
+	if sai.size() < 2:
+		return null
+	for x in sai:
+		x.get_parent().remove_child(x)
+		x.queue_free()
+	st.index()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var mat := ShaderMaterial.new()
+	mat.shader = S_COR
+	var l := ShaderMaterial.new()
+	l.shader = S_LINE
+	mat.next_pass = l
+	mi.material_override = mat
+	n.add_child(mi)
+	return mi
+
+
 static func _add(n: Node3D, mesh: Mesh, at: Vector3, c: Color, turn := Vector3.ZERO, size := Vector3.ONE, line := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh

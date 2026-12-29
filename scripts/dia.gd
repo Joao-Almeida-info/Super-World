@@ -61,6 +61,7 @@ func place_table(n: Node3D, places) -> void:
 	O._box(t, Vector3(0, 0.25, 0.85), Vector3(0.45, 0.06, 0.4), wood.lightened(0.1))
 	for x in [-0.17, 0.17]:
 		O._box(t, Vector3(x, 0.12, 0.85), Vector3(0.06, 0.24, 0.34), wood)
+	O.funde(t)
 	places._use(n, Vector3(7.4, 0, -0.6), {"kind": "dia", "label": "Prato do Dia"})
 
 

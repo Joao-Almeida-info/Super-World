@@ -1574,6 +1574,7 @@ func _guarda_camera() -> void:
 # o que muda devagar não precisa de conta a cada quadro: junta o tempo e faz de vez em quando
 var logica_d := 0.0
 var sol_d := 0.0
+var agua_d := 0.0
 var sol_n := 0
 var saga_d := 0.0
 func _passo(delta: float) -> void:
@@ -1926,7 +1927,11 @@ func _process(delta: float) -> void:
 	serra.tick(delta)
 	if pf:
 		lab.marca("serra")
-	agua.tick(delta)
+	# longe da água não há o que respingar: as contas dela vão uma vez a cada três quadros
+	agua_d += delta
+	if agua_d >= 0.06 or sol_n % 3 == 1 or agua.power > 0.01 or agua.lens > 0.0 or agua.swim or agua.under > 0.0:
+		agua.tick(agua_d)
+		agua_d = 0.0
 	if pf:
 		lab.marca("agua")
 	corrida.tick(delta)
