@@ -11,10 +11,11 @@ uniform sampler2D vultos : filter_linear_mipmap, repeat_disable;
 #ifdef CONTA
 uniform vec3 sol_dir = vec3(0.0, 1.0, 0.0);
 uniform vec3 sol_cor = vec3(1.0);
+#include "res://shaders/nevoa_v.gdshaderinc"
 // o motor lê a cor como "de tela" e soma a luz em conta linear: aqui a soma é a mesma, e a volta também
 vec3 reta(vec3 x) { return x * (x * (x * 0.305306 + 0.682171) + 0.0125229); }
 vec3 junta(vec3 sombra, vec3 cc, vec3 sol) {
-	return max(1.055 * pow(max(reta(sombra) + reta(cc) * sol, vec3(0.0)), vec3(0.416667)) - 0.055, vec3(0.0));
+	return max(1.055 * pow(max(mix(reta(sombra) + reta(cc) * sol, nevoa.rgb, nevoa.a), vec3(0.0)), vec3(0.416667)) - 0.055, vec3(0.0));
 }
 #endif
 uniform float sway = 1.0;
@@ -82,6 +83,9 @@ void vertex() {
 		vec3 nn = normalize(r * VERTEX.x * (var_k > 0.5 ? 1.0 : -1.0) + u * VERTEX.y + to * UV2.x * 0.30 + vec3(0.0, UV2.x * 0.16, 0.0));
 		VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
 		vn = mat3(VIEW_MATRIX) * nn;
+#ifdef CONTA
+		nevoa = nevoa_em(w, CAMERA_POSITION_WORLD, sol_dir);
+#endif
 		amb = ambient(nn.y) * 1.05;
 		if (lod.x >= 0.0 && distance(o, centro) < (esp > 6.5 ? min(lod.y, 22.0) : lod.y)) VERTEX = vec3(0.0);
 		if (max(abs(o.x - vazio.x), abs(o.z - vazio.y)) < vazio.z) VERTEX = vec3(0.0);

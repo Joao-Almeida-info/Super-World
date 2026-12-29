@@ -1,9 +1,10 @@
 #ifdef CONTA
 uniform vec3 sol_dir = vec3(0.0, 1.0, 0.0);
 uniform vec3 sol_cor = vec3(1.0);
+#include "res://shaders/nevoa_v.gdshaderinc"
 vec3 reta(vec3 x) { return x * (x * (x * 0.305306 + 0.682171) + 0.0125229); }
 vec3 junta_luz(vec3 sombra, vec3 cc, vec3 sol) {
-	return max(1.055 * pow(max(reta(sombra) + reta(cc) * sol, vec3(0.0)), vec3(0.416667)) - 0.055, vec3(0.0));
+	return max(1.055 * pow(max(mix(reta(sombra) + reta(cc) * sol, nevoa.rgb, nevoa.a), vec3(0.0)), vec3(0.416667)) - 0.055, vec3(0.0));
 }
 #endif
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
@@ -28,6 +29,9 @@ void vertex() {
 	wp = vec3(VERTEX.x * length(MODEL_MATRIX[0]), w.y, VERTEX.z * length(MODEL_MATRIX[2]));
 	NORMAL = normalize(NORMAL / vec3(dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz), dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz), dot(MODEL_MATRIX[2].xyz, MODEL_MATRIX[2].xyz)));
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+#ifdef CONTA
+	nevoa = nevoa_em(w, CAMERA_POSITION_WORLD, sol_dir);
+#endif
 }
 // relevo com ladeira máxima: onde a pedra troca de face a altura pula, e o pulo virava uma costura de pontinhos
 vec3 relevo(vec3 n, vec3 vtx, float h, float k) {

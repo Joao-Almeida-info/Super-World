@@ -415,7 +415,13 @@ func aplica_pessoal() -> void:
 
 
 func _trava() -> void:
-	Engine.max_fps = [30, 60, 0][int(ajustes.v["g_fps"])]
+	var teto: int = [30, 60, 0][int(ajustes.v["g_fps"])]
+	# em tela de 60 Hz a própria tela já segura em 60. Os dois freios juntos se atrapalhavam: quadro pronto na hora perdia a vez
+	if teto == 60:
+		var hz := DisplayServer.screen_get_refresh_rate()
+		if hz > 50.0 and hz < 62.0:
+			teto = 0
+	Engine.max_fps = teto
 
 
 func _modo(q: int, fina: float, serrilha: bool) -> void:

@@ -2509,7 +2509,12 @@ func _feet(delta: float) -> void:
 		var sabe: Array = chao_sabe[sd]
 		if on_solid or sabe.is_empty() or (sabe[0] as Vector3).distance_squared_to(A) > 0.0002 or (sabe[1] as Vector3).dot(fw) < 0.995:
 			# pé parado não pergunta de novo a altura do mesmo chão
-			sabe = [A, fw, _floor(space, A), _floor(space, A + fw * 0.16), _floor(space, A - fw * 0.07), _floor(space, A + rt * 0.07) - _floor(space, A - rt * 0.07)]
+			if andando and not on_solid and not sabe.is_empty() and alto_p > 0.17 * model.scale.y:
+				# pé no ar, no meio da passada: basta a altura embaixo dele. A inclinação da sola se resolve quando ele desce
+				var meio := _floor(space, A)
+				sabe = [A, fw, meio, meio + float(sabe[3]) - float(sabe[2]), meio + float(sabe[4]) - float(sabe[2]), sabe[5]]
+			else:
+				sabe = [A, fw, _floor(space, A), _floor(space, A + fw * 0.16), _floor(space, A - fw * 0.07), _floor(space, A + rt * 0.07) - _floor(space, A - rt * 0.07)]
 			chao_sabe[sd] = sabe if not on_solid else []
 		var h: float = sabe[2]
 		var hf: float = sabe[3]
@@ -3020,8 +3025,16 @@ func _colide(delta: float) -> void:
 	if not _toque_pronto():
 		return
 	# a conta cheia roda um quadro sim, dois não: entre uma e outra vale o último resultado, que muda devagar
-	colide_v = (colide_v + 1) % 3
-	var conta: bool = colide_v == 0 or delta > 0.03
+	# parado, com a mão já no lugar e os dedos quietos, basta conferir de vez em quando
+	var calmo: bool = dq_t > 1.5 and velocity.length_squared() < 0.04 if "velocity" in self else dq_t > 1.5
+	if calmo:
+		for sd in perto:
+			if (dq_quieto[sd] as Array).min() < 3 or (fora_alvo[sd] as Vector3).distance_squared_to(fora[sd]) > 0.000004:
+				calmo = false
+	colide_v += 1
+	var conta: bool = colide_v >= (9 if calmo else 3) or delta > 0.03 and not calmo
+	if conta:
+		colide_v = 0
 	if conta:
 		toque.olha()
 	for sd in ["l", "r"]:
@@ -3053,8 +3066,10 @@ func _colide(delta: float) -> void:
 			resto_v = (resto_v + resto * 0.35).limit_length(0.10)
 		elif resto == Vector3.ZERO:
 			resto_v *= 0.985
+	# correndo, a mão passa pela coxa num piscar: quem desvia é o braço, dedo por dedo ninguém vê
+	var corre: bool = "velocity" in self and velocity.length_squared() > 12.0 and anim.assigned_animation in STRIDE
 	for sd in perto:
-		_dedos_abrem(sd, delta, conta)
+		_dedos_abrem(sd, delta, conta and not corre, corre)
 	_pano_cede(1.0, Vector3.FORWARD)
 
 
@@ -3287,6 +3302,8 @@ var dq := {"l": [0.0, 0.0, 0.0, 0.0], "r": [0.0, 0.0, 0.0, 0.0]}
 var dq_alvo := {"l": [0.0, 0.0, 0.0, 0.0], "r": [0.0, 0.0, 0.0, 0.0]}
 var dq_passo := {"l": [1.0, 1.0, 1.0, 1.0], "r": [1.0, 1.0, 1.0, 1.0]}
 var dq_lado := {"l": [0, 0, 0, 0], "r": [0, 0, 0, 0]}
+const ZERO4 := [0.0, 0.0, 0.0, 0.0]
+var dq_limpo := {"l": false, "r": false}
 var dq_quieto := {"l": [0, 0, 0, 0], "r": [0, 0, 0, 0]}
 var dq_base := {"l": [], "r": []}
 var dq_meu := {"l": [], "r": []}
@@ -3295,6 +3312,11 @@ var dq_t := 0.0
 func _dedos_abrem(sd: String, delta: float, conta := true, livre := false) -> void:
 	if ded.is_empty():
 		_prepara_dedos()
+	# dedo nenhum mexido por mim e ninguém pedindo: a pose já está certa, não há doze ossos para ler e escrever
+	var zerado: bool = dq[sd] == ZERO4 and dq_alvo[sd] == ZERO4
+	if zerado and dq_limpo[sd] and (livre or not conta):
+		return
+	dq_limpo[sd] = zerado
 	var l: Array = ded[sd]
 	if (dq_meu[sd] as Array).is_empty():
 		for k in 12:

@@ -793,7 +793,9 @@ func quem_tri() -> Array:
 const DONOS := {"fio_solto": "moitas", "fio": "grama", "arvore": "árvores", "obra": "casas", "pedra": "estátuas", "terra": "chão", "terra_longe": "chão de longe", "serra": "pilares", "MeshInstance3D": "outros", "anime_roupa": "roupas", "anime_pele": "pele", "anime_cabelo": "cabelo", "anime_traco": "traço"}
 # RAIO-X CURTO, um minuto: só a placa, no lugar em que a pessoa está. A imagem sobe acima do normal de propósito,
 # para o quadro passar da trava da tela e cada diferença aparecer
-const CURTINHO := ["p_chao", "c:T_TUDO", "c:T_TEX", "c:T_BIAS", "c:T_ETC", "c:T_NUB", "c:T_VTX", "c:T_COR", "c:T_FOG", "c:T_PLANO", "c:T_VTX T_TEX", "nuvem", "p_ceu", "p_longe", "p_arvore", "arvore", "p_tufo", "capim", "mato", "corpo", "tela", "meio", "nitidez_70"]
+const CURTINHO := ["p_chao", "nuvem", "p_ceu", "arvore", "p_arvore", "capim", "lugar", "corpo", "contorno", "tela", "meio"]
+# com a imagem bem pequena a placa sobra, e o que resta no quadro é só o processador
+const CURTO_CPU := ["tela", "meio", "corpo", "panos", "contorno", "gente", "conta_gente", "conta_mundo", "nuvem_conta", "arvore", "capim", "mato", "lugar", "serra_some", "parado"]
 var chao_t := {}
 # o chão com um pedaço da pintura a menos
 func _chao_sem(k: String) -> void:
@@ -848,7 +850,27 @@ func raio_curto() -> void:
 					elif x.get_surface_override_material(i) == w.ground_mat:
 						raro += x.mesh.surface_get_array_index_len(i)
 	r["comum"] = [comum / 3, raro / 3]
-	r["normal"] = await _colhe(1.0)
+	var hz := DisplayServer.screen_get_refresh_rate()
+	r["hz"] = hz if is_finite(hz) else 0.0
+	r["teto"] = Engine.max_fps
+	r["des"] = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	r["normal"] = await _colhe(1.5)
+	var teto := Engine.max_fps
+	Engine.max_fps = 0 if teto != 0 else 60
+	r["outro_teto"] = await _colhe(1.5)
+	Engine.max_fps = 0
+	main.nitidez = 0.3
+	main._aplica_nitidez()
+	await _espera(0.5)
+	r["miuda"] = await _colhe(1.5)
+	var tc := {}
+	for k in CURTO_CPU:
+		painel.text = "RAIO-X CURTO, primeira parte: %d de %d" % [tc.size() + 1, CURTO_CPU.size()]
+		w.clock = hora
+		tc[k] = await _compara(k, 0.35, 10)
+	r["cpu"] = tc
+	r["prof"] = await _quem_gasta()
+	Engine.max_fps = teto
 	main.nitidez = 1.45
 	main._aplica_nitidez()
 	# a primeira vez de cada pintura trava: aparece uma antes, sem contar

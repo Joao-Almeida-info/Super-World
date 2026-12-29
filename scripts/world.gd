@@ -210,11 +210,15 @@ func _luz_chao() -> void:
 	for m in luz_propria:
 		Tinta.poe(m, "sol_dir", sun.global_transform.basis.z.normalized().snapped(Vector3.ONE * 0.002))
 		Tinta.poe(m, "sol_cor", (Vector3(sc0.r, sc0.g, sc0.b) * SOL_K).snapped(Vector3.ONE * 0.004))
+	var nc: Color = env.fog_light_color.srgb_to_linear() * env.fog_light_energy
+	for m in luz_propria:
+		Tinta.poe(m, "nev_cor", Vector3(nc.r, nc.g, nc.b).snapped(Vector3.ONE * 0.004))
+		Tinta.poe(m, "nev", Vector4(snappedf(env.fog_density, 0.000004) if env.fog_enabled else 0.0, snappedf(env.fog_height, 0.05), snappedf(env.fog_height_density, 0.00005) if env.fog_enabled else 0.0, 0.0))
+		Tinta.poe(m, "nev_sol", (Vector3(sc0.r, sc0.g, sc0.b) * SOL_K * env.fog_sun_scatter).snapped(Vector3.ONE * 0.004))
 	if not chao_u:
 		return
 	var sc: Color = sun.light_color.srgb_to_linear() * (sun.light_energy if sun.visible else 0.0)
 	var sv := Vector3(sc.r, sc.g, sc.b)
-	var nc: Color = env.fog_light_color.srgb_to_linear() * env.fog_light_energy
 	var ps: Array = []
 	var cs: Array = []
 	var cam := get_viewport().get_camera_3d()

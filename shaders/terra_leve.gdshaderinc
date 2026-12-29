@@ -32,7 +32,8 @@ varying vec3 pos_w;
 // o motor lê a cor como "de tela" e soma a luz em conta linear: aqui a soma é a mesma, e a volta também
 vec3 reta(vec3 x) { return x * (x * (x * 0.305306 + 0.682171) + 0.0125229); }
 vec3 junta(vec3 sombra, vec3 c, vec3 sol) {
-	return max(1.055 * pow(max(reta(sombra) + reta(c) * sol, vec3(0.0)), vec3(0.416667)) - 0.055, vec3(0.0));
+	// a névoa entra aqui, na conta linear: é onde o motor a somaria
+	return max(1.055 * pow(max(mix(reta(sombra) + reta(c) * sol, nevoa.rgb, nevoa.a), vec3(0.0)), vec3(0.416667)) - 0.055, vec3(0.0));
 }
 vec3 lampadas(vec3 n) {
 	vec3 r = vec3(0.0);
@@ -168,9 +169,6 @@ void fragment() {
 #ifdef T_PLANO
 	ALBEDO = mato;
 #endif
-#ifndef T_FOG
-	FOG = nevoa;
-#endif
 #else
 	ALBEDO = c;
 	EMISSION = c * amb_v * (0.85 + 0.45 * h);
@@ -277,7 +275,6 @@ void fragment() {
 	vec3 sol = sol_cor * clamp(dot(wn, sol_dir) * 0.9 + 0.1, 0.0, 1.0);
 	if (luz_n > 0) sol += lampadas(wn);
 	ALBEDO = junta(c * ambient(wn.y) * (0.85 + 0.45 * h), c, sol);
-	FOG = nevoa;
 #else
 	ALBEDO = c;
 	EMISSION = c * ambient(wn.y) * (0.85 + 0.45 * h);
