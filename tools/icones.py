@@ -13,6 +13,7 @@ I = {
  "lock": f'<circle {W} cx="64" cy="64" r="30"/><path {W} d="M64 14v24M64 90v24M14 64h24M90 64h24"/><circle {F} cx="64" cy="64" r="8"/>',
  "heal": f'<path {W} d="M52 18h24M56 18v24L36 78c-8 16 2 30 16 30h24c14 0 24-14 16-30L72 42V18"/><path {F} d="M42 80h44c5 12-2 20-10 20H52c-8 0-15-8-10-20z"/>',
  "menu": f'<path {F} d="M42 28h14v72H42zM72 28h14v72H72z"/>',
+ "espada": f'<path {F} d="M104 16l6 6-4 16-52 52-16-16 52-52z"/><path {W} stroke-width="9" d="M30 66l32 32M44 84L22 106"/>',
  "use": f'<path {F} d="M22 26h84c5 0 8 3 8 8v44c0 5-3 8-8 8H66l-24 22V86H22c-5 0-8-3-8-8V34c0-5 3-8 8-8z"/><path fill="#1b2340" d="M34 50h10v12H34zM59 50h10v12H59zM84 50h10v12H84z"/>',
 }
 for k, v in I.items(): open(f'icons/{k}.svg', 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">{v}</svg>')

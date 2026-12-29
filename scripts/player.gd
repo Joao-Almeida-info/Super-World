@@ -18,11 +18,17 @@ const HITS := {
 	"knee": ["p/knee", 10.0, 0, 2.3, 4.0, 1.4], "kick": ["p/kick", 12.0, 0, 2.8, 3.2, 0.5],
 	"palm": ["p/palm", 14.0, 0, 3.8, 4.4, 0.0], "hammer": ["p/hammer", 15.0, 0, 4.2, 3.2, 1.4],
 	"spin": ["p/spin", 15.0, 0, 3.8, 2.6, 0.15],
+	# espada: mais longe e mais pesada que o punho, e por isso mais lenta de armar
+	"lam_1": ["p/lam_1", 9.0, 0, 2.3, 3.6, 0.6], "lam_2": ["p/lam_2", 9.0, 0, 2.3, 3.0, 0.0], "lam_3": ["p/lam_3", 11.0, 0, 3.0, 3.4, 1.2],
+	"lam_4": ["p/lam_4", 15.0, 0, 4.2, 2.8, 0.1], "lam_5": ["p/lam_5", 16.0, 0, 4.8, 3.2, 1.5], "lam_6": ["p/lam_6", 14.0, 0, 4.2, 5.0, 0.0],
 }
 # quantas vezes mais rápido o corpo arma: golpe leve sai no reflexo, pesado ainda se vê chegando
-const ARMA := {"jab": 1.9, "cross": 1.85, "hook": 1.75, "body": 1.75, "upper": 1.65, "knee": 1.75, "kick": 1.6, "palm": 1.4, "hammer": 1.35, "spin": 1.5}
+const ARMA := {"jab": 1.9, "cross": 1.85, "hook": 1.75, "body": 1.75, "upper": 1.65, "knee": 1.75, "kick": 1.6, "palm": 1.4, "hammer": 1.35, "spin": 1.5,
+	"lam_1": 1.5, "lam_2": 1.5, "lam_3": 1.4, "lam_4": 1.25, "lam_5": 1.3, "lam_6": 1.4}
 const VOLTA := 1.08          # e quanto a volta à guarda é mais curta
 const FIM_DIR := {"frente": "palm", "tras": "upper", "lado": "spin", "baixo": "hammer"}
+const FIM_LAM := {"frente": "lam_6", "tras": "lam_3", "lado": "lam_4", "baixo": "lam_5"}
+const COMBOS_LAM := [["lam_1", "lam_2", "lam_5"], ["lam_1", "lam_2", "lam_3", "lam_4"], ["lam_6", "lam_2", "lam_4"], ["lam_3", "lam_1", "lam_2", "lam_5"]]
 const FLURRY_T := 1.72
 const FLURRY_GAP := 0.22
 # sequências que se alternam; o último golpe arremessa
@@ -250,7 +256,10 @@ func power() -> float:
 
 func _start_hit(i: int) -> void:
 	if i == 0:
-		var mine: Array = SETS[int(look.get("luta", 0))]
+		if quer_espada():
+			armado = true
+			arm_t = 0.0
+		var mine: Array = COMBOS_LAM if armado else SETS[int(look.get("luta", 0))]
 		chain_i = (chain_i + 1) % mine.size()
 		chain = mine[chain_i]
 	fim_k = 1.0
@@ -304,10 +313,10 @@ func _fim_dir() -> String:
 	to.y = 0.0
 	var k := h.normalized().dot(to.normalized())
 	if k > 0.6:
-		return FIM_DIR["frente"]
+		return (FIM_LAM if armado else FIM_DIR)["frente"]
 	if k < -0.6:
-		return FIM_DIR["baixo"] if flying else FIM_DIR["tras"]
-	return FIM_DIR["lado"]
+		return (FIM_LAM if armado else FIM_DIR)["baixo" if flying else "tras"]
+	return (FIM_LAM if armado else FIM_DIR)["lado"]
 
 
 # guarda o botão por um instante em vez de jogar fora
@@ -352,13 +361,13 @@ func _apara(from: Vector3, blow: Dictionary) -> void:
 	main.fx.flash(at, Color(1.0, 1.0, 1.0), 2.4)
 	main.fx.impact(at, true, global_position.direction_to(from))
 	main.fx.ring_facing(at, global_position.direction_to(from), Color(0.75, 0.92, 1.0, 0.95), 3.2)
-	main.fx.sound("block", 1.7, 5.0)
+	main.fx.sound("lam_toque" if armado else "block", 1.2 if armado else 1.7, 5.0)
 	main.fx.sound("an_brilho", 1.25, -2.0)
 	main.fx.shake(0.22)
 	main.fx.slowmo(0.28, 0.32)
 	main.ajustes.buzz(45)
 	main.soco_fov(5.0)
-	play("p/block", 1.6, true, 0.02)
+	play("p/lam_block" if armado and not flying else "p/block", 1.6, true, 0.02)
 	main._msg("APAROU!", 0.8)
 	if is_instance_valid(foe):
 		foe.postura(46.0)
@@ -899,6 +908,8 @@ func on_button(key: String) -> void:
 				else:
 					_start_hit(0)
 		"blast":
+			if quer_espada() and _corte_ki():
+				return
 			_rajada()
 		"beam":
 			if not busy() and ki >= 35.0:
@@ -923,7 +934,9 @@ func _misericordia(e) -> void:
 	queued = false
 	global_position = e.global_position + (global_position - e.global_position).normalized() * 1.25
 	face(e.global_position - global_position)
-	chain = [["palm", "upper", "hammer", "spin"][randi() % 4] if _fim_dir() == "" else _fim_dir()]
+	if quer_espada():
+		armado = true
+	chain = [(["lam_3", "lam_4", "lam_5", "lam_6"] if armado else ["palm", "upper", "hammer", "spin"])[randi() % 4] if _fim_dir() == "" else _fim_dir()]
 	_start_hit(0)
 	chain = [chain[0]] if chain.size() == 1 else [chain[-1]]
 	combo = 0
@@ -1185,6 +1198,100 @@ func _cast(delta: float) -> void:
 		main.fx.sound("blast", 1.15 + 0.028 * raj_n, -1.5)
 
 
+# ---- espada na mão
+var arm_t := 0.0            # há quanto tempo ela não é usada
+var recusa_t := 0.0
+func tem_espada() -> bool:
+	return race == "Humano" or not get_parent().progress.espadas.is_empty()
+
+
+func quer_espada() -> bool:
+	return tem_espada() and get_parent().progress.n.get("lamina", 0) == 1 and not main_calmo()
+
+
+func main_calmo() -> bool:
+	var main = get_parent()
+	return main.in_room or gym != "" or main.agua.swim
+
+
+# botão: puxa ou guarda. No chão e parado ele faz o gesto inteiro; correndo, ela vem sozinha para a mão
+func alterna_espada() -> void:
+	var main = get_parent()
+	if dead or not tem_espada() or main.clash or action in ["hurt", "beam", "takeoff"]:
+		return
+	var on: bool = main.progress.n.get("lamina", 0) != 1
+	main.progress.n["lamina"] = 1 if on else 0
+	main.progress.save()
+	arm_t = 0.0
+	armado = on and not main_calmo()
+	main.fx.sound("lam_saca", 1.0 if on else 0.82, -2.0)
+	main._msg("Espada na mão. Rajada vira corte de ki" if on else "Punhos", 1.4)
+	if armado and not flying and not busy() and grounded:
+		start_action("saca", 0.44)
+		play("p/lam_saca", 1.0, true, 0.08)
+
+
+func _espada_passo(delta: float) -> void:
+	var main = get_parent()
+	if not armado:
+		if quer_espada() and is_instance_valid(main.enemy) and not main.enemy.dead and _target(12.0) != null and action == "":
+			armado = true
+			arm_t = 0.0
+			main.fx.sound("lam_saca", 1.0, -4.0)
+		return
+	arm_t = 0.0 if _target(16.0) != null or action == "atk" else arm_t + delta
+	if arm_t > 5.0 or not quer_espada():
+		# briga acabou: ela volta para as costas
+		armado = false
+		main.fx.sound("lam_saca", 0.82, -7.0)
+
+
+func _corte_ki() -> bool:
+	var main = get_parent()
+	if busy() and action != "atk" or ki < 12.0 or main.clash:
+		return false
+	ki -= 12.0
+	armado = true
+	arm_t = 0.0
+	var n: String = "lam_3" if anim.assigned_animation != "p/lam_3" else "lam_1"
+	var tm: Array = Poses.times[n]
+	arm_at = tm[0] / 1.4
+	hit_at = tm[1] / 1.4
+	start_action("corte_ki", tm[2] / 1.4 + 0.16)
+	wooshed = false
+	cast_dir = -global_transform.basis.z
+	if flying and not is_instance_valid(main.enemy):
+		cast_dir = -main.cam.global_transform.basis.z
+		face(cast_dir)
+	main.treino.did("blast")
+	play("p/" + n, 1.4, true, 0.05)
+	return true
+
+
+# a lâmina passa perto do chão: ele responde
+func _risca_chao(n: String) -> void:
+	var main = get_parent()
+	if n == "lam_6":
+		# estocada não faz arco: é uma linha só, da mão para a frente
+		var d := -global_transform.basis.z
+		main.fx.fio(global_position + Vector3(0, 1.25, 0) * model.scale.y + d * 1.9, d, aura_color, 2.4)
+		main.fx.ring_facing(global_position + Vector3(0, 1.25, 0) * model.scale.y + d * 2.2, d, aura_color.lightened(0.4), 1.6)
+	if not grounded:
+		return
+	var fr := -global_transform.basis.z
+	match n:
+		"lam_5":
+			main.fx.smash_ground(global_position + fr * 1.5, 0.7)
+			main.fx.shake(0.25)
+			main.ajustes.buzz(30)
+		"lam_4":
+			for i in 5:
+				var a := TAU * i / 5.0
+				main.fx.dust(global_position + Vector3(cos(a), 0, sin(a)) * 1.2, 1, 0.8)
+		"lam_3":
+			main.fx.dust(global_position + fr * 0.8, 3, 1.0)
+
+
 func _do_hit() -> void:
 	did_hit = true
 	var main = get_parent()
@@ -1244,8 +1351,10 @@ func _update_action(delta: float) -> void:
 				velocity += -global_transform.basis.z * float(c[4]) * 1.5
 			if not wooshed and t >= arm_at:
 				wooshed = true
-				main.fx.sound("whoosh", 1.15 - combo * 0.07)
+				main.fx.sound("lam_corte" if armado else "whoosh", (1.12 if armado else 1.15) - combo * 0.07)
 			if not did_hit and t >= hit_at:
+				if armado:
+					_risca_chao(chain[combo])
 				if String(LIMB[chain[combo]][0]).begins_with("foot"):
 					main.fx.slash(global_transform.translated(Vector3(0, 1.15, 0)), aura_color.lightened(0.45), 1.25, c[5])
 				_do_hit()
@@ -1261,6 +1370,24 @@ func _update_action(delta: float) -> void:
 				return
 			if queued and t >= chain_at and combo < chain.size() - 1 and stamina >= 6.0:
 				_start_hit(combo + 1)
+		"saca":
+			velocity = Vector3(0, velocity.y, 0)
+		"corte_ki":
+			# o ki sai pela lâmina: o corte continua andando depois que o braço para
+			if not wooshed and t >= arm_at:
+				wooshed = true
+				main.fx.sound("lam_corte", 0.8, 2.0)
+			if not did_hit and t >= hit_at:
+				did_hit = true
+				var at := global_position + Vector3(0, 1.05, 0) + cast_dir * 1.3
+				main.spawn_blast(at, cast_dir, dmg * 2.4 * power(), true, 2.1)
+				main.fx.sound("blast", 0.7, 1.0)
+				main.ajustes.buzz(35)
+				push -= cast_dir * Vector3(1, 0, 1) * 3.0
+				_risca_chao("lam_3")
+			if t < arm_at and is_instance_valid(main.enemy) and main.locked:
+				face(main.enemy.global_position - global_position)
+				cast_dir = (main.enemy.global_position - global_position).normalized()
 		"furia":
 			raiva.acao(delta)
 			return
@@ -1582,11 +1709,12 @@ func _passo_f(delta: float) -> void:
 	pulo_was = main.btn["pulo"]
 	_segura(delta)
 	raiva.passo(delta)
+	_espada_passo(delta)
 	# qualquer comando corta o grito
 	yell_t = maxf(0.0, yell_t - delta) if free and stick < 0.15 and not main.btn["blk"] and not main.btn["pulo"] and not main.btn["ki"] else 0.0
 	if main.btn["atk"] and not main.clash:
 		hold_t += delta
-		if hold_t > 0.38 and hold_t < 5.0 and action in ["", "atk"] and (action == "" or t > hit_at) and ki >= 18.0 and _target(7.0) != null:
+		if hold_t > 0.38 and hold_t < 5.0 and action in ["", "atk"] and (action == "" or t > hit_at) and ki >= 18.0 and not armado and _target(7.0) != null:
 			hold_t = 9.0
 			ki -= 18.0
 			flurry_n = 0
@@ -1686,7 +1814,7 @@ func _passo_f(delta: float) -> void:
 		elif charging:
 			_charge_pose(delta)
 		elif blocking:
-			play("p/block")
+			play("p/lam_block" if armado and not flying else "p/block")
 		elif not grounded:
 			var high := altitude()
 			if velocity.y < ((-4.0 if high > 9.0 else -15.0) if lua.fase == 0 else -27.0 * lua.ritmo) and high > 6.0 and not falling and lua.fase < 2:

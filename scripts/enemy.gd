@@ -740,7 +740,7 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 			slide = push_to.normalized() * 3.0
 			t = maxf(t - 0.2, 0.1)
 			main.fx.flash(blow["at"], Color(0.5, 0.8, 1.0), 1.0)
-			main.fx.sound("block")
+			main.fx.sound("lam_toque" if String(blow["n"]).begins_with("lam_") else "block")
 			freeze(0.05, 0.016, blow["dir"])
 			main.player.freeze(0.07)
 			return
@@ -752,6 +752,8 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 		freeze(0.06, 0.02, blow["dir"])
 		main.player.freeze(0.06)
 		return
+	if String(blow["n"]).begins_with("lam_"):
+		main.fx.fio(blow["at"], blow["dir"], main.player.aura_color, 2.0 if smash else 1.4)
 	taken += 1
 	taken_t = 1.6
 	if main.livre.on:

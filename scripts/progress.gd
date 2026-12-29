@@ -21,6 +21,8 @@ var spared: Array = []
 var cleared := {}
 var rest := {}          # último santuário: planeta, x, z
 var lost := {}          # essência caída: planeta, x, z, valor
+var espadas: Array = []  # as que ele achou pelo mundo
+var espada := ""         # a que está em uso ("" = a dele)
 var job := {}           # pedido de vila em andamento
 
 
@@ -64,7 +66,7 @@ func mult(k: String) -> float:
 func save() -> void:
 	var f := FileAccess.open(FILE, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"lv": lv, "level": level, "xp": xp, "points": points, "gym": gym, "found": found, "n": n, "wanted": wanted, "hunt": hunt, "titles": titles, "title": title, "honor": honor, "flasks": flasks, "chapter": chapter, "step": step, "ended": ended, "spared": spared, "cleared": cleared, "rest": rest, "lost": lost, "job": job}))
+		f.store_string(JSON.stringify({"lv": lv, "level": level, "xp": xp, "points": points, "gym": gym, "found": found, "n": n, "wanted": wanted, "hunt": hunt, "titles": titles, "title": title, "honor": honor, "flasks": flasks, "chapter": chapter, "step": step, "ended": ended, "spared": spared, "cleared": cleared, "rest": rest, "lost": lost, "job": job, "espadas": espadas, "espada": espada}))
 
 
 func load_file() -> void:
@@ -103,6 +105,8 @@ func load_file() -> void:
 	rest = d.get("rest", {})
 	lost = d.get("lost", {})
 	job = d.get("job", {})
+	espadas = d.get("espadas", [])
+	espada = str(d.get("espada", ""))
 	if not n.has("hist2"):
 		# a história foi trocada: recomeça no capítulo 1, e tudo que é do corpo fica (nível, pontos, achados, bolinhos)
 		if chapter > 0 or step > 0 or ended != "":
@@ -142,6 +146,8 @@ func reset() -> void:
 	rest = {}
 	lost = {}
 	job = {}
+	espadas = []
+	espada = ""
 	save()
 
 

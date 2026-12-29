@@ -1557,6 +1557,7 @@ const Prancha = preload("res://scripts/prancha.gd")
 const Patas = preload("res://scripts/patas.gd")
 const PedraVoo = preload("res://scripts/pedra_voo.gd")
 var prancha: Node3D
+var armado := false    # espada na mão
 var apoio: Node3D      # o que segura as outras raças no ar: marca de pata ou pedra
 func _ganha_espada() -> void:
 	if prancha == null and is_inside_tree():
@@ -1566,7 +1567,7 @@ func _ganha_espada() -> void:
 
 
 func play(n: String, speed := 1.0, restart := false, blend := 0.16) -> void:
-	if n.begins_with("p/esp_") and prancha == null:
+	if (n.begins_with("p/esp_") or n.begins_with("p/lam_")) and prancha == null:
 		_ganha_espada()
 	elif apoio == null and (n.begins_with("p/fer_") or n.begins_with("p/roc_")) and is_inside_tree():
 		apoio = (Patas if n.begins_with("p/fer_") else PedraVoo).new()
@@ -1772,7 +1773,7 @@ func play_guard_step() -> void:
 	var sp := Vector2(lv.x, lv.z).length()
 	if sp < 0.5:
 		anim.speed_scale = 1.0
-		play("p/idle", 1.0, false, 0.22)
+		play("p/lam_idle" if armado else "p/idle", 1.0, false, 0.22)
 	elif -lv.z > absf(lv.x) * 0.8:
 		walk_anim(sp)
 	elif lv.z > absf(lv.x) * 1.2:
@@ -2063,6 +2064,10 @@ const LIMB := {
 	"upper": ["hand_r", 0.40, 1.50, "chin", Vector3(0, 1, 0.3)], "knee": ["foot_r", 1.08, 1.13, "chest", Vector3(0, 0.35, 1)],
 	"kick": ["foot_r", 1.22, 1.40, "head", Vector3(-1, 0.05, 0.4)], "palm": ["foot_r", 1.33, 1.20, "chest", Vector3(0, 0.1, 1)],
 	"hammer": ["foot_r", 1.02, 1.18, "chest", Vector3(0, -1, 0.3)], "spin": ["foot_r", 0.85, 1.50, "head", Vector3(1, 0.05, 0.4)],
+	# lâmina: quem encosta é o aço, a mão fica longe
+	"lam_1": ["lamina", 1.30, 1.22, "chest", Vector3(-0.7, -0.6, 0.4)], "lam_2": ["lamina", 1.30, 1.28, "chest", Vector3(0.95, 0.05, 0.3)],
+	"lam_3": ["lamina", 1.30, 1.18, "chest", Vector3(-0.3, 0.9, 0.35)], "lam_4": ["lamina", 1.25, 1.18, "chest", Vector3(-0.95, 0.05, 0.3)],
+	"lam_5": ["lamina", 1.25, 1.25, "chest", Vector3(0, -0.9, 0.45)], "lam_6": ["lamina", 1.45, 1.26, "chest", Vector3(0, 0.05, 1)],
 }
 var foe_hit: Node3D = null    # em quem este golpe vai encostar
 var hold := 0.0               # pausa do impacto: congela só os dois lutadores
@@ -2153,6 +2158,8 @@ func _contact() -> void:
 		latch = Vector3.INF
 		return
 	var limb: String = LIMB[n][0]
+	if limb == "lamina":
+		return
 	var sd := limb.right(1)
 	var Si := skeleton.global_transform.affine_inverse()
 	# depois da pancada o membro fica no lugar em que bateu e empurra só mais um pouco
@@ -3000,6 +3007,8 @@ func _colide(delta: float) -> void:
 		var c := minf(_reta(h, _ponto("thigh_l"), _ponto("calf_l")), _reta(h, _ponto("thigh_r"), _ponto("calf_r")))
 		if d < 0.31 or c < 0.24 or h.distance_to(_ponto("hand_" + o)) < 0.24:
 			perto.append(sd)
+	if String(anim.assigned_animation).begins_with("p/lam_"):
+		perto.clear()      # duas mãos no mesmo cabo: encostar uma na outra é o certo
 	if dq_pose != anim.assigned_animation:
 		dq_pose = anim.assigned_animation
 		dq_t = 0.0

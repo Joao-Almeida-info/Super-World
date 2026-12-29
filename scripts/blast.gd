@@ -46,6 +46,7 @@ func _ready() -> void:
 		aro.height = 0.9
 		aro.radial_segments = 10
 		aro.rings = 5
+	var lamina := is_equal_approx(grande, 2.1)      # corte de ki que saiu de uma espada
 	mesh = bola
 	material_override = _tinta(cor(), false)
 	cast_shadow = SHADOW_CASTING_SETTING_OFF
@@ -57,6 +58,36 @@ func _ready() -> void:
 	scale = Vector3.ONE * grande
 	if vermelha:
 		speed = 32.0
+	if lamina:
+		speed = 36.0
+		halo.queue_free()
+		mesh = _meia_lua()
+		scale = Vector3.ONE
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/rastro.gdshader")
+		m.set_shader_parameter("cor", preload("res://scripts/prancha.gd").tinta(get_parent().player.aura_color if from_player else cor()))
+		material_override = m
+		var z := dir.normalized()
+		var tomba := Vector3.UP.rotated(z, randf_range(0.5, 0.9))
+		basis = Basis.looking_at(z, tomba)
+
+
+# meia-lua de tinta: grossa no meio, fina nas pontas
+static var lua: ArrayMesh
+static func _meia_lua() -> ArrayMesh:
+	if lua:
+		return lua
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 25:
+		var u := i / 24.0
+		var a := (u - 0.5) * 2.5
+		for v in 2:
+			st.set_uv(Vector2(absf(u - 0.5) * 1.5, v))
+			var r := lerpf(0.55, 1.55, float(v))
+			st.add_vertex(Vector3(0, sin(a) * r, -cos(a) * r + 0.6))
+	lua = st.commit()
+	return lua
 
 
 func _enter_tree() -> void:

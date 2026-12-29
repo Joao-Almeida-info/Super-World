@@ -149,6 +149,7 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 		"ar": [Vector3(-0.46, -0.88, 0.0), Vector3(-0.18, -0.92, 0.28)], "ll": [Vector3(0.12, -0.98, 0.04), Vector3(0.03, -0.95, -0.3)], "lr": [Vector3(-0.13, -0.88, 0.42), Vector3(-0.05, -0.85, -0.5)]})
 	_add(sk, "hover", [[0.0, hover], [1.0, hover2], [2.0, hover]], true)
 	_espada(sk)
+	_lamina(sk)
 	_ferino(sk)
 	_rochoso(sk)
 
@@ -766,6 +767,8 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 
 static func _ease(x: float, kind: String) -> float:
 	match kind:
+		"acel":
+			return x * x      # vem ganhando velocidade e passa pelo ponto sem parar
 		"lin":
 			return x      # curva já desenhada ponto a ponto: não pode parar em cada um
 		"settle":
@@ -831,6 +834,14 @@ static func _solve(sk: Skeleton3D, pose: Dictionary) -> Dictionary:
 			if n.begins_with("lower"):
 				# virar o punho gira metade no antebraço e metade na mão
 				gb = Basis((chest * d).normalized(), deg_to_rad(float(pose.get("p" + side, 0.0))) * (0.5 if side == "l" else -0.5)) * gb
+		elif n.begins_with("hand_") and pose.has("lam") and (side == "r" or pose.get("duas", false)):
+			# mão fechada num cabo: o polegar aponta para a ponta da lâmina e o pulso só vira o que falta
+			var L: Vector3 = (hip * _e(pose["hip"]).inverse() * (pose["lam"] as Vector3)).normalized()
+			var F: Vector3 = (chest * (pose["a" + side][1] as Vector3)).normalized()
+			var fw := F - L * F.dot(L)
+			fw = (fw if fw.length() > 0.12 else Vector3.DOWN - L * Vector3.DOWN.dot(L) + fw * 4.0).normalized()
+			var xx := fw * (1.0 if side == "l" else -1.0)      # na pose de descanso os dedos apontam para fora e o polegar para a frente
+			gb = Basis(xx, L.cross(xx), L) * rest
 		elif n.begins_with("hand_"):
 			if curl_k >= 0.6 and sk.find_bone("middle_01_" + side) >= 0:
 				# punho fechado bate reto: o pulso alinha com o antebraço
@@ -1319,6 +1330,79 @@ static func _bicho(sk: Skeleton3D, y: float, q: float, col: float, pl: Vector2, 
 	braco_em(sk, d, "l", Vector3(0.17, ml.x, ml.y), Vector3(0.55, 0.25, -1))
 	braco_em(sk, d, "r", Vector3(-0.17, mr.x, mr.y), Vector3(-0.55, 0.25, -1))
 	return d
+
+
+# ESPADA NA MÃO. O corte nasce no pé de trás, sobe pelo quadril e só no fim chega à lâmina: por isso ela sai atrasada e passa do alvo.
+# [quadril, coluna, olhar, mão direita, para onde a lâmina aponta, pernas]
+static func _lamina(sk: Skeleton3D) -> void:
+	var fr := [Vector3(0.24, -0.84, 0.50), Vector3(0.05, -0.98, -0.16)]
+	var tr := [Vector3(-0.27, -0.88, -0.32), Vector3(-0.12, -0.80, -0.58)]
+	var fr_l := [Vector3(0.22, -0.58, 0.80), Vector3(0.03, -0.99, -0.10)]       # passo fundo
+	var tr_l := [Vector3(-0.24, -0.72, -0.64), Vector3(-0.12, -0.66, -0.74)]
+	var g0 := p(GUARD, {"fist": 1.0})
+	var f := func(hip: Vector3, sp: Vector3, olha: Vector3, mao: Vector3, lam: Vector3, ll: Array, lr: Array, duas := true) -> Dictionary:
+		var L := lam.normalized()
+		var esq := mao - L * 0.125 if duas else Vector3(0.36, 1.12, 0.16)
+		var d := {}
+		for vez in (4 if duas else 1):
+			d = fight(sk, g0, hip, sp, olha, esq, Vector3(0.75, -0.9, -0.15), mao, Vector3(-0.8, -0.9, -0.15), ll, lr)
+			# as duas palmas no mesmo cabo: o punho esquerdo recua até a mão dele fechar logo atrás da direita
+			var peito := _e(hip) * _e(sp)
+			var fw := []
+			for q in ["r", "l"]:
+				var F: Vector3 = (peito * (d["a" + q][1] as Vector3)).normalized()
+				var w := F - L * F.dot(L)
+				fw.append((w if w.length() > 0.12 else Vector3.DOWN - L * Vector3.DOWN.dot(L) + w * 4.0).normalized())
+			var cabo: Vector3 = mao + fw[0] * 0.082 - L.cross(-fw[0]) * 0.030
+			if duas:
+				esq = cabo - L * 0.105 - fw[1] * 0.082 + L.cross(fw[1]) * 0.030
+		d["lam"] = L
+		d["duas"] = duas
+		return d
+	var g: Dictionary = f.call(Vector3(6, -22, 0), Vector3(8, -8, 0), Vector3(3, -2, 0), Vector3(-0.07, 1.06, 0.36), Vector3(0.10, 0.62, 0.78), fr, tr)
+	var g2: Dictionary = f.call(Vector3(6, -22, 0), Vector3(10, -8, 1), Vector3(3, -2, 0), Vector3(-0.07, 1.04, 0.355), Vector3(0.13, 0.60, 0.79), fr, tr)
+	_add(sk, "lam_idle", [[0.0, g], [1.25, g2, "io"], [2.5, g, "io"]], true)
+	var blk: Dictionary = f.call(Vector3(8, -28, 0), Vector3(12, -10, 0), Vector3(6, -4, 0), Vector3(-0.20, 1.20, 0.36), Vector3(0.62, 0.78, 0.10), fr, tr, false)
+	var bl2 := p(blk, {})
+	bl2 = f.call(Vector3(8, -28, 0), Vector3(13, -10, 0), Vector3(6, -4, 0), Vector3(-0.20, 1.19, 0.35), Vector3(0.62, 0.78, 0.09), fr, tr, false)
+	_add(sk, "lam_block", [[0.0, blk], [0.6, bl2, "io"], [1.2, blk, "io"]], true)
+	var corte := func(n: String, tm: Array, arma: Dictionary, bate: Dictionary, passa: Dictionary, volta: Dictionary) -> void:
+		times[n] = [tm[0], tm[1], tm[2], tm[4]]
+		_add(sk, n, [[0.0, g], [tm[0] * 0.8, arma, "io"], [tm[0], arma], [tm[1], bate, "acel"], [tm[2], passa, "out"], [tm[3], passa], [lerpf(tm[3], tm[4], 0.5), volta, "io"], [tm[4], g, "io"]])
+	# 1: do ombro direito ao quadril esquerdo
+	var a1: Dictionary = f.call(Vector3(2, -44, 0), Vector3(-6, -24, 4), Vector3(4, -8, 0), Vector3(-0.27, 1.56, 0.02), Vector3(-0.30, 0.70, -0.65), fr, tr)
+	var b1: Dictionary = f.call(Vector3(10, 4, 0), Vector3(12, 14, 0), Vector3(8, 0, 0), Vector3(-0.02, 1.22, 0.46), Vector3(0.12, 0.30, 0.95), fr_l, tr)
+	var c1: Dictionary = f.call(Vector3(14, 28, 0), Vector3(18, 26, -4), Vector3(8, 6, 0), Vector3(0.30, 0.90, 0.24), Vector3(0.80, -0.50, 0.10), fr_l, tr)
+	corte.call("lam_1", [0.20, 0.29, 0.38, 0.46, 0.84], a1, b1, c1, c1)
+	# 2: volta de revés, na altura do peito
+	var a2: Dictionary = f.call(Vector3(8, 36, 0), Vector3(8, 28, 0), Vector3(4, 4, 0), Vector3(0.28, 1.18, 0.16), Vector3(0.72, 0.18, -0.66), fr, tr)
+	var b2: Dictionary = f.call(Vector3(8, 0, 0), Vector3(8, 0, 0), Vector3(4, 0, 0), Vector3(-0.02, 1.28, 0.47), Vector3(0.05, 0.10, 0.99), fr, tr)
+	var c2: Dictionary = f.call(Vector3(4, -40, 0), Vector3(4, -32, 3), Vector3(4, -6, 0), Vector3(-0.50, 1.32, 0.10), Vector3(-0.84, 0.16, -0.40), fr, tr, false)
+	corte.call("lam_2", [0.18, 0.27, 0.36, 0.44, 0.82], a2, b2, c2, c2)
+	# 3: de baixo para cima, as pernas empurram
+	var a3: Dictionary = f.call(Vector3(18, -46, 0), Vector3(18, -24, 0), Vector3(-2, -8, 0), Vector3(-0.32, 0.84, 0.02), Vector3(-0.42, -0.52, -0.62), fr_l, tr_l)
+	var b3: Dictionary = f.call(Vector3(6, -4, 0), Vector3(6, 4, 0), Vector3(2, 0, 0), Vector3(-0.05, 1.16, 0.48), Vector3(-0.02, 0.18, 0.98), fr, tr)
+	var c3: Dictionary = f.call(Vector3(-6, 24, 0), Vector3(-12, 22, -4), Vector3(-6, 4, 0), Vector3(0.20, 1.68, 0.24), Vector3(0.48, 0.84, -0.26), fr, tr)
+	corte.call("lam_3", [0.24, 0.34, 0.44, 0.54, 0.95], a3, b3, c3, c3)
+	# 4: giro inteiro. A lâmina vai aberta e o corpo roda por dentro dela
+	var a4: Dictionary = f.call(Vector3(10, -56, 0), Vector3(10, -30, 0), Vector3(2, -10, 0), Vector3(-0.44, 1.10, -0.02), Vector3(-0.72, 0.06, -0.69), fr_l, tr)
+	var m4: Dictionary = f.call(Vector3(8, 0, 0), Vector3(8, -8, 0), Vector3(2, 14, 0), Vector3(-0.40, 1.16, 0.34), Vector3(-0.76, 0.02, 0.64), fr_l, tr)
+	times["lam_4"] = [0.24, 0.36, 0.62, 1.12]
+	_add(sk, "lam_4", [[0.0, g], [0.19, a4, "io"], [0.24, a4], [0.36, p(m4, {"giro": 50.0}), "acel"], [0.44, p(m4, {"giro": 150.0}), "lin"], [0.52, p(m4, {"giro": 250.0}), "lin"], [0.62, p(m4, {"giro": 345.0}), "out"], [0.74, p(m4, {"giro": 360.0}), "io"], [1.12, g, "io"]])
+	# 5: de cima, com o peso todo
+	var a5: Dictionary = f.call(Vector3(-10, -10, 0), Vector3(-14, -4, 0), Vector3(-4, 0, 0), Vector3(-0.05, 1.80, 0.06), Vector3(0.0, 0.46, -0.89), fr, tr)
+	var b5: Dictionary = f.call(Vector3(14, -4, 0), Vector3(16, 0, 0), Vector3(8, 0, 0), Vector3(-0.03, 1.26, 0.48), Vector3(0.0, 0.40, 0.92), fr_l, tr)
+	var c5: Dictionary = f.call(Vector3(26, 0, 0), Vector3(30, 0, 0), Vector3(12, 0, 0), Vector3(-0.03, 0.74, 0.44), Vector3(0.0, -0.36, 0.93), fr_l, tr_l)
+	corte.call("lam_5", [0.36, 0.47, 0.54, 0.72, 1.22], a5, b5, c5, c5)
+	# 6: estocada
+	var a6: Dictionary = f.call(Vector3(6, -52, 0), Vector3(6, -28, 0), Vector3(2, -10, 0), Vector3(-0.32, 1.18, -0.06), Vector3(0.30, 0.04, 0.95), fr, tr)
+	var b6: Dictionary = f.call(Vector3(16, 8, 0), Vector3(12, 22, 0), Vector3(4, 0, 0), Vector3(-0.08, 1.26, 0.60), Vector3(0.10, 0.02, 0.99), fr_l, tr_l, false)
+	corte.call("lam_6", [0.28, 0.38, 0.42, 0.60, 1.06], a6, b6, b6, b6)
+	# saca: a mão vai ao ombro, puxa por cima e assenta na guarda
+	var s1: Dictionary = p(g, {})
+	s1 = fight(sk, g0, Vector3(2, -30, 0), Vector3(-2, -18, 4), Vector3(4, -6, 0), Vector3(0.24, 1.12, 0.30), Vector3(0.75, -0.9, -0.1), Vector3(-0.20, 1.60, -0.10), Vector3(-0.9, 0.4, 0.1), fr, tr)
+	var s2: Dictionary = f.call(Vector3(6, -20, 0), Vector3(6, -8, 0), Vector3(4, -2, 0), Vector3(-0.26, 1.56, 0.20), Vector3(-0.10, 0.95, 0.10), fr, tr, false)
+	_add(sk, "lam_saca", [[0.0, g], [0.12, s1, "out"], [0.17, s1], [0.30, s2, "io"], [0.46, g, "io"]])
 
 
 # FERINO: não flutua. Corre em cima do ar, de quatro, e só continua no alto porque continua batendo a pata

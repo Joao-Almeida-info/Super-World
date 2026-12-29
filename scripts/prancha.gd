@@ -17,6 +17,14 @@ var costas := -1
 var atras := Vector3.ZERO   # onde ela está quando ele é arrancado de cima
 var desvio := Vector3.ZERO
 var brilho: StandardMaterial3D
+# --- na mão: menor, do tamanho de quem segura. Só cresce quando precisa carregar alguém
+const NA_MAO := 0.78
+const Rastro = preload("res://scripts/rastro_lamina.gd")
+const Poses = preload("res://scripts/poses.gd")
+var mao := 0.0              # 1 na mão direita
+var mao_r := -1
+var rastro: MeshInstance3D
+var partes: Array = []
 
 
 func monta(dono) -> void:
@@ -24,6 +32,9 @@ func monta(dono) -> void:
 	pe_l = f.skeleton.find_bone("foot_l")
 	pe_r = f.skeleton.find_bone("foot_r")
 	costas = f.skeleton.find_bone("spine_03")
+	mao_r = f.skeleton.find_bone("hand_r")
+	rastro = Rastro.new()
+	add_child(rastro)
 	top_level = true
 	if malhas.is_empty():
 		malhas = [_lamina(), _tubo([[-0.44, 0.030, 0.012], [-0.45, 0.100, 0.021], [-0.468, 0.118, 0.022], [-0.486, 0.100, 0.022], [-0.500, 0.026, 0.018]]),
@@ -118,6 +129,14 @@ func _process(delta: float) -> void:
 		longe = false
 	elif longe and k <= 0.0:
 		visible = false
+	var an := String(f.anim.assigned_animation)
+	var na_mao: bool = an.begins_with("p/lam_") or f.armado and not no_ar and f.get("action") in [null, "", "atk", "dodge", "dash", "hurt", "saca", "brake", "land", "leap"]
+	if na_mao:
+		visible = f.is_visible_in_tree() and f.visible
+		longe = false
+	if an == "p/lam_saca" and mao <= 0.0 and f.anim.current_animation_position < 0.15:
+		na_mao = false           # a mão ainda está indo buscar
+	mao = move_toward(mao, 1.0 if na_mao else 0.0, delta * (9.0 if na_mao else 4.5))
 	af_v += (-afunda * 190.0 - af_v * 11.0) * delta
 	afunda += af_v * delta
 	var g: Transform3D = f.skeleton.global_transform
@@ -138,9 +157,10 @@ func _process(delta: float) -> void:
 	# nas costas: atravessada, cabo por cima do ombro direito
 	var e: Transform3D = g * f.skeleton.get_bone_global_pose(costas) * f.skeleton.get_bone_global_rest(costas).affine_inverse()
 	var eb := e.basis.orthonormalized()
+	var alvo := NA_MAO          # tamanho nas costas e na mão
 	var nas := Transform3D(eb * Basis(Vector3.BACK, 0.62) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, 0.0), e * Vector3(0.05, 1.16, -0.205))
 	if k <= 0.0:
-		global_transform = nas.scaled_local(Vector3.ONE * esc)
+		global_transform = nas.scaled_local(Vector3.ONE * esc * alvo)
 	elif k >= 1.0:
 		global_transform = pe.scaled_local(Vector3.ONE * esc)
 	else:
@@ -151,5 +171,40 @@ func _process(delta: float) -> void:
 			nas = Transform3D(pe.basis, g * Vector3(-7.0, 11.0, -17.0))
 			fora = Vector3.ZERO
 		var rb := Basis(nas.basis.get_rotation_quaternion().slerp(pe.basis.get_rotation_quaternion(), u)) * Basis(Vector3.UP, TAU * (1.0 - u))
-		global_transform = Transform3D(rb, nas.origin.lerp(pe.origin, u) + fora).scaled_local(Vector3.ONE * esc)
-	brilho.albedo_color = Color(0.62, 0.90, 1.0) * (0.35 + 0.75 * k)
+		global_transform = Transform3D(rb, nas.origin.lerp(pe.origin, u) + fora).scaled_local(Vector3.ONE * esc * lerpf(1.0 if longe else alvo, 1.0, u))
+	var corta := false
+	if mao > 0.0:
+		var m := pega()
+		var us := mao * mao * (3.0 - 2.0 * mao)
+		if mao >= 1.0:
+			global_transform = m.scaled_local(Vector3.ONE * esc * alvo)
+		else:
+			var g0 := global_transform
+			var s0 := g0.basis.x.length()
+			global_transform = Transform3D(Basis(g0.basis.orthonormalized().get_rotation_quaternion().slerp(m.basis.get_rotation_quaternion(), us)), g0.origin.lerp(m.origin, us)).scaled_local(Vector3.ONE * lerpf(s0, esc * alvo, us))
+		var n := an.trim_prefix("p/")
+		if mao >= 0.9 and n.begins_with("lam_") and Poses.times.has(n) and f.anim.is_playing():
+			var tm: Array = Poses.times[n]
+			var x: float = f.anim.current_animation_position
+			corta = n != "lam_6" and x > tm[0] + (tm[1] - tm[0]) * 0.25 and x < tm[2] + 0.02
+	if corta or not rastro.pts.is_empty():
+		rastro.cor(cor_corte())
+		rastro.anda(global_transform, corta, 0.16 * esc * alvo, 1.0 * esc * alvo, 0.0 if f.hold > 0.0 else delta)
+	brilho.albedo_color = Color(0.62, 0.90, 1.0) * (0.35 + 0.75 * maxf(k, 1.6 if corta else 0.0))
+
+
+func cor_corte() -> Color:
+	return tinta(f.aura_color if f.get("aura_color") is Color else Color(0.35, 0.7, 1.0))
+
+
+static func tinta(c: Color) -> Color:
+	return Color.from_hsv(c.h, clampf(c.s, 0.35, 0.85), maxf(c.v, 0.85))
+
+
+# o lugar da espada dentro da mão direita fechada
+func pega() -> Transform3D:
+	var sk: Skeleton3D = f.skeleton
+	var h: Transform3D = sk.global_transform * sk.get_bone_global_pose(mao_r)
+	var esc: float = sk.global_transform.basis.y.length()
+	var b: Basis = h.basis.orthonormalized() * sk.get_bone_global_rest(mao_r).basis.orthonormalized().inverse()
+	return Transform3D(b, h.origin + b * Vector3(-0.082, -0.030, 0.010) * esc + b.z * 0.575 * NA_MAO * esc)

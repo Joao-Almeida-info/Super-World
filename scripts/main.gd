@@ -787,7 +787,7 @@ func _build_ui() -> void:
 	joy2_knob.visible = false
 	hud.add_child(joy2_knob)
 
-	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["foto", Color(0.75, 0.95, 0.65)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Color(1.0, 0.8, 0.3)], ["menu", Color(0.8, 0.85, 1.0)]]:
+	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["espada", Color(0.62, 0.88, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["foto", Color(0.75, 0.95, 0.65)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Color(1.0, 0.8, 0.3)], ["menu", Color(0.8, 0.85, 1.0)]]:
 		var h = HudButton.new()
 		h.key = b[0]
 		h.color = b[1]
@@ -966,6 +966,7 @@ func _layout() -> void:
 	put.call("ficha", Vector2(s.x - 222, 48), 62)
 	put.call("gesto", Vector2(s.x - 300, 48), 62)
 	put.call("foto", Vector2(s.x - 378, 48), 62)
+	put.call("espada", hub + Vector2(-104.0, -326.0) * k, 74)
 	put.call("heal", Vector2(272 * k, s.y - 74 * k), 78)
 	put.call("use", Vector2(s.x * 0.5, s.y - 112), 116)
 	var names := {"atk": "Atacar", "dodge": "Esquiva", "blk": "Defesa", "pulo": "Pular", "ki": "Ki", "tp": "Teleporte", "blast": "Rajada", "beam": "Onda", "fly": "Voar", "caca": "Caça", "lock": "Mira"}
@@ -1430,7 +1431,7 @@ func _press(index: int, pos: Vector2) -> void:
 			continue
 		if pos.distance_to(b.position + b.size * 0.5) <= b.size.x * 0.56:
 			held[index] = key
-			if key in ["menu", "ficha", "gesto", "foto", "use"]:
+			if key in ["menu", "ficha", "gesto", "foto", "use", "espada"]:
 				_release(index)
 			key_down(key)
 			return
@@ -1480,7 +1481,7 @@ func _caca_tela() -> void:
 
 # o mesmo comando, venha do dedo ou do controle
 func key_down(key: String) -> void:
-	if not key in ["menu", "ficha", "gesto", "foto", "use"]:
+	if not key in ["menu", "ficha", "gesto", "foto", "use", "espada"]:
 		buttons[key].set_down(true)
 	if clash:
 		if key in ["atk", "beam"]:
@@ -1502,6 +1503,8 @@ func key_down(key: String) -> void:
 			ficha.open_it()
 		"gesto":
 			gestos.open_it()
+		"espada":
+			player.alterna_espada()
 		"foto":
 			foto.abre()
 		"lock":
@@ -3454,6 +3457,8 @@ func _hud_state() -> void:
 	buttons["dodge"].set_ready(player.stamina / player.dodge_cost)
 	buttons["ki"].set_ready(player.ki / player.max_ki)
 	buttons["lock"].set_ready(1.0 if locked else 0.0)
+	buttons["espada"].visible = player.tem_espada() and not in_room
+	buttons["espada"].set_ready(1.0 if progress.n.get("lamina", 0) == 1 else 0.0)
 	# no alto, o botão de gestos vira queda livre
 	# voando, o botão de voar solta o corpo; caindo, segura no ar de novo
 	if ajustes.v["legendas"] > 0.5:

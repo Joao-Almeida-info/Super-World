@@ -25,6 +25,8 @@ func _ready() -> void:
 			for i in TOMADAS[n]:
 				l.append(load("res://sounds/%s_%d.ogg" % [n, i + 1]))
 			streams[n] = l
+	for q in [["lam_corte", 3], ["lam_saca", 2], ["lam_toque", 3]]:
+		streams[q[0]] = range(q[1]).map(func(i): return load("res://sounds/%s_%d.wav" % [q[0], i + 1]))
 	for i in 14:
 		var a := AudioStreamPlayer.new()
 		a.bus = "Efeitos"
@@ -225,6 +227,18 @@ func impact(pos: Vector3, heavy := false, along := Vector3.ZERO) -> void:
 		tw.tween_property(mi, "global_position", pos + dir * (1.8 if heavy else 1.1), 0.16)
 		tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.16)
 		tw.tween_callback(mi.queue_free)
+
+
+# fio de luz por onde a lâmina passou: aparece inteiro, afina e some
+func fio(pos: Vector3, along: Vector3, color: Color, size := 1.5) -> void:
+	var b := BoxMesh.new()
+	b.size = Vector3(0.05, 0.05, size)
+	var m := _mat(color.lerp(Color.WHITE, 0.65))
+	var mi := _spawn(b, m, pos)
+	mi.look_at(pos + along, Vector3.UP if absf(along.normalized().y) < 0.95 else Vector3.RIGHT)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3(0.05, 0.05, 1.5), 0.16).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(mi.queue_free)
 
 
 func ring(pos: Vector3, color: Color, size: float, time := 0.4) -> void:
