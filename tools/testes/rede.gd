@@ -11,7 +11,7 @@ func _process(d):
 		main = load("res://scenes/jogo.tscn").instantiate(); root.add_child(main); return false
 	if f == 20: main.intro.stop(); main._begin(false); o = main.online; main.creator.d["name"] = "João" if q == "a" else "Parça"
 	if f < 60: return false
-	if f == 60: ini = int(Time.get_ticks_msec() * 0.001); main.travel(main.world.spawn + (Vector2(30, 30) if q == "a" else Vector2(900, 200))); o.entra(OS.get_environment("SALA")); et = 1
+	if f == 60: ini = int(Time.get_ticks_msec() * 0.001); main.travel(main.world.spawn + (Vector2(260, 330) if q == "a" else Vector2(900, 200))); o.entra(OS.get_environment("SALA")); et = 1
 	esp += d
 	if OS.has_environment("FOTO") and et > 1 and f % 25 == 0 and nf < 60: root.get_texture().get_image().save_jpg("user://rd_%02d_%d.jpg" % [nf, et], 0.85); nf += 1
 	var x = al()
@@ -53,13 +53,16 @@ func _process(d):
 		7:
 			if esp > 4.0:
 				diz("vida %s morto %s" % [main.player.hp, main.player_dead])
-				if q == "a": main._spawn_enemy(); cont["eh"] = main.enemy.hp; main.enemy.set_process(false)
+				if q == "a": main._spawn_enemy(); cont["eh"] = main.enemy.hp
 				et = 8; esp = 0.0
 		8:
 			if q == "b" and main.enemy != null and main.enemy.get("remoto"):
 				if not cont.has("viu"): cont["viu"] = 1; diz("vejo o inimigo dele a %.1f m" % main.enemy.global_position.distance_to(main.player.global_position))
-				if esp > 2.0 and cont.get("bati", 0) < 5 and int(esp * 2.0) > cont.get("bati", 0) + 4: cont["bati"] = cont.get("bati", 0) + 1; main.enemy.take_damage(30.0, false)
-			if esp > 8.0:
+				if esp > 2.0 and cont.get("bati", 0) < 4 and int(esp / 4.0) > cont.get("bati", 0) - 1: cont["bati"] = cont.get("bati", 0) + 1; main.enemy.take_damage(30.0, false)
+			if q == "a" and is_instance_valid(main.enemy): cont["virou"] = cont.get("virou", 0) + (1 if main.enemy.rival != null else 0); main.player.invul = 1.0
+			if q == "b": cont["hp2"] = minf(cont.get("hp2", 999.0), main.player.hp)
+			if esp > 22.0:
+				diz("inimigo virou para o amigo %s quadros, menor vida de quem ajuda %s" % [cont.get("virou"), cont.get("hp2")])
 				if q == "a": diz("inimigo levou %.0f do amigo" % (cont["eh"] - (main.enemy.hp if is_instance_valid(main.enemy) else 0.0)))
 				if q == "a": main._remove_enemy()
 				et = 9; esp = 0.0
@@ -69,5 +72,5 @@ func _process(d):
 				et = 10; esp = 0.0
 		10:
 			if esp > 3.0: diz("aliados no fim %d" % o.aliados.size()); return true
-	if Time.get_ticks_msec() * 0.001 - ini > 130: diz("PAROU na etapa %d estado %s aviso %s aliados %s" % [et, o.estado, o.aviso, o.aliados.size()]); return true
+	if Time.get_ticks_msec() * 0.001 - ini > 150: diz("PAROU na etapa %d estado %s aviso %s aliados %s" % [et, o.estado, o.aviso, o.aliados.size()]); return true
 	return false

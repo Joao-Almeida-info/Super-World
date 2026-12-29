@@ -293,7 +293,7 @@ func _passo(delta: float) -> void:
 		move_on_world(main.world)
 		update_aura(delta)
 		return
-	var p = main.player
+	var p = _de_olho(main, delta)
 	if p.dead:
 		if is_instance_valid(beam):
 			beam.queue_free()
@@ -660,6 +660,23 @@ func _defend() -> void:
 				main.player.warned["some"] = true
 				main._msg("ATRÁS DE VOCÊ! Esquiva ou Teleporte agora!", 1.4)
 			play("p/idle", 1.0, true, 0.0)
+
+
+# quem ele quer pegar agora. Se o amigo que veio ajudar bate nele, ele vira para o amigo por um tempo
+var rival = null
+var rival_t := 0.0
+func provoca(quem) -> void:
+	if quem != null and is_instance_valid(quem) and not dead and state != "caido" and (rival_t <= 0.0 and randf() < 0.55 or rival == quem):
+		rival = quem
+		rival_t = 4.5
+
+
+func _de_olho(main, delta: float):
+	rival_t -= delta
+	if rival_t <= 0.0 or rival == null or not is_instance_valid(rival) or not rival.visible or rival.global_position.distance_to(global_position) > 18.0:
+		rival = null
+		return main.player
+	return rival
 
 
 func _strike(p, d: Dictionary) -> void:

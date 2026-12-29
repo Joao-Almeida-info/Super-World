@@ -266,6 +266,7 @@ func _ouve(ev: String, d: Dictionary) -> void:
 		"duelo": _duelo(id, al, str(d.get("o", "")))
 		"ini": _inimigo(id, al, d)
 		"ini_g": _ajuda(al, d)
+		"ini_b": _troco(id, al, d)
 		"tchau":
 			main._msg("%s saiu" % al["nome"], 2.5)
 			_some(id)
@@ -628,7 +629,21 @@ func _ajuda(al: Dictionary, d: Dictionary) -> void:
 		return
 	var de: Vector3 = al["corpo"].global_position if is_instance_valid(al["corpo"]) else main.player.global_position
 	# cada pancada vale no máximo um sexto da vida: amigo forte ajuda, não acaba a sua luta sozinho
+	main.enemy.provoca(al["corpo"])
 	main.enemy.take_damage(num(d.get("f"), 0.0, main.enemy.max_hp / 6.0), d.get("s", false) == true, "", main.enemy.plain_blow(de, num(d.get("w"), 0.3, 1.8, 1.0)))
+
+
+# quem ajuda também se arrisca: a força vai em pedaços da vida de quem apanha, para nível diferente não virar uma pancada só
+func bateu_no_amigo(id: String, dano: float, forte: bool, blow: Dictionary) -> void:
+	_manda("ini_b", {"p": id, "f": snappedf(dano / maxf(main.enemy.dmg if is_instance_valid(main.enemy) else 8.0, 1.0), 0.01), "s": forte, "w": snappedf(float(blow.get("power", 1.0)), 0.01)})
+
+
+func _troco(id: String, _al: Dictionary, d: Dictionary) -> void:
+	var c = bonecos.get(id)
+	if str(d.get("p", "")) != eu or not is_instance_valid(c) or main.talking or main.player.dead or c.global_position.distance_to(main.player.global_position) > 14.0:
+		return
+	var pl = main.player
+	pl.take_hit(num(d.get("f"), 0.0, 3.0, 1.0) * pl.max_hp * 0.07, c.global_position, d.get("s", false) == true, pl.plain_blow(c.global_position, num(d.get("w"), 0.3, 1.8, 1.0)))
 
 
 # ------------------------------------------------------------------ achar o amigo

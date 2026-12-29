@@ -186,6 +186,22 @@ func take_damage(amount: float, smash: bool, kind := "", blow := {}) -> void:
 		on.acertei(dono, amount / maxf(main.player.dmg * main.player.power(), 0.1), smash, blow)
 
 
+# o inimigo de quem recebe ajuda bateu neste amigo: quem sente é o celular dele
+var pursuits := 0
+func altitude() -> float:
+	return maxf(0.0, global_position.y - get_parent().world.ground(global_position.x, global_position.z)) if get_parent().get("world") else 0.0
+
+
+func take_hit(amount: float, from: Vector3, forte: bool, blow := {}) -> void:
+	if bicho or on == null:
+		return
+	on.bateu_no_amigo(dono, amount, forte, blow)
+	var m = main_()
+	if m:
+		m.fx.impact(blow.get("at", global_position + Vector3(0, 1.2, 0)), forte, from.direction_to(global_position))
+		m.fx.sound("hit", 0.95, -5.0)
+
+
 func launch(_v: Vector3, amount: float, blow := {}) -> void:
 	take_damage(amount, true, "", blow)
 

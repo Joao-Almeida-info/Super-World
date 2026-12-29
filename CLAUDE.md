@@ -25,6 +25,10 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - `poses.gd` e `pulos.gd`: animações feitas em código. `corpo.gd` + `surra.gd`: corpos guiados nas cenas (diz onde vai a mão, os ossos se resolvem).
 - `cena.gd`, `filme.gd`, `capitulo1.gd`: as cenas. `story.gd`, `progress.gd`: capítulos e o que fica salvo.
 - `guilda.gd`, `masmorra.gd`, `rastro.gd`: lugares jogáveis do capítulo 1.
+- `prancha.gd` (espada: nas costas, debaixo do pé, na mão), `rastro_lamina.gd` (pincelada do corte), `espadas.gd` (as que se acham pelo mundo).
+- `patas.gd`, `pedra_voo.gd`, `voo_raca.gd`: o que segura cada raça no ar. `nascer.gd`: sorteio da raça.
+- `gelo.gd`, `pegadas.gd` e `shaders/frio.gdshaderinc`: a Serra Branca (região de neve; `world.neve()` faz a mesma conta do shader).
+- `casos.gd` (casos da guilda, em dados) e `irmaos.gd` (fogueiras dos Sete e a roda de pedra).
 - `online.gd` (sala e mensagens), `parca.gd` (corpo do amigo), `aliados.gd` (nome, vida, seta): jogar junto.
 - `painel.gd`: menu de dentro do jogo. `world.gd`, `cidade.gd`, `mata.gd`: mundo.
 
@@ -34,6 +38,9 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - Ator guiado precisa de `_body_layers()` e depois `_soft(delta)`, senão rosto, cabelo e rabo ficam parados.
 - Lugares fechados ficam 300 m acima do chão e usam `main.masmorra`.
 - Mudou o formato das mensagens do online? Aumente `V` em `online.gd`.
+
+- Viagem pelo mapa troca a origem do mundo sem mover os nós: quem cria gente fora de `places` usa `Casos.alinha()`.
+- `? :` encadeado em shader precisa de `if`: o Godot lê errado.
 
 ## Testar
 ```
