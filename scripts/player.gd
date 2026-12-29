@@ -148,6 +148,24 @@ func stats() -> void:
 		armor = pr.mult("defesa")
 
 
+# cada raça voa do seu jeito. O humano não voa com o corpo: a espada carrega
+const NA_ESPADA := {"p/hover": "p/esp_par", "p/fly": "p/esp_voa", "p/fly_1": "p/esp_voa", "p/fly_2": "p/esp_voa", "p/fly_3": "p/esp_voa", "p/fly_up": "p/esp_voa", "p/plana": "p/esp_voa", "p/fly_go": "p/esp_voa",
+	"p/fly_fast": "p/esp_vel", "p/fly_fast_1": "p/esp_vel", "p/fly_fast_2": "p/esp_vel", "p/fly_fast_3": "p/esp_vel", "p/fly_spin": "p/esp_vel", "p/fly_brake": "p/esp_freia", "p/pousa_ar": "p/esp_par", "p/retoma": "p/esp_monta"}
+func na_espada() -> bool:
+	return race == "Humano"
+
+
+func play(n: String, speed := 1.0, restart := false, blend := 0.16) -> void:
+	if flying and na_espada() and NA_ESPADA.has(n):
+		n = NA_ESPADA[n]
+		if n != "p/esp_monta" and n != "p/esp_freia":
+			restart = false
+			if anim.assigned_animation in ["p/esp_monta", "p/esp_freia"] and anim.is_playing() and anim.current_animation_position < anim.current_animation_length - 0.08:
+				return          # termina de se ajeitar na lâmina antes de mudar
+			blend = maxf(blend, 0.30)
+	super(n, speed, restart, blend)
+
+
 # animação de voo do jeito escolhido
 func air_name(fast_one: bool) -> String:
 	var k := int(look.get("voo", 0))
@@ -507,7 +525,13 @@ func _jet_body(delta: float) -> void:
 		if volta_t < 1.6:
 			# na retomada ele não vira de ponta-cabeça: deita no ar conforme a queda vira voo
 			k *= smoothstep(0.35, 0.95, reto)
-		goal = up.slerp(vel_b * Basis(Vector3.BACK, banco + -roll_k * 0.35), k).orthonormalized()
+		if na_espada():
+			# em pé na lâmina ninguém deita: ela empina até certo ponto, e a curva é o corpo inteiro que inclina
+			var sub := clampf(asin(clampf(velocity.y / maxf(sp, 1.0), -1.0, 1.0)), -0.72, 0.62)
+			var lado := Vector3.UP.cross(-h).normalized()
+			goal = up.slerp(Basis(lado, Vector3.UP, -h).orthonormalized() * Basis(Vector3.RIGHT, sub) * Basis(Vector3.BACK, banco * 0.85 - roll_k * 0.35), k).orthonormalized()
+		else:
+			goal = up.slerp(vel_b * Basis(Vector3.BACK, banco + -roll_k * 0.35), k).orthonormalized()
 	vel_antes = velocity
 	body_b = body_b.orthonormalized().slerp(goal, 1.0 - exp(-7.5 * delta)).orthonormalized()
 	var s := model.scale
@@ -798,7 +822,9 @@ func toggle_fly() -> void:
 		get_parent().fx.sound("dodge", 0.8, -2.0)
 		get_parent().fx.dust(global_position, 4, 1.2)
 	else:
-		start_action("takeoff", 0.5)
+		start_action("takeoff", 0.74 if na_espada() else 0.5)
+		if na_espada():
+			_ganha_espada()
 		play("p/takeoff", 1.0, true, 0.08)
 
 
@@ -1372,6 +1398,17 @@ func _update_action(delta: float) -> void:
 					main.fx.shake(0.55)
 					main.ajustes.buzz(55)
 				velocity = nose * lerpf(velocity.length(), main.TURBO_SPEED * swift * 1.5, 1.0 - exp(-5.0 * delta))
+		"takeoff" when na_espada():
+			# humano pula com a perna que tem; quem o segura lá em cima é a espada, que chega embaixo do pé
+			if not did_hit and t >= 0.24:
+				did_hit = true
+				flying = true
+				main.fx.dust(global_position, 7, 2.0)
+				main.fx.sound("dodge", 0.9, -2.0)
+			if did_hit:
+				velocity.y = lerpf(17.0, 0.0, clampf((t - 0.24) / 0.34, 0.0, 1.0))
+				if t >= 0.36 and anim.assigned_animation != "p/esp_monta":
+					play("p/esp_monta", 1.0, true, 0.12)
 		"takeoff":
 			if not did_hit and t >= 0.24:
 				did_hit = true
@@ -1933,7 +1970,7 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 		else:
 			turbo = maxf(0.0, turbo - delta * 2.0)
 	if main.btn["pulo"]:
-		want.y += lerpf(11.0, 60.0, turbo) * pace
+		want.y += lerpf(11.0, 38.0 if na_espada() else 60.0, turbo) * pace      # a espada sobe em rampa, não em pé
 	if main.btn["blk"] and foe == null:
 		want.y -= lerpf(13.0, 60.0, turbo) * pace
 	# arco: a velocidade gira para o novo rumo em vez de cortar caminho, e solta devagar
@@ -1955,7 +1992,8 @@ func _fly(main, delta: float, h: Vector3, stick: float, foe: Node3D, charging: b
 		main.fx.sound("sonic")
 		main.fx.shake(0.5)
 		main.fx.ring_facing(global_position + Vector3(0, 1, 0), velocity.normalized(), Color(1, 1, 1, 0.8), 7.0)
-		spin_t = 0.0
+		if not na_espada():      # em pé na lâmina ninguém dá parafuso rente ao chão
+			spin_t = 0.0
 		play("p/fly_spin", 1.0, true, 0.12)
 	elif turbo < 0.4 and was_turbo:
 		was_turbo = false        # soltou: segue no embalo, planando
@@ -2002,7 +2040,7 @@ func _plana(delta: float, want: Vector3, stick: float, j: Vector2, sp0: float) -
 	var sobe := velocity.y / maxf(sp0, 1.0)
 	var perto := 1.0 - smoothstep(6.0, 22.0, altitude())
 	embalo = maxf(embalo, minf(sp0, want.length()))
-	embalo -= (1.4 + embalo * (0.085 + 0.12 * perto * (1.0 - minf(stick * 2.0, 1.0)))) * delta
+	embalo -= (0.7 if na_espada() else 1.0) * (1.4 + embalo * (0.085 + 0.12 * perto * (1.0 - minf(stick * 2.0, 1.0)))) * delta
 	embalo += clampf(-sobe, -1.0, 1.0) * 15.0 * delta
 	# soltou o dedo, ele para: abre o corpo e segura no ar. Quem acabou de retomar da queda ainda aproveita o embalo um instante
 	var solto: bool = stick <= 0.15 and want.length() < 1.0 and volta_t > 1.3
@@ -2042,11 +2080,13 @@ func _plana(delta: float, want: Vector3, stick: float, j: Vector2, sp0: float) -
 	var de := velocity.normalized() if sp0 > 1.0 else dir
 	var ang := de.angle_to(dir)
 	var giro_max := 7.0
+	if na_espada():
+		giro_max = 9.0
 	if volta_t < 1.6:
 		giro_max = lerpf(0.5, 2.5, smoothstep(0.0, 0.55, volta_t)) + 1.5 * smoothstep(0.9, 1.6, volta_t)
 		if velocity.y < 0.0:
 			giro_max = maxf(giro_max, sp0 / maxf(altitude() * 0.75, 1.5))
-	var passo := minf(ang * (1.0 - exp(-lerpf(5.2, 3.4, turbo) * delta)), giro_max * delta)
+	var passo := minf(ang * (1.0 - exp(-(lerpf(6.2, 4.6, turbo) if na_espada() else lerpf(5.2, 3.4, turbo)) * delta)), giro_max * delta)
 	if volta_t < 1.6:
 		passo = minf(ang, giro_max * delta * smoothstep(0.0, 0.35, ang + 0.05))
 	if ang > 0.001:

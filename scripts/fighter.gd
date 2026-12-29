@@ -1552,7 +1552,19 @@ var look_now := Vector2.ZERO
 var boceja_t := 0.0
 
 
+# humano voa em pé na espada; ela nasce na primeira vez que alguém precisa dela
+const Prancha = preload("res://scripts/prancha.gd")
+var prancha: Node3D
+func _ganha_espada() -> void:
+	if prancha == null and is_inside_tree():
+		prancha = Prancha.new()
+		add_child(prancha)
+		prancha.monta(self)
+
+
 func play(n: String, speed := 1.0, restart := false, blend := 0.16) -> void:
+	if n.begins_with("p/esp_") and prancha == null:
+		_ganha_espada()
 	if anim.assigned_animation.begins_with("p/pulo_") and n != anim.assigned_animation:
 		anim.speed_scale = 1.0      # o passo do pulo era da física
 	if restart:
