@@ -22,6 +22,8 @@ const NA_MAO := 0.78
 const Rastro = preload("res://scripts/rastro_lamina.gd")
 const Poses = preload("res://scripts/poses.gd")
 var mao := 0.0              # 1 na mão direita
+var tam := NA_MAO
+var pesada := false
 var mao_r := -1
 var rastro: MeshInstance3D
 var partes: Array = []
@@ -42,6 +44,7 @@ func monta(dono) -> void:
 		id = pai.progress.espada
 	brilho = StandardMaterial3D.new()
 	brilho.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	brilho.cull_mode = BaseMaterial3D.CULL_DISABLED
 	veste(id)
 
 
@@ -53,6 +56,9 @@ func veste(id: String) -> void:
 	corpo_e = modelo(id, f, brilho)
 	add_child(corpo_e)
 	luz_e = Espadas.de(id)["luz"]
+	pesada = Espadas.de(id).get("pesada", false)
+	tam = NA_MAO * float(Espadas.de(id).get("tam", 1.0))
+	rastro.tinta(pesada)
 	brilho.albedo_color = luz_e
 
 
@@ -75,7 +81,15 @@ static func modelo(id: String, quem, sulco: StandardMaterial3D = null) -> Node3D
 	if sulco == null:
 		sulco = StandardMaterial3D.new()
 		sulco.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sulco.cull_mode = BaseMaterial3D.CULL_DISABLED
 		sulco.albedo_color = e["luz"]
+	if e.get("pesada", false):
+		# só o fio dela tem luz
+		var s := MeshInstance3D.new()
+		s.mesh = _fio(k[0], k[1])
+		s.material_override = sulco
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(s)
 	if float(e["curva"]) == 0.0:
 		var s := MeshInstance3D.new()
 		s.mesh = malhas[3]
@@ -110,6 +124,20 @@ static func _lamina(larg := 1.0, curva := 0.0) -> ArrayMesh:
 			for t in [0, 2, 1, 0, 3, 2]:
 				st.add_vertex(q[t])
 	st.generate_normals()
+	return st.commit()
+
+
+static func _fio(larg: float, curva: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 33:
+		var z := lerpf(-0.42, 0.995, i / 32.0)
+		var u := clampf((1.0 - z) / 0.20, 0.0, 1.0)
+		var w: float = (0.064 * pow(sin(u * PI * 0.5), 0.8) if z > 0.8 else lerpf(0.057, 0.064, (z + 0.46) / 1.26)) * larg
+		var t := (z + 0.46) / 1.46
+		var x := -w + curva * t * t
+		for v in 2:
+			st.add_vertex(Vector3(x + (-0.0035 if v == 0 else 0.0095), 0.0, z))
 	return st.commit()
 
 
@@ -195,7 +223,7 @@ func _process(delta: float) -> void:
 	# nas costas: atravessada, cabo por cima do ombro direito
 	var e: Transform3D = g * f.skeleton.get_bone_global_pose(costas) * f.skeleton.get_bone_global_rest(costas).affine_inverse()
 	var eb := e.basis.orthonormalized()
-	var alvo := NA_MAO          # tamanho nas costas e na mão
+	var alvo := tam             # tamanho nas costas e na mão
 	var nas := Transform3D(eb * Basis(Vector3.BACK, 0.62) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, 0.0), e * Vector3(0.05, 1.16, -0.205))
 	if k <= 0.0:
 		global_transform = nas.scaled_local(Vector3.ONE * esc * alvo)
@@ -227,7 +255,7 @@ func _process(delta: float) -> void:
 			corta = n != "lam_6" and x > tm[0] + (tm[1] - tm[0]) * 0.25 and x < tm[2] + 0.02
 	if corta or not rastro.pts.is_empty():
 		rastro.cor(cor_corte())
-		rastro.anda(global_transform, corta, 0.16 * esc * alvo, 1.0 * esc * alvo, 0.0 if f.hold > 0.0 else delta)
+		rastro.anda(global_transform, corta, 0.16 * esc * alvo, (1.38 if pesada else 1.0) * esc * alvo, 0.0 if f.hold > 0.0 else delta)
 	brilho.albedo_color = luz_e * (0.35 + 0.75 * maxf(k, 1.6 if corta else 0.0))
 
 
@@ -245,4 +273,4 @@ func pega() -> Transform3D:
 	var h: Transform3D = sk.global_transform * sk.get_bone_global_pose(mao_r)
 	var esc: float = sk.global_transform.basis.y.length()
 	var b: Basis = h.basis.orthonormalized() * sk.get_bone_global_rest(mao_r).basis.orthonormalized().inverse()
-	return Transform3D(b, h.origin + b * Vector3(-0.082, -0.030, 0.010) * esc + b.z * 0.575 * NA_MAO * esc)
+	return Transform3D(b, h.origin + b * Vector3(-0.082, -0.030, 0.010) * esc + b.z * 0.575 * tam * esc)

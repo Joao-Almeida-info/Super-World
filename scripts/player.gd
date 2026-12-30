@@ -22,11 +22,12 @@ const HITS := {
 	"spin": ["p/spin", 15.0, 0, 3.8, 2.6, 0.15],
 	# espada: mais longe e mais pesada que o punho, e por isso mais lenta de armar
 	"lam_1": ["p/lam_1", 9.0, 0, 2.3, 3.6, 0.6], "lam_2": ["p/lam_2", 9.0, 0, 2.3, 3.0, 0.0], "lam_3": ["p/lam_3", 11.0, 0, 3.0, 3.4, 1.2],
+	"lam_n1": ["p/lam_n1", 13.0, 0, 3.9, 3.4, 0.6], "lam_n2": ["p/lam_n2", 13.0, 0, 4.1, 3.0, 1.0], "lam_n3": ["p/lam_n3", 20.0, 0, 7.0, 3.2, 1.5],
 	"lam_4": ["p/lam_4", 15.0, 0, 4.2, 2.8, 0.1], "lam_5": ["p/lam_5", 16.0, 0, 4.8, 3.2, 1.5], "lam_6": ["p/lam_6", 14.0, 0, 4.2, 5.0, 0.0],
 }
 # quantas vezes mais rápido o corpo arma: golpe leve sai no reflexo, pesado ainda se vê chegando
 const ARMA := {"jab": 1.9, "cross": 1.85, "hook": 1.75, "body": 1.75, "upper": 1.65, "knee": 1.75, "kick": 1.6, "palm": 1.4, "hammer": 1.35, "spin": 1.5,
-	"lam_1": 1.5, "lam_2": 1.5, "lam_3": 1.4, "lam_4": 1.25, "lam_5": 1.3, "lam_6": 1.4}
+	"lam_n1": 1.0, "lam_n2": 1.0, "lam_n3": 1.0, "lam_1": 1.5, "lam_2": 1.5, "lam_3": 1.4, "lam_4": 1.25, "lam_5": 1.3, "lam_6": 1.4}
 const VOLTA := 1.08          # e quanto a volta à guarda é mais curta
 const FIM_DIR := {"frente": "palm", "tras": "upper", "lado": "spin", "baixo": "hammer"}
 const FIM_LAM := {"frente": "lam_6", "tras": "lam_3", "lado": "lam_4", "baixo": "lam_5"}
@@ -290,11 +291,11 @@ func _start_hit(i: int) -> void:
 		if quer_espada():
 			armado = true
 			arm_t = 0.0
-		var mine: Array = COMBOS_LAM if armado else SETS[int(look.get("luta", 0))]
+		var mine: Array = [["lam_n1", "lam_n2", "lam_n3"]] if armado and pesada() else COMBOS_LAM if armado else SETS[int(look.get("luta", 0))]
 		chain_i = (chain_i + 1) % mine.size()
 		chain = mine[chain_i]
 	fim_k = 1.0
-	if i >= 2:
+	if i >= 2 and not (armado and pesada()):
 		# do terceiro golpe em diante, o direcional escolhe como termina
 		var fim := _fim_dir()
 		if fim != "":
@@ -967,7 +968,7 @@ func _misericordia(e) -> void:
 	face(e.global_position - global_position)
 	if quer_espada():
 		armado = true
-	chain = [(["lam_3", "lam_4", "lam_5", "lam_6"] if armado else ["palm", "upper", "hammer", "spin"])[randi() % 4] if _fim_dir() == "" else _fim_dir()]
+	chain = ["lam_n3"] if armado and pesada() else [(["lam_3", "lam_4", "lam_5", "lam_6"] if armado else ["palm", "upper", "hammer", "spin"])[randi() % 4] if _fim_dir() == "" else _fim_dir()]
 	_start_hit(0)
 	chain = [chain[0]] if chain.size() == 1 else [chain[-1]]
 	combo = 0
@@ -1258,7 +1259,50 @@ func _lamina_bate(alvo, n: String) -> float:
 
 
 func tem_espada() -> bool:
-	return race == "Humano" or not get_parent().progress.espadas.is_empty()
+	return race == "Humano" or not get_parent().progress.espadas.is_empty() or get_parent().espadas != null and get_parent().espadas.emprestada
+
+
+func pesada() -> bool:
+	return lamina().get("pesada", false)
+
+
+# GOLPE CARREGADO (só a Nanquim): segurou o ataque enquanto armava o primeiro golpe
+func _carrega() -> void:
+	start_action("nq_carga", 9.0)
+	stored = ""
+	play("p/lam_ncarga", 1.0, true, 0.16)
+	get_parent().fx.sound("lam_saca", 0.55, 1.0)
+
+
+func _nq_solta() -> void:
+	var main = get_parent()
+	ki -= 35.0
+	stamina = maxf(0.0, stamina - 22.0)
+	start_action("nq_solta", 1.70)
+	wooshed = false
+	play("p/lam_nsolta", 1.0, true, 0.03)
+	main.fx.voice("voz_impeto", tone, 1.0)
+
+
+func _nq_risco() -> void:
+	var main = get_parent()
+	var foe = _target(16.0)
+	var fr := -global_transform.basis.z
+	var tem: bool = foe != null and fr.dot((foe.global_position - global_position).normalized()) > 0.25
+	var c: Vector3 = foe.global_position + Vector3(0, 1.1, 0) if tem else global_position + Vector3(0, 1.4, 0) + fr * 5.0
+	var ax := (global_transform.basis.x * 0.92 + Vector3.UP * 0.36).normalized()
+	var r = preload("res://scripts/nanquim.gd").new()
+	r.main = main
+	main.add_child(r)
+	if tem:
+		# foi cortado e ainda não sentiu
+		foe.freeze(0.86, 0.012, fr)
+	r.comeca(c, ax, preload("res://scripts/prancha.gd").tinta(aura_color), foe if tem else null, c.y - main.world.ground(c.x, c.z) < 3.0 and main.masmorra == null, func():
+		if tem and is_instance_valid(foe) and not foe.dead:
+			foe.hold = 0.0
+			foe.anim.speed_scale = 1.0
+			main.golpe_conta(true, true)
+			foe.take_damage(dmg * 10.0 * power() * float(lamina()["dano"]), true, "", blow_on(foe, "lam_n3", 1.7)))
 
 
 func quer_espada() -> bool:
@@ -1368,6 +1412,14 @@ func _risca_chao(n: String) -> void:
 		return
 	var fr := -global_transform.basis.z
 	match n:
+		"lam_n3":
+			main.fx.smash_ground(global_position + fr * 1.7, 1.15)
+			main.fx.shake(0.5)
+			main.fx.sound("pedrao", 0.7, -2.0)
+			main.ajustes.buzz(55)
+		"lam_n1", "lam_n2":
+			main.fx.dust(global_position + fr * 0.9, 3, 1.2)
+			main.fx.shake(0.10)
 		"lam_5":
 			main.fx.smash_ground(global_position + fr * 1.5, 0.7)
 			main.fx.shake(0.25)
@@ -1422,7 +1474,32 @@ func _update_action(delta: float) -> void:
 				ghost_t = 0.09
 				main.fx.ghost(self, aura_color, 0.22)
 			velocity += dodge_dir * lerpf(13.0, 1.5, smoothstep(0.1, 1.0, t / dur)) * run
+		"nq_carga":
+			var fo := _target(18.0)
+			if fo:
+				turn(fo.global_position - global_position, delta)
+			if t > 0.56 and anim.assigned_animation != "p/lam_nsegura":
+				play("p/lam_nsegura", 1.0, true, 0.12)
+			ghost_t -= delta
+			if ghost_t <= 0.0:
+				# a tinta escorre para dentro dela
+				ghost_t = 0.13
+				main.fx.sound("an_gota", 0.5 + minf(t, 1.6) * 0.25, -16.0)
+				main.ajustes.buzz(8)
+			main.fx.shake(0.02 + 0.05 * minf(t / 1.6, 1.0))
+			if t > 0.58 and not main.btn["atk"] or t > 2.6:
+				_nq_solta()
+			return
+		"nq_solta":
+			if t < 0.13:
+				velocity += -global_transform.basis.z * 4.0
+			elif not wooshed:
+				wooshed = true
+				_nq_risco()
 		"atk":
+			if combo == 0 and t > 0.30 and t < arm_at and fim_k == 1.0 and armado and pesada() and main.btn["atk"] and ki >= 35.0:
+				_carrega()
+				return
 			var c: Array = HITS[chain[combo]]
 			# o passo sai junto com o golpe, não durante o preparo
 			var near := _target(3.4)

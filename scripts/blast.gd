@@ -64,12 +64,15 @@ func _ready() -> void:
 		mesh = _meia_lua()
 		scale = Vector3.ONE
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/rastro.gdshader")
+		var pes: bool = from_player and get_parent().player.pesada()
+		if pes:
+			scale = Vector3.ONE * 1.45
+		m.shader = load("res://shaders/rastro_tinta.gdshader" if pes else "res://shaders/rastro.gdshader")
 		m.set_shader_parameter("cor", preload("res://scripts/prancha.gd").tinta(get_parent().player.aura_color if from_player else cor()))
 		material_override = m
 		var z := dir.normalized()
 		var tomba := Vector3.UP.rotated(z, randf_range(0.5, 0.9))
-		basis = Basis.looking_at(z, tomba)
+		basis = Basis.looking_at(z, tomba).scaled(scale)
 
 
 # meia-lua de tinta: grossa no meio, fina nas pontas

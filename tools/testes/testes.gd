@@ -1,6 +1,7 @@
 extends SceneTree
 # bateria: cada linha é uma prova. ok/falhou, e no fim o total
 var ok := 0; var ruins: Array = []; var main; var f := 0; var et := 0; var q: Array = []; var F = null; var t0 := 0; var cena := ""; var P := load("res://scripts/progress.gd"); var andar := 0; var M; var rng := RandomNumberGenerator.new(); var maxt := 0.0
+var nq := {}
 func prova(n: String, c: bool): 
 	if c: ok += 1
 	else: ruins.append(n); print("# FALHOU ", n)
@@ -121,5 +122,30 @@ func _process(_d):
 			var no = main.places.live.get(s["id"]); prova("construiu " + s["tipo"], no != null and no.get_node("corpo").get_child_count() > 15)
 			andar += 1; t0 = f
 			if andar < main.world.sitios.size(): return false
+			main.travel(main.world.spawn + Vector2(-90, -60)); main.player.flying = false; main.fight_wait = 99.0; et = 8; andar = 0; t0 = f
+		8:
+			# a Nanquim: emprestada no treino, três golpes, carga, risco, e volta para o dono
+			var P = main.player; var E2 = main.enemy
+			if f - t0 == 60:
+				P.action = ""; P.hp = P.max_hp; main.progress.espadas = ["velha"]; main.progress.espada = "velha"; P.max_ki = maxf(P.max_ki, 100.0)
+				main.livre.comeca(); main.espadas.empresta(true); P.armado = true; main.locked = true
+			if f - t0 < 90: return false
+			P.ki = P.max_ki; P.stamina = P.max_stamina
+			if f - t0 == 90: prova("Nanquim emprestada", P.pesada() and P.tem_espada()); prova("oponente do treino", is_instance_valid(E2)); return not is_instance_valid(E2)
+			if f - t0 == 91: E2.global_position = P.global_position - P.global_transform.basis.z * 2.2; P.on_button("atk")
+			if f - t0 in [115, 155]: P.on_button("atk")
+			if f - t0 > 91 and f - t0 < 360 and P.action == "atk": nq[P.chain[P.combo]] = 1
+			if f - t0 == 359: prova("três golpes pesados %s" % [nq.keys()], nq.size() == 3)
+			if f - t0 == 480:
+				E2.global_position = P.global_position - P.global_transform.basis.z * 2.4; E2.hp = E2.max_hp; main.btn["atk"] = true; P.action = ""; P.on_button("atk"); nq = {}
+			if f - t0 > 480 and f - t0 < 760: nq[P.action] = 1; nq["hp"] = minf(E2.hp / E2.max_hp, nq.get("hp", 1.0))
+			if f - t0 == 580: main.btn["atk"] = false
+			if f - t0 == 760:
+				prova("carrega e solta %s" % nq, nq.has("nq_carga") and nq.has("nq_solta") and nq["hp"] < 0.95)
+			if f - t0 == 900:
+				prova("ninguém preso depois %s %s" % [P.action, E2.state], P.action != "nq_solta" and E2.state != "preso")
+				P.action = ""; P.start_action("nq_carga", 9.0); main.btn["atk"] = false
+			if f - t0 == 1100: prova("carga larga sozinha", P.action not in ["nq_carga", "nq_solta"]); main.livre.para(); prova("devolve a Nanquim", main.progress.espada == "velha" and not P.pesada() and not main.espadas.tem("nanquim"))
+			if f - t0 < 1110: return false
 			print("# TOTAL %d provas ok, %d ruins" % [ok, ruins.size()]); return true
 	return f > 200000

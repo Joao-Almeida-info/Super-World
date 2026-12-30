@@ -1,6 +1,6 @@
 extends MeshInstance3D
 # RASTRO DO CORTE: uma pincelada só, no caminho exato que a lâmina fez. Nasce grossa no fio, seca e some pela cauda.
-const VIDA := 0.24
+var VIDA := 0.24
 var pts: Array = []        # [base, ponta, idade]
 var im := ImmediateMesh.new()
 var mat := ShaderMaterial.new()
@@ -16,6 +16,14 @@ func _init() -> void:
 	material_override = mat
 	extra_cull_margin = 4.0
 	visible = false
+
+
+# a Nanquim deixa a tinta dela parada no ar por mais tempo
+var lua := false
+func tinta(sim: bool) -> void:
+	lua = sim
+	VIDA = 0.46 if sim else 0.24
+	mat.shader = load("res://shaders/rastro_tinta.gdshader" if sim else "res://shaders/rastro.gdshader")
 
 
 func cor(c: Color) -> void:
@@ -50,11 +58,16 @@ func anda(lam: Transform3D, riscando: bool, a: float, b: float, delta: float) ->
 		return
 	global_transform = Transform3D(Basis.IDENTITY, pts[-1][1])
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var i_p := -1
 	for p in pts:
+		i_p += 1
+		# lua: pontuda nas duas pontas, gorda no meio
+		var s := float(i_p) / (pts.size() - 1)
+		var gordo := smoothstep(0.0, 0.55, s) * (1.0 - 0.75 * smoothstep(0.72, 1.0, s)) if lua else 1.0
 		var k: float = clampf(p[2] / VIDA, 0.0, 1.0)
 		for v in 2:
 			im.surface_set_uv(Vector2(k, v))
-			im.surface_add_vertex(p[v] - global_position)
+			im.surface_add_vertex(((p[1] as Vector3).lerp(p[0], gordo) if v == 0 else p[1]) - global_position)
 	im.surface_end()
 
 

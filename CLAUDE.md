@@ -29,6 +29,7 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - `prancha.gd` (espada: nas costas, debaixo do pé, na mão), `rastro_lamina.gd` (pincelada do corte), `espadas.gd` (as que se acham pelo mundo).
 - `patas.gd`, `pedra_voo.gd`, `voo_raca.gd`: o que segura cada raça no ar. `nascer.gd`: sorteio da raça.
 - `gelo.gd`, `pegadas.gd` e `shaders/frio.gdshaderinc`: a Serra Branca (região de neve; `world.neve()` faz a mesma conta do shader).
+- `nanquim.gd` + `shaders/risco.gdshader`, `espinho.gdshader`, `rastro_tinta.gdshader`: a Nanquim, espada pesada (`pesada` em `espadas.gd`). Sequência `lam_n1` a `lam_n3`; segurar Atacar carrega (`nq_carga`), soltar corta (`nq_solta`). O impacto tem que cair no quadro em que a lâmina chega: mexeu na pose, confira `times` em `poses.gd`. No treino livre ela é emprestada (`empresta`).
 - `casos.gd` (casos da guilda, em dados) e `irmaos.gd` (fogueiras dos Sete e a roda de pedra).
 - `vigias.gd`: os encapuzados observando. São gente de corpo inteiro (NPC), sem efeito: chegam andando, percebem que foram vistos, vão embora, e só somem quando algo os tapa por inteiro da câmera (nunca à vista). Nunca ajudam nem se explicam.
 - Botão Andar: `progress.n["andar"]`, lido em `player.gd` (`calmo`). O vento da neve é `Fighter.brisa`, posto em `vida.gd`; capa, cabelo e manto leem dele.

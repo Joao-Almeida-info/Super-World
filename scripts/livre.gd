@@ -35,6 +35,7 @@ func _chama() -> void:
 
 func para() -> void:
 	on = false
+	main.espadas.empresta(false)
 	main._remove_enemy()
 	main.fight = {}
 	main.fight_wait = 3.0
@@ -49,6 +50,7 @@ func painel() -> void:
 	for i in 4:
 		op.append(NOMES[i] + ("  (agora)" if i == modo else ""))
 	op.append("Provocar a raiva")
+	op.append("Devolver a Nanquim" if main.espadas.emprestada else "Experimentar a Nanquim")
 	op.append("Acabar o treino")
 	var r: int = await main.talk.ask("Treino livre", "O que ele faz?", op)
 	main.talking = false
@@ -63,6 +65,12 @@ func painel() -> void:
 			main.player.raiva.com = main.enemy
 			main.player.raiva.espera = 0.0
 			main.player.raiva.estoura()
+	elif r == 5 and not main.progress.espadas.has("nanquim"):
+		main.espadas.empresta(not main.espadas.emprestada)
+		if main.espadas.emprestada:
+			main._msg("NANQUIM\nSegure Atacar para carregar, solte para cortar", 4.5)
+	elif r == 5:
+		main.espadas.usa_esta("nanquim")
 	else:
 		para()
 

@@ -9,9 +9,10 @@ const L := {
 	"sino": {"nome": "Bronze do templo", "diz": "Fundida com o sino velho. Quando corta, ainda toca.", "cor": [Color(0.78, 0.62, 0.36), Color(0.46, 0.32, 0.20), Color(0.40, 0.12, 0.10)], "luz": Color(1.0, 0.82, 0.42), "larg": 1.10, "curva": 0.0, "dano": 1.12, "arma": 0.95, "ki": 11.0, "folego": 1.0},
 	"bigorna": {"nome": "Bigorna", "diz": "Alguém subiu a montanha inteira para largar esse peso.", "cor": [Color(0.34, 0.35, 0.40), Color(0.24, 0.22, 0.24), Color(0.30, 0.20, 0.14)], "luz": Color(1.0, 0.55, 0.28), "larg": 1.62, "curva": 0.0, "dano": 1.34, "arma": 0.80, "ki": 14.0, "folego": 1.35},
 	"brasa": {"nome": "Brasa", "diz": "Nunca esfriou. O cabo é a única parte que dá para segurar.", "cor": [Color(0.42, 0.24, 0.22), Color(0.70, 0.34, 0.14), Color(0.16, 0.12, 0.12)], "luz": Color(1.0, 0.42, 0.10), "larg": 1.05, "curva": 0.04, "dano": 1.18, "arma": 1.0, "ki": 12.0, "folego": 1.10},
+	"nanquim": {"nome": "Nanquim", "diz": "Preta até no sol. O corte chega antes do barulho.", "cor": [Color(0.055, 0.055, 0.075), Color(0.44, 0.33, 0.18), Color(0.50, 0.07, 0.07)], "luz": Color(1.0, 0.24, 0.18), "larg": 0.84, "curva": 0.125, "dano": 1.45, "arma": 1.0, "ki": 14.0, "folego": 1.0, "pesada": true, "tam": 1.16},
 }
 # o que falta para a pessoa levar, dito do jeito que ela sentiria
-const ORDEM := ["", "folha", "mare", "sino", "geada", "bigorna", "brasa"]
+const ORDEM := ["", "folha", "mare", "sino", "geada", "bigorna", "brasa", "nanquim"]
 var main
 var perto := ""
 var no: Node3D
@@ -29,6 +30,8 @@ func onde(id: String) -> Vector2:
 	var w = main.world
 	if id == "geada" and w.planet == 0 and w.gelo0.x != INF:
 		return w.gelo0 + Vector2(18, -12)
+	if id == "nanquim":
+		return _pico() if w.planet == 0 and w.gelo0.x != INF else Vector2(INF, INF)
 	if id == "bigorna" and w.planet == 0:
 		return w.fuji0
 	if id == "brasa" and w.planet == 1:
@@ -42,7 +45,70 @@ func onde(id: String) -> Vector2:
 
 
 func tem(id: String) -> bool:
-	return id == "" and main.player.race == "Humano" or main.progress.espadas.has(id)
+	return id == "" and main.player.race == "Humano" or main.progress.espadas.has(id) or emprestada and id == "nanquim"
+
+
+# no treino livre dá para sentir o peso dela antes de merecer
+var emprestada := false
+var era := ""
+func empresta(sim: bool) -> void:
+	if sim == emprestada:
+		return
+	var pl = main.player
+	if sim:
+		era = main.progress.espada
+	emprestada = sim
+	main.progress.espada = "nanquim" if sim else era
+	main.progress.n["lamina"] = 1 if sim else int(main.progress.n.get("lamina", 0))
+	if pl.prancha == null:
+		pl._ganha_espada()
+	pl.prancha.veste(main.progress.espada)
+	if sim:
+		pl.prancha.longe = false      # já entra nas costas, sem esperar o primeiro voo
+	if not sim and not pl.tem_espada():
+		pl.armado = false
+		main.progress.n["lamina"] = 0
+		pl.prancha.queue_free()
+		pl.prancha = null
+
+
+# o ponto mais alto da Serra Branca
+var pico := {}
+func _pico() -> Vector2:
+	var w = main.world
+	if not pico.has(w.gelo0):
+		# sobe a encosta a partir de cada ponto até não ter mais para onde subir; fica com o topo mais alto em que dá para ficar de pé
+		var m := -INF
+		var em := Vector2(INF, INF)
+		var alt := func(q: Vector2) -> float: return w._raw(q.x, q.y) if w.neve(q.x, q.y) > 0.75 else -INF
+		var cand := []
+		for k in 420:
+			var q: Vector2 = w.gelo0 + Vector2.from_angle(k * 2.39996) * (1500.0 * sqrt(k / 420.0))
+			cand.append([alt.call(q), q])
+		cand.sort_custom(func(a, b): return a[0] > b[0])
+		for c in cand.slice(0, 14):
+			var q: Vector2 = c[1]
+			var h: float = c[0]
+			var passo := 32.0
+			while passo > 0.7 and h > -INF:
+				var subiu := false
+				for a in 8:
+					var q2: Vector2 = q + Vector2.from_angle(a * PI / 4.0) * passo
+					var h2: float = alt.call(q2)
+					if h2 > h:
+						h = h2
+						q = q2
+						subiu = true
+				if not subiu:
+					passo *= 0.5
+			var cai := 0.0
+			for a in 8:
+				cai = maxf(cai, h - float(alt.call(q + Vector2.from_angle(a * PI / 4.0) * 2.5)))
+			if h - cai * 12.0 > m:
+				m = h - cai * 12.0
+				em = q
+		pico[w.gelo0] = em
+	return pico[w.gelo0]
 
 
 func _process(delta: float) -> void:
@@ -132,6 +198,12 @@ func _falta(id: String) -> String:
 		"brasa":
 			if int(pg.lv["defesa"]) < 6:
 				return "Queima a mão antes de fechar. O corpo ainda não aguenta (Defesa 6)."
+		"nanquim":
+			if main.progress.espadas.size() < 4:
+				var q: int = main.progress.espadas.size()
+				return "Pesa como se não quisesse ir. Ela pede mão que já conhece espada: ache mais %d das outras." % (4 - q)
+			if int(pg.lv["forca"]) < 10:
+				return "Ela sai do chão e volta sozinha. Falta braço (Força 10)."
 	return ""
 
 

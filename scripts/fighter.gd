@@ -1791,12 +1791,16 @@ func foot_ahead() -> bool:
 
 
 # movimento devagar encarando o inimigo: escolhe o passo certo para cada direção
+func pesada() -> bool:
+	return false
+
+
 func play_guard_step() -> void:
 	var lv := global_transform.basis.inverse() * velocity
 	var sp := Vector2(lv.x, lv.z).length()
 	if sp < 0.5:
 		anim.speed_scale = 1.0
-		play("p/lam_idle" if armado else "p/idle", 1.0, false, 0.22)
+		play(("p/lam_nidle" if pesada() else "p/lam_idle") if armado else "p/idle", 1.0, false, 0.22)
 	elif -lv.z > absf(lv.x) * 0.8:
 		walk_anim(sp)
 	elif lv.z > absf(lv.x) * 1.2:
@@ -2144,6 +2148,8 @@ const LIMB := {
 	# lâmina: quem encosta é o aço, a mão fica longe
 	"lam_1": ["lamina", 1.30, 1.22, "chest", Vector3(-0.7, -0.6, 0.4)], "lam_2": ["lamina", 1.30, 1.28, "chest", Vector3(0.95, 0.05, 0.3)],
 	"lam_3": ["lamina", 1.30, 1.18, "chest", Vector3(-0.3, 0.9, 0.35)], "lam_4": ["lamina", 1.25, 1.18, "chest", Vector3(-0.95, 0.05, 0.3)],
+	"lam_n1": ["lamina", 1.55, 1.20, "chest", Vector3(-0.75, -0.6, 0.4)], "lam_n2": ["lamina", 1.55, 1.20, "chest", Vector3(0.5, 0.8, 0.35)],
+	"lam_n3": ["lamina", 1.50, 1.15, "chest", Vector3(0, -0.95, 0.4)],
 	"lam_5": ["lamina", 1.25, 1.25, "chest", Vector3(0, -0.9, 0.45)], "lam_6": ["lamina", 1.45, 1.26, "chest", Vector3(0, 0.05, 1)],
 }
 var foe_hit: Node3D = null    # em quem este golpe vai encostar

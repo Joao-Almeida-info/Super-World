@@ -107,6 +107,8 @@ func load_file() -> void:
 	job = d.get("job", {})
 	espadas = d.get("espadas", [])
 	espada = str(d.get("espada", ""))
+	if espada == "nanquim" and not "nanquim" in d.get("espadas", []):
+		espada = ""          # era emprestada do treino
 	if not n.has("hist2"):
 		# a história foi trocada: recomeça no capítulo 1, e tudo que é do corpo fica (nível, pontos, achados, bolinhos)
 		if chapter > 0 or step > 0 or ended != "":
