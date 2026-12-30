@@ -15,6 +15,7 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - Animação escrita com cuidado de corpo humano: ombro, cotovelo, punho, dedo, peso.
 - Rostos e corpos são estilo anime. Folha e pétala são malha, nunca imagem PNG.
 - Não ganhe FPS deixando feio. Só o gráfico Baixo pode simplificar. Meta: 60 FPS no Baixo em um realme Note 70 (Mali-G57, fraco).
+- Só a raça Hikarijin (`Áureo`) tem rabo (`Look.rabo`). Nenhuma outra, nem os Kemonojin.
 - Não copie personagem, golpe ou música de outra obra. Material de fora só com licença livre, com crédito em `sounds/CREDITOS.txt` ou no README.
 - Choro, riso e respiração são voz de ator, não efeito sonoro. Não gaste créditos de voz sem o João aprovar.
 - Falas simples e com sentimento. Sem frase de efeito.
@@ -29,6 +30,7 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - `patas.gd`, `pedra_voo.gd`, `voo_raca.gd`: o que segura cada raça no ar. `nascer.gd`: sorteio da raça.
 - `gelo.gd`, `pegadas.gd` e `shaders/frio.gdshaderinc`: a Serra Branca (região de neve; `world.neve()` faz a mesma conta do shader).
 - `casos.gd` (casos da guilda, em dados) e `irmaos.gd` (fogueiras dos Sete e a roda de pedra).
+- `miragem.gd` (+ `shaders/miragem.gdshader`): os encapuzados observando de longe. Aparecem no canto do olho, somem quando encarados, nunca ajudam nem se explicam.
 - `online.gd` (sala e mensagens), `parca.gd` (corpo do amigo), `aliados.gd` (nome, vida, seta): jogar junto.
 - `painel.gd`: menu de dentro do jogo. `world.gd`, `cidade.gd`, `mata.gd`: mundo.
 

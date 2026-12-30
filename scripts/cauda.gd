@@ -45,8 +45,8 @@ func setup(fighter, pts: Array, rs: Array, color: Color, spikes: Array = [], spi
 	old.resize(N)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings := 24
-	var sides := 9
+	var rings := 48
+	var sides := 10
 	for r in rings + 1:
 		var t := float(r) / rings
 		var u := t * (N - 1)
@@ -54,6 +54,10 @@ func setup(fighter, pts: Array, rs: Array, color: Color, spikes: Array = [], spi
 		var rr := lerpf(rad[j], rad[j + 1], u - j)
 		for k in sides + 1:
 			var a := TAU * k / sides
+			# pelo deitado para a ponta: cada tufo engrossa e solta, desencontrado do vizinho
+			var tufo := fposmod(t * 17.0 + (k % sides) * 0.37, 1.0)
+			if spikes.is_empty():
+				rr = lerpf(rad[j], rad[j + 1], u - j) * (0.88 + 0.24 * tufo * tufo)
 			st.set_uv(Vector2(t, float(k) / sides))
 			st.set_color(Color(0, 0, 0))
 			st.set_normal(Vector3(cos(a), sin(a), 0))

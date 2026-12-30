@@ -346,7 +346,7 @@ func apply_look(d: Dictionary) -> void:
 	if not capuz:
 		_extra(Look.EXTRAS[d["extra"]], hairc, skin, suit[2])
 	var ja: Array = skeleton.get_children()
-	_tail(Look.TAILS[d["tail"]], hairc, skin)
+	_tail(Look.TAILS[Look.rabo(d)], hairc, skin)
 	_accessory(Look.ACCS[d["acc"]], suit, skin)
 	atras = skeleton.get_children().filter(func(n): return not n in ja)
 	_trinket(Look.ACESS[d["acess"]], suit, skin)
@@ -1128,9 +1128,11 @@ func _tail(kind: String, hairc: Color, skin: Color) -> void:
 	var rad: Array = []
 	var col := hairc
 	match kind:
-		"Felino":
-			pts = [Vector3(0, 0.98, -0.12), Vector3(0, 0.86, -0.34), Vector3(0.04, 0.86, -0.6), Vector3(0.08, 1.06, -0.76), Vector3(0.08, 1.28, -0.72), Vector3(0.06, 1.4, -0.6)]
-			rad = [0.035, 0.032, 0.03, 0.03, 0.034, 0.02]
+		"Comprido":
+			# sai do fim da coluna, cai, e só a ponta sobe: rabo de quem se equilibra com ele
+			pts = [Vector3(0, 1.0, -0.09), Vector3(0, 0.93, -0.25), Vector3(0.03, 0.78, -0.40), Vector3(0.07, 0.62, -0.54), Vector3(0.10, 0.56, -0.71), Vector3(0.10, 0.64, -0.86), Vector3(0.07, 0.79, -0.90), Vector3(0.03, 0.88, -0.83)]
+			rad = [0.030, 0.037, 0.041, 0.042, 0.042, 0.041, 0.037, 0.010]
+			col = hairc.darkened(0.30).lerp(Color(0.34, 0.20, 0.11), 0.40)
 		"Raposa":
 			pts = [Vector3(0, 0.98, -0.12), Vector3(0, 0.88, -0.32), Vector3(0, 0.84, -0.55), Vector3(0, 0.94, -0.78), Vector3(0, 1.14, -0.92), Vector3(0, 1.36, -0.94)]
 			rad = [0.035, 0.07, 0.115, 0.13, 0.095, 0.01]
@@ -1146,7 +1148,8 @@ func _tail(kind: String, hairc: Color, skin: Color) -> void:
 			return
 		"Curto":
 			pts = [Vector3(0, 1.0, -0.12), Vector3(0, 1.03, -0.19), Vector3(0, 1.07, -0.25), Vector3(0, 1.12, -0.29)]
-			rad = [0.04, 0.062, 0.055, 0.008]
+			rad = [0.034, 0.044, 0.042, 0.012]
+			col = hairc.darkened(0.30).lerp(Color(0.34, 0.20, 0.11), 0.40)
 		"Dois rabos":
 			_tail_mesh([Vector3(0.03, 0.98, -0.12), Vector3(0.14, 0.86, -0.32), Vector3(0.26, 0.9, -0.56), Vector3(0.34, 1.12, -0.7), Vector3(0.36, 1.36, -0.68)], [0.035, 0.06, 0.08, 0.07, 0.008], hairc)
 			_tail_mesh([Vector3(-0.03, 0.98, -0.12), Vector3(-0.14, 0.86, -0.32), Vector3(-0.26, 0.9, -0.56), Vector3(-0.34, 1.12, -0.7), Vector3(-0.36, 1.36, -0.68)], [0.035, 0.06, 0.08, 0.07, 0.008], hairc)

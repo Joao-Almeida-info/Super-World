@@ -48,6 +48,7 @@ var gestos
 var pegadas
 var casos
 var irmaos
+var miragem
 var espadas
 var gelo
 var foto
@@ -863,6 +864,9 @@ func _build_ui() -> void:
 	casos = load("res://scripts/casos.gd").new()
 	casos.main = self
 	add_child(casos)
+	miragem = load("res://scripts/miragem.gd").new()
+	miragem.main = self
+	add_child(miragem)
 	irmaos = load("res://scripts/irmaos.gd").new()
 	irmaos.main = self
 	add_child(irmaos)
@@ -1961,6 +1965,7 @@ func _process(delta: float) -> void:
 	aventura.tick(delta)
 	casos.tick(delta)
 	irmaos.tick(delta)
+	miragem.tick(delta)
 	vida.tick(delta)
 	if pf:
 		lab.marca("vida")

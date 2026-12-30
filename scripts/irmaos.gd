@@ -34,6 +34,10 @@ const DUELO := {
 	"Raiva": [["Bate. Eu guardo tudo e devolvo de uma vez."], ["Guardei quarenta anos nesse braço. Você gastou tudo numa noite.", "<olha>Raiva não é gritar. É saber o que você não vai deixar acontecer de novo."], "Seus golpes ficam mais pesados"],
 	"Saudade": [["Eles vêm comigo. Se você vir alguém que conhece, cumprimenta."], ["Eu não trago ninguém de volta. Eu só ando junto.", "Tem um atrás de você, sabia? De bota velha. Ele tá rindo."], "Mais vida: tem gente andando com você"],
 }
+const Miragem = preload("res://scripts/miragem.gd")
+var sombra := ShaderMaterial.new()
+var sombra_k := 0.0
+var foram := false
 var no: Node3D               # a fogueira
 var onde := Vector2(INF, INF)
 var gente: Array = []
@@ -108,8 +112,21 @@ func tick(delta: float) -> void:
 			return
 		if luz:
 			luz.light_energy = 1.5 + 0.35 * sin(t * 9.0) + 0.2 * sin(t * 23.0)
-		if d < 120.0 and gente.is_empty() and capuz():
+		if d < 120.0 and gente.is_empty() and (capuz() or not foram):
 			_chega_gente()
+		if not capuz() and not gente.is_empty():
+			# de rosto aberto eles são só vulto em volta do fogo. Chegou perto, não tem ninguém
+			for g in gente:
+				Miragem.veste(g, sombra)
+			sombra_k = move_toward(sombra_k, 0.8 if d > 46.0 and not foram else 0.0, delta * (0.8 if d > 46.0 else 1.4))
+			sombra.set_shader_parameter("forca", sombra_k)
+			sombra.set_shader_parameter("noite", 1.0)
+			if d < 46.0:
+				foram = true
+			if foram and sombra_k <= 0.0:
+				for g in gente:
+					g.queue_free()
+				gente.clear()
 		if d < 60.0 and not capuz() and not main.progress.n.has("fog_dica"):
 			main.progress.n["fog_dica"] = 1
 			main._msg("Uma fogueira acesa e ninguém em volta. Tem cheiro de batata.", 4.0)
@@ -139,6 +156,9 @@ func _acende(a: Vector2) -> void:
 		if pior > 1.1 or w.gelo0.x != INF and p.distance_to(w.gelo0) < w.LAGO_R + 20.0:
 			continue
 		onde = p
+		foram = capuz()
+		sombra_k = 0.0
+		sombra.shader = Miragem.SOMBRA
 		no = _fogo(p)
 		return
 
@@ -212,7 +232,7 @@ func _npc(q: String):
 
 func usa() -> Dictionary:
 	var p: Vector3 = main.player.global_position
-	if no and not gente.is_empty() and p.distance_to(no.global_position) < 4.2:
+	if no and not gente.is_empty() and capuz() and p.distance_to(no.global_position) < 4.2:
 		return {"kind": "fogueira", "id": "", "label": "Sentar", "npc": gente[0]}
 	if roda_no and not roda_g.is_empty() and p.distance_to(roda_no.global_position) < 7.0 and luta == "":
 		return {"kind": "roda", "id": "", "label": "Entrar na roda", "npc": roda_g[0]}
@@ -321,6 +341,9 @@ func entra_na_roda() -> void:
 	if not main.progress.n.has("roda"):
 		main.progress.n["roda"] = 1
 		await main._say("Medo", ["[Medo]O menino está ouvindo.", "[Raiva]Deixa. Ele já devia ter chegado aqui."])
+		var v := int(main.progress.n.get("vultos", 0))
+		if v > 0:
+			await main._say("Medo", ["[Medo]Você virou a cabeça %d %s. Eu contei." % [v, "vez" if v == 1 else "vezes"], "@Eram vocês.", "[Raiva]A gente nunca disse que não era."])
 	if falta.is_empty():
 		await main._say("Saudade", ["[Saudade]Já levou o que a gente tinha.", "[Alegria]Menos a minha piada do tomate!", "[Raiva]Fica até o fogo apagar."])
 		return

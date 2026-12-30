@@ -25,6 +25,7 @@ func _ready() -> void:
 			for i in TOMADAS[n]:
 				l.append(load("res://sounds/%s_%d.ogg" % [n, i + 1]))
 			streams[n] = l
+	streams["assobio"] = load("res://sounds/assobio.wav")
 	streams["sanfona"] = load("res://sounds/sanfona.wav")
 	streams["vapor"] = load("res://sounds/vapor.wav")
 	for q in [["lam_corte", 3], ["lam_saca", 2], ["lam_toque", 3]]:

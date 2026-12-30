@@ -752,6 +752,11 @@ func _step(k: String, by: int) -> void:
 		if not d.get("typed", false):
 			d["name"] = Look.HEROES[hero_i]["name"]
 			name_e.text = d["name"]
+	elif k == "tail":
+		if d["race"] != "Áureo":
+			locked = "Só Hikarijin tem rabo"
+		else:
+			d["tail"] = [0, 1, 5][posmod([0, 1, 5].find(Look.rabo(d)) + by, 3)]
 	elif k == "race" and d.has("nasceu") and int(d.get("sorte", 0)) < 3:
 		nasce()
 		return

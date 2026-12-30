@@ -36,3 +36,14 @@ for b, (g, ac) in enumerate(acc):
     for k in (1, 2):
         for a in ac: bota(palheta(N(a), q * .5), (b * 3 + k) * q, .13)
 save("sanfona", lp(o, 5200), .6)
+
+# assobio de longe: quatro notas, com o sopro junto
+def sopro(f, g, d):
+    t = T(d); fr = f + (g - f) * np.clip(t / d, 0, 1) ** 3 + 6 * np.sin(2 * np.pi * 5.5 * t); ph = 2 * np.pi * np.cumsum(fr) / R
+    e = np.clip(t / .04, 0, 1) * np.clip((d - t) / .08, 0, 1)
+    return (np.sin(ph) + .05 * np.sin(2 * ph) + .10 * bp(nz(d), 1200, 2600)) * e
+o = np.zeros(int(2.6 * R)); p = 0
+for f, g, d in [(1175, 1175, .22), (1319, 1319, .22), (1568, 1480, .42), (1319, 1175, .75)]:
+    y = sopro(f, g, d); i = int(p * R); o[i:i + len(y)] += y; p += d + .05
+for k in range(1, 5): i = int(.13 * k * R); o[i:] += o[:-i] * .22 ** k
+save("assobio", o, .5)
