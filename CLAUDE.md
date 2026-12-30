@@ -40,6 +40,9 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - `online.gd` (sala e mensagens), `parca.gd` (corpo do amigo), `aliados.gd` (nome, vida, seta): jogar junto.
 - `painel.gd`: menu de dentro do jogo. `world.gd`, `cidade.gd`, `mata.gd`: mundo.
 
+- Não existe ponto de volta: `main._guarda_lugar()` salva posição, altura e hora ao sair, e `_volta_lugar()` devolve. Quem mexe em `world.clock` numa cena devolve a hora depois.
+- Quadros por segundo: `main.quadros()`, `poe_quadros()` e `meta` (o que o gráfico adaptável persegue).
+
 ## Tropeços conhecidos
 - Em GDScript, `:=` falha quando a função chamada não tem tipo. Escreva o tipo.
 - Shader ou ícone novo precisa de `godot --headless --import` antes de rodar.
