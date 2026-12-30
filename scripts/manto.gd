@@ -258,7 +258,7 @@ func _voa(delta: float, air: Vector3) -> void:
 	rumo_v = rumo_v.lerp(air.normalized() * forca, 1.0 - exp(-3.5 * delta))
 	var sc: float = f.model.scale.y
 	var xf: Transform3D = Transform3D(f.global_transform.basis, Vector3.ZERO) * f.model.transform * f.skeleton.transform * f.skeleton.get_bone_global_pose(bone)
-	var d := (Vector3.DOWN * 0.8 + rumo_v * 1.15).normalized()
+	var d := (Vector3.DOWN * lerpf(0.8, 0.06, smoothstep(0.15, 0.8, f.jato)) + rumo_v * 1.15).normalized()
 	var c0: Vector3 = xf * (rest_inv * Vector3(0, FILAS[1], -0.034))
 	var a := 1.0 - exp(-8.0 * delta)
 	for j in range(fix, GH):

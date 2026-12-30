@@ -2,7 +2,7 @@ extends Node
 # JOGAR JUNTO: uma sala com código de seis números. Cada celular conta onde o seu herói está e o que ele faz; o outro desenha.
 # Passa pelo canal em tempo real do Supabase, que não guarda nada: fechou a sala, acabou.
 const URL := "wss://croemtmpeadihjgkjjgs.supabase.co/realtime/v1/websocket?apikey=sb_publishable_o8eZD9ySjgHkUJ4TLZlJMQ_ubh4E2or&vsn=1.0.0"
-const V := 1                 # muda quando a conversa entre os celulares muda
+const V := 2                 # muda quando a conversa entre os celulares muda
 const RITMO := 0.11          # de quanto em quanto tempo conta onde está
 const VAGAS := 4
 const CORES := [Color(0.35, 0.85, 1.0), Color(1.0, 0.78, 0.30), Color(0.55, 1.0, 0.55), Color(1.0, 0.55, 0.85)]
