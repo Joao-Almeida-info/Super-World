@@ -238,7 +238,7 @@ func grava(minutos: float) -> void:
 		tag.offset_left = 18
 	tag.visible = true
 	var w = main.world
-	manda("gravacao_ini", {"modelo": OS.get_model_name(), "build": Engine.get_meta("sw_build", 0), "tela": "%dx%d" % [get_viewport().size.x, get_viewport().size.y], "gfx": main.gfx, "escolhido": main.escolhido, "adapta": main.ajustes.v["adapta"], "planeta": w.planet, "minutos": minutos, "hz": DisplayServer.screen_get_refresh_rate()})
+	manda("gravacao_ini", {"modelo": OS.get_model_name(), "build": Engine.get_meta("sw_build", 0), "tela": "%dx%d" % [get_viewport().size.x, get_viewport().size.y], "gfx": main.gfx, "escolhido": main.escolhido, "adapta": main.ajustes.v["adapta"], "planeta": w.planet, "minutos": minutos, "hz": DisplayServer.screen_get_refresh_rate(), "folego": main.perf.folego_r})
 
 
 func _onde() -> String:
@@ -490,6 +490,8 @@ func _process(_d: float) -> void:
 			m["onde"] = "voo" if main.player.flying else ("luta" if is_instance_valid(main.enemy) else "chao")
 			m["nitidez"] = main.nitidez
 			m["gfx"] = main.gfx
+			m["folego"] = main.perf.folego_r
+			m["modelo"] = OS.get_model_name()
 			manda("jogo", m)
 			if m["contas"] > 45.0 or m["tri"] > 800:
 				exame("jogando: contas %d, %d mil tri" % [m["contas"], m["tri"]])

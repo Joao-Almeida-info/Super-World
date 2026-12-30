@@ -1,0 +1,7 @@
+[configuration]
+entry_symbol = "folego_entra"
+compatibility_minimum = "4.3"
+
+[libraries]
+android.arm64 = "res://folego/libfolego.android.arm64.so"
+linux.x86_64 = "res://folego/libfolego.linux.x86_64.so"

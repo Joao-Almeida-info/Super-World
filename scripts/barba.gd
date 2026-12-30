@@ -2,6 +2,15 @@ extends RefCounted
 # Pelo tem volume: cada mecha sai de um ponto da pele, cai com o próprio peso e termina em ponta.
 # Tipos iguais aos da criação: 2 cavanhaque, 3 cheia, 4 bigode. ("Por fazer" é rente, continua pintada.)
 static var prontas := {}
+static var do_zero := false      # só para gravar de novo (tools/pelos.gd)
+
+
+# os fios já vêm prontos em arquivo: criar na hora parava o jogo quando alguém barbudo chegava perto
+static func _gravado(ch: String) -> bool:
+	var c := "res://models/anime/pelo_%s.res" % ch
+	if not do_zero and ResourceLoader.exists(c):
+		prontas[ch] = load(c)
+	return prontas.has(ch)
 
 
 # quanto de barba existe neste ponto (0 a 1), e que pedaço é: 0 rosto, 1 queixo, 2 bigode
@@ -30,7 +39,7 @@ static func _zona(tipo: int, p: Vector3) -> Vector2:
 
 static func malha(rosto: ArrayMesh, tipo: int, nome: String) -> ArrayMesh:
 	var ch := "%s%d" % [nome, tipo]
-	if prontas.has(ch):
+	if prontas.has(ch) or _gravado(ch):
 		return prontas[ch]
 	var a: Array = rosto.surface_get_arrays(0)
 	var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -164,7 +173,7 @@ static func malha(rosto: ArrayMesh, tipo: int, nome: String) -> ArrayMesh:
 # cabelo raspado: fios curtos deitados no couro, do redemoinho para fora. Vai do rosto até a nuca, por isso junta duas malhas
 static func raspado(rosto: ArrayMesh, corpo: ArrayMesh, nome: String) -> ArrayMesh:
 	var ch := nome + "raspa"
-	if prontas.has(ch):
+	if prontas.has(ch) or _gravado(ch):
 		return prontas[ch]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 15

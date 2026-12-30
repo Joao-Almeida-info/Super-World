@@ -203,6 +203,7 @@ func _face(d: Vector3, delta: float, rate := 6.0) -> void:
 
 
 # ---------- galinhas da vila ----------
+var falta_hen := 9
 func _hens(delta: float) -> void:
 	var v: Dictionary = main.safe_now
 	var id: String = str(v["id"]) if v.get("kind", "") == "vila" else ("inicio" if main.world.planet == 0 and not main.espaco.on and main.world.to_abs(main.player.global_position).distance_to(main.world.spawn) < 90.0 else "")
@@ -211,15 +212,18 @@ func _hens(delta: float) -> void:
 		for h in hens:
 			h[0].queue_free()
 		hens.clear()
-		if id != "" and main.world.planet in [0, 1, 3]:
-			var c: Vector2 = v["pos"] if v.get("kind", "") == "vila" else main.world.spawn
-			for i in (4 if main.gfx > 0 else 2):
-				var b = Bicho.new()
-				add_child(b)
-				b.build("galinha", [Color(0.96, 0.94, 0.90), Color(0.66, 0.36, 0.20), Color(0.22, 0.20, 0.24), Color(0.90, 0.72, 0.42)][i])
-				var h := c + Vector2(cos(i * 1.4 + 0.6), sin(i * 1.4 + 0.6)) * (6.0 + i * 1.3)
-				b.global_position = Vector3(h.x - main.world.ox, 0, h.y - main.world.oz)
-				hens.append([b, h, h, randf() * 4.0, 0.0])
+		falta_hen = 0 if id != "" and main.world.planet in [0, 1, 3] else 9
+	# uma por vez: as quatro no mesmo quadro davam um tranco na chegada
+	if falta_hen < (4 if main.gfx > 0 else 2) and Engine.get_process_frames() % 6 == 0:
+		var c: Vector2 = v["pos"] if v.get("kind", "") == "vila" else main.world.spawn
+		var i := falta_hen
+		falta_hen += 1
+		var b = Bicho.new()
+		add_child(b)
+		b.build("galinha", [Color(0.96, 0.94, 0.90), Color(0.66, 0.36, 0.20), Color(0.22, 0.20, 0.24), Color(0.90, 0.72, 0.42)][i])
+		var h := c + Vector2(cos(i * 1.4 + 0.6), sin(i * 1.4 + 0.6)) * (6.0 + i * 1.3)
+		b.global_position = Vector3(h.x - main.world.ox, 0, h.y - main.world.oz)
+		hens.append([b, h, h, randf() * 4.0, 0.0])
 	for h in hens:
 		var b = h[0]
 		var here: Vector2 = main.world.to_abs(b.global_position)

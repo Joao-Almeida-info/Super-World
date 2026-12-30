@@ -47,6 +47,10 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - `Fighter.porta("p/...")`: só peito e braços fazem a animação, as pernas seguem a delas (puxar e guardar a espada voando ou correndo).
 - Objeto `RefCounted` com `await` precisa de alguém segurando: solto, ele some na primeira pausa e o resto não acontece (foi assim que o arrozal ficou vazio).
 
+- `tools/folego/`: peça em C que avisa o Android 13+ do ritmo do jogo, para o processador não baixar a marcha. `monta.sh PASTA` gera; a pasta entra como `res://folego/` só na cópia que vira APK (aqui tem `.gdignore`). O jogo usa em `perf.gd` se existir.
+- `models/anime/pelo_*.res`: barba e cabeça raspada prontas. Mexeu em `barba.gd`? Rode `tools/pelos.gd`.
+- Gente, bicho e casa que aparecem no meio do voo: nunca calcular malha na hora. Arquivo pronto, outro fio, ou um pedaço por quadro.
+
 ## Tropeços conhecidos
 - Em GDScript, `:=` falha quando a função chamada não tem tipo. Escreva o tipo.
 - Shader ou ícone novo precisa de `godot --headless --import` antes de rodar.

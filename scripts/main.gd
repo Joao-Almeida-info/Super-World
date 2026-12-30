@@ -175,13 +175,21 @@ func _ready() -> void:
 	if FileAccess.file_exists("user://graficos.txt"):
 		gfx = clampi(FileAccess.get_file_as_string("user://graficos.txt").to_int(), 0, 3)
 	escolhido = gfx
+	_reinicia_degrau()
+	# o ajuste automático volta de onde parou: descobrir tudo de novo dava três trancos no começo de cada vez que se abria o jogo
+	var volta_d: bool = ajustes.v["adapta"] > 0.5 and not pessoal() and int(ajustes.v["degrau"]) >= 0 and int(ajustes.v["degrau_de"]) == escolhido and int(ajustes.v["degrau_b"]) == _qual_build()
+	if volta_d:
+		degrau = clampi(int(ajustes.v["degrau"]), _chao(), ESCADA.size() - 1)
+		gfx = ESCADA[degrau][0]
 	progress.load_file()
 	world = World.new()
 	add_child(world)
 	world.set_quality(gfx)
 	if devagar: await _folego()
-	_reinicia_degrau()
-	_modo(gfx, 1.0, nivel("g_bor") > 0)
+	if volta_d:
+		_modo(gfx, ESCADA[degrau][1] / NITIDEZ[gfx], ESCADA[degrau][2])
+	else:
+		_modo(gfx, 1.0, nivel("g_bor") > 0)
 	_trava()
 	world.load_planet(clampi(int(progress.rest.get("planeta", progress.chapter)), 0, 4))
 	if devagar: await _folego()
@@ -501,6 +509,19 @@ var cansou := 0.0
 var teima := 40.0
 var espera := {}              # degrau -> segundos até poder tentar de novo
 var castigo := {}
+func _qual_build() -> int:
+	return int(Engine.get_meta("sw_build", ProjectSettings.get_setting("application/config/build", 0)))
+
+
+func _guarda_degrau() -> void:
+	if degrau < 0 or pessoal() or testing or lab.rodando or veio >= 0:
+		return
+	ajustes.v["degrau"] = float(degrau)
+	ajustes.v["degrau_de"] = float(escolhido)
+	ajustes.v["degrau_b"] = float(_qual_build())      # versão nova: mede de novo, que o peso pode ter mudado
+	ajustes.save()
+
+
 func _reinicia_degrau() -> void:
 	degrau = PARTIDA[escolhido]
 	veio = -1
@@ -1534,6 +1555,7 @@ func _to_menu() -> void:
 	if masmorra != null:
 		masmorra.sai()
 	_guarda_lugar()
+	_guarda_degrau()
 	espaco.leave()
 	progress.save()
 	fight = {}
@@ -1715,6 +1737,7 @@ func _notification(what: int) -> void:
 		diario.note(self, false)
 		if what != NOTIFICATION_EXIT_TREE and started and not testing:
 			_guarda_lugar()
+			_guarda_degrau()
 			progress.save()
 	# Ao sair do jogo, solta tudo para não ficar toque preso
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:

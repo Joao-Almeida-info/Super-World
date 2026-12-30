@@ -33,11 +33,32 @@ var pre := 0
 var soma := [0, 0, 0, 0]      # contas, envio, quadro inteiro, quantos
 func _antes() -> void:
 	pre = Time.get_ticks_usec()
+	gasto = pre - ini.us if ini.us > 0 else 0
 	if ini.us > 0:
 		soma[0] += pre - ini.us
 		main.lab.soma[0] += pre - ini.us
 	ini.us = 0
+# FÔLEGO (tools/folego): conta ao Android quanto cada quadro gastou, para ele não baixar a marcha do processador no meio do jogo.
+# Só existe no APK que traz a peça, e só no Android 13 em diante. Sem ela, nada muda
+var folego: Object = null
+var folego_r := 0            # 1: o sistema aceitou
+var folego_meta := 0.0
+func _folego(us: int) -> void:
+	if folego_meta != main.meta:
+		folego_meta = main.meta
+		if folego == null and ClassDB.class_exists("Folego"):
+			folego = ClassDB.instantiate("Folego")
+		if folego != null:
+			# a metade do quadro é das contas; a outra metade é da placa
+			folego_r = folego.call("comeca", int(1000000000.0 / main.meta * 0.55))
+	if folego_r == 1:
+		folego.call("gastou", us * 1000)
+
+
+var gasto := 0
 func _depois() -> void:
+	if gasto > 0:
+		_folego(gasto + Time.get_ticks_usec() - pre)
 	soma[1] += Time.get_ticks_usec() - pre
 	main.lab.soma[1] += Time.get_ticks_usec() - pre
 
