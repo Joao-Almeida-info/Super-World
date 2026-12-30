@@ -765,6 +765,11 @@ func objetivo() -> String:
 	return meta
 
 
+# o bolso só abre depois que a Ione manda olhar
+func so_bolso() -> bool:
+	return passo in ["menu", "porta"]
+
+
 func recomeca() -> void:
 	_poe(Vector3(0.3, 0, 2.2), Vector3(0, 0, -1))
 

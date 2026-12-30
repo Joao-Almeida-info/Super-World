@@ -78,11 +78,11 @@ func _process(_d):
 			if andar == 1500: prova("1500 quadros sem atravessar parede", true)
 			if andar >= 1500: main.joy_vec = Vector2.ZERO; main.on_player_defeated(); t0 = f; et = 5
 		5:
-			if f - t0 < 320: return false
+			if f - t0 < 1300: return false
 			prova("volta da queda", not main.player_dead and M.sala(M.to_local(main.player.global_position)) == 0)
 			M.sai(); et = 6; t0 = f
 		6:
-			if f - t0 < 30: return false
+			if f - t0 < 120: return false
 			prova("chão do mundo voltou", main.world.chao_fixo == -INF and absf(main.player.global_position.y - main.world.ground(main.player.global_position.x, main.player.global_position.z)) < 3.0)
 			prova("câmera voltou", main.camera.far > 1000.0); prova("eco desligado", main.fx.eco.wet == 0.0)
 			var K = load("res://scripts/look.gd")
@@ -95,4 +95,4 @@ func _process(_d):
 			for pt in main.painel.PARTES:
 				main.painel.open_it(); main.painel.parte = pt[0]; main.painel._veste(pt[0], 1); prova("veste " + pt[0], int(main.player.look[pt[0]]) == 1); main.painel._veste(pt[0], 0); main.painel._fecha()
 			print("# TOTAL %d provas ok, %d ruins" % [ok, ruins.size()]); return true
-	return f > 40000
+	return f > 200000

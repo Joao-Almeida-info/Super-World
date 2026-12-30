@@ -88,6 +88,7 @@ func roda(m, joao: Dictionary) -> void:
 		if c.visible:
 			escondidos.append(c)
 			c.visible = false
+	main.ajustes.calada = true
 	main.ajustes.music("", 0.3)
 	main.fx.lugar({})
 	var e: Environment = main.world.env
@@ -670,6 +671,7 @@ func para() -> void:
 	on = false
 	voz.stop()
 	som.stop()
+	main.ajustes.calada = false
 	var e: Environment = main.world.env
 	e.background_mode = antes["modo"]
 	e.background_color = antes["cor"]

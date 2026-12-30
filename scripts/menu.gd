@@ -155,6 +155,7 @@ func _settings() -> void:
 			main.set_gfx(i)
 		else:
 			_pessoal.call_deferred())
+	_choice("Quadros por segundo", ["30", "60", "Máximo da tela"], main.quadros(), func(i): main.poe_quadros(i))
 	_choice("Gráfico adaptável", ["Desligado", "Ligado"], int(a.v["adapta"]), func(i):
 		_opt("adapta", i)
 		main.set_gfx(main.escolhido))
@@ -207,8 +208,8 @@ const LINHAS := [
 	["Nuvens", "g_nuv", ["Leves", "Médias", "Cheias", "Máximo"], "pesada"],
 	["Bordas lisas", "g_bor", ["Não", "Sim"], "pesada"],
 	["Detalhe das pinturas", "g_det", ["Simples", "Cheio"], "média"],
-	["Água", "g_mar", ["Simples", "Cheia"], "leve"],
-	["Limite de FPS", "g_fps", ["30", "60", "Da tela"], ""]]
+	["Água", "g_mar", ["Simples", "Cheia"], "leve"]]
+
 func _pessoal() -> void:
 	var a = main.ajustes
 	if not main.pessoal():
@@ -242,10 +243,7 @@ func _pessoal() -> void:
 		_choice(r[0] + ("" if r[3] == "" else "  (%s)" % r[3]), r[2], int(a.v[r[1]]), func(i):
 			a.v[r[1]] = float(i)
 			a.save()
-			if r[1] == "g_fps":
-				main._trava()
-			else:
-				main.aplica_pessoal())
+			main.aplica_pessoal())
 
 
 func _opt(k: String, i: int) -> void:

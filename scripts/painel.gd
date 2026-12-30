@@ -61,7 +61,12 @@ func _ready() -> void:
 	add_child(linha)
 
 
+# criança não tem capuz, espada nem mapa: tem bolso
+var bolso := false
 func open_it() -> void:
+	bolso = main.masmorra != null and main.masmorra.has_method("so_bolso")
+	if bolso and not main.masmorra.so_bolso():
+		return
 	if main.talking or main.player_dead or main.clash or is_instance_valid(main.enemy):
 		main._msg("Agora não: tem briga!", 1.2)
 		return
@@ -75,7 +80,9 @@ func open_it() -> void:
 	# a mão risca o ar e o menu desce atrás dela
 	if main.player.grounded and not main.player.flying and not main.agua.swim:
 		main.player.gesture("p/menu")
-	_aba(aba if aba in ["equipar", "ajustes", "online", "status"] else "equipar", false)
+	for i in bolas.size():
+		bolas[i].visible = not bolso or i == 0
+	_aba("equipar" if bolso else (aba if aba in ["equipar", "ajustes", "online", "status"] else "equipar"), false)
 
 
 func close_it() -> void:
@@ -207,11 +214,21 @@ func _enche() -> void:
 		c.queue_free()
 	var topo := HBoxContainer.new()
 	corpo.add_child(topo)
-	nome = _l({"equipar": "Equipar", "online": "Jogar junto", "status": main.creator.hero_name()}.get(aba, "Ajustes"), 27)
+	nome = _l({"equipar": "Equipar" if not bolso else "Bolso", "online": "Jogar junto", "status": main.creator.hero_name()}.get(aba, "Ajustes"), 27)
 	Tema.letra(nome, 31, Tema.PAPEL, "titulo")
 	nome.size_flags_horizontal = SIZE_EXPAND_FILL
 	topo.add_child(nome)
 	topo.add_child(_b("X", Vector2(52, 46), false, close_it))
+	if bolso:
+		for q in [["Três bolinhas de gude", "Uma lascada. É a que ganha."], ["Um barbante", "Serve para tudo, quando dá certo."], ["Uma moeda", "A Ione deu. Ainda não gastou."]]:
+			var c := PanelContainer.new()
+			c.add_theme_stylebox_override("panel", Tema.lamina(Color(Tema.FUNDO, 0.95), 0.0, Color(Tema.OURO, 0.5)))
+			var cv := VBoxContainer.new()
+			c.add_child(cv)
+			cv.add_child(Tema.rotulo(q[0], 24, Tema.PAPEL, "titulo"))
+			cv.add_child(Tema.rotulo(q[1], 18, Tema.APAGA))
+			corpo.add_child(c)
+		return
 	var risco := ColorRect.new()
 	risco.color = Color(TINTA, 0.25)
 	risco.custom_minimum_size.y = 2
@@ -479,6 +496,16 @@ func _ajustes() -> void:
 			_enche.call_deferred())
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		fila.add_child(b)
+	corpo.add_child(_l("Quadros por segundo", 22))
+	var fq := HBoxContainer.new()
+	fq.add_theme_constant_override("separation", 7)
+	corpo.add_child(fq)
+	for i in 3:
+		var b := _b(["30", "60", "Máximo da tela"][i], Vector2(0, 52), main.quadros() == i, func():
+			main.poe_quadros(i)
+			_enche.call_deferred())
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		fq.add_child(b)
 	corpo.add_child(_l("O resto dos ajustes fica no menu inicial.", 16, Color(TINTA, 0.65)))
 
 

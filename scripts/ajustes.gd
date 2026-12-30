@@ -2,7 +2,7 @@ extends Node
 # Ajustes do jogador e trilha sonora.
 const FILE := "user://ajustes.json"
 var v := {"musica": 0.7, "efeitos": 0.9, "voz": 0.9, "camera": 1.0, "botoes": 1.0, "vibrar": 1.0, "fps": 0.0, "legendas": 1.0, "legenda_cena": -1.0, "caca": 0.0, "lab": 0.0, "adapta": 1.0,
-	"pessoal": 0.0, "g_res": 1.0, "g_hor": 0.0, "g_som": 0.0, "g_arv": 0.0, "g_cap": 1.0, "g_nuv": 0.0, "g_bor": 0.0, "g_det": 0.0, "g_mar": 0.0, "g_fps": 1.0}   # legendas: nome nos botões; legenda_cena: -1 ainda não escolheu
+	"pessoal": 0.0, "g_res": 1.0, "g_hor": 0.0, "g_som": 0.0, "g_arv": 0.0, "g_cap": 1.0, "g_nuv": 0.0, "g_bor": 0.0, "g_det": 0.0, "g_mar": 0.0, "g_fps": 1.0, "fps_auto": 1.0}   # legendas: nome nos botões; legenda_cena: -1 ainda não escolheu
 var players: Array = []
 var now := ""
 
@@ -45,8 +45,9 @@ func buzz(ms: int) -> void:
 
 
 # troca de música com passagem suave
+var calada := false      # filme com trilha própria: nenhuma outra música entra por cima
 func music(n: String, fade := 1.2, level := -5.0) -> void:
-	if n == now:
+	if calada and n != "" or n == now:
 		return
 	now = n
 	for p in players:

@@ -54,8 +54,9 @@ func _ready() -> void:
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(label)
-	label.set_anchors_preset(PRESET_CENTER_TOP)
-	label.offset_top = 176
+	label.set_anchors_preset(PRESET_CENTER_BOTTOM)      # embaixo: no alto ele cobria os avisos
+	label.offset_top = -30
+	label.offset_bottom = -4
 	label.offset_left = -620
 	label.offset_right = 620
 	panel = PanelContainer.new()

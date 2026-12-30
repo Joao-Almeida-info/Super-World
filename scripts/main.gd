@@ -428,8 +428,39 @@ func aplica_pessoal() -> void:
 	_trava()
 
 
+# quantos quadros o jogo persegue. O gráfico adaptável mede por aqui
+var meta := 60.0
+func quadros() -> int:
+	return (2 if forte() else 1) if ajustes.v["fps_auto"] > 0.5 else int(ajustes.v["g_fps"])
+
+
+func poe_quadros(i: int) -> void:
+	ajustes.v["g_fps"] = float(i)
+	ajustes.v["fps_auto"] = 0.0
+	ajustes.save()
+	_trava()
+	_reinicia_degrau()
+
+
+func forte() -> bool:
+	if DisplayServer.screen_get_refresh_rate() < 85.0:
+		return false
+	var g := RenderingServer.get_video_adapter_name()
+	for x in ["Adreno (TM) 73", "Adreno (TM) 74", "Adreno (TM) 75", "Adreno (TM) 8", "Immortalis", "Mali-G715", "Mali-G720", "Mali-G925", "Xclipse 9"]:
+		if g.contains(x):
+			return true
+	return false
+
+
 func _trava() -> void:
-	var teto: int = [30, 60, 0][int(ajustes.v["g_fps"])]
+	var q := int(ajustes.v["g_fps"])
+	if ajustes.v["fps_auto"] > 0.5:
+		q = 2 if forte() else 1      # quem nunca mexeu: aparelho forte com tela rápida já abre solto
+	var teto: int = [30, 60, 0][q]
+	var hz0 := DisplayServer.screen_get_refresh_rate()
+	meta = 60.0 if q < 2 else clampf(hz0 if hz0 > 50.0 else 60.0, 60.0, 120.0)
+	if q == 2 and hz0 > 125.0:
+		teto = 120
 	# em tela de 60 Hz a própria tela já segura em 60. Os dois freios juntos se atrapalhavam: quadro pronto na hora perdia a vez
 	if teto == 60:
 		var hz := DisplayServer.screen_get_refresh_rate()
@@ -533,6 +564,7 @@ func _calmo() -> bool:
 
 
 func _escada(fps: float, s: float) -> void:
+	fps *= 60.0 / meta      # as contas abaixo são para 60; em 120 a régua estica junto
 	if ajustes.v["adapta"] < 0.5 or degrau < 0 or pessoal():
 		return
 	# trocar a nitidez refaz a tela inteira e dá um tranco: nunca no meio da corrida ou do voo rápido
@@ -787,7 +819,10 @@ func _build_ui() -> void:
 
 	msg_label = Tema.rotulo("", 29, Tema.PAPEL, "titulo", 0)
 	msg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	msg_label.add_theme_stylebox_override("normal", Tema.pincel(Color(Tema.TINTA, 0.86), 54.0))
+	var fundo_msg := Tema.pincel(Color(Tema.TINTA, 0.86), 54.0)
+	fundo_msg.content_margin_top = 14.0      # a pincelada tem beirada rasgada: a letra não pode chegar nela
+	fundo_msg.content_margin_bottom = 14.0
+	msg_label.add_theme_stylebox_override("normal", fundo_msg)
 	msg_label.visible = false
 	hud.add_child(msg_label)
 
@@ -956,6 +991,7 @@ func _build_ui() -> void:
 	creator.visible = false
 	creator.done.connect(func():
 		creator.Look.save(creator.d)
+		creator.palco(false)      # o céu do ateliê não pode ir junto para a abertura
 		# a abertura é estrelada pelo herói do jogador: na primeira vez ela vem logo depois da criação
 		if FileAccess.file_exists("user://viu_abertura_4.txt"):
 			_show_menu()
@@ -1208,15 +1244,17 @@ func _begin(test: bool) -> void:
 	menu.visible = false
 	ajustes.music("estrada")
 	testing = test
+	# o menu mora no pôr do sol; o jogo volta na hora em que a pessoa parou (e a primeira vez é de manhã)
+	world.clock = fposmod(float(progress.n.get("hora", 0.33)), 1.0)
 	creator.palco(false)
 	creator.visible = false
 	hud.visible = not test
 	cam_yaw = 0.0
 	calm = 0.0
-	if not test and int(progress.rest.get("planeta", -1)) == world.planet:
-		travel(Vector2(progress.rest["x"], progress.rest["z"]))
-	else:
+	if test:
 		_to_spawn()
+	else:
+		_volta_lugar()
 	player.set_look(player.look)
 	elenco.termina()
 	places.termina()
@@ -1467,11 +1505,35 @@ func test_done() -> void:
 	_to_menu()
 
 
+# não tem ponto de volta: a pessoa volta exatamente onde estava, na mesma hora do dia e olhando para o mesmo lado
+func _guarda_lugar() -> void:
+	if not started or mode != "jogo" or testing or talking or masmorra != null or espaco.on:
+		return
+	progress.n["hora"] = snappedf(world.clock, 0.001)
+	var a: Vector2 = world.to_abs(player.global_position)
+	progress.rest = {"planeta": world.planet, "x": a.x, "z": a.y, "y": player.global_position.y, "voa": player.flying, "olha": cam_yaw}
+
+
+func _volta_lugar(no_ar := true) -> void:
+	var q: Dictionary = progress.rest
+	if int(q.get("planeta", -1)) != world.planet:
+		_to_spawn()
+		return
+	travel(Vector2(q["x"], q["z"]))
+	cam_yaw = float(q.get("olha", 0.0))
+	var alto := float(q.get("y", -INF))
+	if no_ar and alto > player.global_position.y + 0.05:
+		player.global_position.y = alto + 0.05
+		player.flying = player.flying or bool(q.get("voa", false))
+		cam_focus = player.global_position + Vector3(0, 1.4, 0)
+
+
 func _to_menu() -> void:
 	if livre.on:
 		livre.para()
 	if masmorra != null:
 		masmorra.sai()
+	_guarda_lugar()
 	espaco.leave()
 	progress.save()
 	fight = {}
@@ -1651,6 +1713,9 @@ func _notification(what: int) -> void:
 	# saída normal: não é travamento
 	if player and what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_EXIT_TREE]:
 		diario.note(self, false)
+		if what != NOTIFICATION_EXIT_TREE and started and not testing:
+			_guarda_lugar()
+			progress.save()
 	# Ao sair do jogo, solta tudo para não ficar toque preso
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		for index in held.keys():
@@ -2135,6 +2200,11 @@ func _process(delta: float) -> void:
 func _msg_lugar() -> void:
 	msg_label.custom_minimum_size.y = 58
 	msg_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	# aviso comprido ou de duas linhas: letra menor, e quebra em vez de atravessar a tela
+	var longa: bool = msg_label.text.length() > 38 or msg_label.text.contains("\n")
+	msg_label.add_theme_font_size_override("font_size", 23 if longa else 29)
+	msg_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if msg_label.text.length() > 64 else TextServer.AUTOWRAP_OFF
+	msg_label.custom_minimum_size.x = 960.0 if msg_label.text.length() > 64 else 0.0
 	msg_label.reset_size()
 	msg_label.position = Vector2((get_viewport().get_visible_rect().size.x - msg_label.size.x) * 0.5, 118)
 
@@ -3407,12 +3477,10 @@ func _shrine() -> void:
 		return
 	talking = true
 	player.depois = "p/fonte"
-	# fonte de ki: cura, enche os bolinhos, vira ponto de retorno
+	# fonte de ki: cura, enche os bolinhos, enche tudo
 	player.hp = player.max_hp
 	player.ki = player.max_ki
 	progress.flasks = progress.max_flasks()
-	var a: Vector2 = world.to_abs(player.global_position)
-	progress.rest = {"planeta": world.planet, "x": a.x, "z": a.y}
 	goal_key = ""
 	fx.sound("rest")
 	fx.ring(player.global_position + Vector3(0, 0.3, 0), Color(0.4, 0.95, 1.0, 0.9), 6.0, 0.9)
@@ -3589,6 +3657,7 @@ func on_player_defeated() -> void:
 		return
 	if online != null and online.perdi():
 		return
+	_guarda_lugar()
 	player_dead = true
 	aventura.add("nocautes")
 	fight = {}
@@ -3606,10 +3675,7 @@ func _respawn_player() -> void:
 		player.revive()
 		player_dead = false
 		return
-	if int(progress.rest.get("planeta", -1)) == world.planet:
-		travel(Vector2(progress.rest["x"], progress.rest["z"]))
-	else:
-		_to_spawn()
+	_volta_lugar(false)      # levanta onde caiu
 	player.revive()
 	player_dead = false
 
