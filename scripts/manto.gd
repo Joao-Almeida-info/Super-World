@@ -2,7 +2,6 @@ extends "res://scripts/pano.gd"
 # O MANTO DO TRAILER: preto azulado, cobre os ombros e o corpo inteiro, capuz baixo sobre os olhos.
 # Parado e andando ele fecha em volta do corpo; na briga, no voo e na corrida ele é jogado para trás e solta os braços.
 const S_MANTO = preload("res://shaders/manto.gdshader")
-const S_VULTO = preload("res://shaders/manto_miragem.gdshader")
 const GW := 11
 const GH := 8
 const NU := 56
@@ -309,11 +308,3 @@ func send(basis_f: Basis) -> void:
 	mat.set_shader_parameter("abre", abre)
 	mat.set_shader_parameter("m_peito", base * f.skeleton.get_bone_global_pose(bone) * rest_inv)
 	mat.set_shader_parameter("m_head", base * f.skeleton.get_bone_global_pose(hb) * f.skeleton.get_bone_global_rest(hb).affine_inverse())
-
-
-# vira vulto junto com o dono
-func vira_vulto(m: ShaderMaterial) -> void:
-	if mat.shader != S_VULTO:
-		mat.shader = S_VULTO
-	mat.set_shader_parameter("forca", m.get_shader_parameter("forca"))
-	mat.set_shader_parameter("noite", m.get_shader_parameter("noite"))

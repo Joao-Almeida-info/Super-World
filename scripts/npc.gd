@@ -112,6 +112,46 @@ func anim_set() -> Array:
 	return ["Idle_Loop", "Walk_Loop", "Idle_Talking_Loop", "Dance_Loop", "wave", "fold", "senta", "ri", "reverencia", "provoca", "scout", "stretch", "hip", "varre", "deita"]
 
 
+# escolhe para onde passear, sem parede no meio. Preso? fica onde está
+func _novo_rumo(w, here: Vector2) -> void:
+	var esp := get_world_3d().direct_space_state
+	var de := global_position + Vector3(0, 0.9, 0)
+	for i in 6:
+		var g := home + Vector2(rng.randf_range(-roam, roam), rng.randf_range(-roam, roam))
+		var d := g - here
+		if d.length() < 1.0:
+			continue
+		var ate := Vector3(g.x - w.ox, 0, g.y - w.oz)
+		ate.y = w.ground(ate.x, ate.z) + 0.9
+		var lado := Vector3(-d.y, 0, d.x).normalized() * 0.35
+		var livre := true
+		for s in [lado, -lado]:
+			var alem := Vector3(d.x, 0, d.y).normalized() * 0.5
+			if not esp.intersect_ray(PhysicsRayQueryParameters3D.create(de + s, ate + s + alem, 1 | 2 | 4)).is_empty():
+				livre = false
+				break
+		if livre:
+			goal = g
+			return
+	goal = here
+
+
+# calçada, degrau e piso são mais altos que a terra: o pé vai em cima deles
+var piso_y := 0.0
+var piso_em := Vector2(INF, INF)
+func _pe_no_chao(w, longe: float) -> float:
+	var y: float = w.ground(global_position.x, global_position.z)
+	if longe > 38.0:
+		return y
+	var aqui := Vector2(global_position.x, global_position.z)
+	if aqui.distance_to(piso_em) > 0.18:
+		piso_em = aqui
+		var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(aqui.x, y + 0.75, aqui.y), Vector3(aqui.x, y - 0.1, aqui.y), 1))
+		piso_y = h["position"].y - y if not h.is_empty() and h["normal"].y > 0.7 else 0.0
+		on_solid = piso_y > 0.02
+	return y + maxf(piso_y, 0.0)
+
+
 var broom: Node3D
 var fixo := ""
 var via: Array = []        # estrada por onde ele viaja
@@ -301,10 +341,10 @@ func _passo_f(delta: float) -> void:
 		wait -= delta
 		if wait <= 0.0:
 			wait = rng.randf_range(3.0, 9.0)
-			goal = home + Vector2(rng.randf_range(-roam, roam), rng.randf_range(-roam, roam))
+			_novo_rumo(w, here)
 	if not anim.is_playing():
 		anim.play()
-	global_position.y = w.ground(global_position.x, global_position.z)
+	global_position.y = _pe_no_chao(w, p.length())
 	if broom and p.length() < 40.0:
 		# o cabo passa pelas duas mãos e a palha encosta no chão
 		var a := bone_at("hand_r")

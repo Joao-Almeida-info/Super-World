@@ -34,9 +34,7 @@ const DUELO := {
 	"Raiva": [["Bate. Eu guardo tudo e devolvo de uma vez."], ["Guardei quarenta anos nesse braço. Você gastou tudo numa noite.", "<olha>Raiva não é gritar. É saber o que você não vai deixar acontecer de novo."], "Seus golpes ficam mais pesados"],
 	"Saudade": [["Eles vêm comigo. Se você vir alguém que conhece, cumprimenta."], ["Eu não trago ninguém de volta. Eu só ando junto.", "Tem um atrás de você, sabia? De bota velha. Ele tá rindo."], "Mais vida: tem gente andando com você"],
 }
-const Miragem = preload("res://scripts/miragem.gd")
-var sombra := ShaderMaterial.new()
-var sombra_k := 0.0
+var some_k := 0.0
 var foram := false
 var no: Node3D               # a fogueira
 var onde := Vector2(INF, INF)
@@ -115,18 +113,19 @@ func tick(delta: float) -> void:
 		if d < 120.0 and gente.is_empty() and (capuz() or not foram):
 			_chega_gente()
 		if not capuz() and not gente.is_empty():
-			# de rosto aberto eles são só vulto em volta do fogo. Chegou perto, não tem ninguém
-			for g in gente:
-				Miragem.veste(g, sombra)
-			sombra_k = move_toward(sombra_k, 0.8 if d > 46.0 and not foram else 0.0, delta * (0.8 if d > 46.0 else 1.4))
-			sombra.set_shader_parameter("forca", sombra_k)
-			sombra.set_shader_parameter("noite", 1.0)
-			if d < 46.0:
+			# de rosto aberto: de longe tem gente em volta do fogo. Chegou perto, a chama pisca e não tem mais ninguém
+			if d < 27.0 and not foram:
 				foram = true
-			if foram and sombra_k <= 0.0:
-				for g in gente:
-					g.queue_free()
-				gente.clear()
+				some_k = 0.55
+				main.fx.sound("pano", 0.7, -8.0)
+			if foram:
+				some_k -= delta
+				if luz:
+					luz.light_energy *= clampf(absf(some_k - 0.28) * 3.4, 0.04, 1.0)
+				if some_k <= 0.28:
+					for g in gente:
+						g.queue_free()
+					gente.clear()
 		if d < 60.0 and not capuz() and not main.progress.n.has("fog_dica"):
 			main.progress.n["fog_dica"] = 1
 			main._msg("Uma fogueira acesa e ninguém em volta. Tem cheiro de batata.", 4.0)
@@ -157,8 +156,7 @@ func _acende(a: Vector2) -> void:
 			continue
 		onde = p
 		foram = capuz()
-		sombra_k = 0.0
-		sombra.shader = Miragem.SOMBRA
+		some_k = 0.0
 		no = _fogo(p)
 		return
 

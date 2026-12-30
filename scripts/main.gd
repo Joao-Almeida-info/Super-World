@@ -48,7 +48,7 @@ var gestos
 var pegadas
 var casos
 var irmaos
-var miragem
+var vigias
 var espadas
 var gelo
 var foto
@@ -869,9 +869,9 @@ func _build_ui() -> void:
 	casos = load("res://scripts/casos.gd").new()
 	casos.main = self
 	add_child(casos)
-	miragem = load("res://scripts/miragem.gd").new()
-	miragem.main = self
-	add_child(miragem)
+	vigias = load("res://scripts/vigias.gd").new()
+	vigias.main = self
+	add_child(vigias)
 	irmaos = load("res://scripts/irmaos.gd").new()
 	irmaos.main = self
 	add_child(irmaos)
@@ -1218,10 +1218,37 @@ func _begin(test: bool) -> void:
 func _infancia() -> void:
 	progress.n["infancia"] = 1
 	hud.visible = false
+	await memoria("mundo")
+	await memoria("quintal")
 	await cenas(["infancia", "jantar"])
 	hud.visible = true
 	progress.save()
 	_msg(Story.CH[0]["title"], 4.0)
+
+
+# o filme do mundo em desenho, e a tarde no terreiro que ensina a jogar
+func memoria(nome: String) -> void:
+	_curtain()
+	curtain.color = Color.BLACK
+	curtain.visible = true
+	curtain.modulate.a = 1.0
+	talking = true
+	_free_touch()
+	if nome == "mundo":
+		var m = load("res://scripts/mundo.gd").new()
+		add_child(m)
+		m.roda(self, player.look)
+		curtain.visible = false
+		await m.acabou
+	else:
+		var q = load("res://scripts/quintal.gd").new()
+		add_child(q)
+		q.entra(self)
+		await q.acabou
+	curtain.color = Color.BLACK
+	curtain.visible = true
+	curtain.modulate.a = 1.0
+	talking = true
 
 
 # CENAS, no menu: leva ao planeta e ao lugar da cena, com quem participa dela; o progresso não muda
@@ -1249,7 +1276,11 @@ func watch(k: int, part: String) -> void:
 			_to_spawn()
 		for i in 25:
 			await get_tree().process_frame
-		await cenas([part.substr(2)], k)
+		if part.substr(2) in ["mundo", "quintal"]:
+			await memoria(part.substr(2))
+			talking = false
+		else:
+			await cenas([part.substr(2)], k)
 		if world.planet != planet0:
 			change_planet(planet0)
 		_to_menu()
@@ -1990,7 +2021,7 @@ func _process(delta: float) -> void:
 	aventura.tick(delta)
 	casos.tick(delta)
 	irmaos.tick(delta)
-	miragem.tick(delta)
+	vigias.tick(delta)
 	risco_t = maxf(0.0, risco_t - delta)
 	vida.tick(delta)
 	if pf:

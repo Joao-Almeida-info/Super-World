@@ -30,7 +30,7 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - `patas.gd`, `pedra_voo.gd`, `voo_raca.gd`: o que segura cada raça no ar. `nascer.gd`: sorteio da raça.
 - `gelo.gd`, `pegadas.gd` e `shaders/frio.gdshaderinc`: a Serra Branca (região de neve; `world.neve()` faz a mesma conta do shader).
 - `casos.gd` (casos da guilda, em dados) e `irmaos.gd` (fogueiras dos Sete e a roda de pedra).
-- `miragem.gd` (+ `shaders/miragem.gdshader`): os encapuzados observando de longe. Aparecem no canto do olho, somem quando encarados, nunca ajudam nem se explicam.
+- `vigias.gd`: os encapuzados observando. São gente de corpo inteiro (NPC), sem efeito: chegam andando, percebem que foram vistos, vão embora, e só somem quando algo os tapa por inteiro da câmera (nunca à vista). Nunca ajudam nem se explicam.
 - Botão Andar: `progress.n["andar"]`, lido em `player.gd` (`calmo`). O vento da neve é `Fighter.brisa`, posto em `vida.gd`; capa, cabelo e manto leem dele.
 - `manto.gd` + `shaders/manto.gdshader`: o manto com capuz do trailer (veste no lugar do que está nas costas). Fecha andando, abre na briga, junta neve (`suja`, `barra`). `capuz.gd` só recolhe o cabelo.
 - `online.gd` (sala e mensagens), `parca.gd` (corpo do amigo), `aliados.gd` (nome, vida, seta): jogar junto.

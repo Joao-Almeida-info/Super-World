@@ -385,7 +385,7 @@ static func hair(style: String) -> Array:
 # completa o rosto de quem não escolheu cada parte (personagens antigos, moradores, chefes)
 # altura em cm e peso em kg; 0 = o natural do porte escolhido
 static func cm(d: Dictionary) -> int:
-	if int(d.get("alt", 0)) >= 140:
+	if int(d.get("alt", 0)) >= (140 if not d.has("kid") else 100):
 		return int(d["alt"])
 	return roundi(180.0 * float(BUILD_SIZE[d["build"]]) * float([0.93, 1.0, 1.07][d["height"]]) * (0.965 if d["sex"] == 1 else 1.0) * float(BODY_SHAPE[d["corpo"]][1]))
 

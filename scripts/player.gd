@@ -1973,8 +1973,8 @@ func _passo_f(delta: float) -> void:
 			gaze = Vector3.INF
 	if charging or yell_t > 0.0:
 		gaze = Vector3.INF   # cabeça baixa: quem encara são os olhos
-	if foe == null and main.miragem and main.miragem.olhar() != Vector3.INF:
-		gaze = main.miragem.olhar()
+	if foe == null and main.vigias and main.vigias.olhar() != Vector3.INF:
+		gaze = main.vigias.olhar()
 	pitch_extra = lerpf(pitch_extra, pitch_goal, 1.0 - exp(-8.0 * delta))
 
 	if not free or flying or charging or blocking or not grounded:

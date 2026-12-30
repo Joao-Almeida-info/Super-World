@@ -298,7 +298,7 @@ func _controls() -> void:
 
 # rever a história: cada cena toca do começo e volta para cá
 const SCENES := [
-	["Dois dedos", 0, "f:infancia"], ["Caí", 0, "f:jantar"], ["Três moedas", 0, "f:contrato"], ["O reencontro", 0, "f:reencontro"], ["A faixa", 0, "f:faixa"], ["A masmorra", 0, "f:masmorra"],
+	["O mundo, em desenho", 0, "f:mundo"], ["A tarde no terreiro", 0, "f:quintal"], ["Dois dedos", 0, "f:infancia"], ["Caí", 0, "f:jantar"], ["Três moedas", 0, "f:contrato"], ["O reencontro", 0, "f:reencontro"], ["A faixa", 0, "f:faixa"], ["A masmorra", 0, "f:masmorra"],
 	["A lista", 0, "f:lista"], ["A volta", 0, "f:volta"], ["Na mesa de Ione", 0, "f:mesa"],
 ]
 
