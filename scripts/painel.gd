@@ -1,10 +1,10 @@
 extends Control
-# O menu de dentro do jogo: vidro claro que desce ao lado do herói. O mundo continua rodando atrás.
+const Tema = preload("res://scripts/tema.gd")
+# O menu de dentro do jogo: folha de tinta que desce ao lado do herói. O mundo continua rodando atrás.
 const C = preload("res://scripts/creator.gd")
 const Look = preload("res://scripts/look.gd")
-const VIDRO := Color(0.93, 0.95, 0.98, 0.90)
-const TINTA := Color(0.17, 0.19, 0.25)
-const AMBAR := Color(0.96, 0.62, 0.14)
+const TINTA := Tema.PAPEL        # a cor da letra
+const AMBAR := Tema.VERM
 const ABAS := [["equipar", "m_equipar", "Equipar"], ["status", "m_status", "Status"], ["livro", "m_livro", "Livro"], ["mapa", "m_mapa", "Mapa"], ["online", "m_online", "Jogar junto"], ["ajustes", "m_ajustes", "Ajustes"], ["sair", "m_sair", "Sair"]]
 # parte do corpo -> [nome, lista]
 const PARTES := [["acess", "Rosto"], ["acess2", "Mais um"], ["extra", "Cabeça"], ["pescoco", "Pescoço"], ["acc", "Costas"], ["cinto", "Cinto"], ["luva", "Braços"]]
@@ -44,12 +44,7 @@ func _ready() -> void:
 		add_child(b)
 		bolas.append(b)
 	caixa = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = VIDRO
-	sb.set_corner_radius_all(4)
-	sb.set_content_margin_all(18)
-	sb.shadow_color = Color(0.0, 0.05, 0.12, 0.28)
-	sb.shadow_size = 14
+	var sb := Tema.painel(Color(Tema.TINTA, 0.93), 30.0)
 	caixa.add_theme_stylebox_override("panel", sb)
 	add_child(caixa)
 	caixa.anchor_left = 0.545
@@ -143,21 +138,24 @@ func _desenha() -> void:
 
 func _estilo(b: Button, ligado: bool, redondo := false) -> void:
 	for s in ["normal", "hover", "pressed", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = AMBAR if ligado or s == "pressed" else (Color(0.97, 0.98, 1.0, 0.92) if redondo else Color(0.80, 0.84, 0.90, 0.75))
-		if s == "disabled":
-			sb.bg_color = Color(0.74, 0.77, 0.82, 0.40)
-		sb.set_corner_radius_all(38 if redondo else 3)
-		sb.set_content_margin_all(18 if redondo else 7)
+		var lig: bool = ligado or s == "pressed"
 		if redondo:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Tema.VERM if lig else Color(Tema.TINTA, 0.88)
+			sb.set_corner_radius_all(38)
+			sb.set_content_margin_all(18)
 			sb.set_border_width_all(3)
-			sb.border_color = Color(1, 1, 1, 0.95) if ligado else Color(0.72, 0.77, 0.86, 0.9)
-		b.add_theme_stylebox_override(s, sb)
+			sb.border_color = Tema.OURO if lig else Color(Tema.PAPEL, 0.55)
+			b.add_theme_stylebox_override(s, sb)
+		elif lig:
+			b.add_theme_stylebox_override(s, Tema.lamina(Tema.VERM, 0.12, Tema.OURO))
+		else:
+			b.add_theme_stylebox_override(s, Tema.lamina(Color(Tema.FUNDO, 0.95 if s != "disabled" else 0.4), 0.12, Color(Tema.OURO, 0.5 if s != "disabled" else 0.0)))
 	for s in ["font_color", "font_hover_color", "font_pressed_color"]:
-		b.add_theme_color_override(s, Color.WHITE if ligado else TINTA)
-	b.add_theme_color_override("font_disabled_color", Color(TINTA, 0.42))
+		b.add_theme_color_override(s, Tema.PAPEL)
+	b.add_theme_color_override("font_disabled_color", Color(Tema.APAGA, 0.5))
 	for s in ["icon_normal_color", "icon_hover_color", "icon_pressed_color"]:
-		b.add_theme_color_override(s, Color.WHITE if ligado else Color(0.30, 0.34, 0.42))
+		b.add_theme_color_override(s, Tema.PAPEL)
 
 
 func _l(txt: String, tam: int, cor := TINTA) -> Label:
@@ -210,6 +208,7 @@ func _enche() -> void:
 	var topo := HBoxContainer.new()
 	corpo.add_child(topo)
 	nome = _l({"equipar": "Equipar", "online": "Jogar junto", "status": main.creator.hero_name()}.get(aba, "Ajustes"), 27)
+	Tema.letra(nome, 31, Tema.PAPEL, "titulo")
 	nome.size_flags_horizontal = SIZE_EXPAND_FILL
 	topo.add_child(nome)
 	topo.add_child(_b("X", Vector2(52, 46), false, close_it))
@@ -232,7 +231,7 @@ func _equipar() -> void:
 	# o capuz tem botão próprio: põe e tira sem procurar
 	var cap: int = Look.ACESS.find("Capuz")
 	var com: bool = int(d["acess"]) == cap or int(d.get("acess2", 0)) == cap
-	var bc := _b("Tirar o capuz" if com else "Pôr o capuz", Vector2(0, 54), com, func(): _capuz(cap, com))
+	var bc := _b("Tirar o capuz" if com else "Pôr o capuz", Vector2(0, 50), com, func(): _capuz(cap, com))
 	corpo.add_child(bc)
 	var minhas: Array = main.espadas.ORDEM.filter(func(x): return main.espadas.tem(x))
 	if minhas.size() > 0:
@@ -241,7 +240,7 @@ func _equipar() -> void:
 		fe.add_theme_constant_override("v_separation", 6)
 		corpo.add_child(fe)
 		for x in minhas:
-			fe.add_child(_b(main.espadas.de(x)["nome"], Vector2(150, 44), main.progress.espada == x, func():
+			fe.add_child(_b(main.espadas.de(x)["nome"], Vector2(215, 46), main.progress.espada == x, func():
 				main.espadas.usa_esta(x)
 				main.fx.sound("lam_saca", 1.0, -5.0)
 				_enche.call_deferred()))
@@ -259,12 +258,14 @@ func _equipar() -> void:
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	corpo.add_child(sc)
 	var g := GridContainer.new()
-	g.columns = 2
+	g.columns = 4
 	g.size_flags_horizontal = SIZE_EXPAND_FILL
 	g.add_theme_constant_override("h_separation", 7)
 	g.add_theme_constant_override("v_separation", 7)
 	sc.add_child(g)
 	var L := nomes(parte)
+	var arq := "res://texturas/minis/%s.webp" % ("acess" if parte == "acess2" else parte)
+	var fotos: Texture2D = load(arq) if ResourceLoader.exists(arq) else null
 	# o que está vestido vem primeiro, depois o que é dele, e por último o que ainda está com alguém
 	var ordem: Array = []
 	for i in range(1, L.size()):
@@ -280,17 +281,32 @@ func _equipar() -> void:
 		var b := _b(L[i] if dono == "" else "Com %s" % dono, Vector2(0, 56), tem, func(): _veste(parte, 0 if tem else i))
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		b.disabled = dono != ""
+		if fotos != null and dono == "":
+			var at := AtlasTexture.new()
+			at.atlas = fotos
+			at.region = Rect2(i % 8 * 132, i / 8 * 132, 132, 132)
+			b.icon = at
+			b.expand_icon = true
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.text = ""
+			b.tooltip_text = L[i]
+			for q2 in ["icon_normal_color", "icon_hover_color", "icon_pressed_color"]:
+				b.add_theme_color_override(q2, Color.WHITE)
+		else:
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			b.add_theme_font_size_override("font_size", 16)
+		b.custom_minimum_size = Vector2(0, 112)
 		g.add_child(b)
 
 
 func _status() -> void:
 	var p = main.progress
 	var F = main.ficha
-	corpo.add_child(_l("Nível %d" % p.level, 22, AMBAR.darkened(0.15)))
+	corpo.add_child(_l("Nível %d" % p.level, 22, Tema.OURO.darkened(0.15)))
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 16)
-	bar.add_theme_stylebox_override("background", C.style(Color(0.74, 0.79, 0.87, 0.9), 3))
+	bar.add_theme_stylebox_override("background", C.style(Color(0.30, 0.26, 0.26), 3))
 	bar.add_theme_stylebox_override("fill", C.style(AMBAR, 3))
 	bar.max_value = p.need()
 	bar.value = p.xp
@@ -453,12 +469,12 @@ func _ajustes() -> void:
 			main._layout())
 		h.add_child(s)
 		corpo.add_child(h)
-	corpo.add_child(_l("Gráficos", 20))
+	corpo.add_child(_l("Gráficos", 22))
 	var fila := HBoxContainer.new()
 	fila.add_theme_constant_override("separation", 7)
 	corpo.add_child(fila)
 	for i in 4:
-		var b := _b(["Baixo", "Médio", "Alto", "Anime"][i], Vector2(0, 52), not main.pessoal() and main.escolhido == i, func():
+		var b := _b(["Baixo", "Médio", "Alto", "Ultra"][i], Vector2(0, 52), not main.pessoal() and main.escolhido == i, func():
 			main.set_gfx(i)
 			_enche.call_deferred())
 		b.size_flags_horizontal = SIZE_EXPAND_FILL

@@ -1,4 +1,5 @@
 extends Node3D
+const Tema = preload("res://scripts/tema.gd")
 
 const Blast = preload("res://scripts/blast.gd")
 const Beam = preload("res://scripts/beam.gd")
@@ -153,12 +154,14 @@ var ki_bar: ProgressBar
 var sta_bar: ProgressBar
 var enemy_bar: ProgressBar
 var status_label: Label
+var placa: Control
 var msg_label: Label
 var joy_base: Panel
 var joy_knob: Panel
 
 
 func _ready() -> void:
+	Tema.bota()
 	Engine.max_fps = 60          # a tela de 90 Hz pedia quadro à toa e esquentava o aparelho
 	# quem anda, anda no quadro (passo.gd); a física de fundo só guarda as paredes, e não precisa de pressa
 	Engine.physics_ticks_per_second = 30
@@ -724,27 +727,39 @@ func _build_ui() -> void:
 	minimap.position = Vector2(16, 14)
 	minimap.size = Vector2(170, 170)
 	hud.add_child(minimap)
-	goal_label = _text(19)
-	goal_label.position = Vector2(18, 192)
+	goal_label = _text(20)
+	goal_label.position = Vector2(12, 194)
+	goal_label.add_theme_stylebox_override("normal", Tema.fio(Color(Tema.TINTA, 0.80), 42.0))
+	goal_label.draw.connect(func():
+		# losango de ouro: é para lá que se vai
+		var y := goal_label.size.y * 0.5
+		if goal_label.text != "":
+			goal_label.draw_colored_polygon(PackedVector2Array([Vector2(25, y - 10), Vector2(34, y), Vector2(25, y + 10), Vector2(16, y)]), Tema.OURO))
 	hud.add_child(goal_label)
-	boss_label = _text(24)
+	boss_label = _text(27)
+	boss_label.add_theme_font_override("font", Tema.titulo)
 	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud.add_child(boss_label)
 
-	var top := VBoxContainer.new()
-	top.position = Vector2(200, 12)
-	hud.add_child(top)
-	status_label = Label.new()
-	status_label.add_theme_font_size_override("font_size", 20)
-	status_label.add_theme_constant_override("outline_size", 8)
-	status_label.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.1))
-	top.add_child(status_label)
-	hp_bar = _make_bar(Color(0.9, 0.2, 0.2))
-	top.add_child(hp_bar)
-	ki_bar = _make_bar(Color(1, 0.85, 0.2))
-	top.add_child(ki_bar)
-	sta_bar = _make_bar(Color(0.3, 0.9, 0.4))
-	top.add_child(sta_bar)
+	status_label = Tema.rotulo("", 18, Tema.PAPEL, "texto", 8)
+	status_label.position = Vector2(290, 100)
+	hud.add_child(status_label)
+	hp_bar = _make_bar(Tema.VIDA)
+	ki_bar = _make_bar(Tema.KI, false)
+	sta_bar = _make_bar(Tema.FOLEGO, false)
+	for q in [[hp_bar, Vector2(286, 46), Vector2(330, 24)], [ki_bar, Vector2(281, 73), Vector2(250, 11)], [sta_bar, Vector2(275, 87), Vector2(250, 11)]]:
+		q[0].custom_minimum_size = q[2]
+		q[0].position = q[1]
+		q[0].size = q[2]
+		hud.add_child(q[0])
+	placa = load("res://scripts/placa.gd").new()
+	placa.main = self
+	hud.add_child(placa)
+	var nv = placa.Numero.new()
+	nv.main = self
+	nv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nv.size = Vector2(330, 24)
+	hp_bar.add_child(nv)
 
 	enemy_bar = _make_bar(Color(0.7, 0.3, 0.9))
 	enemy_bar.custom_minimum_size = Vector2(400, 18)
@@ -753,7 +768,8 @@ func _build_ui() -> void:
 	postura_b.custom_minimum_size = Vector2(400, 8)
 	hud.add_child(postura_b)
 	golpes_l = Label.new()
-	golpes_l.add_theme_font_size_override("font_size", 40)
+	golpes_l.add_theme_font_override("font", Tema.numero)
+	golpes_l.add_theme_font_size_override("font_size", 46)
 	golpes_l.add_theme_color_override("font_outline_color", Color(0.12, 0.05, 0.02))
 	golpes_l.add_theme_constant_override("outline_size", 12)
 	golpes_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -769,11 +785,10 @@ func _build_ui() -> void:
 	clash_bar.visible = false
 	hud.add_child(clash_bar)
 
-	msg_label = Label.new()
+	msg_label = Tema.rotulo("", 29, Tema.PAPEL, "titulo", 0)
 	msg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	msg_label.add_theme_font_size_override("font_size", 28)
-	msg_label.add_theme_constant_override("outline_size", 8)
-	msg_label.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.1))
+	msg_label.add_theme_stylebox_override("normal", Tema.pincel(Color(Tema.TINTA, 0.86), 54.0))
+	msg_label.visible = false
 	hud.add_child(msg_label)
 
 	# conversa durante a luta: legenda no pé da tela, sem parar nada
@@ -818,7 +833,7 @@ func _build_ui() -> void:
 	joy2_knob.visible = false
 	hud.add_child(joy2_knob)
 
-	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["espada", Color(0.62, 0.88, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["foto", Color(0.75, 0.95, 0.65)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Color(1.0, 0.8, 0.3)], ["menu", Color(0.8, 0.85, 1.0)], ["andar", Color(0.85, 0.95, 0.8)]]:
+	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["espada", Color(0.62, 0.88, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["foto", Color(0.75, 0.95, 0.65)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Tema.OURO], ["menu", Color(0.8, 0.85, 1.0)], ["andar", Color(0.85, 0.95, 0.8)]]:
 		var h = HudButton.new()
 		h.key = b[0]
 		h.color = b[1]
@@ -975,15 +990,14 @@ func _build_ui() -> void:
 func _text(px: int) -> Label:
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", px)
-	l.add_theme_constant_override("outline_size", 8)
-	l.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.1))
+	l.add_theme_constant_override("outline_size", 9)
+	l.add_theme_color_override("font_outline_color", Tema.TINTA)
 	return l
 
 
 func _layout() -> void:
 	var s := get_viewport().get_visible_rect().size
-	msg_label.position = Vector2(0, 122)
-	msg_label.size = Vector2(s.x, 40)
+	_msg_lugar()
 	var meio := maxf(s.x * 0.5 - 200, minf(632.0, s.x - 822.0))      # nunca por cima das barras do herói
 	enemy_bar.position = Vector2(meio, 16)
 	postura_b.position = Vector2(meio, 38)
@@ -1033,17 +1047,22 @@ func _circle(color: Color, radius: float) -> StyleBoxFlat:
 	return sb
 
 
-func _make_bar(color: Color) -> ProgressBar:
+func _make_bar(color: Color, alto := true) -> ProgressBar:
 	var b := ProgressBar.new()
 	b.custom_minimum_size = Vector2(300, 20)
 	b.show_percentage = false
+	# barra inclinada, com brilho em cima e moldura de tinta
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = color
-	fill.set_corner_radius_all(6)
+	fill.skew = Vector2(0.45, 0.0)
+	fill.border_color = color.lightened(0.38)
+	fill.border_width_top = 3 if alto else 0
+	for q in 4:
+		fill.set_expand_margin(q, -3.0 if alto else -2.0)
 	b.add_theme_stylebox_override("fill", fill)
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.5)
-	bg.set_corner_radius_all(6)
+	bg.bg_color = Color(Tema.TINTA, 0.86)
+	bg.skew = Vector2(0.45, 0.0)
 	b.add_theme_stylebox_override("background", bg)
 	return b
 
@@ -1081,15 +1100,12 @@ func _build_map() -> void:
 
 
 func creator_button(t: String, f: Callable) -> Button:
-	var b := Button.new()
-	b.text = t
-	b.custom_minimum_size = Vector2(210, 53)
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 18)
-	b.add_theme_stylebox_override("normal", _circle(Color(0.12, 0.15, 0.3, 0.92), 10))
-	b.add_theme_stylebox_override("hover", _circle(Color(0.12, 0.15, 0.3, 0.92), 10))
-	b.add_theme_stylebox_override("pressed", _circle(Color(0.95, 0.55, 0.15), 10))
-	b.pressed.connect(f)
+	var ir: bool = t == "IR ATÉ O DESTINO"
+	var b := Creator.btn(t, Vector2(215, 54), f)
+	b.add_theme_font_size_override("font_size", 19)
+	if ir:
+		for q in ["normal", "hover"]:
+			b.add_theme_stylebox_override(q, Tema.lamina(Tema.VERM, 0.12, Tema.OURO))
 	return b
 
 
@@ -1133,6 +1149,7 @@ func _show_menu() -> void:
 	mode = "menu"
 	started = false
 	creator.visible = false
+	creator.palco(false)
 	menu.visible = true
 	menu.refresh()
 	hud.visible = false
@@ -1146,6 +1163,7 @@ func show_creator() -> void:
 	menu.visible = false
 	creator.visible = true
 	creator.spin = 0.0
+	creator.palco(true)
 	if not creator.d.has("nasceu"):
 		if FileAccess.file_exists("user://viu_abertura_4.txt") or progress.level > 1 or progress.chapter > 0:
 			creator.d["nasceu"] = creator.d["race"]      # já tinha vida antes disto: fica como está
@@ -1190,6 +1208,7 @@ func _begin(test: bool) -> void:
 	menu.visible = false
 	ajustes.music("estrada")
 	testing = test
+	creator.palco(false)
 	creator.visible = false
 	hud.visible = not test
 	cam_yaw = 0.0
@@ -1742,7 +1761,7 @@ func _passo(delta: float) -> void:
 			# aproxima da parte que está sendo escolhida
 			var fc: Array = creator.focus
 			var near: float = fc[1]
-			var side := asp * 0.116 * near
+			var side := asp * 0.150 * near
 			camera.global_position = camera.global_position.lerp(player.global_position + Vector3(side, fc[0] + near * 0.02, near) * (1.10 if near > 3.0 else player.model.scale.y), 0.14)
 			camera.look_at(camera.global_position + Vector3(0, -0.055 if near > 3.0 else -0.02, -1))
 		else:
@@ -2071,6 +2090,7 @@ func _process(delta: float) -> void:
 		msg_timer -= delta
 		if msg_timer <= 0.0:
 			msg_label.text = ""
+			msg_label.visible = false
 
 	if started and player:
 		hp_bar.max_value = player.max_hp
@@ -2083,13 +2103,13 @@ func _process(delta: float) -> void:
 	if started and player and letra_t <= 0.0:
 		# velocidade e distância mudam a cada quadro, e redesenhar letra é caro: cinco vezes por segundo dá para ler igual
 		letra_t = 0.2
-		status_label.text = "%s, %s  |  Nível %d%s" % [creator.hero_name(), progress.title if progress.title != "" else progress.honor_name(), progress.level, "   (%d pontos!)" % progress.points if progress.points > 0 else ""]
+		status_label.text = ""
 		if player.impeto > 0.0:
-			status_label.text += "  |  ÍMPETO %d s" % ceili(player.impeto)
+			status_label.text += "ÍMPETO %d s" % ceili(player.impeto)
 		if espaco.on:
 			status_label.text += espaco.status()
 		elif player.flying:
-			status_label.text += "\n%d km/h  |  %d m de altura" % [int(player.velocity.length() * 3.6), int(player.altitude())]
+			status_label.text += "%d km/h   %d m de altura" % [int(player.velocity.length() * 3.6), int(player.altitude())]
 			status_label.text += corrida.status()
 	if map_open:
 		var side: float = world.HALF * 2.0 / 1000.0
@@ -2099,6 +2119,7 @@ func _process(delta: float) -> void:
 
 	boss_label.text = enemy.boss["name"] if is_instance_valid(enemy) and not enemy.boss.is_empty() else ""
 	_hud_goal()
+	goal_label.visible = goal_label.text != ""
 	hud.visible = started and not testing and not talking and not map_open and not foto.on
 	if started and player:
 		_hud_state()
@@ -2111,8 +2132,17 @@ func _process(delta: float) -> void:
 		enemy_bar.value = max(0.0, enemy.hp)
 
 
+func _msg_lugar() -> void:
+	msg_label.custom_minimum_size.y = 58
+	msg_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	msg_label.reset_size()
+	msg_label.position = Vector2((get_viewport().get_visible_rect().size.x - msg_label.size.x) * 0.5, 118)
+
+
 func _msg(text: String, seconds: float) -> void:
 	msg_label.text = text
+	msg_label.visible = text != ""
+	_msg_lugar()
 	msg_timer = seconds
 
 

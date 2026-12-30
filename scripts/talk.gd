@@ -1,4 +1,5 @@
 extends Control
+const Tema = preload("res://scripts/tema.gd")
 # Caixa de diálogo: toque para avançar; pode terminar com escolhas.
 signal advanced
 signal chosen(i: int)
@@ -28,12 +29,7 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	visible = false
 	box = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.06, 0.13, 0.93)
-	sb.border_color = Color(1.0, 0.75, 0.25)
-	sb.border_width_top = 4
-	sb.set_content_margin_all(20)
-	sb.set_corner_radius_all(12)
+	var sb := Tema.painel(Color(Tema.TINTA, 0.94), 30.0)
 	box.add_theme_stylebox_override("panel", sb)
 	box.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(box)
@@ -53,12 +49,13 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 8)
 	box.add_child(v)
 	name_l = Label.new()
-	name_l.add_theme_font_size_override("font_size", 24)
-	name_l.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
+	Tema.letra(name_l, 27, Tema.PAPEL, "titulo")
+	name_l.add_theme_stylebox_override("normal", Tema.toque(Tema.VERM, 20.0))
+	name_l.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	v.add_child(name_l)
 	text_l = Fala.new()
 	text_l.bleep.connect(func(): main.fx.sound("bipe", 1.0, -9.0))
-	text_l.add_theme_font_size_override("font_size", 24)
+	text_l.add_theme_font_size_override("font_size", 26)
 	text_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text_l.custom_minimum_size.y = 72
 	v.add_child(text_l)

@@ -22,6 +22,7 @@ var encara := 0.0
 var visto := 0.0
 var toca := []                 # onde ele vai se esconder: [centro, raio]
 var corre := PASSO
+var parado := 0.0
 var sinal: Node3D
 var sinal_t := 0.0
 var sinal_p := Vector2.ZERO
@@ -309,6 +310,11 @@ func _olhando(delta: float) -> void:
 			if t > 0.7 and _tapado(onde):
 				_some(false)
 				return
+			# ficou encurralado ou o esconderijo não tapou: vai embora andando, para longe
+			parado = parado + delta if anda.length() < 0.2 and t > 1.0 else 0.0
+			if parado > 1.5 or t > 34.0 and not toca.is_empty():
+				toca = []
+				parado = 0.0
 			if d > 130.0:
 				_some(true)
 				return
@@ -361,7 +367,7 @@ func _caminho(eu: Vector2, d: float, delta: float) -> Vector2:
 	# quem persegue: velocidade do jogador na direção dele, e o quanto já chegou perto
 	var vj: Vector3 = main.player.velocity
 	var vem: float = Vector2(vj.x, vj.z).dot((onde - eu).normalized())
-	var v: float = PASSO
+	var v: float = PASSO * 1.35
 	if vem > 2.5 or d < 9.0:
 		v = clampf(maxf(vem * 1.15, 4.5) + maxf(0.0, 12.0 - d) * 0.8, 4.5, 24.0)
 	corre = move_toward(corre, v, delta * 14.0)
@@ -374,13 +380,16 @@ func _desvia(anda: Vector2) -> Vector2:
 	var esp: PhysicsDirectSpaceState3D = main.player.get_world_3d().direct_space_state
 	var de: Vector3 = vulto.global_position + Vector3(0, 0.9, 0)
 	var alcance := 1.2 + anda.length() * 0.35
+	# chegando no esconderijo, a própria pedra não conta como obstáculo
+	var perto: bool = modo == "vai" and not toca.is_empty() and onde.distance_to(toca[0]) < float(toca[1]) + 2.2
+	var masc: int = 1 if perto else 1 | 2 | 4
 	for a in [desvio, 0.0, 0.6, -0.6, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2]:
 		var v := anda.rotated(a)
 		var n := Vector3(v.x, 0, v.y).normalized()
 		var lado := n.cross(Vector3.UP) * 0.35
 		var livre := true
 		for s in [lado, -lado]:
-			if not esp.intersect_ray(PhysicsRayQueryParameters3D.create(de + s, de + s + n * alcance, 1 | 2 | 4)).is_empty():
+			if not esp.intersect_ray(PhysicsRayQueryParameters3D.create(de + s, de + s + n * alcance, masc)).is_empty():
 				livre = false
 				break
 		if livre:

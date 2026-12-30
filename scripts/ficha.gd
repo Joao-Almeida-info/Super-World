@@ -1,4 +1,5 @@
 extends Control
+const Tema = preload("res://scripts/tema.gd")
 # Ficha do herói: nível, experiência e onde pôr os pontos.
 const C = preload("res://scripts/creator.gd")
 const ROWS := [
@@ -23,10 +24,7 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	visible = false
 	var panel := PanelContainer.new()
-	var sb := C.style(Color(0.05, 0.07, 0.14, 0.93), 12)
-	sb.border_color = Color(1.0, 0.75, 0.25)
-	sb.border_width_left = 4
-	sb.set_content_margin_all(18)
+	var sb := Tema.painel(Color(Tema.TINTA, 0.95), 30.0)
 	panel.add_theme_stylebox_override("panel", sb)
 	add_child(panel)
 	panel.anchor_left = 0.42
@@ -41,8 +39,8 @@ func _ready() -> void:
 	bar = ProgressBar.new()
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 24)
-	bar.add_theme_stylebox_override("background", C.style(Color(0.14, 0.17, 0.30), 8))
-	bar.add_theme_stylebox_override("fill", C.style(Color(0.35, 0.80, 1.0), 8))
+	bar.add_theme_stylebox_override("background", C.style(Color(0.30, 0.26, 0.26), 3))
+	bar.add_theme_stylebox_override("fill", C.style(Tema.OURO, 3))
 	v.add_child(bar)
 	bar_l = _l(17, Color.WHITE)
 	bar_l.set_anchors_and_offsets_preset(PRESET_FULL_RECT)

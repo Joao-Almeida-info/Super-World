@@ -1,4 +1,5 @@
 extends "res://scripts/corte.gd"
+const Tema = preload("res://scripts/tema.gd")
 # Um ano depois. Quem joga é a Ione: um toque para cada gesto.
 signal tapped
 var ui: Control
@@ -49,7 +50,7 @@ func _build_ui() -> void:
 	ask_b.add_theme_font_size_override("font_size", 28)
 	for n in ["normal", "hover", "pressed"]:
 		var s := StyleBoxFlat.new()
-		s.bg_color = Color(0.10, 0.07, 0.06, 0.88) if n != "pressed" else Color(0.95, 0.6, 0.2)
+		s.bg_color = Color(0.10, 0.07, 0.06, 0.88) if n != "pressed" else Tema.VERM
 		s.border_color = Color(1.0, 0.78, 0.40)
 		s.set_border_width_all(3)
 		s.set_corner_radius_all(40)

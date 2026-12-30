@@ -1,4 +1,5 @@
 extends Control
+const Tema = preload("res://scripts/tema.gd")
 # Menu principal, ajustes, controles e créditos.
 const C = preload("res://scripts/creator.gd")
 var main
@@ -16,8 +17,8 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var grad := TextureRect.new()
 	var g := Gradient.new()
-	g.set_color(0, Color(0.02, 0.03, 0.09, 0.86))
-	g.set_color(1, Color(0.02, 0.03, 0.09, 0.0))
+	g.set_color(0, Color(Tema.TINTA, 0.90))
+	g.set_color(1, Color(Tema.TINTA, 0.0))
 	var gt := GradientTexture2D.new()
 	gt.gradient = g
 	gt.width = 128
@@ -34,25 +35,28 @@ func _ready() -> void:
 	logo.size = Vector2(560, 150)
 	add_child(logo)
 	side = VBoxContainer.new()
-	side.position = Vector2(58, 208)
-	side.add_theme_constant_override("separation", 10)
+	side.position = Vector2(40, 190)
+	side.add_theme_constant_override("separation", 3)
 	add_child(side)
 	for b in [["CONTINUAR", _play], ["PERSONAGEM", func(): main.show_creator()], ["TREINO LIVRE", func(): main.treina_livre()], ["AJUSTES", _settings], ["CONTROLES", _controls], ["CENAS", _scenes], ["CRÉDITOS", _credits]]:
-		var n := C.btn(b[0], Vector2(330, 62), b[1])
+		var n := C.btn(b[0], Vector2(400, 58), b[1])
 		n.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		n.add_theme_font_size_override("font_size", 25)
-		var s := C.style(Color(0.08, 0.1, 0.2, 0.75), 4)
-		s.border_color = Color(1.0, 0.72, 0.2)
-		s.border_width_left = 6
-		s.content_margin_left = 22
-		n.add_theme_stylebox_override("normal", s)
-		n.add_theme_stylebox_override("hover", s)
+		var primeiro := side.get_child_count() == 0
+		Tema.letra(n, 38 if primeiro else 27, Tema.PAPEL, "titulo", 0 if primeiro else 10)
+		for q in ["font_hover_color", "font_pressed_color"]:
+			n.add_theme_color_override(q, Tema.PAPEL)
+		var vazio := StyleBoxEmpty.new()
+		vazio.content_margin_left = 30
+		for q in ["normal", "hover"]:
+			n.add_theme_stylebox_override(q, Tema.pincel(Tema.VERM, 30.0) if primeiro else vazio)
+		n.add_theme_stylebox_override("pressed", Tema.pincel(Tema.VERM, 30.0))
+		if primeiro:
+			n.custom_minimum_size = Vector2(440, 86)
+		else:
+			n.custom_minimum_size.y = 50
 		side.add_child(n)
-	side.get_child(0).add_theme_stylebox_override("normal", _hot())
-	side.get_child(0).add_theme_stylebox_override("hover", _hot())
 	page = PanelContainer.new()
-	var sb := C.style(Color(0.05, 0.07, 0.14, 0.94), 12)
-	sb.set_content_margin_all(22)
+	var sb := Tema.painel(Color(Tema.TINTA, 0.95), 34.0)
 	page.add_theme_stylebox_override("panel", sb)
 	page.visible = false
 	add_child(page)
@@ -83,21 +87,13 @@ func _ready() -> void:
 	_updates()
 
 
-func _hot() -> StyleBoxFlat:
-	var s := C.style(Color(0.93, 0.43, 0.08, 0.95), 4)
-	s.border_color = Color(1.0, 0.86, 0.4)
-	s.border_width_left = 6
-	s.content_margin_left = 22
-	return s
-
-
 func _text(t_: String, px: int, c := Color.WHITE) -> Label:
 	var l := Label.new()
 	l.text = t_
 	l.add_theme_font_size_override("font_size", px)
 	l.add_theme_color_override("font_color", c)
 	l.add_theme_constant_override("outline_size", 7)
-	l.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.1))
+	l.add_theme_color_override("font_outline_color", Tema.TINTA)
 	return l
 
 
@@ -123,7 +119,10 @@ func _play() -> void:
 func _open(title: String) -> void:
 	for c in body.get_children():
 		c.queue_free()
-	body.add_child(_text(title, 32, Color(1.0, 0.82, 0.3)))
+	var tt := Tema.rotulo(title, 36, Tema.PAPEL, "titulo")
+	tt.add_theme_stylebox_override("normal", Tema.pincel(Tema.VERM, 30.0))
+	tt.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	body.add_child(tt)
 	page.visible = true
 	side.visible = false
 
@@ -151,7 +150,7 @@ func _settings() -> void:
 			s.drag_ended.connect(func(_x): main.fx.sound("hit") if r[1] == "efeitos" else main.fx.voice("voz_golpe3", main.player.tone))
 		row.add_child(s)
 		body.add_child(row)
-	_choice("Gráficos", ["Baixo", "Médio", "Alto", "Anime", "Personalizado"], 4 if main.pessoal() else main.escolhido, func(i):
+	_choice("Gráficos", ["Baixo", "Médio", "Alto", "Ultra", "Personalizado"], 4 if main.pessoal() else main.escolhido, func(i):
 		if i < 4:
 			main.set_gfx(i)
 		else:
@@ -225,7 +224,7 @@ func _pessoal() -> void:
 	topo.add_child(C.btn("Voltar", Vector2(130, 50), func(): _settings.call_deferred()))
 	topo.add_child(_text("Copiar de:", 20))
 	for i in 4:
-		topo.add_child(C.btn(["Baixo", "Médio", "Alto", "Anime"][i], Vector2(104, 50), func():
+		topo.add_child(C.btn(["Baixo", "Médio", "Alto", "Ultra"][i], Vector2(104, 50), func():
 			for k in main.PRONTOS:
 				a.v[k] = float(main.PRONTOS[k][i])
 			a.save()
@@ -267,8 +266,8 @@ func _choice(title: String, names: Array, now: int, f: Callable) -> void:
 		b.pressed.connect(func():
 			f.call(i)
 			for k in bs.size():
-				bs[k].add_theme_stylebox_override("normal", C.style(Color(0.85, 0.42, 0.12) if k == i else Color(0.16, 0.2, 0.36))))
-		b.add_theme_stylebox_override("normal", C.style(Color(0.85, 0.42, 0.12) if i == now else Color(0.16, 0.2, 0.36)))
+				bs[k].add_theme_stylebox_override("normal", C.style(Tema.VERM if k == i else Tema.FUNDO)))
+		b.add_theme_stylebox_override("normal", C.style(Tema.VERM if i == now else Tema.FUNDO))
 		bs.append(b)
 		row.add_child(b)
 	body.add_child(row)
@@ -324,7 +323,7 @@ func _scenes() -> void:
 	var all := C.btn("ASSISTIR TUDO EM ORDEM" if at_scene < 0 or at_scene + 1 >= SCENES.size() else "CONTINUAR DA CENA %d" % (at_scene + 2), Vector2(610, 60), func():
 		run_all = true
 		_watch(0 if at_scene + 1 >= SCENES.size() else at_scene + 1))
-	all.add_theme_stylebox_override("normal", _hot())
+	all.add_theme_stylebox_override("normal", Tema.pincel(Tema.VERM, 26.0))
 	body.add_child(all)
 	body.add_child(C.btn("ABERTURA", Vector2(300, 56), func(): main.play_intro()))
 	var warn := _text("Contém a história inteira, inclusive o final.", 17, Color(1.0, 0.75, 0.6))
@@ -339,7 +338,7 @@ func _scenes() -> void:
 		if i == 0 or SCENES[i - 1][1] != r[1]:
 			while g.get_child_count() % 2 == 1:
 				g.add_child(Control.new())
-			var tl := _text("CAPÍTULO %d" % (r[1] + 1), 18, Color(1.0, 0.82, 0.3))
+			var tl := _text("CAPÍTULO %d" % (r[1] + 1), 18, Tema.OURO)
 			g.add_child(tl)
 			g.add_child(Control.new())
 		var b := C.btn("%s%d. %s" % ["✓ " if i <= at_scene else "", i + 1, r[0]], Vector2(300, 56), func(): _watch(i))
@@ -349,7 +348,7 @@ func _scenes() -> void:
 
 func _credits() -> void:
 	_open("CRÉDITOS")
-	var l := _text("Criação e direção: João Almeida\n\nHistória, letra da abertura, personagens, efeitos, ícones e mundos: originais do Super World\nMúsicas e canto: feitos com ElevenLabs\n\n\"Monkeys Spinning Monkeys\" Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0\nhttps://creativecommons.org/licenses/by/4.0/ (trecho editado)\n\n\"Wet Cough\" unfa (freesound.org), CC BY 3.0 (trecho)\nOutros sons: Freesound, rubberduck, Warfork (CC0)\n\nModelos de amostra que serviram de base aos personagens: VRoid Studio, pixiv (CC0)\nCorpo base e parte das animações: Quaternius (CC0)\nMotor: Godot Engine (licença MIT)\n\nFeito inteiro pelo celular.", 22)
+	var l := _text("Criação e direção: João Almeida\n\nHistória, letra da abertura, personagens, efeitos, ícones e mundos: originais do Super World\nMúsicas e canto: feitos com ElevenLabs\n\n\"Monkeys Spinning Monkeys\" Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0\nhttps://creativecommons.org/licenses/by/4.0/ (trecho editado)\n\n\"Wet Cough\" unfa (freesound.org), CC BY 3.0 (trecho)\nOutros sons: Freesound, rubberduck, Warfork (CC0)\n\nModelos de amostra que serviram de base aos personagens: VRoid Studio, pixiv (CC0)\nCorpo base e parte das animações: Quaternius (CC0)\nLetras: Reggae One (Fontworks) e Kanit (Cadson Demak), licença OFL\nMotor: Godot Engine (licença MIT)\n\nFeito inteiro pelo celular.", 22)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(l)
 

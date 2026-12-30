@@ -1,4 +1,5 @@
 extends Control
+const Tema = preload("res://scripts/tema.gd")
 # Câmara de gravidade: três tarefas seguidas, com o corpo pesando mais.
 # Cada capítulo libera um peso maior; o primeiro treino em cada peso vale muito mais.
 const G := [10, 20, 50, 100, 300]
@@ -189,7 +190,7 @@ func _draw() -> void:
 		var k := beat / 0.78
 		var r: float = r0 * maxf(0.3, lerpf(2.5, 1.0, k))
 		draw_arc(p, r0 + 3, 0, TAU, 48, Color(1, 1, 1, 0.5), 5.0, true)
-		draw_arc(p, r, 0, TAU, 48, Color(0.5, 1.0, 0.65) if absf(beat - 0.78) < 0.13 else Color(1.0, 0.8, 0.3), 8.0, true)
+		draw_arc(p, r, 0, TAU, 48, Color(0.5, 1.0, 0.65) if absf(beat - 0.78) < 0.13 else Tema.OURO, 8.0, true)
 	if note_t > 0.0:
 		var w3 := f.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
 		var q := Vector2(size.x * 0.5 - w3 * 0.5, size.y * 0.42 - (0.5 - note_t) * 40.0)

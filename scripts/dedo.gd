@@ -1,4 +1,5 @@
 extends Control
+const Tema = preload("res://scripts/tema.gd")
 # O DEDO: mostra na tela o gesto que se espera. Um toque, um arrasto, um risco de cima para baixo.
 var modo := ""                 # "", toque, segura, joystick, arrasta, risco
 var alvo := Vector2.ZERO
@@ -12,7 +13,7 @@ var fonte: Font
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_preset(PRESET_FULL_RECT)
-	fonte = ThemeDB.fallback_font
+	fonte = Tema.titulo
 
 
 func mostra(m: String, onde := Vector2.ZERO, r := 60.0, tx := "") -> void:
@@ -38,11 +39,9 @@ func _draw() -> void:
 		var px := 27
 		var w := fonte.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 		var c := Vector2(size.x * 0.5, 92)
-		var fundo := StyleBoxFlat.new()
-		fundo.bg_color = Color(0.05, 0.05, 0.08, 0.72 * k)
-		fundo.set_corner_radius_all(20)
-		draw_style_box(fundo, Rect2(c - Vector2(w * 0.5 + 26, 26), Vector2(w + 52, 50)))
-		draw_string(fonte, c + Vector2(-w * 0.5, 9), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(1.0, 0.95, 0.82, k))
+		var fundo := Tema.pincel(Color(Tema.TINTA, 0.88 * k))
+		draw_style_box(fundo, Rect2(c - Vector2(w * 0.5 + 44, 31), Vector2(w + 118, 60)))
+		draw_string(fonte, c + Vector2(-w * 0.5, 9), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(Tema.PAPEL, k))
 	if modo == "":
 		return
 	var u := fposmod(t, 1.8) / 1.8

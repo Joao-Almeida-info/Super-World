@@ -1,4 +1,5 @@
 extends Control
+const Tema = preload("res://scripts/tema.gd")
 # DE ONDE VOCÊ VEM: ninguém escolhe a raça em que nasce. Três nascimentos no máximo; rara é diferente, não é mais forte.
 const C = preload("res://scripts/creator.gd")
 const Look = preload("res://scripts/look.gd")
@@ -50,7 +51,7 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	caixa = Panel.new()
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.05, 0.07, 0.14, 0.94)
+	s.bg_color = Color(Tema.TINTA, 0.93)
 	s.set_corner_radius_all(14)
 	s.border_width_left = 5
 	caixa.add_theme_stylebox_override("panel", s)
@@ -72,7 +73,7 @@ func _ready() -> void:
 	texto.custom_minimum_size.y = 128
 	b1 = C.btn("NASCER", Vector2(0, 74), _nasce)
 	b1.add_theme_font_size_override("font_size", 25)
-	b1.add_theme_stylebox_override("normal", C.style(Color(0.85, 0.42, 0.12)))
+	b1.add_theme_stylebox_override("normal", C.style(Tema.VERM))
 	v.add_child(b1)
 	b2 = C.btn("Ficar com esta", Vector2(0, 66), func(): _fecha(saiu))
 	b2.add_theme_font_size_override("font_size", 22)

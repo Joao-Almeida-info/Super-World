@@ -13,7 +13,7 @@ func _process(_d: float) -> void:
 
 func _draw() -> void:
 	var t := Time.get_ticks_msec() * 0.001
-	var f := get_theme_default_font()
+	var f: Font = load("res://fontes/titulo.ttf")
 	var c := Vector2(76, 76)
 	var cols := [Color(0.35, 0.8, 0.4), Color(0.95, 0.45, 0.25), Color(0.75, 0.92, 1.0), Color(0.85, 0.5, 0.85), Color(0.5, 0.35, 0.75)]
 	for i in 5:

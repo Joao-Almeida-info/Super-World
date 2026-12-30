@@ -1,4 +1,5 @@
 extends Control
+const Tema = preload("res://scripts/tema.gd")
 # Livro do herói: procurados, títulos e números da viagem.
 const C = preload("res://scripts/creator.gd")
 const A = preload("res://scripts/aventura.gd")
@@ -23,10 +24,7 @@ func _ready() -> void:
 	shade.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(shade)
 	var panel := PanelContainer.new()
-	var sb := C.style(Color(0.93, 0.86, 0.70, 0.98), 10)
-	sb.border_color = Color(0.45, 0.28, 0.16)
-	sb.set_border_width_all(5)
-	sb.set_content_margin_all(16)
+	var sb := Tema.painel(Color(0.93, 0.86, 0.70, 0.98), 30.0)
 	panel.add_theme_stylebox_override("panel", sb)
 	add_child(panel)
 	panel.anchor_left = 0.10
@@ -138,7 +136,7 @@ func fill() -> void:
 		body.remove_child(c)
 		c.queue_free()
 	for i in 4:
-		tab_b[i].add_theme_stylebox_override("normal", C.style(Color(0.85, 0.42, 0.12) if i == tab else Color(0.16, 0.2, 0.36)))
+		tab_b[i].add_theme_stylebox_override("normal", C.style(Tema.VERM if i == tab else Tema.FUNDO))
 	var av = main.aventura
 	var pr = main.progress
 	var pages := 1

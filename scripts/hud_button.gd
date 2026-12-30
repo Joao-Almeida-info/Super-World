@@ -1,4 +1,5 @@
 extends Control
+const Tema = preload("res://scripts/tema.gd")
 # Botão de jogo: disco escuro, aro colorido, ícone, custo e recarga.
 var key := ""
 var color := Color.WHITE
@@ -53,6 +54,13 @@ static func _monta(icones: Array) -> void:
 				if k == 1:
 					a *= clampf(d - CEL * 0.5 + 9.5, 0.0, 1.0)
 				im.set_pixel(k * CEL + x, y, Color(1, 1, 1, a))
+	# o aro é uma pincelada só, dada em volta
+	var pin: Image = (load("res://texturas/ui/aro.png") as Texture2D).get_image()
+	if pin.is_compressed():
+		pin.decompress()
+	pin.convert(Image.FORMAT_RGBA8)
+	pin.resize(CEL, CEL, Image.INTERPOLATE_LANCZOS)
+	im.blit_rect(pin, Rect2i(0, 0, CEL, CEL), Vector2i(CEL, 0))
 	var n := 2
 	for t in icones:
 		var q: Image = (t as Texture2D).get_image()
@@ -79,17 +87,24 @@ class Legendas extends Control:
 			x.item_rect_changed.connect(queue_redraw)
 			x.visibility_changed.connect(queue_redraw)
 	func _draw() -> void:
-		var f := get_theme_default_font()
+		var f: Font = Tema.texto
+		for b in lista:
+			# o botão de agir diz em letra grande o que vai acontecer
+			if b.key == "use" and b.visible and b.caption != "":
+				var w := Tema.titulo.get_string_size(b.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x
+				var p := Vector2(b.position.x + b.size.x * 0.5, b.position.y + b.size.y + 18)
+				draw_style_box(Tema.pincel(Tema.VERM), Rect2(p.x - w * 0.5 - 34, p.y - 22, w + 78, 44))
+				draw_string(Tema.titulo, p + Vector2(-w * 0.5, 9), b.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Tema.PAPEL)
 		for passo in 2:
 			for b in lista:
-				if b.caption == "" or not b.visible:
+				if b.caption == "" or not b.visible or b.key == "use":
 					continue
 				var w := f.get_string_size(b.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 				var p: Vector2 = b.position + Vector2(b.size.x * 0.5 - w * 0.5, b.size.y + 14)
 				if passo == 0:
-					draw_string_outline(f, p, b.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 7, Color(0.03, 0.04, 0.09))
+					draw_string_outline(f, p, b.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 7, Tema.TINTA)
 				else:
-					draw_string(f, p, b.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17)
+					draw_string(f, p, b.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Tema.PAPEL)
 var legendas: Control
 
 
@@ -101,7 +116,7 @@ func _draw() -> void:
 	var disco := Rect2(0, 0, CEL, CEL)
 	var aro := Rect2(CEL, 0, CEL, CEL)
 	draw_texture_rect_region(folha, Rect2(q.position + Vector2(0, 3), q.size), disco, Color(0, 0, 0, 0.25))
-	draw_texture_rect_region(folha, q, disco, Color(0.06, 0.08, 0.16, 0.62).lerp(Color(color, 0.8), press_k))
+	draw_texture_rect_region(folha, q, disco, Color(Tema.TINTA, 0.66).lerp(Color(color, 0.8), press_k))
 	draw_texture_rect_region(folha, q, aro, color if on else Color(color, 0.35))
 	if icon and casa.has(icon):
 		var s := r * 1.16

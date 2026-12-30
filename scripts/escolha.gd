@@ -1,4 +1,5 @@
 extends Control
+const Tema = preload("res://scripts/tema.gd")
 # Antes de tudo: cena com legenda ou sem. Mostra um exemplo de cada; dá para trocar depois nos Ajustes.
 const C = preload("res://scripts/creator.gd")
 signal pronto
@@ -29,9 +30,9 @@ func _ready() -> void:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(420, 236)
 		b.focus_mode = FOCUS_NONE
-		b.add_theme_stylebox_override("normal", C.style(Color(0.13, 0.16, 0.30)))
-		b.add_theme_stylebox_override("hover", C.style(Color(0.13, 0.16, 0.30)))
-		b.add_theme_stylebox_override("pressed", C.style(Color(0.95, 0.6, 0.2)))
+		b.add_theme_stylebox_override("normal", C.style(Tema.FUNDO))
+		b.add_theme_stylebox_override("hover", C.style(Tema.FUNDO))
+		b.add_theme_stylebox_override("pressed", C.style(Tema.VERM))
 		b.pressed.connect(_pick.bind(i))
 		h.add_child(b)
 		# telinha de cinema em miniatura

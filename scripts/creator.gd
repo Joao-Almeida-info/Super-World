@@ -1,4 +1,5 @@
 extends Control
+const Tema = preload("res://scripts/tema.gd")
 # Criação de personagem: heróis prontos ou montagem peça por peça.
 const Look = preload("res://scripts/look.gd")
 signal done
@@ -8,6 +9,9 @@ var values := {}
 var pages: Array = []
 var tab_btns: Array = []
 var info: Label
+var nome_l: Label
+var raca_l: Label
+const LARGO := 690.0
 var spin := 0.0
 var hero_i := -1
 var name_e: LineEdit
@@ -45,33 +49,49 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	d = Look.load_saved()
 	_fixa()
-	info = Label.new()
-	info.add_theme_font_size_override("font_size", 23)
-	info.add_theme_constant_override("outline_size", 9)
-	info.add_theme_color_override("font_outline_color", Color(0.04, 0.05, 0.1))
-	info.position = Vector2(36, 24)
-	add_child(info)
+	# o nome dele, grande, no pé da tela: é uma pessoa, não uma ficha
+	var pe := VBoxContainer.new()
+	pe.mouse_filter = MOUSE_FILTER_IGNORE
+	pe.add_theme_constant_override("separation", 2)
+	add_child(pe)
+	pe.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
+	pe.grow_vertical = GROW_DIRECTION_BEGIN
+	pe.offset_left = 40
+	pe.offset_bottom = -26
+	nome_l = Tema.rotulo("", 58, Tema.PAPEL, "titulo", 16)
+	pe.add_child(nome_l)
+	raca_l = Tema.rotulo("", 26, Tema.PAPEL, "titulo")
+	raca_l.add_theme_stylebox_override("normal", Tema.toque(Tema.VERM, 18.0))
+	raca_l.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	pe.add_child(raca_l)
+	info = Tema.rotulo("", 20, Tema.PAPEL, "texto", 9)
+	info.custom_minimum_size.x = 520
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pe.add_child(info)
 	var panel := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.07, 0.14, 0.9)
-	sb.border_color = Color(1.0, 0.75, 0.25)
-	sb.border_width_left = 3
-	sb.set_content_margin_all(14)
-	panel.add_theme_stylebox_override("panel", sb)
+	panel.add_theme_stylebox_override("panel", Tema.painel(Color(Tema.TINTA, 0.95), 24.0))
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(PRESET_RIGHT_WIDE)
-	panel.offset_left = -530
+	panel.offset_left = -LARGO
+	panel.offset_top = -14
+	panel.offset_bottom = 14
+	panel.offset_right = 16
+	var lado := HBoxContainer.new()
+	lado.add_theme_constant_override("separation", 10)
+	panel.add_child(lado)
+	var tabs := VBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 0)
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	lado.add_child(tabs)
 	var box := VBoxContainer.new()
+	box.size_flags_horizontal = SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 8)
-	panel.add_child(box)
-	var tabs := GridContainer.new()
-	tabs.columns = 6
-	tabs.add_theme_constant_override("h_separation", 5)
-	tabs.add_theme_constant_override("v_separation", 6)
-	box.add_child(tabs)
+	lado.add_child(box)
 	for i in TABS.size():
-		var b := btn(TABS[i][0], Vector2(79, 50), _tab.bind(i))
-		b.add_theme_font_size_override("font_size", 14 if t_grande(TABS[i][0]) else 16)
+		var b := btn(TABS[i][0].capitalize(), Vector2(150, 54), _tab.bind(i))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_override("font", Tema.titulo)
+		b.add_theme_font_size_override("font_size", 21)
 		tab_btns.append(b)
 		tabs.add_child(b)
 	for t in TABS:
@@ -115,7 +135,7 @@ func _ready() -> void:
 				await get_tree().process_frame
 				relogio = Time.get_ticks_usec()
 		if t[0] in ["ROSTO", "OLHOS"]:
-			var z := btn("Zerar ajustes", Vector2(486, 54), func():
+			var z := btn("Zerar ajustes", Vector2(462, 54), func():
 				for k in Look.AJUSTE:
 					if (k[0] in ["o", "s"]) == (t[0] == "OLHOS"):
 						d[k] = 5
@@ -127,32 +147,29 @@ func _ready() -> void:
 	var tres := HBoxContainer.new()
 	tres.add_theme_constant_override("separation", 6)
 	end.add_child(tres)
-	tres.add_child(btn("SORTEAR TUDO", Vector2(158, 50), func():
+	tres.add_child(btn("SORTEAR TUDO", Vector2(150, 48), func():
 		_swap(Look.random())
 		for k in ["acess", "acess2", "aura", "aura2"]:
 			while _owner(k) != "":
 				d[k] = randi() % int(Look.TINTA.get(k, Look.SIZES.get(k, 1)))
 		hero_i = -1
 		_refresh(true)))
-	tres.add_child(btn("SÓ ESTA ABA", Vector2(158, 50), _sorteia_aba))
-	tres.add_child(btn("DESFAZER", Vector2(158, 50), _desfaz))
+	tres.add_child(btn("SÓ ESTA ABA", Vector2(150, 48), _sorteia_aba))
+	tres.add_child(btn("DESFAZER", Vector2(150, 48), _desfaz))
 	for q in tres.get_children():
 		q.add_theme_font_size_override("font_size", 17)
-	var ok := btn("PRONTO", Vector2(486, 58), func():
+	var ok := btn("PRONTO", Vector2(462, 62), func():
 		main.player.mostra_costas(false)
 		done.emit())
-	ok.add_theme_font_size_override("font_size", 28)
-	ok.add_theme_stylebox_override("normal", style(Color(0.93, 0.45, 0.1)))
+	Tema.letra(ok, 34, Tema.PAPEL, "titulo")
+	for q in ["normal", "hover", "pressed"]:
+		ok.add_theme_stylebox_override(q, Tema.pincel(Tema.VERM, 26.0))
 	end.add_child(ok)
 	box.add_child(end)
 	_mix_painel()
 	_tab(0)
 	_refresh(false)
 	montada = true
-
-
-static func t_grande(t: String) -> bool:
-	return t.length() > 6
 
 
 # volta um passo: cada mexida (ou arrastada de barra) é um passo
@@ -235,7 +252,7 @@ func _tinta_page(page: VBoxContainer, q: String, n: int) -> void:
 	row.add_theme_constant_override("separation", 6)
 	page.add_child(row)
 	for i in n:
-		var b := btn(str(i + 1) if q == "t" else "CAMADA %d" % (i + 1), Vector2((486 - 6 * (n - 1)) / float(n), 54), func():
+		var b := btn(str(i + 1) if q == "t" else "CAMADA %d" % (i + 1), Vector2((462 - 6 * (n - 1)) / float(n), 54), func():
 			vez[q] = i + 1
 			_mira_tinta(q)
 			_refresh(false))
@@ -250,14 +267,14 @@ func _tinta_page(page: VBoxContainer, q: String, n: int) -> void:
 			d[k] = posmod(int(d[k]) + by, Look.LUGARES.size())))
 	var nn := Label.new()
 	nn.add_theme_font_size_override("font_size", 20)
-	nn.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
+	nn.add_theme_color_override("font_color", Tema.OURO)
 	page.add_child(nn)
 	w["nome"] = nn
 	# a prancha inteira é uma imagem só: o toque diz qual desenho foi
 	var pr := TextureRect.new()
 	pr.texture = load("res://texturas/tinta.png")
 	pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pr.custom_minimum_size = Vector2(480, 480)
+	pr.custom_minimum_size = Vector2(456, 456)
 	pr.mouse_filter = MOUSE_FILTER_PASS
 	var sm := ShaderMaterial.new()
 	sm.shader = Shader.new()
@@ -334,7 +351,7 @@ func _seta_tinta(w: Dictionary, t: String, muda: Callable) -> Control:
 	v.custom_minimum_size.x = 256
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_theme_font_size_override("font_size", 19)
-	v.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
+	v.add_theme_color_override("font_color", Tema.OURO)
 	var q: String = "t" if w == tin.get("t") else "e"
 	for by in [-1, 1]:
 		if by == 1:
@@ -365,7 +382,7 @@ func _tinta_refaz() -> void:
 		var k: String = q + str(vez[q])
 		for i in w["vagas"].size():
 			var cheia: bool = int(d[q + str(i + 1)]) > 0
-			w["vagas"][i].add_theme_stylebox_override("normal", style(Color(0.85, 0.42, 0.12) if i + 1 == vez[q] else (Color(0.26, 0.34, 0.62) if cheia else Color(0.16, 0.2, 0.36))))
+			w["vagas"][i].add_theme_stylebox_override("normal", style(Tema.VERM if i + 1 == vez[q] else (Color(0.26, 0.34, 0.62) if cheia else Tema.FUNDO)))
 		w["onde"].text = Look.LUGARES[int(d[k + "l"])] if q == "t" else Look.EMBLUG[int(d["el"])]
 		w["nome"].text = "Desenho: " + (Look.DESENHOS[int(d[k]) - 1] if int(d[k]) > 0 else "nenhum")
 		w["mat"].set_shader_parameter("qual", float(int(d[k]) - 1))
@@ -378,7 +395,7 @@ func _tinta_refaz() -> void:
 			var am: Button = w["cores"][i]
 			if am.get_meta("sel", 2) != int(sel):
 				am.set_meta("sel", int(sel))
-				var st := style(Color(0.16, 0.2, 0.36) if i == 0 else Look.CLOTH[i - 1], 22)
+				var st := style(Tema.FUNDO if i == 0 else Look.CLOTH[i - 1], 22)
 				st.set_border_width_all(4 if sel else 1)
 				st.border_color = Color(1.0, 0.85, 0.4) if sel else Color(1, 1, 1, 0.25)
 				for e in ["normal", "hover"]:
@@ -395,25 +412,130 @@ func _fixa() -> void:
 		Look.traje(d)
 
 
+var cartas := {}          # chave -> [caixa, [[botão, número]]]
+
 func _escolhe(k: String, t: String) -> Control:
-	var row := HBoxContainer.new()
-	row.mouse_filter = MOUSE_FILTER_PASS
-	var l := Label.new()
-	l.text = t
-	l.custom_minimum_size.x = 158
-	l.add_theme_font_size_override("font_size", 20 if t.length() < 15 else 18)
-	row.add_child(l)
-	row.add_child(btn("<", Vector2(62, 58), _step.bind(k, -1)))
-	var v := Label.new()
-	v.custom_minimum_size.x = 188
-	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var col := VBoxContainer.new()
+	col.mouse_filter = MOUSE_FILTER_PASS
+	col.add_theme_constant_override("separation", 6)
+	var topo := HBoxContainer.new()
+	topo.mouse_filter = MOUSE_FILTER_PASS
+	col.add_child(topo)
+	topo.add_child(Tema.rotulo(t, 23, Tema.PAPEL, "titulo"))
+	var v := Tema.rotulo("", 19, Tema.OURO)
+	v.size_flags_horizontal = SIZE_EXPAND_FILL
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.clip_text = true
-	v.add_theme_font_size_override("font_size", 19)
-	v.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
-	row.add_child(v)
+	topo.add_child(v)
 	values[k] = v
-	row.add_child(btn(">", Vector2(62, 58), _step.bind(k, 1)))
-	return row
+	var g := HFlowContainer.new()
+	g.mouse_filter = MOUSE_FILTER_PASS
+	g.add_theme_constant_override("h_separation", 6)
+	g.add_theme_constant_override("v_separation", 6)
+	col.add_child(g)
+	cartas[k] = [g, []]
+	return col
+
+
+# os retratos só são montados quando a aba abre: a abertura do jogo não paga por eles
+func _enche(k: String) -> void:
+	var g: HFlowContainer = cartas[k][0]
+	var l: Array = cartas[k][1]
+	if not l.is_empty():
+		return
+	var arq := "res://texturas/minis/%s.webp" % ("acess" if k == "acess2" else k)
+	var fotos: Texture2D = load(arq) if ResourceLoader.exists(arq) else null
+	var n: int = {"race": Look.RACES.size(), "hero": Look.HEROES.size(), "conj": Look.CONJUNTOS.size(), "paleta": Look.PALETAS.size(), "hair": int(Look.SIZES["hair"]), "tail": 3, "rosto": 3}.get(k, 0)
+	if n == 0:
+		n = int(Look.TINTA.get(k, Look.SIZES.get(k, 1)))
+	for i in n:
+		if k == "hair" and Look.HAIRS[i] in Look.SO_ANTIGO:
+			continue
+		var b := Button.new()
+		b.focus_mode = FOCUS_NONE
+		b.mouse_filter = MOUSE_FILTER_PASS
+		b.pressed.connect(_toca.bind(k, i))
+		if fotos != null and i * 132 / 1056 * 132 < fotos.get_height():
+			var at := AtlasTexture.new()
+			at.atlas = fotos
+			at.region = Rect2(i % 8 * 132, i / 8 * 132, 132, 132)
+			b.icon = at
+			b.expand_icon = true
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.custom_minimum_size = Vector2(109, 109)
+		elif k in ["aura", "aura2"]:
+			b.custom_minimum_size = Vector2(70, 70)
+			b.set_meta("cor", Look.AURAS[i - (1 if k == "aura2" else 0)] if k == "aura" or i > 0 else Tema.FUNDO)
+			if k == "aura2" and i == 0:
+				b.text = "–"
+		elif k == "paleta":
+			b.custom_minimum_size = Vector2(109, 56)
+			var tr := d.duplicate()
+			Look.pinta(tr, i)
+			var c: Array = [Look.CLOTH[int(tr["c1"])], Look.CLOTH[int(tr["c2"])], Look.CLOTH[maxi(0, int(tr["b1"]) - 1)]]
+			b.draw.connect(func():
+				for q in 3:
+					b.draw_rect(Rect2(10 + q * (b.size.x - 20) / 3.0, 10, (b.size.x - 20) / 3.0, b.size.y - 20), c[q]))
+		else:
+			var nomes: Array = _nomes().get(k, [])
+			var ix: int = [0, 1, 5][i] if k == "tail" else i
+			b.text = str(nomes[ix]) if ix < nomes.size() else str(i + 1)
+			b.add_theme_font_size_override("font_size", 19)
+			b.custom_minimum_size = Vector2(0, 50)
+		l.append([b, i, null])
+		g.add_child(b)
+	_acende(k)
+
+
+# qual carta está escolhida
+func _acende(k: String) -> void:
+	var agora_i: int = {"hero": hero_i, "conj": conj_i, "paleta": pal_i, "race": Look.RACES.find(d["race"]), "tail": [0, 1, 5].find(Look.rabo(d))}.get(k, int(d.get(k, 0)))
+	for q in cartas[k][1]:
+		var sel: bool = q[1] == agora_i
+		if q[2] == sel:
+			continue
+		q[2] = sel
+		var b: Button = q[0]
+		var st: StyleBoxFlat
+		if b.has_meta("cor"):
+			st = style(b.get_meta("cor"), 36)
+			st.set_border_width_all(5 if sel else 2)
+			st.border_color = Tema.PAPEL if sel else Color(Tema.TINTA, 0.9)
+		else:
+			st = Tema.lamina(Tema.VERM if sel else Tema.FUNDO, 0.0 if b.icon else 0.12, Tema.OURO if sel else Color(Tema.OURO, 0.25))
+			if b.icon:
+				st.set_content_margin_all(3)
+				st.set_border_width_all(3 if sel else 0)
+		for s in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(s, st)
+
+
+func _toca(k: String, i: int) -> void:
+	main.fx.sound("bipe", 1.8, -12.0)
+	match k:
+		"hero":
+			hero_i = i
+			_step(k, 0)
+		"conj":
+			conj_i = i
+			_step(k, 0)
+		"paleta":
+			pal_i = i
+			_step(k, 0)
+		"race":
+			_step(k, i - Look.RACES.find(d["race"]) if not d.has("nasceu") else 1)
+		"tail":
+			_step(k, i - [0, 1, 5].find(Look.rabo(d)))
+		_:
+			var era: int = int(d[k])
+			d[k] = i
+			if _owner(k) != "":
+				locked = "Prenda %s para liberar este" % _owner(k)
+				d[k] = era
+				_refresh(false)
+				main.fx.sound("warn", 1.2, -10.0)
+				return
+			_step(k, 0)
 
 
 # cor: toca na amostra; "Misturar" abre a cor livre
@@ -426,13 +548,13 @@ func _cores(k: String, t: String) -> Control:
 	col.add_child(top)
 	var l := Label.new()
 	l.text = t
-	l.custom_minimum_size.x = 190
-	l.add_theme_font_size_override("font_size", 20)
+	l.custom_minimum_size.x = 170
+	Tema.letra(l, 21, Tema.PAPEL, "titulo")
 	top.add_child(l)
 	var v := Label.new()
 	v.custom_minimum_size.x = 160
 	v.add_theme_font_size_override("font_size", 19)
-	v.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
+	v.add_theme_color_override("font_color", Tema.OURO)
 	top.add_child(v)
 	values[k] = v
 	var mb := btn("Misturar", Vector2(124, 44), _mix_abre.bind(k))
@@ -451,7 +573,7 @@ func _cores(k: String, t: String) -> Control:
 		lista = lista.slice(1)
 	for i in lista.size() + (1 if vazio else 0):
 		var b := btn("", Vector2(44, 44), _pinta.bind(k, i))
-		var c: Color = Color(0.16, 0.2, 0.36) if vazio and i == 0 else lista[i - (1 if vazio else 0)]
+		var c: Color = Tema.FUNDO if vazio and i == 0 else lista[i - (1 if vazio else 0)]
 		if vazio and i == 0:
 			b.text = "–"
 		amostras[k].append([b, c])
@@ -470,7 +592,7 @@ func _pinta(k: String, i: int) -> void:
 
 func _mix_painel() -> void:
 	mix = PanelContainer.new()
-	var sb := style(Color(0.05, 0.07, 0.14, 0.97), 14)
+	var sb := style(Color(Tema.TINTA, 0.93), 14)
 	sb.set_content_margin_all(16)
 	sb.border_color = Color(1.0, 0.75, 0.25)
 	sb.set_border_width_all(2)
@@ -556,7 +678,7 @@ func _sex_row(page: VBoxContainer) -> void:
 	row.add_theme_constant_override("separation", 10)
 	page.add_child(row)
 	for i in 2:
-		var b := btn(["MASCULINO", "FEMININO"][i], Vector2(243, 70), _sex.bind(i))
+		var b := btn(["MASCULINO", "FEMININO"][i], Vector2(226, 62), _sex.bind(i))
 		b.add_theme_font_size_override("font_size", 24)
 		row.add_child(b)
 		sex_b.append([b, i])
@@ -602,7 +724,7 @@ func _barra(t: String, from: int, to: int, muda: Callable) -> Array:
 	s.min_value = from
 	s.max_value = to
 	s.step = 1
-	s.custom_minimum_size = Vector2(290 if t.length() < 8 else 236, 58)
+	s.custom_minimum_size = Vector2(270 if t.length() < 8 else 212, 54)
 	s.focus_mode = FOCUS_NONE
 	s.scrollable = false
 	if knob == null:
@@ -617,16 +739,16 @@ func _barra(t: String, from: int, to: int, muda: Callable) -> Array:
 		knob.gradient.colors = PackedColorArray([Color(1.0, 0.75, 0.3), Color(0.95, 0.55, 0.15), Color(0.95, 0.55, 0.15, 0.0)])
 	for n in ["grabber", "grabber_highlight", "grabber_disabled"]:
 		s.add_theme_icon_override(n, knob)
-	s.add_theme_stylebox_override("slider", style(Color(0.16, 0.2, 0.36), 6))
-	s.add_theme_stylebox_override("grabber_area", style(Color(0.93, 0.45, 0.1), 6))
-	s.add_theme_stylebox_override("grabber_area_highlight", style(Color(0.93, 0.45, 0.1), 6))
+	s.add_theme_stylebox_override("slider", style(Tema.FUNDO, 6))
+	s.add_theme_stylebox_override("grabber_area", style(Tema.VERM, 6))
+	s.add_theme_stylebox_override("grabber_area_highlight", style(Tema.VERM, 6))
 	s.value_changed.connect(muda)
 	row.add_child(s)
 	var v := Label.new()
 	v.custom_minimum_size.x = 92 if t.length() < 8 else 40
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_theme_font_size_override("font_size", 21)
-	v.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
+	v.add_theme_color_override("font_color", Tema.OURO)
 	row.add_child(v)
 	return [row, s, v]
 
@@ -644,7 +766,7 @@ func _name_row(page: VBoxContainer) -> void:
 	name_e = LineEdit.new()
 	name_e.max_length = 14
 	name_e.placeholder_text = "Toque e escreva"
-	name_e.custom_minimum_size = Vector2(420, 58)
+	name_e.custom_minimum_size = Vector2(390, 58)
 	name_e.add_theme_font_size_override("font_size", 22)
 	name_e.text = str(d.get("name", ""))
 	name_e.text_changed.connect(func(t):
@@ -661,6 +783,8 @@ func hero_name() -> String:
 
 
 static func style(c: Color, r := 9) -> StyleBoxFlat:
+	if r < 15:
+		return Tema.lamina(c, 0.0 if r < 7 else 0.12, Color(Tema.OURO, 0.45) if r >= 7 else Color.TRANSPARENT)
 	var s := StyleBoxFlat.new()
 	s.bg_color = c
 	s.set_corner_radius_all(r)
@@ -675,9 +799,9 @@ static func btn(t: String, size_min: Vector2, f: Callable) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	b.add_theme_font_size_override("font_size", 19)
-	b.add_theme_stylebox_override("normal", style(Color(0.16, 0.2, 0.36)))
-	b.add_theme_stylebox_override("hover", style(Color(0.16, 0.2, 0.36)))
-	b.add_theme_stylebox_override("pressed", style(Color(0.95, 0.6, 0.2)))
+	b.add_theme_stylebox_override("normal", style(Tema.FUNDO))
+	b.add_theme_stylebox_override("hover", style(Tema.FUNDO))
+	b.add_theme_stylebox_override("pressed", style(Tema.VERM))
 	b.pressed.connect(f)
 	return b
 
@@ -707,7 +831,18 @@ func _tab(i: int) -> void:
 		mix.visible = false
 	for k in pages.size():
 		pages[k].visible = k == i
-		tab_btns[k].add_theme_stylebox_override("normal", style(Color(0.85, 0.42, 0.12) if k == i else Color(0.16, 0.2, 0.36)))
+		var st: StyleBox = Tema.pincel(Tema.VERM, 14.0) if k == i else StyleBoxEmpty.new()
+		if k != i:
+			st.content_margin_left = 14
+		else:
+			(st as StyleBoxTexture).texture_margin_right = 70
+			(st as StyleBoxTexture).texture_margin_left = 20
+		for q in ["normal", "hover"]:
+			tab_btns[k].add_theme_stylebox_override(q, st)
+		tab_btns[k].add_theme_color_override("font_color", Tema.PAPEL if k == i else Tema.APAGA)
+	for t in TABS[i][1]:
+		if cartas.has(t[0]):
+			_enche(t[0])
 
 
 # troca a aparência sem perder o nome
@@ -821,9 +956,13 @@ func nasce(novo := false) -> void:
 		main.player.pose_preview("race"))
 
 
+func _nomes() -> Dictionary:
+	return {"rosto": Look.ROSTOS + Look.ROSTOS, "cabeca": Look.CABECAS, "orelha": Look.ORELHAS, "pupila": Look.PUPILAS, "cima": Look.CIMAS, "baixo": Look.BAIXOS, "pes": Look.PESN, "pescoco": Look.PESCOCOS, "est": Look.ESTAMPAS, "est2": Look.ESTAMPAS, "aba": Look.ABAS, "luva": Look.LUVAS, "cinto": Look.CINTOS, "faixa": Look.SIMNAO, "face": Look.FACES, "build": Look.BUILDS, "voice": Look.VOICES, "aura": Look.AURA_NAMES, "aura2": ["Igual"] + Look.AURA_NAMES, "aurat": Look.AURA_KINDS, "acess": Look.ACESS, "corpo": Look.BODIES, "luta": Look.FIGHTS, "parado": Look.STANDS, "voo": Look.FLIGHTS, "queda": Look.QUEDAS, "festa": Look.CHEERS, "eyes": Look.EYES, "brows": Look.BROWS, "nose": Look.NOSES, "mouth": Look.MOUTHS, "mood": Look.MOODS, "marks": Look.MARKS, "beard": Look.BEARDS, "hair": Look.HAIRS, "cut": Look.CUTS, "acc": Look.ACCS, "extra": Look.EXTRAS, "tail": Look.TAILS}
+
+
 func _refresh(apply: bool) -> void:
 	for q in sex_b:
-		q[0].add_theme_stylebox_override("normal", style(Color(0.85, 0.42, 0.12) if d["sex"] == q[1] else Color(0.16, 0.2, 0.36)))
+		q[0].add_theme_stylebox_override("normal", style(Tema.VERM if d["sex"] == q[1] else Tema.FUNDO))
 	var h := Look.cm(d)
 	(bars["alt"][0] as HSlider).set_value_no_signal(h)
 	bars["alt"][1].text = "%d,%02d m" % [h / 100, h % 100]
@@ -832,7 +971,7 @@ func _refresh(apply: bool) -> void:
 	for k in Look.AJUSTE + Look.MEDIDA:
 		(bars[k][0] as HSlider).set_value_no_signal(int(d[k]))
 		bars[k][1].text = "%+d" % (int(d[k]) - 5) if int(d[k]) != 5 else "0"
-	var names := {"rosto": Look.ROSTOS + Look.ROSTOS, "cabeca": Look.CABECAS, "orelha": Look.ORELHAS, "pupila": Look.PUPILAS, "cima": Look.CIMAS, "baixo": Look.BAIXOS, "pes": Look.PESN, "pescoco": Look.PESCOCOS, "est": Look.ESTAMPAS, "est2": Look.ESTAMPAS, "aba": Look.ABAS, "luva": Look.LUVAS, "cinto": Look.CINTOS, "faixa": Look.SIMNAO, "face": Look.FACES, "build": Look.BUILDS, "voice": Look.VOICES, "aura": Look.AURA_NAMES, "aura2": ["Igual"] + Look.AURA_NAMES, "aurat": Look.AURA_KINDS, "acess": Look.ACESS, "corpo": Look.BODIES, "luta": Look.FIGHTS, "parado": Look.STANDS, "voo": Look.FLIGHTS, "queda": Look.QUEDAS, "festa": Look.CHEERS, "eyes": Look.EYES, "brows": Look.BROWS, "nose": Look.NOSES, "mouth": Look.MOUTHS, "mood": Look.MOODS, "marks": Look.MARKS, "beard": Look.BEARDS, "hair": Look.HAIRS, "cut": Look.CUTS, "acc": Look.ACCS, "extra": Look.EXTRAS, "tail": Look.TAILS}
+	var names := _nomes()
 	for k in names:
 		values[k].text = names[k][d[k]]
 	values["acess2"].text = Look.ACESS[int(d["acess2"])]
@@ -862,7 +1001,15 @@ func _refresh(apply: bool) -> void:
 		q[0].visible = q[1] == "" or (q[1] == "N") == (int(d["base"]) == 1)
 	values["race"].text = Look.RACE_NAME[d["race"]]
 	values["hero"].text = Look.HEROES[hero_i]["name"] if hero_i >= 0 else "Personalizado"
-	info.text = "%s: %s\n%s" % [Look.RACE_NAME[d["race"]], Look.RACE_INFO[d["race"]], Look.HEROES[hero_i]["bio"] if hero_i >= 0 else (locked if locked != "" else "Arraste para girar")]
+	info.text = Look.RACE_INFO[d["race"]] if locked == "" else locked
+	if hero_i >= 0 and locked == "":
+		info.text = Look.HEROES[hero_i]["bio"]
+	nome_l.text = hero_name()
+	raca_l.text = Look.RACE_NAME[d["race"]]
+	for k in cartas:
+		if not cartas[k][1].is_empty():
+			_acende(k)
+	_ambiente()
 	_anota()
 	if apply:
 		main.player.set_look(d)
@@ -870,5 +1017,76 @@ func _refresh(apply: bool) -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if visible and e is InputEventScreenDrag and e.position.x < size.x - 530.0:
+	if visible and e is InputEventScreenDrag and e.position.x < size.x - LARGO:
 		spin += e.relative.x * 0.01
+
+
+# ---------------------------------------------------------------- o ateliê
+# Lugar só dele: serras em neblina, um sol na cor da aura e o círculo de tinta debaixo dos pés
+var atelie: Node3D
+var ceu_m := ShaderMaterial.new()
+var aro_m := StandardMaterial3D.new()
+
+func palco(ligado: bool) -> void:
+	var w = main.world
+	if not ligado:
+		if atelie != null:
+			atelie.queue_free()
+			atelie = null
+			w.chao_fixo = -INF
+		return
+	if atelie != null:
+		return
+	atelie = Node3D.new()
+	main.add_child(atelie)
+	var p: Vector3 = main.player.global_position
+	atelie.global_position = Vector3(p.x, w.ground(p.x, p.z) + 420.0, p.z)
+	w.chao_fixo = atelie.global_position.y
+	main.player.global_position.y = w.chao_fixo
+	main.camera.global_position += Vector3(0, w.chao_fixo - p.y, 0)
+	var bola := MeshInstance3D.new()
+	var b := SphereMesh.new()
+	b.radius = 60.0
+	b.height = 120.0
+	bola.mesh = b
+	ceu_m.shader = load("res://shaders/ceu_filme.gdshader")
+	bola.material_override = ceu_m
+	bola.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	atelie.add_child(bola)
+	var piso := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 59.0
+	c.bottom_radius = 59.0
+	c.height = 0.4
+	piso.mesh = c
+	piso.position.y = -0.2
+	var pm := StandardMaterial3D.new()
+	pm.albedo_color = Color(0.16, 0.13, 0.14)
+	pm.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+	pm.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	pm.disable_fog = true
+	piso.material_override = pm
+	atelie.add_child(piso)
+	var aro := MeshInstance3D.new()
+	var q := PlaneMesh.new()
+	q.size = Vector2(3.4, 3.4)
+	aro.mesh = q
+	aro.position.y = 0.012
+	aro_m.albedo_texture = load("res://texturas/ui/aro.png")
+	aro_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	aro_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	aro_m.disable_fog = true
+	aro.material_override = aro_m
+	aro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	atelie.add_child(aro)
+	_ambiente()
+
+
+func _ambiente() -> void:
+	if atelie == null:
+		return
+	var c: Color = Look.AURAS[int(d["aura"])]
+	aro_m.albedo_color = c.lightened(0.15)
+	var fundo := Color(0.13, 0.11, 0.14)
+	for q in [["alto", fundo], ["meio", fundo.lerp(c, 0.30).lightened(0.12)], ["chao", Color(0.10, 0.085, 0.095)], ["sol", 0.55], ["sol_c", c], ["sol_d", Vector3(-0.10, 0.10, -1.0)], ["estrelas", 0.0], ["montes", 1.0]]:
+		ceu_m.set_shader_parameter(q[0], q[1])

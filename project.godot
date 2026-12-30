@@ -20,6 +20,11 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=0
 
+[gui]
+
+theme/custom="res://fontes/jogo.tres"
+theme/custom_font="res://fontes/texto.ttf"
+
 [rendering]
 
 lights_and_shadows/directional_shadow/size=2048

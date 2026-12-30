@@ -33,6 +33,10 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - `vigias.gd`: os encapuzados observando. São gente de corpo inteiro (NPC), sem efeito: chegam andando, percebem que foram vistos, vão embora, e só somem quando algo os tapa por inteiro da câmera (nunca à vista). Nunca ajudam nem se explicam.
 - Botão Andar: `progress.n["andar"]`, lido em `player.gd` (`calmo`). O vento da neve é `Fighter.brisa`, posto em `vida.gd`; capa, cabelo e manto leem dele.
 - `manto.gd` + `shaders/manto.gdshader`: o manto com capuz do trailer (veste no lugar do que está nas costas). Fecha andando, abre na briga, junta neve (`suja`, `barra`). `capuz.gd` só recolhe o cabelo.
+- `tema.gd`: a cara do jogo (cores, letras de `fontes/`, pinceladas de `texturas/ui/`). Tela nova puxa daqui: escolhido leva pincelada vermelha, o que se toca tem ouro. `placa.gd` é o nível, nome e vida no alto.
+- `creator.gd`: criar personagem com o retrato de cada opção (`texturas/minis/<chave>.webp`, 8 por linha, 132 px). Opção nova em `look.gd` precisa de retrato novo. `palco()` é o ateliê, 420 m acima do chão.
+- `mundo.gd` + `mundo_palcos.gd` + `shaders/desenho.gdshader`: o filme do mundo em nanquim. Quem anda pisa em `altura()`, a mesma conta da malha. Voz em `sounds/narra_mundo.ogg`, música nossa em `music/mundo.ogg`.
+- `quintal.gd` + `dedo.gd`: a infância jogável, que é o tutorial. Ordem do começo: filme, quintal, cena do dedo (`main._infancia`).
 - `online.gd` (sala e mensagens), `parca.gd` (corpo do amigo), `aliados.gd` (nome, vida, seta): jogar junto.
 - `painel.gd`: menu de dentro do jogo. `world.gd`, `cidade.gd`, `mata.gd`: mundo.
 
