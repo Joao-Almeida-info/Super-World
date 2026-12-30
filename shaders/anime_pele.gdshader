@@ -12,6 +12,7 @@ uniform float beard = 0.0;
 uniform float blush = 0.0;
 uniform float tears = 0.0;
 uniform float blood = 0.0;
+uniform float cortes = 0.0;      // riscos de lâmina e de soco no rosto: 1 a maçã, 2 a testa também, 3 o queixo
 uniform float age = 0.0;
 uniform float pattern = 0.0;
 uniform float sombra_olho = 0.0;
@@ -108,6 +109,19 @@ void fragment() {
 			float des = 1.628 - 0.050 * tears;
 			float l = smoothstep(0.0022, 0.0010, abs(ax - 0.037 - 0.0012 * sin(p.y * 300.0))) * step(des, p.y) * step(p.y, 1.630) + smoothstep(0.0030, 0.0018, length(vec2(ax - 0.037, p.y - des))) + smoothstep(0.0010, 0.0, abs(p.y - 1.6305 - 0.0)) * sino(ax, 0.036, 0.012);
 			c = mix(c, vec3(0.86, 0.95, 1.0), clamp(l, 0.0, 1.0) * 0.85);
+		}
+		if (cortes > 0.02) {
+			// fino nas pontas, aberto no meio, e uma gota que desce do primeiro
+			vec2 q1 = p - vec2(-0.041, 1.611); q1 = vec2(q1.x * 0.94 + q1.y * 0.34, q1.y * 0.94 - q1.x * 0.34);
+			float r1 = smoothstep(0.0, 0.0005, 0.00135 * (1.0 - pow(abs(q1.x) / 0.0165, 2.0)) - abs(q1.y)) * clamp(cortes, 0.0, 1.0);
+			r1 = max(r1, smoothstep(0.0011, 0.0005, abs(p.x + 0.0445 + 0.0006 * sin(p.y * 500.0))) * step(1.6085 - 0.011 * clamp(cortes * 1.4 - 0.4, 0.0, 1.0), p.y) * step(p.y, 1.6095) * step(0.4, cortes));
+			vec2 q2 = p - vec2(0.030, 1.706); q2 = vec2(q2.x * 0.80 - q2.y * 0.60, q2.y * 0.80 + q2.x * 0.60);
+			float r2 = smoothstep(0.0, 0.0005, 0.0013 * (1.0 - pow(abs(q2.x) / 0.0125, 2.0)) - abs(q2.y)) * clamp(cortes - 1.0, 0.0, 1.0);
+			vec2 q3 = p - vec2(0.026, 1.583); q3 = vec2(q3.x * 0.97 + q3.y * 0.22, q3.y * 0.97 - q3.x * 0.22);
+			float r3 = smoothstep(0.0, 0.0005, 0.0012 * (1.0 - pow(abs(q3.x) / 0.0105, 2.0)) - abs(q3.y)) * clamp(cortes - 2.0, 0.0, 1.0);
+			c = mix(c, vec3(0.50, 0.03, 0.04), max(r1, max(r2, r3)) * 0.95);
+			// a pele em volta fica quente
+			c = mix(c, vec3(0.95, 0.42, 0.36), 0.22 * clamp(cortes, 0.0, 1.0) * sino(p.x, -0.041, 0.015) * sino(p.y, 1.611, 0.009));
 		}
 		if (blood > 0.0) c = mix(c, vec3(0.55, 0.02, 0.04), smoothstep(0.0020, 0.0010, abs(p.x - 0.017 - 0.001 * sin(p.y * 400.0))) * step(1.590 - 0.030 * blood, p.y) * step(p.y, 1.591));
 		if (pavor > 0.0) {

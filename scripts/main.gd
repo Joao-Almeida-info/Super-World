@@ -71,6 +71,7 @@ var ko_e: Node3D = null
 var level_t := 0.0
 var in_room := false
 var rastro = null              # a trilha até o acampamento, no passo 1
+var sulco = null               # o pé que arrasta (sulco.gd)
 var dentro = null              # o mundo de dentro (dentro.gd), do gesto até o ki voltar
 var masmorra = null            # a masmorra do Brann, quando se está dentro dela
 var wins := 0
@@ -963,6 +964,9 @@ func _build_ui() -> void:
 	pegadas = load("res://scripts/pegadas.gd").new()
 	pegadas.main = self
 	add_child(pegadas)
+	sulco = load("res://scripts/sulco.gd").new()
+	sulco.main = self
+	add_child(sulco)
 	espadas = load("res://scripts/espadas.gd").new()
 	espadas.main = self
 	add_child(espadas)
@@ -2007,7 +2011,7 @@ func _passo(delta: float) -> void:
 		lab.marca("f_camera")
 	camera.fov = lerpf(camera.fov, (74.0 if espaco.on else 65.0) + 9.0 * voo.rush + 11.0 * player.boost_k * player.turbo + 14.0 * veloz + 5.0 * player.kick, 1.0 - exp(-4.5 * delta))
 	world.update(player.global_position)
-	var sh: float = fx.shake_amount
+	var sh: float = fx.shake_amount + 0.022 * voo.risco * voo.risco      # a pressa treme um pouco
 	camera.fov -= fov_soco * 0.35
 	camera.h_offset = randf_range(-sh, sh) * 0.5
 	camera.v_offset = randf_range(-sh, sh) * 0.5

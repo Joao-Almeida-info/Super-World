@@ -78,8 +78,47 @@ func _feel(delta: float) -> void:
 			m.volume_db = lerpf(-5.0, -19.0, fade)
 
 
+# riscos de pincel correndo da borda para dentro, e as copas deitando quando ele passa rente
+var tela: ColorRect
+var risco := 0.0
+var varre := 0.0
+func _vento_tela(delta: float) -> void:
+	var p = main.player
+	var sp: float = p.velocity.length()
+	var livre: bool = main.started and p.flying and not main.talking and not main.espaco.on and main.corte.kind == "" and main.epilogo.kind == "" and main.dentro == null and not main.foto.on
+	var want := (smoothstep(52.0, 170.0, sp) * 0.75 + 0.35 * rush + 0.30 * close) if livre and sp > 45.0 else 0.0
+	risco = lerpf(risco, minf(want, 1.0), 1.0 - exp(-3.5 * delta))
+	if tela == null:
+		if risco < 0.03:
+			return
+		tela = ColorRect.new()
+		tela.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tela.material = ShaderMaterial.new()
+		tela.material.shader = load("res://shaders/vento_tela.gdshader")
+		main.lens.get_parent().add_child(tela)
+		tela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tela.visible = risco > 0.03
+	if tela.visible:
+		var c: Camera3D = main.camera
+		var alvo: Vector3 = c.global_position + p.velocity.normalized() * 100.0
+		var f := Vector2(0.5, 0.5)
+		if not c.is_position_behind(alvo):
+			f = (c.unproject_position(alvo) / tela.size).clamp(Vector2(0.15, 0.15), Vector2(0.85, 0.85))
+		var m: ShaderMaterial = tela.material
+		m.set_shader_parameter("foco", f)
+		m.set_shader_parameter("k", risco)
+		m.set_shader_parameter("tempo", fmod(Time.get_ticks_msec() * 0.001, 600.0))
+		m.set_shader_parameter("aspect", tela.size.x / maxf(tela.size.y, 1.0))
+		m.set_shader_parameter("noite", main.world.night)
+	varre -= delta
+	if livre and sp > 55.0 and p.altitude() < 26.0 and varre <= 0.0:
+		varre = 0.45
+		main.world.tranco(p.global_position + p.velocity * 0.12 - Vector3(0, minf(p.altitude(), 6.0), 0), 0.22 + 0.5 * clampf(sp / 160.0, 0.0, 1.0), 13.0)
+
+
 func tick(delta: float) -> void:
 	_feel(delta)
+	_vento_tela(delta)
 	if label.get_parent() == null:
 		main.hud.add_child(label)
 	var p = main.player

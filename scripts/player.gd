@@ -383,6 +383,55 @@ func _troca_sumico() -> bool:
 
 
 # aparar: defesa apertada na hora exata
+# O golpe passa na frente do rosto. De vez em quando a câmera chega perto para ver; quase sempre ele só some, como antes
+var quase_t := 0.0
+func _quase(from: Vector3) -> bool:
+	var main = get_parent()
+	var foe = main.enemy
+	var d := from - global_position
+	d.y = 0.0
+	if Time.get_ticks_msec() < quase_t or flying or not grounded or d.length() > 3.2 or d.length() < 0.2 or foe.get("remoto") == true or main.testing:
+		return false
+	quase_t = Time.get_ticks_msec() + 9000
+	invul = 1.2
+	velocity = Vector3.ZERO
+	face(d)
+	d = d.normalized()
+	# perto o bastante para a mão dele cruzar o lugar onde o rosto estava
+	foe.global_position = global_position + d * 1.06
+	foe.face(-d)
+	foe.velocity = Vector3.ZERO
+	start_action("quase", 0.10)
+	play("p/quase", 1.0, true, 0.015)
+	main.fx.slowmo(0.20, 0.52)
+	main.fx.sound("whoosh", 0.6, 3.0)
+	main.fx.sound("an_vacuo", 1.5, -6.0)
+	main.ajustes.buzz(20)
+	var k: float = model.scale.y
+	var ld := global_transform.basis.x
+	var rosto := global_position + Vector3(0, 1.50 * k, 0) - d * 0.20
+	raiva.corta(rosto + ld * 1.15 + d * 0.30 + Vector3(0, 0.05, 0), rosto + d * 0.16, 40.0, 0.48)
+	return true
+
+
+# lâmina com lâmina, punho com punho: um plano de perfil, curto, e os pés dos dois cavam o chão
+var perfil_t := 0.0
+func _perfil(at: Vector3, from: Vector3) -> bool:
+	var main = get_parent()
+	var foe = main.enemy
+	var d := from - global_position
+	d.y = 0.0
+	if d.length() > 0.2 and is_instance_valid(foe):
+		d = d.normalized()
+		push = -d * 9.0
+	if Time.get_ticks_msec() < perfil_t or flying or not grounded or main.testing or not is_instance_valid(foe) or foe.get("remoto") == true:
+		return false
+	perfil_t = Time.get_ticks_msec() + 8000
+	var ld := global_transform.basis.x
+	raiva.corta(at + ld * 1.7 - d * 0.35 + Vector3(0, -0.15, 0), at + Vector3(0, 0.05, 0), 44.0, 0.42)
+	return true
+
+
 func _apara(from: Vector3, blow: Dictionary) -> void:
 	var main = get_parent()
 	var foe = main.enemy
@@ -390,9 +439,13 @@ func _apara(from: Vector3, blow: Dictionary) -> void:
 	invul = 0.55
 	ki = minf(max_ki, ki + 16.0)
 	stamina = minf(max_stamina, stamina + 22.0)
-	main.fx.flash(at, Color(1.0, 1.0, 1.0), 2.4)
-	main.fx.impact(at, true, global_position.direction_to(from))
-	main.fx.ring_facing(at, global_position.direction_to(from), Color(0.75, 0.92, 1.0, 0.95), 3.2)
+	var perto := _perfil(at, from)      # visto de perto, o clarão encolhe para não tampar os dois
+	main.fx.flash(at, Color(1.0, 1.0, 1.0), 0.7 if perto else 2.4)
+	main.fx.impact(at, not perto, global_position.direction_to(from))
+	if perto:
+		main.fx.fio(at, Vector3(0.2, 1, 0), Color(1.0, 0.86, 0.55), 1.1)
+	else:
+		main.fx.ring_facing(at, global_position.direction_to(from), Color(0.75, 0.92, 1.0, 0.95), 3.2)
 	main.fx.sound("lam_toque" if armado else "block", 1.2 if armado else 1.7, 5.0)
 	main.fx.sound("an_brilho", 1.25, -2.0)
 	main.fx.shake(0.22)
@@ -401,6 +454,11 @@ func _apara(from: Vector3, blow: Dictionary) -> void:
 	main.soco_fov(5.0)
 	play("p/lam_block" if armado and not flying else "p/block", 1.6, true, 0.02)
 	main._msg("APAROU!", 0.8)
+	if is_instance_valid(foe) and not foe.partido():
+		var dd: Vector3 = foe.global_position - global_position
+		foe.slide = Vector3(dd.x, 0, dd.z).normalized() * 7.0
+	if armado:
+		main.fx.lascas(at, 5, Color(1.0, 0.72, 0.25))
 	if is_instance_valid(foe):
 		foe.postura(46.0)
 		if not foe.partido():
@@ -1049,6 +1107,10 @@ func _reappear() -> void:
 
 func take_hit(amount: float, from: Vector3, unblockable: bool, blow := {}) -> void:
 	var main = get_parent()
+	if action == "quase":
+		return
+	if action == "dodge" and t < 0.24 and not dead and not main.clash and is_instance_valid(main.enemy) and _quase(from):
+		return
 	if action == "dodge" and t < 0.24 and not dead and not main.clash and is_instance_valid(main.enemy):
 		# desvio no último instante: aparece nas costas e o golpe seguinte é seu
 		var foe = main.enemy
@@ -1081,7 +1143,7 @@ func take_hit(amount: float, from: Vector3, unblockable: bool, blow := {}) -> vo
 	if main.btn["blk"] and not busy() and stamina > 0.0 and (-global_transform.basis.z).dot(to) > 0.0:
 		stamina = maxf(0.0, stamina - amount * 1.6)
 		hp -= amount * (0.6 if unblockable else 0.12)
-		push = -to * 5.0
+		push = -to * (12.0 if amount >= 15.0 or unblockable else 5.0)      # segura, mas o pé escorrega
 		if blow.is_empty():
 			blow = plain_blow(from, 0.8)
 		main.fx.flash(blow["at"], Color(0.5, 0.8, 1.0), 1.2)
@@ -1094,6 +1156,7 @@ func take_hit(amount: float, from: Vector3, unblockable: bool, blow := {}) -> vo
 			main.enemy.freeze(0.06)
 		return
 	hp -= amount
+	cortes = clampf(maxf(cortes, 3.0 - 4.0 * hp / max_hp), 0.0, 3.0)
 	invul = 0.35
 	raiva.leva(amount)
 	main.ajustes.buzz(60 if amount >= 15.0 else 25)
@@ -1126,6 +1189,7 @@ func take_hit(amount: float, from: Vector3, unblockable: bool, blow := {}) -> vo
 
 func revive() -> void:
 	hp = max_hp
+	cortes = 0.0
 	ki = max_ki
 	stamina = max_stamina
 	velocity = Vector3.ZERO
@@ -1467,6 +1531,18 @@ func _update_action(delta: float) -> void:
 			if dur > 1.0 and t > 0.58 and not did_hit:
 				did_hit = true
 				play("p/levanta", 1.35, true, 0.20)      # apoia o joelho e sobe, em vez de brotar de pé
+		"quase":
+			velocity = Vector3.ZERO
+			if t >= dur:
+				action = "dodge"
+				t = 0.0
+				quase_t = maxf(quase_t, Time.get_ticks_msec() + 9000.0)
+				invul = 0.0
+				if is_instance_valid(main.enemy):
+					take_hit(0.0, main.enemy.global_position, false)
+				else:
+					action = ""
+				return
 		"vanish":
 			velocity = Vector3.ZERO
 			if t >= dur:
@@ -2143,6 +2219,9 @@ func _passo_f(delta: float) -> void:
 	move_on_world(main.world)
 	velocity.x -= push.x
 	velocity.z -= push.z
+	main.sulco.pisa(self, push if action in ["", "brake", "mundo"] else velocity if action == "brake" else Vector3.ZERO)
+	if foe == null and hp > max_hp * 0.5:
+		cortes = maxf(0.0, cortes - delta * 0.05)      # fora da briga, fecha devagar
 
 	# aterrissagem forte quebra o chão
 	if was_air and grounded and main.agua.swim:

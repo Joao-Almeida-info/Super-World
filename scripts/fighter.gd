@@ -66,6 +66,7 @@ var lean_vel := Vector3.ZERO
 var push_lean := Vector2.ZERO
 var pitch_extra := 0.0
 var grounded := true
+var cortes := 0.0              # riscos no rosto, 0 a 3: a luta fica na cara de quem lutou
 var bank := 0.0
 var hair_mats: Array = []
 var tone := 1.0

@@ -1542,6 +1542,10 @@ static func _dentro(sk: Skeleton3D, g0: Dictionary, fr: Array, tr: Array, fr_l: 
 	var b := fight(sk, ab, Vector3(2, 0, 0), Vector3(8, 0, 0), Vector3(16, 0, 0), Vector3(0.05, 1.25, 0.28), el, Vector3(-0.05, 1.25, 0.28), er, pe_l, pe_r)
 	var c := fight(sk, ab, Vector3(5, 0, 0), Vector3(12, 0, 0), Vector3(20, 0, 0), Vector3(0.05, 1.22, 0.28), el, Vector3(-0.05, 1.06, 0.38), er, pe_l, pe_r)
 	_add(sk, "mundo_abre", [[0.0, a], [0.40, b, "io"], [0.82, b], [1.14, c, "io"], [1.9, c], [6.0, c]])
+	# quase: o corpo quebra para trás e o queixo sobe; só os olhos acompanham o que passou
+	var q0 := fight(sk, ab, Vector3(-6, -14, 0), Vector3(-10, -6, 0), Vector3(-6, 0, 0), Vector3(0.34, 0.98, 0.10), el, Vector3(-0.36, 1.00, 0.06), er, fr, tr)
+	var q1 := fight(sk, ab, Vector3(-20, -18, 0), Vector3(-30, -8, 6), Vector3(-26, 6, 0), Vector3(0.46, 0.92, -0.02), el, Vector3(-0.50, 0.96, -0.10), er, fr_l, tr)
+	_add(sk, "quase", [[0.0, q0], [0.035, q1, "out"], [0.40, q1]])
 	# a mão raspa o chão e sobe: a cerca vem junto
 	var g := fight(sk, g0, Vector3(6, -20, 0), Vector3(8, -8, 0), Vector3(2, 0, 0), Vector3(0.14, 1.25, 0.36), el, Vector3(-0.16, 1.18, 0.28), er, fr, tr)
 	var e1 := fight(sk, ab, Vector3(26, -30, 0), Vector3(30, -14, 0), Vector3(-22, 10, 0), Vector3(0.34, 0.98, 0.10), el, Vector3(-0.36, 0.42, 0.26), er, fr_l, tr_l)

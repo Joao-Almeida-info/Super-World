@@ -918,6 +918,7 @@ func expressao(n: Array, pisca: float, olhar: Vector2, junto: float, presa: floa
 		var v = q[1].get_shader_parameter(q[2])
 		if v != null:
 			_se(q[0], float(v), [pele_r])
+	_se("cortes", float(f.cortes), [pele_r])
 	_se("tam", f.iris_k * lerpf(1.0, 0.66, susto) * f.agulha, olhos)
 	_se("look", olhar, olhos)
 	_se("vida", f.eye_life if f.agulha > 0.9 else 0.0, olhos)

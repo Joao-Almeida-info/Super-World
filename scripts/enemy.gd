@@ -575,6 +575,7 @@ func _passo(delta: float) -> void:
 	set_aura(phase >= 2 or (move == "onda" and state in ["windup", "swing"]) or (move in ["investida", "cadeia", "mergulho"] and state == "swing") or (sty.has("rage") and hp < max_hp * 0.4), sty.get("aura", AURA_COLOR), 0.95)
 	feel = "hurt" if state in ["stagger", "launched", "caido", "arfa"] else ("shout" if state == "swing" else ("effort" if state == "windup" else "focus"))
 	move_on_world(main.world)
+	main.sulco.pisa(self, slide if state in ["guard", "stagger", "caido", "recover"] else Vector3.ZERO)
 	update_aura(delta)
 	apply_lean(delta, 0.4 if air else 1.0)
 
@@ -629,6 +630,7 @@ func _defend() -> void:
 		return
 	taken = 0
 	slide = Vector3.ZERO
+	cortes = 0.0
 	match what:
 		"guarda":
 			_set_state("guard")
@@ -791,6 +793,7 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 		if least > 0.0:
 			amount = minf(amount, maxf(hp - 1.0, 0.0))
 	hp -= amount
+	cortes = clampf(maxf(cortes, (3.0 if String(blow["n"]).begins_with("lam_") else 2.2) - 3.6 * hp / max_hp), 0.0, 3.0)
 	if boss.has("piso"):
 		hp = maxf(hp, max_hp * float(boss["piso"]))      # quem decide a hora de parar é ele
 	poise += amount
