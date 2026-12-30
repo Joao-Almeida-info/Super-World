@@ -36,6 +36,7 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - `voo._vento_tela` + `shaders/vento_tela.gdshader`: riscos de vento na borda da tela.
 - `rumo.gd`: quando não há história nem caso, aponta algo que existe e falta fazer, sem repetir o tipo. Coisa nova no mundo? Ponha em `_acha`.
 - `tools/testes/robo.gd`: joga a história sozinho e conta os minutos de cada trecho (`CAP=0` história, `CAP=1` casos). Bom para achar tédio e travamento.
+- `tromba.gd`: a emboscada. Alguém vem andando pela estrada, bate o ombro, conversa (`FALAS`), os dois se rodeiam e aí começa a luta. Quem desvia passa; quem bate antes, briga sem conversa. O inimigo com `roteiro` obedece a quem está nele.
 - `casos.gd` (casos da guilda, em dados) e `irmaos.gd` (fogueiras dos Sete e a roda de pedra).
 - `vigias.gd`: os encapuzados observando. São gente de corpo inteiro (NPC), sem efeito: chegam andando, percebem que foram vistos, vão embora, e só somem quando algo os tapa por inteiro da câmera (nunca à vista). Nunca ajudam nem se explicam.
 - Botão Andar: `progress.n["andar"]`, lido em `player.gd` (`calmo`). O vento da neve é `Fighter.brisa`, posto em `vida.gd`; capa, cabelo e manto leem dele.

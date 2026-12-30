@@ -1542,6 +1542,12 @@ static func _dentro(sk: Skeleton3D, g0: Dictionary, fr: Array, tr: Array, fr_l: 
 	var b := fight(sk, ab, Vector3(2, 0, 0), Vector3(8, 0, 0), Vector3(16, 0, 0), Vector3(0.05, 1.25, 0.28), el, Vector3(-0.05, 1.25, 0.28), er, pe_l, pe_r)
 	var c := fight(sk, ab, Vector3(5, 0, 0), Vector3(12, 0, 0), Vector3(20, 0, 0), Vector3(0.05, 1.22, 0.28), el, Vector3(-0.05, 1.06, 0.38), er, pe_l, pe_r)
 	_add(sk, "mundo_abre", [[0.0, a], [0.40, b, "io"], [0.82, b], [1.14, c, "io"], [1.9, c], [6.0, c]])
+	# trombo: o ombro vai para trás, o tronco gira com ele, a cabeça fica; um passo curto para não cair, e volta
+	for sd in [1.0, -1.0]:
+		var o0 := fight(sk, ab, Vector3(1, 0, 0), Vector3(3, 0, 0), Vector3(0, 0, 0), Vector3(0.27, 0.94, 0.08), el, Vector3(-0.27, 0.94, 0.08), er, pe_l, pe_r)
+		var o1 := fight(sk, ab, Vector3(-3, -13 * sd, -3 * sd), Vector3(-6, -30 * sd, -7 * sd), Vector3(6, 24 * sd, 0), Vector3(0.36, 1.02, 0.14 if sd > 0.0 else -0.14), el, Vector3(-0.36, 1.02, 0.14 if sd < 0.0 else -0.14), er, fr if sd > 0.0 else pe_l, tr if sd > 0.0 else pe_r)
+		var o2 := fight(sk, ab, Vector3(4, 8 * sd, 0), Vector3(9, 12 * sd, 2 * sd), Vector3(0, -10 * sd, 0), Vector3(0.28, 0.92, 0.10), el, Vector3(-0.28, 0.92, 0.10), er, pe_l, pe_r)
+		_add(sk, "tromba_r" if sd > 0.0 else "tromba_l", [[0.0, o0], [0.09, o1, "out"], [0.20, o1], [0.52, o2, "io"], [1.05, o0, "io"]])
 	# quase: o corpo quebra para trás e o queixo sobe; só os olhos acompanham o que passou
 	var q0 := fight(sk, ab, Vector3(-6, -14, 0), Vector3(-10, -6, 0), Vector3(-6, 0, 0), Vector3(0.34, 0.98, 0.10), el, Vector3(-0.36, 1.00, 0.06), er, fr, tr)
 	var q1 := fight(sk, ab, Vector3(-20, -18, 0), Vector3(-30, -8, 6), Vector3(-26, 6, 0), Vector3(0.46, 0.92, -0.02), el, Vector3(-0.50, 0.96, -0.10), er, fr_l, tr)

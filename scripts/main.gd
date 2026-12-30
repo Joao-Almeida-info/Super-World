@@ -72,6 +72,7 @@ var level_t := 0.0
 var in_room := false
 var rastro = null              # a trilha até o acampamento, no passo 1
 var sulco = null               # o pé que arrasta (sulco.gd)
+var tromba = null              # alguém na estrada esbarra em você (tromba.gd)
 var rumo = preload("res://scripts/rumo.gd").new(self)     # o que fazer quando não há missão
 var dentro = null              # o mundo de dentro (dentro.gd), do gesto até o ki voltar
 var masmorra = null            # a masmorra do Brann, quando se está dentro dela
@@ -967,6 +968,9 @@ func _build_ui() -> void:
 	pegadas = load("res://scripts/pegadas.gd").new()
 	pegadas.main = self
 	add_child(pegadas)
+	tromba = load("res://scripts/tromba.gd").new()
+	tromba.main = self
+	add_child(tromba)
 	sulco = load("res://scripts/sulco.gd").new()
 	sulco.main = self
 	add_child(sulco)
@@ -2610,11 +2614,15 @@ func _world_logic(delta: float) -> void:
 		buttons["use"].set_caption(str(use_now["label"]))
 	buttons["heal"].set_caption("x%d" % progress.flasks)
 	buttons["heal"].set_ready(1.0 if progress.flasks > 0 else 0.0)
+	if tromba.fase == "ronda":
+		return
 	if is_instance_valid(enemy):
 		if not enemy.dead and enemy.global_position.distance_to(player.global_position) > 130.0:
 			_remove_enemy()
 			fight = {}
 			calm = 0.0
+		return
+	if tromba.on():
 		return
 	if not fight.is_empty():
 		fight_wait -= delta
@@ -2652,15 +2660,16 @@ func _world_logic(delta: float) -> void:
 	if emb_em.x == INF or emb_em.distance_to(aqui) > 900.0:
 		emb_lim = 75.0
 	if calm > emb_lim:
+		# nem todo lugar serve (água, barranco, vila): se não deu, tenta de novo daqui a pouco
+		if not tromba.chama():
+			calm = emb_lim - 6.0
+			return
 		calm = 0.0
 		emb_lim = minf(emb_lim * 1.7, 420.0)
 		emb_em = aqui
-		_msg("Emboscada!", 1.5)
-		fight = {"id": "", "kind": "emboscada", "left": 0}
-		_spawn_enemy()
 
 
-func _spawn_enemy(boss := {}) -> void:
+func _spawn_enemy(boss := {}, calado := false) -> void:
 	enemy = elenco.pega_cobrador() if boss.is_empty() else null
 	var pronto_e: bool = enemy != null
 	lab.nota("inimigo pronto" if pronto_e else "inimigo criado na hora")
@@ -2692,6 +2701,8 @@ func _spawn_enemy(boss := {}) -> void:
 	var z: float = player.global_position.z + sin(a) * 12.0
 	enemy.global_position = Vector3(x, maxf(world.ground(x, z), player.global_position.y if player.flying else -9.0), z)
 	enemy.face(player.global_position - enemy.global_position)
+	if calado:
+		return            # este chega andando (tromba.gd)
 	fx.ink(enemy.global_position, Color(0.7, 0.3, 1.0))
 	fx.sound("teleport", 0.7)
 	bark_at = 0

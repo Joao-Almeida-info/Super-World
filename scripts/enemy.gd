@@ -70,9 +70,11 @@ var brilho := false          # já avisou que o golpe vai sair
 var finta := 0.0             # segurou o golpe para pegar quem defende cedo
 
 
+var roteiro = null           # quem manda no corpo dele antes da luta (tromba.gd)
+var who := ""
 var reserva := false         # montado com antecedência, à espera da vez
 func _ready() -> void:
-	acts_on = not boss.is_empty()
+	acts_on = true      # todos podem ter o que dizer (tromba.gd)
 	build_body()
 	if not reserva:
 		veste()
@@ -116,7 +118,7 @@ func veste() -> void:
 
 var visual_pronto := {}       # para o amigo desenhar o mesmo capanga
 func anim_set() -> Array:
-	return ["idle", "jab", "cross", "hook", "upper", "body", "kick", "knee", "palm", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "trote", "run", "rush", "rush", "fold",
+	return ["tromba_l", "tromba_r", "idle", "jab", "cross", "hook", "upper", "body", "kick", "knee", "palm", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "trote", "run", "rush", "rush", "fold",
 		"caido", "ergue", "hurt_head", "hurt_l", "hurt_r", "dobrado", "hurt_gut", "hurt_up", "hurt_down", "hurt_back", "tired", "block", "dodge_l", "dodge_r", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
 
 
@@ -284,7 +286,7 @@ func _passo(delta: float) -> void:
 		update_aura(delta)
 		return
 	if not main.started or main.map_open or main.talking:
-		if main.talking and not dead and not boss.is_empty() and main.talk.visible and main.corte.kind == "" and not is_instance_valid(main.baby):
+		if main.talking and not dead and (not boss.is_empty() or roteiro != null) and main.talk.visible and main.corte.kind == "" and not is_instance_valid(main.baby):
 			talk_body(delta, main.player, -9999.0 if main.in_room else main.world.ground(global_position.x, global_position.z))
 			update_aura(delta)
 		return
@@ -292,6 +294,9 @@ func _passo(delta: float) -> void:
 		velocity = Vector3(velocity.x * 0.94, 0.0 if grounded else velocity.y - 14.0 * delta, velocity.z * 0.94)
 		move_on_world(main.world)
 		update_aura(delta)
+		return
+	if roteiro != null:
+		roteiro.corpo(self, delta)
 		return
 	var p = _de_olho(main, delta)
 	if p.dead:

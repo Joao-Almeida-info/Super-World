@@ -153,9 +153,24 @@ func _process(_d):
 				pg.n["caso_em"] = ""; R.planeta = main.world.planet; R.tipo = ""; R.tick(0.1); R.tick(0.1); var t1: String = R.tipo
 				prova("rumo aponta algo: %s" % R.texto(), t1 != "" and R.alvo().x != INF); R._troca(); prova("rumo muda de tipo: %s" % R.tipo, R.tipo != t1)
 				pg.n["caso_sanfona"] = 1; pg.n.erase("caso_sanfona"); pg.n["caso_em"] = "sanfona"; pg.n["caso_passo"] = 2; main.world.night = 0.0; main.casos.conversa(); prova("toque repetido não quebra o caso", int(pg.n["caso_passo"]) == 2 and not main.talking)
-				pg.n = gn; pg.chapter = gch; main.goal = gg; R.tipo = ""; R.ativo = false
+				pg.n = gn; pg.chapter = gch; main.goal = gg; nq = {}
+				# alguém na estrada: vem andando, bate o ombro, conversa, roda, e só então briga
+				main.livre.para(); P.action = ""; P.flying = false; var B = main.tromba
+				for e in main.world.trilhas(main.world.spawn, 1200.0):
+					if (e[1] - e[0]).length() > 400.0 and not B.on():
+						var q = main.world.trilha_em(e, 200.0); main.travel(q[0]); P.face(Vector3(q[1].x, 0, q[1].y)); P.global_position.y = main.world.ground(P.global_position.x, P.global_position.z); P.grounded = true; B.chama()
+				prova("alguém vem pela estrada", B.on() and B.foe != null and main.enemy == null); main.fight_wait = 99.0
+				if B.on(): B.foe.global_position = P.global_position - P.global_transform.basis.z * 3.0; B.estr = []; B.rumo = Vector2(P.global_transform.basis.z.x, P.global_transform.basis.z.z)
+				P.action = ""; 
+				R.tipo = ""; R.ativo = false
 			if f - t0 == 1100: prova("carga larga sozinha", P.action not in ["nq_carga", "nq_solta"]); main.livre.para(); prova("devolve a Nanquim", main.progress.espada == "velha" and not P.pesada() and not main.espadas.tem("nanquim"))
-			if f - t0 < 1110: return false
+			if f - t0 <= 1105: return false
+			if not nq.has("ok"):
+				var B = main.tromba; nq[B.fase] = 1
+				if main.talk.visible: main.talk.advanced.emit()
+				if B.fase == "" or f - t0 > 2600:
+					nq["ok"] = 1; prova("trombo inteiro %s" % [nq.keys()], nq.has("bate") and nq.has("conversa") and nq.has("ronda") and is_instance_valid(main.enemy) and main.enemy.roteiro == null and P.action != "tromba" and main.camera.current)
+				return false
 			main.travel(main.world.spawn + Vector2(-90, -60)); main.fight_wait = 99.0; et = 9; t0 = f; nq = {}
 		9:
 			# o mundo de dentro: só o Humano, só com a vida por um fio; ninguém morre lá, e o mundo volta como era
