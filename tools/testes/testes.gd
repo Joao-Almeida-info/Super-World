@@ -57,7 +57,7 @@ func _process(_d):
 			M = main.masmorra
 			var bem := 0
 			for i in 400:
-				var p := Vector3(rng.randf_range(-9, 9), 0, rng.randf_range(-64, 3))
+				var p := Vector3(rng.randf_range(-13, 13), 0, rng.randf_range(-65, 3))
 				if M.dentro(p, -0.4) and M.sala(p) >= 0: bem += 1
 			prova("planta tem lugar para andar", bem > 80)
 			for i in 9: prova("bandido %d dentro" % i, M.dentro(M.NOVE[i][2], -0.3)); prova("bandido %d com casa" % i, M.gente[i]["vivo"])
@@ -74,7 +74,7 @@ func _process(_d):
 				var a := rng.randf() * TAU; main.joy_vec = Vector2(cos(a), sin(a))
 			if andar % 90 == 0: main.player.velocity += Vector3(rng.randf_range(-30, 30), 6, rng.randf_range(-30, 30))
 			var p: Vector3 = M.to_local(main.player.global_position)
-			if not M.dentro(p, 0.35) or p.y > 3.6 or p.y < -0.5: prova("saiu da parede em %s" % p, false); andar = 9999
+			if not M.dentro(p, 0.35) or p.y > 5.1 or p.y < -0.5: prova("saiu da parede em %s" % p, false); andar = 9999
 			if andar == 1500: prova("1500 quadros sem atravessar parede", true)
 			if andar >= 1500: main.joy_vec = Vector2.ZERO; main.on_player_defeated(); t0 = f; et = 5
 		5:

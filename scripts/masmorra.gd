@@ -3,42 +3,49 @@ extends Node3D
 # por dentro não há sol nem mundo para desenhar, só isto aqui.
 const Ator = preload("res://scripts/ator.gd")
 const Look = preload("res://scripts/look.gd")
-const ALTO := 300.0          # fica longe do relevo, e a câmera só enxerga 60 m
-const TETO := 3.5
+const ALTO := 300.0          # fica longe do relevo, e a câmera só enxerga 80 m
+const TETO := 5.0            # cabe um salto e um corpo arremessado
+const FIADAS := 8
 const PISO := "passo_chao"
 const PEDRA := Color(0.36, 0.35, 0.39)
 # salas: x0, x1, z0, z1. Onde duas se encostam, há passagem
+# A largura é de briga: a câmera de luta fica de lado, de 4 a 7 m, e precisa caber entre as paredes
 const SALAS := [
-	[-2.0, 2.0, -7.0, 1.0],          # 0 pé da escada
-	[-1.5, 1.5, -18.0, -7.0],        # 1 corredor
-	[-4.0, 4.0, -35.0, -18.0],       # 2 salão das celas
-	[-1.5, 1.5, -45.0, -35.0],       # 3 corredor de cima
-	[1.5, 8.5, -43.0, -37.0],        # 4 quarto dos nove
-	[-7.0, 7.0, -62.0, -45.0],       # 5 a sala dele
-	[-7.0, -4.0, -23.0, -19.0], [-7.0, -4.0, -28.5, -24.5], [-7.0, -4.0, -34.0, -30.0],     # celas da esquerda
-	[4.0, 7.0, -23.0, -19.0], [4.0, 7.0, -28.5, -24.5], [4.0, 7.0, -34.0, -30.0]]           # celas da direita
-const TOCHAS := [Vector3(-1.75, 2.1, -3.5), Vector3(1.25, 2.1, -11.0), Vector3(-1.25, 2.1, -16.0), Vector3(-3.75, 2.2, -23.75), Vector3(3.75, 2.2, -23.75), Vector3(3.75, 2.2, -29.25), Vector3(-3.75, 2.2, -29.25), Vector3(-1.25, 2.1, -38.0), Vector3(-1.25, 2.1, -43.0), Vector3(8.25, 2.1, -40.0), Vector3(-6.75, 2.3, -49.0), Vector3(6.75, 2.3, -49.0), Vector3(-6.75, 2.3, -57.0), Vector3(6.75, 2.3, -57.0)]
+	[-3.0, 3.0, -7.0, 1.0],          # 0 pé da escada
+	[-4.5, 4.5, -18.0, -7.0],        # 1 guarda de baixo
+	[-7.0, 7.0, -35.0, -18.0],       # 2 salão das celas
+	[-4.0, 4.0, -45.0, -35.0],       # 3 guarda de cima
+	[4.0, 13.5, -43.5, -35.5],       # 4 quarto dos nove
+	[-10.0, 10.0, -65.0, -45.0],     # 5 a sala dele
+	[-10.0, -7.0, -23.0, -19.0], [-10.0, -7.0, -28.5, -24.5], [-10.0, -7.0, -34.0, -30.0],     # celas da esquerda
+	[7.0, 10.0, -23.0, -19.0], [7.0, 10.0, -28.5, -24.5], [7.0, 10.0, -34.0, -30.0]]           # celas da direita
+const TOCHAS := [Vector3(-2.75, 2.3, -3.5), Vector3(4.25, 2.3, -10.0), Vector3(-4.25, 2.3, -10.0), Vector3(-4.25, 2.3, -15.5), Vector3(4.25, 2.3, -15.5),
+	Vector3(-6.75, 2.4, -23.75), Vector3(6.75, 2.4, -23.75), Vector3(6.75, 2.4, -29.25), Vector3(-6.75, 2.4, -29.25),
+	Vector3(-3.75, 2.3, -37.5), Vector3(-3.75, 2.3, -42.5), Vector3(13.25, 2.3, -38.2),
+	Vector3(-9.75, 2.5, -48.5), Vector3(9.75, 2.5, -48.5), Vector3(-9.75, 2.5, -55.0), Vector3(9.75, 2.5, -55.0), Vector3(-9.75, 2.5, -61.5), Vector3(9.75, 2.5, -61.5)]
+# bacias de fogo penduradas: clareiam o meio, onde se briga
+const BACIAS := [Vector3(0, 3.9, -26.5), Vector3(0, 3.9, -40.0), Vector3(8.7, 3.9, -39.4), Vector3(0, 3.9, -51.5), Vector3(0, 3.9, -58.0)]
 # os nove: nome, jeito de lutar, onde fica, para onde olha, o que está fazendo, grupo, vida
 const NOVE := [
-	["Soneca", "", Vector3(1.05, 0, -9.0), PI * 0.5, "p/senta", 0, 0.8],
-	["Zóio", "trovao", Vector3(-0.5, 0, -14.5), 0.0, "g/calm", 0, 0.8],
-	["Manco", "fera", Vector3(2.4, 0, -22.0), -PI * 0.5, "p/fold", 1, 0.9],
-	["Prego", "atirador", Vector3(-1.8, 0, -27.0), 0.0, "g/calm", 1, 0.8],
-	["Cotoco", "piao", Vector3(1.0, 0, -31.5), 0.6, "p/hip", 1, 0.9],
-	["Dobra", "", Vector3(4.2, 0, -41.4), PI, "p/fold", 2, 0.8],
-	["Chaveiro", "muralha", Vector3(6.8, 0, -39.4), PI * 0.5, "p/senta", 2, 1.3],
-	["Gêmeo de cá", "trovao", Vector3(-0.8, 0, -43.8), PI, "p/fold", 3, 0.9],
-	["Gêmeo de lá", "piao", Vector3(0.8, 0, -43.8), PI, "p/hip", 3, 0.9]]
+	["Soneca", "", Vector3(4.05, 0, -8.6), PI * 0.5, "p/senta", 0, 0.8],
+	["Zóio", "trovao", Vector3(-0.8, 0, -14.5), 0.0, "g/calm", 0, 0.8],
+	["Manco", "fera", Vector3(4.6, 0, -22.0), -PI * 0.5, "p/fold", 1, 0.9],
+	["Prego", "atirador", Vector3(-3.4, 0, -27.0), 0.0, "g/calm", 1, 0.8],
+	["Cotoco", "piao", Vector3(1.6, 0, -31.5), 0.6, "p/hip", 1, 0.9],
+	["Dobra", "", Vector3(6.4, 0, -40.8), PI, "p/fold", 2, 0.8],
+	["Chaveiro", "muralha", Vector3(12.5, 0, -39.1), PI * 0.5, "p/senta", 2, 1.3],
+	["Gêmeo de cá", "trovao", Vector3(-1.5, 0, -43.8), PI, "p/fold", 3, 0.9],
+	["Gêmeo de lá", "piao", Vector3(1.5, 0, -43.8), PI, "p/hip", 3, 0.9]]
 # quem está preso: cela, quem é, o que diz
 const PRESOS := [
-	["Batedora", Vector3(-5.6, 0, -21.0), -PI * 0.5, 1, ["Onze. Todo mundo da mesma guilda.", "A gente desceu atrás de quem sumiu. E sumiu junto."]],
-	["Carroceiro", Vector3(5.6, 0, -26.5), PI * 0.5, 0, ["Dois dedos de cada um. Sempre os mesmos.", "Quem não fecha a mão não segura nada. Nem a porta."]],
-	["Velho", Vector3(5.6, 0, -32.0), PI * 0.5, 0, ["O da bicicleta? Levaram semana passada.", "Falava do menino o dia inteiro. No dia que levaram, ficou quieto."]]]
+	["Batedora", Vector3(-8.6, 0, -21.0), -PI * 0.5, 1, ["Onze. Todo mundo da mesma guilda.", "A gente desceu atrás de quem sumiu. E sumiu junto."]],
+	["Carroceiro", Vector3(8.6, 0, -26.5), PI * 0.5, 0, ["Dois dedos de cada um. Sempre os mesmos.", "Quem não fecha a mão não segura nada. Nem a porta."]],
+	["Velho", Vector3(8.6, 0, -32.0), PI * 0.5, 0, ["O da bicicleta? Levaram semana passada.", "Falava do menino o dia inteiro. No dia que levaram, ficou quieto."]]]
 # o que dá para reparar. Cada coisa destas vira uma frase na luta com ele
 const PISTAS := [
-	{"em": Vector3(-6.6, 0, -26.5), "label": "Olhar", "pensa": "Uma bicicleta, riscada na parede com um prego. Uma roda ficou sem acabar.", "fala": "Ele desenhou a bicicleta na sua parede."},
-	{"em": Vector3(7.7, 0, -38.0), "label": "Olhar", "pensa": "Nove camas. E a porta não tem tranca do lado de dentro.", "fala": "Nove camas e nenhuma tranca. Você queria que alguém entrasse."},
-	{"em": Vector3(5.6, 0, -42.5), "label": "Ler", "pensa": "Um mapa da estrada. A minha vila tem um círculo em volta. Só uma casa.", "fala": "Tem um círculo no mapa. É a casa dela."}]
+	{"em": Vector3(-9.6, 0, -26.5), "label": "Olhar", "pensa": "Uma bicicleta, riscada na parede com um prego. Uma roda ficou sem acabar.", "fala": "Ele desenhou a bicicleta na sua parede."},
+	{"em": Vector3(8.6, 0, -37.4), "label": "Olhar", "pensa": "Nove camas. E a porta não tem tranca do lado de dentro.", "fala": "Nove camas e nenhuma tranca. Você queria que alguém entrasse."},
+	{"em": Vector3(11.4, 0, -41.0), "label": "Ler", "pensa": "Um mapa da estrada. A minha vila tem um círculo em volta. Só uma casa.", "fala": "Tem um círculo no mapa. É a casa dela."}]
 
 var main
 var on := false
@@ -50,6 +57,7 @@ var pistas := {}
 var chave := false
 var portao: Node3D
 var portao_corpo: StaticBody3D
+const SOBE := 4.6
 var portao_y := 0.0
 var grupo := -1                    # grupo que está lutando
 var fila: Array = []
@@ -98,15 +106,16 @@ func _ready() -> void:
 	_ergue()
 
 
+const LUZ2 := 100.0           # até onde a tocha chega, ao quadrado
 func _luz_em(p: Vector3, nn: Vector3) -> Color:
 	# frio de porão por toda parte, quente perto das tochas, e escuro no canto do chão e do teto
 	var c := Color(0.165, 0.175, 0.235)
 	var canto := minf(p.y, TETO - p.y)
 	c *= 0.55 + 0.45 * clampf(canto / 0.9, 0.0, 1.0)
-	for t in TOCHAS:
+	for t in TOCHAS + BACIAS:
 		var d: Vector3 = t - p
 		var r2 := d.length_squared()
-		if r2 > 70.0:
+		if r2 > LUZ2:
 			continue
 		var fora := Vector3(-signf(t.x) * 0.35 if absf(t.x) > 0.5 else 0.0, 0, 0)
 		d += fora
@@ -124,7 +133,7 @@ func _luz_em(p: Vector3, nn: Vector3) -> Color:
 					break
 			if cego:
 				continue
-		var k2 := pow(clampf(1.0 - r2 / 70.0, 0.0, 1.0), 2.0) * nl * 2.3 / (0.7 + r2 * 0.42)
+		var k2 := pow(clampf(1.0 - r2 / LUZ2, 0.0, 1.0), 2.0) * nl * (6.0 if t.y > 3.0 else 2.3) / (0.7 + r2 * 0.42)
 		c += Color(1.0, 0.50, 0.20) * k2
 	return c
 
@@ -152,7 +161,7 @@ func _ergue() -> void:
 		for z in nt:
 			var hz: float = (s[3] - s[2]) / nt
 			P.cx(Vector3((s[0] + s[1]) * 0.5, TETO + 0.1, s[2] + (z + 0.5) * hz), Vector3(s[1] - s[0], 0.2, hz - 0.03), PEDRA.darkened(0.35), Vector3.ZERO, 0.12)
-			if i in [2, 5]:
+			if i in [1, 2, 3, 5]:
 				P.cx(Vector3((s[0] + s[1]) * 0.5, TETO - 0.12, s[2] + z * hz), Vector3(s[1] - s[0], 0.26, 0.30), Color(0.26, 0.18, 0.12), Vector3.ZERO, 0.2)
 	# paredes: onde o chão acaba, de meio em meio metro, juntando os trechos seguidos
 	var corpo := StaticBody3D.new()
@@ -174,7 +183,7 @@ func _ergue() -> void:
 		var dir := (b - a) / L
 		var nb := maxi(1, roundi(L / 1.15))
 		var wb := L / nb
-		for y in 6:
+		for y in FIADAS:
 			var desl := wb * 0.5 if y % 2 == 1 else 0.0
 			var x := -desl
 			while x < L - 0.02:
@@ -183,34 +192,34 @@ func _ergue() -> void:
 				x += wb
 				if x1 - x0 < 0.05:
 					continue
-				var c0 := a + dir * (x0 + x1) * 0.5 + fora * (0.30 - rng.randf() * 0.035) + Vector3(0, 0.292 + y * 0.584, 0)
-				var tam := Vector3(x1 - x0 - 0.018, 0.566, 0.6) if absf(fora.z) > 0.5 else Vector3(0.6, 0.566, x1 - x0 - 0.018)
+				var c0 := a + dir * (x0 + x1) * 0.5 + fora * (0.30 - rng.randf() * 0.035) + Vector3(0, (y + 0.5) * TETO / FIADAS, 0)
+				var tam := Vector3(x1 - x0 - 0.018, TETO / FIADAS - 0.018, 0.6) if absf(fora.z) > 0.5 else Vector3(0.6, TETO / FIADAS - 0.018, x1 - x0 - 0.018)
 				P.cx(c0, tam, PEDRA, Vector3.ZERO, 0.26)
 	# colunas da sala dele e a pedra onde ele se deita
-	for x in [-4.6, 4.6]:
-		for z in [-49.5, -54.0, -58.5]:
+	for x in [-7.4, 7.4]:
+		for z in [-50.0, -55.5, -61.0]:
 			P.tubo(Vector3(x, TETO * 0.5, z), 0.40, 0.36, TETO, PEDRA.darkened(0.05), 10)
 			P.tubo(Vector3(x, 0.14, z), 0.56, 0.50, 0.28, PEDRA.darkened(0.2), 10)
 			_bloco(corpo, Vector3(x, TETO * 0.5, z), Vector3(0.7, TETO, 0.7))
-	P.cx(Vector3(0, 0.30, -59.4), Vector3(3.4, 0.60, 1.7), PEDRA.lightened(0.10), Vector3.ZERO, 0.0)
-	P.cx(Vector3(0, 0.62, -59.4), Vector3(3.55, 0.10, 1.82), PEDRA.lightened(0.16), Vector3.ZERO, 0.0)
-	_bloco(corpo, Vector3(0, 0.33, -59.4), Vector3(3.5, 0.68, 1.8))
+	P.cx(Vector3(0, 0.30, -62.4), Vector3(3.4, 0.60, 1.7), PEDRA.lightened(0.10), Vector3.ZERO, 0.0)
+	P.cx(Vector3(0, 0.62, -62.4), Vector3(3.55, 0.10, 1.82), PEDRA.lightened(0.16), Vector3.ZERO, 0.0)
+	_bloco(corpo, Vector3(0, 0.33, -62.4), Vector3(3.5, 0.68, 1.8))
 	# a escada por onde se desceu
 	for i in 7:
-		P.cx(Vector3(0, 0.12 + i * 0.22, 0.75 + i * 0.30 - 0.9), Vector3(3.6, 0.24, 0.34), PEDRA.darkened(0.05), Vector3.ZERO, 0.15)
-	_bloco(corpo, Vector3(0, 1.0, 1.4), Vector3(4.0, 2.4, 2.2))
+		P.cx(Vector3(0, 0.12 + i * 0.22, 0.75 + i * 0.30 - 0.9), Vector3(5.6, 0.24, 0.34), PEDRA.darkened(0.05), Vector3.ZERO, 0.15)
+	_bloco(corpo, Vector3(0, 1.0, 1.4), Vector3(6.0, 2.4, 2.2))
 	# grades das celas
 	var FERRO := Color(0.24, 0.20, 0.18)
 	for i in range(6, 12):
 		var s: Array = SALAS[i]
-		var gx: float = -4.0 if s[0] < 0.0 else 4.0
+		var gx: float = -7.0 if s[0] < 0.0 else 7.0
 		var aberta: bool = i in [7, 8, 9]            # a do pai do Beto está vazia e aberta
 		var z: float = s[2]
 		while z <= s[3] + 0.01:
 			if not (aberta and z > s[2] + 1.3 and z < s[2] + 2.7) and not (not aberta and z > s[2] + 1.3 and z < s[2] + 2.7):
 				P.cx(Vector3(gx, TETO * 0.5, z), Vector3(0.05, TETO, 0.05), FERRO)
 			z += 0.235
-		for y in [0.3, 1.5, 2.7]:
+		for y in [0.3, 1.5, 2.7, 4.2]:
 			P.cx(Vector3(gx, y, s[2] + 0.65), Vector3(0.06, 0.07, 1.3), FERRO)
 			P.cx(Vector3(gx, y, s[3] - 0.65), Vector3(0.06, 0.07, 1.3), FERRO)
 		_bloco(corpo, Vector3(gx, TETO * 0.5, s[2] + 0.65), Vector3(0.12, TETO, 1.3))
@@ -218,27 +227,39 @@ func _ergue() -> void:
 		# palha no canto
 		P.cx(Vector3((s[0] + s[1]) * 0.5 + signf(gx) * 0.6, 0.04, s[2] + 0.9), Vector3(1.5, 0.08, 0.9), Color(0.62, 0.50, 0.26), Vector3(0, 0.15, 0), 0.2)
 	# a bicicleta riscada na parede da cela vazia
-	_bicicleta(P, Vector3(-6.985, 1.25, -26.5))
+	_bicicleta(P, Vector3(-9.985, 1.25, -26.5))
 	# o quarto dos nove: nove camas de tábua, uma mesa com o mapa
 	for k in 9:
-		var at := Vector3(2.5 + (k % 5) * 1.35, 0, -37.75) if k < 5 else Vector3(3.2 + (k - 5) * 1.35, 0, -42.3)
-		if k == 6:
-			at.x += 0.0
+		var at := Vector3(4.9 + k * 1.55, 0, -36.25) if k < 5 else Vector3(7.2 + (k - 5) * 1.55, 0, -42.75)
 		P.cx(at + Vector3(0, 0.20, 0), Vector3(0.82, 0.10, 1.35), Color(0.40, 0.28, 0.17))
 		P.cx(at + Vector3(0, 0.30, 0), Vector3(0.74, 0.12, 1.25), [Color(0.45, 0.20, 0.18), Color(0.25, 0.32, 0.38), Color(0.42, 0.38, 0.24)][k % 3])
 		P.cx(at + Vector3(0, 0.40, -0.48 if k < 5 else 0.48), Vector3(0.52, 0.10, 0.26), Color(0.72, 0.68, 0.58))
-	P.mesa(Vector3(5.6, 0, -40.3), Vector2(1.5, 0.85), Color(0.42, 0.29, 0.18))
-	_bloco(corpo, Vector3(5.6, 0.4, -40.3), Vector3(1.5, 0.8, 0.85))
-	P.banco(Vector3(6.75, 0, -40.0), Color(0.36, 0.25, 0.16))
-	P.caneca(Vector3(6.0, 0.77, -40.1))
-	P.caneca(Vector3(5.2, 0.77, -40.5))
-	P.cx(Vector3(5.55, 0.785, -40.3), Vector3(0.62, 0.012, 0.44), Color(0.84, 0.76, 0.58), Vector3(0, 0.2, 0), 0.0)
+	P.mesa(Vector3(11.4, 0, -40.0), Vector2(1.5, 0.85), Color(0.42, 0.29, 0.18))
+	_bloco(corpo, Vector3(11.4, 0.4, -40.0), Vector3(1.5, 0.8, 0.85))
+	_bloco(corpo, Vector3(8.0, 0.18, -36.25), Vector3(7.1, 0.36, 1.35))      # nas camas se sobe, não se atravessa
+	_bloco(corpo, Vector3(9.52, 0.18, -42.75), Vector3(5.5, 0.36, 1.35))
+	P.banco(Vector3(12.55, 0, -39.7), Color(0.36, 0.25, 0.16))
+	P.caneca(Vector3(11.8, 0.77, -39.8))
+	P.caneca(Vector3(11.0, 0.77, -40.2))
+	P.cx(Vector3(11.35, 0.785, -40.0), Vector3(0.62, 0.012, 0.44), Color(0.84, 0.76, 0.58), Vector3(0, 0.2, 0), 0.0)
 	# tochas
 	for t in TOCHAS:
 		var lado := Vector3(-signf(t.x) * 0.16, 0, 0)
 		P.cx(t + Vector3(0, -0.30, 0) + lado * 0.5, Vector3(0.07, 0.46, 0.07), Color(0.30, 0.20, 0.12), Vector3(0, 0, signf(t.x) * 0.28))
 		P.brasa(t + lado, 0.085, Color(1.0, 0.60, 0.22))
 		P.brasa(t + lado + Vector3(0.01, 0.12, 0.0), 0.05, Color(1.0, 0.84, 0.46))
+	for t in BACIAS:
+		var F2 := Color(0.24, 0.20, 0.18)
+		P.tubo(t + Vector3(0, -0.12, 0), 0.20, 0.42, 0.20, F2, 12)
+		for k in 3:
+			var a := TAU * k / 3.0
+			var pe: Vector3 = t + Vector3(cos(a) * 0.40, -0.03, sin(a) * 0.40)
+			for q in 7:      # corrente, elo por elo, até a viga
+				P.cx(pe.lerp(Vector3(t.x, TETO, t.z), (q + 0.5) / 7.0), Vector3(0.05, 0.15, 0.022) if q % 2 == 0 else Vector3(0.022, 0.15, 0.05), F2)
+		for q in [Vector3(-0.14, 0.02, 0.05), Vector3(0.12, 0.03, -0.08), Vector3(0.02, 0.05, 0.14)]:
+			P.brasa(t + q, 0.13, Color(1.0, 0.55, 0.20))
+		P.brasa(t + Vector3(0, 0.15, 0), 0.12, Color(1.0, 0.72, 0.32))
+		P.brasa(t + Vector3(0.02, 0.29, 0), 0.07, Color(1.0, 0.86, 0.50))
 	var arr: Array = P.st.commit_to_arrays()
 	var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var N: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
@@ -272,7 +293,7 @@ func _ergue() -> void:
 	# atrás das pedras é terra: sem isto o céu aparece nas frestas
 	var casca := MeshInstance3D.new()
 	var cb := BoxMesh.new()
-	cb.size = Vector3(26, 12, 78)
+	cb.size = Vector3(36, 14, 86)
 	casca.mesh = cb
 	var cm := StandardMaterial3D.new()
 	cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -285,7 +306,7 @@ func _ergue() -> void:
 	# uma luz só, que anda para a tocha mais perto de quem joga: ilumina gente, que a pedra já está pintada
 	tocha = OmniLight3D.new()
 	tocha.light_color = Color(1.0, 0.62, 0.34)
-	tocha.omni_range = 9.0
+	tocha.omni_range = 12.0
 	tocha.omni_attenuation = 0.8
 	add_child(tocha)
 
@@ -305,13 +326,13 @@ func _trechos() -> Array:
 	for lado in 4:
 		var fora: Vector3 = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD][lado]
 		var ao_z := lado < 2          # parede que corre ao longo do z
-		var nu := 40 if ao_z else 136
-		var nw := 136 if ao_z else 40
+		var nu := 56 if ao_z else 140
+		var nw := 140 if ao_z else 56
 		for iu in nu + 1:
-			var u := (-10.0 if ao_z else -64.0) + iu * 0.5
+			var u := (-14.0 if ao_z else -66.0) + iu * 0.5
 			var ini := INF
 			for iw in nw + 1:
-				var w := (-64.0 if ao_z else -10.0) + iw * 0.5
+				var w := (-66.0 if ao_z else -14.0) + iw * 0.5
 				var p := Vector3(u, 0, w + 0.25) if ao_z else Vector3(w + 0.25, 0, u)
 				var borda := dentro(p - fora * 0.25) and not dentro(p + fora * 0.25)
 				if borda and ini == INF:
@@ -348,10 +369,10 @@ func _faz_portao() -> void:
 	var P = load("res://scripts/palcos.gd").new()
 	P.st = st
 	var F := Color(0.17, 0.12, 0.10)
-	for i in 13:
-		P.cx(Vector3(-1.44 + i * 0.24, TETO * 0.5, 0), Vector3(0.06, TETO, 0.06), F)
-	for y in [0.35, 1.45, 2.55]:
-		P.cx(Vector3(0, y, 0), Vector3(3.0, 0.09, 0.09), F)
+	for i in 33:
+		P.cx(Vector3(-3.84 + i * 0.24, TETO * 0.5, 0), Vector3(0.06, TETO, 0.06), F)
+	for y in [0.35, 1.45, 2.55, 3.9]:
+		P.cx(Vector3(0, y, 0), Vector3(8.0, 0.09, 0.09), F)
 	P.cx(Vector3(0.36, 1.25, 0.07), Vector3(0.24, 0.30, 0.10), F.lightened(0.25))
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -364,7 +385,7 @@ func _faz_portao() -> void:
 	portao_corpo = StaticBody3D.new()
 	portao_corpo.collision_layer = 1
 	add_child(portao_corpo)
-	_bloco(portao_corpo, Vector3(0, TETO * 0.5, -45.0), Vector3(3.0, TETO, 0.25))
+	_bloco(portao_corpo, Vector3(0, TETO * 0.5, -45.0), Vector3(8.0, TETO, 0.25))
 
 
 # ------------------------------------------------------------------ gente
@@ -406,7 +427,7 @@ func entra(main_, abs_pos: Vector2) -> void:
 	base = global_position
 	w.chao_fixo = global_position.y
 	longe0 = main.camera.far
-	main.camera.far = 60.0
+	main.camera.far = 80.0
 	for c in w.get_children():
 		if c is GeometryInstance3D or (c is Node3D and not c is Light3D and not c is WorldEnvironment):
 			if c.visible and c.find_children("*", "Light3D", true, false).is_empty():
@@ -499,7 +520,7 @@ func _process(delta: float) -> void:
 	w.sun.light_energy = 0.62
 	var p: Vector3 = to_local(main.player.global_position)
 	var perto := TOCHAS[0] as Vector3
-	for t in TOCHAS:
+	for t in TOCHAS + BACIAS:
 		if t.distance_squared_to(p) < perto.distance_squared_to(p):
 			perto = t
 	var alvo: Vector3 = perto + Vector3(-signf(perto.x) * 0.5, 0.1, 0)
@@ -540,8 +561,8 @@ func _process(delta: float) -> void:
 					q["a"].play("p/carinho", 1.0, true, 0.0)
 					q["a"].anim.seek(1.4, true)
 					q["a"].anim.speed_scale = 0.0
-	if portao_y > 0.0 and portao_y < 3.1:
-		portao_y = minf(portao_y + delta * 1.7, 3.1)
+	if portao_y > 0.0 and portao_y < SOBE:
+		portao_y = minf(portao_y + delta * 2.3, SOBE)
 		portao.position.y = portao_y
 
 
@@ -725,7 +746,7 @@ func _uso(p: Vector3) -> Dictionary:
 	for i in PISTAS.size():
 		if not pistas.has(i) and (PISTAS[i]["em"] as Vector3).distance_to(p) < 1.9:
 			return {"kind": "masmorra", "o": "pista", "i": i, "label": PISTAS[i]["label"]}
-	if portao_y <= 0.0 and p.z < -43.0 and p.x < 1.6:
+	if portao_y <= 0.0 and p.z < -43.0 and p.x < 4.0:
 		return {"kind": "masmorra", "o": "portao", "label": "Abrir"}
 	if p.z > -2.2 and sala(p) == 0 and bom.z > -2.2:
 		return {"kind": "masmorra", "o": "sobe", "label": "Subir"}
@@ -843,8 +864,8 @@ func _encontra_brann() -> void:
 	main.fight = {"id": "", "kind": "masmorra", "left": 0, "at": volta}
 	main._spawn_enemy({"name": ch["boss"], "look": ch["look"], "hp": 5.0, "style": "muralha", "piso": 0.42, "beat": 105.0})
 	_poe(Vector3(0, 0, -50.0))
-	main.enemy.global_position = to_global(Vector3(0, 0, -56.0))
-	bom_e = Vector3(0, 0, -56.0)
+	main.enemy.global_position = to_global(Vector3(0, 0, -57.0))
+	bom_e = Vector3(0, 0, -57.0)
 	main.enemy.face(main.player.global_position - main.enemy.global_position)
 	main.locked = true
 	main.fx.voice("voz_impeto", 0.72)
