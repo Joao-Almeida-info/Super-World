@@ -23,14 +23,22 @@ var perigo := false            # já apareceu nesta luta
 
 
 static func veste(n: Node, m: ShaderMaterial) -> void:
+	var manto: bool = n.get("tem_capuz") == true
 	for x in n.find_children("*", "GeometryInstance3D", true, false):
+		if x.has_method("vira_vulto"):
+			x.vira_vulto(m)
+			continue
+		if manto:
+			x.visible = false      # só o manto: por baixo não tem ninguém
+			continue
 		if x.material_override != m:
 			x.material_override = m
 			x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# o que tem malha dobrada pelo próprio efeito não entra na miragem
 	if n.get("tails") != null:
 		for x in n.tails + n.panos:
-			x.visible = false
+			if not x.has_method("vira_vulto"):
+				x.visible = false
 
 
 func _ready() -> void:

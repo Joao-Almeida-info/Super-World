@@ -340,7 +340,7 @@ func apply_look(d: Dictionary) -> void:
 				_ribbon("pelvis", Vector3(0.070 + 0.040 * k, 1.078, 0.095 + thick * 0.8), Vector3(0, 0, 1), Vector3(1, 0, 0), 0.30 - 0.07 * k, 0.034, suit[2].darkened(0.10), suit[1])
 	else:
 		_hanging(d["cut"], suit)
-	coat = 1.0 if d["acc"] in [1, 5, 7] or int(d["acc"]) == 0 and Look.ACESS.find("Capuz") in [int(d["acess"]), int(d.get("acess2", 0))] else 0.0
+	coat = 1.0 if d["acc"] in [1, 5, 7] or Look.ACESS.find("Capuz") in [int(d["acess"]), int(d.get("acess2", 0))] else 0.0
 	if not style in ["Careca", "Raspado"] and not Anime.CABELOS.has(style):
 		_hair(style, hairc, Look.cor(d, "tipc", Color(0, 0, 0, 0)))
 	var capuz: bool = Look.ACESS[d["acess"]] == "Capuz" or Look.ACESS[int(d.get("acess2", 0))] == "Capuz"
@@ -349,9 +349,11 @@ func apply_look(d: Dictionary) -> void:
 	if not capuz:
 		_extra(Look.EXTRAS[d["extra"]], hairc, skin, suit[2])
 	var ja: Array = skeleton.get_children()
-	_tail(Look.TAILS[Look.rabo(d)], hairc, skin)
-	# quem põe o capuz e não leva nada nas costas ganha a capa comprida: é a mesma peça
-	_accessory("Capa longa" if capuz and int(d["acc"]) == 0 else Look.ACCS[d["acc"]], suit, skin)
+	if not capuz:
+		_tail(Look.TAILS[Look.rabo(d)], hairc, skin)
+	# o manto cobre o corpo todo: o que ele leva nas costas e o rabo ficam por baixo
+	if not capuz:
+		_accessory(Look.ACCS[d["acc"]], suit, skin)
 	atras = skeleton.get_children().filter(func(n): return not n in ja)
 	_trinket(Look.ACESS[d["acess"]], suit, skin)
 	if int(d.get("acess2", 0)) > 0 and d.get("acess2", 0) != d["acess"]:
@@ -437,7 +439,10 @@ func _trinket(kind: String, suit: Array, skin: Color) -> void:
 	if kind == "Nada":
 		return
 	if kind == "Capuz":
-		Capuz.veste(self, suit[2].lerp(Color(0.075, 0.07, 0.085), 0.93))
+		var mt = Manto.new()
+		add_child(mt)
+		mt.veste(self)
+		panos.append(mt)
 		return
 	var h := _holder("spine_03" if kind.begins_with("Colar") else "Head")
 	var solid := func(c: Color) -> Material: return _plain(c, 0.0, false, 0.0)
@@ -1210,6 +1215,7 @@ var surge_now := 0.0
 var hair_node: MeshInstance3D
 var tem_capuz := false
 const Capuz = preload("res://scripts/capuz.gd")
+const Manto = preload("res://scripts/manto.gd")
 var hair_style := ""
 var base_hair := Color.BLACK
 var base_tip := Color(0, 0, 0, 0)
@@ -2034,6 +2040,18 @@ func _body_layers() -> void:
 	_dedos_sem_dono(get_process_delta_time())
 	if torta.x != 0.0:
 		_rot("Head", Vector3(0.0, torta.x * 5.0, -torta.x * 9.0))      # a cabeça acompanha um tiquinho
+	if tem_capuz:
+		# debaixo do manto fechado a pessoa anda com os braços juntos do corpo
+		for x in panos:
+			if x is Manto and x.abre < 1.0:
+				var j: float = (1.0 - x.abre) * 0.21
+				for sd in ["l", "r"]:
+					# e o braço balança menos: o pano segura
+					var om := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
+					var mao := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin - om
+					if mao.y < -0.2:
+						_rot("upperarm_" + sd, Vector3(atan2(mao.z, -mao.y) * 0.72 * (1.0 - x.abre), 0, 0))
+					_rot("upperarm_" + sd, Vector3(0, 0, -j if sd == "l" else j))
 	if stoop > 0.0 and not in_air():
 		# costas de quem carregou muita panela
 		_rot("spine_01", Vector3(0.05 * stoop, 0, 0))
@@ -4146,7 +4164,7 @@ func _soft(delta: float) -> void:
 	if sem_pano:
 		return
 	for x in panos:
-		x.step(delta, chest_caps if x.chest else leg_caps, air, push, gust, floor_y, hang, gn)
+		x.step(delta, chest_caps + leg_caps.slice(2) + [[at.call("lowerarm_l"), at.call("hand_l") * 1.55 - at.call("lowerarm_l") * 0.55, (0.105 + thick * 0.5) * sc], [at.call("lowerarm_r"), at.call("hand_r") * 1.55 - at.call("lowerarm_r") * 0.55, (0.105 + thick * 0.5) * sc], [at.call("upperarm_l"), at.call("lowerarm_l"), (0.085 + thick) * sc], [at.call("upperarm_r"), at.call("lowerarm_r"), (0.085 + thick) * sc]] if x is Manto else (chest_caps if x.chest else leg_caps), air, push, gust, floor_y, hang, gn)
 
 
 var airy := 0.0
