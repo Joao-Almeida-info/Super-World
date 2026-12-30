@@ -5,8 +5,8 @@ config_version=5
 run/max_fps=60
 
 config/name="Super World"
-config/version="0.54.0"
-config/build=91
+config/version="0.55.0"
+config/build=92
 config/apk_min=5
 config/icon="res://icon.svg"
 run/main_scene="res://scenes/boot.tscn"
@@ -19,11 +19,6 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=0
-
-[gui]
-
-theme/custom="res://fontes/jogo.tres"
-theme/custom_font="res://fontes/texto.ttf"
 
 [rendering]
 

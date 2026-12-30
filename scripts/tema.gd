@@ -81,9 +81,9 @@ static func rotulo(t: String, px: int, c := PAPEL, qual := "texto", borda := 0) 
 
 # o tema de tudo que não foi vestido à mão
 static func bota() -> void:
-	var t := ThemeDB.get_project_theme()      # o tema do projeto chega até o que mora em CanvasLayer
-	if t == null or t.has_stylebox("panel", "PanelContainer"):
-		return
+	# quem atualiza sem reinstalar não recebe as opções do projeto: por isso é o tema de fábrica que se veste aqui
+	var t := ThemeDB.get_default_theme()
+	ThemeDB.fallback_font = texto
 	t.default_font = texto
 	t.default_font_size = 20
 	t.set_color("font_color", "Label", PAPEL)
