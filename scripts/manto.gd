@@ -9,9 +9,9 @@ const NU := 56
 const NV := 74
 # perfil do molde, de cima para baixo: altura, largura, fundo na frente, fundo atrás, centro, abertura da frente em graus
 const Z := [1.893, 1.885, 1.86, 1.82, 1.76, 1.68, 1.60, 1.545, 1.505, 1.470, 1.435, 1.36, 1.20, 0.80, 0.40, 0.09]
-const RX := [0.012, 0.045, 0.088, 0.122, 0.142, 0.147, 0.135, 0.132, 0.184, 0.230, 0.262, 0.290, 0.318, 0.355, 0.41, 0.46]
-const RY := [0.014, 0.055, 0.108, 0.150, 0.176, 0.178, 0.160, 0.142, 0.142, 0.152, 0.165, 0.185, 0.220, 0.285, 0.35, 0.40]
-const RB := [0.014, 0.055, 0.108, 0.150, 0.176, 0.190, 0.200, 0.206, 0.210, 0.204, 0.200, 0.204, 0.225, 0.285, 0.35, 0.40]
+const RX := [0.012, 0.045, 0.088, 0.122, 0.142, 0.147, 0.135, 0.132, 0.184, 0.230, 0.262, 0.290, 0.312, 0.335, 0.360, 0.385]
+const RY := [0.014, 0.055, 0.108, 0.150, 0.176, 0.178, 0.160, 0.142, 0.142, 0.152, 0.165, 0.185, 0.220, 0.265, 0.300, 0.325]
+const RB := [0.014, 0.055, 0.108, 0.150, 0.176, 0.190, 0.200, 0.206, 0.210, 0.204, 0.200, 0.204, 0.232, 0.275, 0.315, 0.345]
 const CY := [0.030, 0.028, 0.022, 0.012, 0.004, 0.004, 0.012, 0.022, 0.030, 0.036, 0.036, 0.034, 0.03, 0.02, 0.02, 0.02]
 const TZ := [1.9, 1.634, 1.627, 1.619, 1.610, 1.598, 1.582, 1.562, 1.540, 1.505, 1.47, 0.05]
 const TH := [0.0, 0.0, 14.0, 30.0, 45.0, 55.0, 57.0, 46.0, 26.0, 8.0, 2.5, 1.0]
@@ -23,6 +23,9 @@ var abre := 0.0
 var suja := 0.0
 var larga := 1.0            # ombro de gente grande pede manto maior
 var barra := 0.0
+var calma := 0.0            # relógio lento: o pano grosso nunca treme
+var rumo_v := Vector3.ZERO
+var inclina := Vector3.ZERO # para onde o manto inteiro está pendendo
 var vulto_m: ShaderMaterial = null
 
 
@@ -127,7 +130,8 @@ func veste(fighter) -> void:
 		for i in GW:
 			var u := float(i) / (GW - 1)
 			fechado.append(ponto(u, FILAS[j], 0.0, false) * esc)
-			aberto.append(ponto(u, FILAS[j], 1.0, false) * esc)
+			# jogado para trás ele junta: desce estreito, em dobras, e não em sino
+			aberto.append(ponto(u, FILAS[j], 1.0, false) * Vector3(larga * lerpf(1.0, 0.55, maxf(j - 1, 0) / 6.0), 1, larga))
 	rest.resize(GW * GH)
 	q.resize(GW * GH)
 	old.resize(GW * GH)
@@ -152,7 +156,7 @@ func _molda(k: float) -> void:
 		for i in GW:
 			var a := j * GW + i
 			len_v[a] = fechado[a].distance_to(fechado[a - GW]) * f.model.scale.y if j > 0 else 0.0
-			len_h[a] = fechado[a].distance_to(fechado[a + 1]) * f.model.scale.y if i < GW - 1 else 0.0
+			len_h[a] = fechado[a].lerp(aberto[a], k).distance_to(fechado[a + 1].lerp(aberto[a + 1], k)) * f.model.scale.y if i < GW - 1 else 0.0
 
 
 func quer_abrir() -> float:
@@ -166,7 +170,7 @@ func quer_abrir() -> float:
 		return 1.0
 	if pose in ["p/senta", "p/medita", "p/baixa", "p/deita"]:
 		return 0.7      # sentado, o pano abre no joelho e escorre para trás
-	return 0.75 * smoothstep(2.6, 6.0, sp)
+	return smoothstep(2.6, 5.5, sp)
 
 
 func step(delta: float, caps: Array, air: Vector3, push: Vector3, gust: float, floor_y: float, hang := -9.0, gn := Vector3.UP) -> void:
@@ -174,7 +178,10 @@ func step(delta: float, caps: Array, air: Vector3, push: Vector3, gust: float, f
 	if absf(quer - abre) > 0.002:
 		abre = move_toward(abre, quer, delta * (4.5 if quer > abre else 1.4))
 		_molda(abre)
-	super(delta, caps, air, push, gust, floor_y, hang, gn)
+	calma = fmod(calma + minf(delta, 0.05) * (0.9 + 0.9 * minf(f.wind, 1.6)), TAU * 100.0)
+	_pende(delta, air)
+	var junto := 1.0 - abre
+	super(delta, caps, air * lerpf(1.0, 0.30, junto), push * lerpf(1.0, 0.35, junto), calma, floor_y, hang, gn)
 	# o ombro que mexe empurra até a parte presa
 	for k in GW * fix:
 		for c in caps:
@@ -187,8 +194,86 @@ func step(delta: float, caps: Array, air: Vector3, push: Vector3, gust: float, f
 					q[k] = p + o * ((c[2] - l) / l)
 	send(f.global_transform.basis)
 	mat.set_shader_parameter("vento", f.wind)
-	mat.set_shader_parameter("fase", gust)
+	mat.set_shader_parameter("fase", calma)
 	_suja(delta)
+
+
+# Pano pesado no vento não bate na barra: ele pende inteiro, numa linha só do ombro ao pé,
+# e uma onda comprida desce por ele devagar
+func _pende(delta: float, air: Vector3) -> void:
+	var quer := (Vector3(air.x, 0, air.z) * 0.056).limit_length(0.34)
+	# e nunca pende parado: vai e volta de lado, sem pressa
+	quer += Vector3(-quer.z, 0, quer.x) * 0.38 * sin(calma * 0.55) + quer * 0.22 * sin(calma * 0.8 + 1.0)
+	inclina = inclina.lerp(quer, 1.0 - exp(-1.5 * delta))
+	if fresh:
+		return
+	if abre > 0.3:
+		_voa(delta, air)
+	if abre > 0.95:
+		return
+	var basis_f: Basis = f.global_transform.basis
+	var base: Transform3D = Transform3D(basis_f, Vector3.ZERO) * f.model.transform * f.skeleton.transform
+	var xf: Transform3D = base * f.skeleton.get_bone_global_pose(bone)
+	var pe: Transform3D = base * f.skeleton.get_bone_global_rest(bone)      # o corpo balança ao andar; a barra pende do ombro, não do quadril
+	pe.origin = pe.origin.lerp(xf.origin, 0.6)
+	var forca := inclina.length()
+	var rumo := inclina / forca if forca > 0.001 else Vector3.ZERO
+	var a := (1.0 - exp(-13.0 * delta)) * (1.0 - abre)
+	var junto := smoothstep(0.7, 0.2, abre)
+	for j in range(fix, GH):
+		var s := (j - 1.0) / (GH - 2.0)
+		var onda_j := minf(1.0, s * 2.6)
+		for i in GW:
+			var k := j * GW + i
+			var home: Vector3 = (xf * rest[k]).lerp(pe * rest[k], s * 0.7)
+			var n := Vector3(home.x - xf.origin.x, 0, home.z - xf.origin.z).normalized()
+			var lado := n.dot(rumo)
+			# de onde o vento vem o pano encosta no corpo; do outro lado ele enche
+			var alvo := home + inclina * s * (1.0 + 0.35 * maxf(lado, 0.0))
+			alvo += n * (onda_j * (0.012 + 0.13 * forca) * sin(calma - j * 0.62 + i * 0.75) + (0.16 if lado > 0.0 else 0.03) * forca * lado * sin(PI * minf(s * 0.8 + 0.1, 1.0)))
+			var novo := q[k].lerp(alvo, a)
+			# perna e mão empurram o pano por dentro, e ele contorna sem deixar passar
+			var fora := 0.0
+			for m in f.manto_pts:
+				var mp: Vector3 = m[0]
+				var dy: float = absf(novo.y - mp.y)
+				if dy < 0.46:
+					var falta: float = (mp.x - xf.origin.x) * n.x + (mp.z - xf.origin.z) * n.z + m[1] - ((novo.x - xf.origin.x) * n.x + (novo.z - xf.origin.z) * n.z)
+					if falta > 0.0:
+						fora = maxf(fora, falta * smoothstep(0.46, 0.16, dy))
+			novo += n * fora * junto
+			old[k] = old[k].lerp(novo, 0.35 * (1.0 - abre)) + (novo - q[k]) * 0.65
+			q[k] = novo
+
+
+# correndo ou voando ele não embola: estica inteiro para trás, com uma onda comprida do ombro à ponta
+func _voa(delta: float, air: Vector3) -> void:
+	var forca := smoothstep(2.0, 6.0, air.length())
+	rumo_v = rumo_v.lerp(air.normalized() * forca, 1.0 - exp(-5.0 * delta))
+	if rumo_v.length() < 0.05:
+		return
+	var sc: float = f.model.scale.y
+	var d := (Vector3.DOWN * 0.75 + rumo_v * 1.25).normalized()
+	var lado: Vector3 = f.global_transform.basis.x
+	var cima := d.cross(lado).normalized()
+	if cima.y < 0.0:
+		cima = -cima
+	var meio := q[GW + GW / 2]
+	var a := (1.0 - exp(-9.0 * delta)) * abre * minf(1.0, rumo_v.length() * 1.3)
+	var des := 0.0
+	for j in range(fix, GH):
+		des += len_v[j * GW + GW / 2]
+		var s := (j - 1.0) / (GH - 2.0)
+		for i in GW:
+			var k := j * GW + i
+			var w := (i / (GW - 1.0) - 0.5) * 2.0
+			var alvo := meio + d * des + lado * (w * lerpf(0.26, 0.34, s) * sc)
+			# as beiradas abraçam as costas em cima e abrem embaixo; a onda desce por ele inteiro
+			alvo -= cima * absf(w) * absf(w) * lerpf(0.13, 0.03, s) * sc
+			alvo += cima * (0.02 + 0.075 * s) * sin(calma * 3.4 - s * 4.2 + w * 0.9) * sc
+			var novo := q[k].lerp(alvo, a)
+			old[k] = old[k].lerp(novo, 0.35 * a) + (novo - q[k]) * 0.6
+			q[k] = novo
 
 
 # a neve junta aos poucos, a barra arrasta a do chão; correr e brigar sacode, e longe do frio derrete

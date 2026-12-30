@@ -24,7 +24,7 @@ void manto(inout vec3 v, inout vec3 n, vec2 g, vec3 aberto, float cabeca, out fl
 	na = normalize(na);
 	// pano solto na nuca e nos ombros: respira com o vento
 	float solto = smoothstep(1.86, 1.70, v.y) * smoothstep(0.03, -0.12, v.z);
-	a += na * solto * min(vento, 1.6) * 0.007 * (1.0 + sin(fase * 1.7 - v.y * 24.0 + v.x * 15.0) + 0.6 * sin(fase * 2.7 + v.x * 29.0));
+	a += na * solto * min(vento, 1.6) * 0.007 * (1.0 + sin(fase * 1.1 - v.y * 11.0 + v.x * 7.0) + 0.5 * sin(fase * 0.7 + v.x * 13.0));
 	prega = 0.0;
 	float k = smoothstep(0.0, 1.0, g.y);
 	if (g.y > 0.0) {
@@ -47,10 +47,12 @@ void manto(inout vec3 v, inout vec3 n, vec2 g, vec3 aberto, float cabeca, out fl
 		vec3 m = normalize(cross(dv, du) + vec3(0.0, 0.0, 0.00001));
 		// pregas que nascem no ombro e crescem até a barra
 		float t = g.x / float(GW - 1) * 6.1;
-		float cresce = smoothstep(0.6, 6.5, g.y);
+		float cresce = mix(0.35, 1.0, smoothstep(0.0, 5.0, g.y)) * smoothstep(0.0, 1.2, g.y);
+		// as dobras correm de lado devagar, do ombro à barra
+		t += 0.05 * sin(fase * 0.55 - g.y * 0.5) * (0.4 + min(vento, 1.2));
 		float h = 0.55 * sin(t * 9.0 + 0.7) + 0.38 * sin(t * 14.0 + 2.9) + 0.28 * sin(t * 5.0 + 4.4);
 		float dh = 0.55 * 9.0 * cos(t * 9.0 + 0.7) + 0.38 * 14.0 * cos(t * 14.0 + 2.9) + 0.28 * 5.0 * cos(t * 5.0 + 4.4);
-		float amp = 0.027 * cresce;
+		float amp = 0.022 * cresce;
 		p += m * h * amp;
 		float lu = max(length(du), 0.02);
 		m = normalize(m - du / lu * clamp(dh * amp * 0.61 / lu, -0.9, 0.9));

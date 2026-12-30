@@ -2044,7 +2044,7 @@ func _body_layers() -> void:
 		# debaixo do manto fechado a pessoa anda com os braços juntos do corpo
 		for x in panos:
 			if x is Manto and x.abre < 1.0:
-				var j: float = (1.0 - x.abre) * 0.21
+				var j: float = (1.0 - x.abre) * 0.30
 				for sd in ["l", "r"]:
 					# e o braço balança menos: o pano segura
 					var om := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
@@ -4164,7 +4164,28 @@ func _soft(delta: float) -> void:
 	if sem_pano:
 		return
 	for x in panos:
-		x.step(delta, chest_caps + leg_caps.slice(2) + [[at.call("lowerarm_l"), at.call("hand_l") * 1.55 - at.call("lowerarm_l") * 0.55, (0.105 + thick * 0.5) * sc], [at.call("lowerarm_r"), at.call("hand_r") * 1.55 - at.call("lowerarm_r") * 0.55, (0.105 + thick * 0.5) * sc], [at.call("upperarm_l"), at.call("lowerarm_l"), (0.085 + thick) * sc], [at.call("upperarm_r"), at.call("lowerarm_r"), (0.085 + thick) * sc]] if x is Manto else (chest_caps if x.chest else leg_caps), air, push, gust, floor_y, hang, gn)
+		x.step(delta, chest_caps + _caps_manto(at, sc) if x is Manto else (chest_caps if x.chest else leg_caps), air, push, gust, floor_y, hang, gn)
+
+
+# o que empurra o manto por dentro: braço, mão, canela e pé, com folga, porque a malha do pano é larga
+var manto_pts: Array = []      # [lugar, folga]: o pano passa sempre por fora destes pontos, em curva lisa
+func _caps_manto(at: Callable, sc: float) -> Array:
+	var l := []
+	manto_pts.clear()
+	for sd in ["l", "r"]:
+		var cot: Vector3 = at.call("lowerarm_" + sd)
+		var pun: Vector3 = at.call("hand_" + sd)
+		var joe: Vector3 = at.call("calf_" + sd)
+		var tor: Vector3 = at.call("foot_" + sd)
+		var dedo: Vector3 = at.call("ball_" + sd)
+		l.append([at.call("upperarm_" + sd), cot, (0.090 + thick) * sc])
+		l.append([cot, pun + (pun - cot) * 0.55, (0.135 + thick * 0.5) * sc])
+		var pe := (dedo - tor).normalized()
+		manto_pts.append([pun + (pun - cot) * 0.55, 0.075 * sc])
+		manto_pts.append([joe, (0.095 + leg_thick) * sc])
+		manto_pts.append([tor - pe * 0.07 * sc, 0.085 * sc])
+		manto_pts.append([dedo + pe * 0.10 * sc, 0.065 * sc])
+	return l
 
 
 var airy := 0.0
