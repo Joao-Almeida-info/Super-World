@@ -109,6 +109,12 @@ func close_it() -> void:
 	main.progress.save()
 
 
+func valores() -> Dictionary:
+	var p = main.progress
+	var pl = main.player
+	return {"vida": "%d" % pl.max_hp, "stamina": "%d" % pl.max_stamina, "forca": "+%d%%" % roundi((p.mult("forca") - 1.0) * 100.0), "ki": "%d" % pl.max_ki, "veloz": "+%d%%" % roundi((p.mult("veloz") - 1.0) * 100.0), "defesa": "-%d%% de dano" % roundi((1.0 - p.mult("defesa")) * 100.0)}
+
+
 func fill() -> void:
 	var p = main.progress
 	title.text = "%s   NÍVEL %d" % [main.creator.hero_name(), p.level]
@@ -116,8 +122,7 @@ func fill() -> void:
 	bar.value = p.xp
 	bar_l.text = "%d / %d de experiência" % [p.xp, p.need()]
 	pts.text = "Você tem %d ponto%s para usar" % [p.points, "" if p.points == 1 else "s"] if p.points > 0 else "Lute, treine e cumpra pedidos para subir de nível"
-	var pl = main.player
-	var now := {"vida": "%d" % pl.max_hp, "stamina": "%d" % pl.max_stamina, "forca": "+%d%%" % roundi((p.mult("forca") - 1.0) * 100.0), "ki": "%d" % pl.max_ki, "veloz": "+%d%%" % roundi((p.mult("veloz") - 1.0) * 100.0), "defesa": "-%d%% de dano" % roundi((1.0 - p.mult("defesa")) * 100.0)}
+	var now := valores()
 	for r in ROWS:
 		var q: Array = rows[r[0]]
 		q[0].text = "%s  %d    %s" % [r[1], p.lv[r[0]], now[r[0]]]

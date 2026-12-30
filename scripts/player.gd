@@ -1,6 +1,8 @@
 extends "res://scripts/fighter.gd"
 
 const SPEED := 6.5
+const ANDAR := 1.5      # o passo do botão Andar
+var calmo := false
 const FLY_SPEED := 14.0
 const GRAV := 24.0
 var chao_t := 0.0            # há quanto tempo está sem chão
@@ -1830,9 +1832,13 @@ func _passo_f(delta: float) -> void:
 		var speed := SPEED * run / gravity_mult * (0.35 if blocking else 1.0)
 		# correndo reto por um tempo ele dispara
 		# meio dedo é andar de verdade; dali em diante ele corre, e com 90% do dedo já é tudo
-		if foe == null and stick > 0.01:
+		calmo = main.progress.n.get("andar", 0) == 1 and foe == null and not main.agua.swim and grounded
+		if calmo and stick > 0.01:
+			# modo andar: passo de quem não tem pressa, com o dedo inteiro no analógico
+			speed = ANDAR * minf(1.0, stick / 0.6) / stick / gravity_mult
+		elif foe == null and stick > 0.01:
 			speed *= (0.32 * stick / 0.55 if stick < 0.55 else lerpf(0.32, 1.0, clampf((stick - 0.55) / 0.35, 0.0, 1.0))) / stick
-		rush = move_toward(rush, 1.0 if stick > (0.9 if rush < 0.3 else 0.72) and foe == null and (grounded or lua.fase > 0) and not charging and not blocking and velocity.length() > 5.0 else 0.0, delta * (0.9 if stick > 0.72 else 3.0))
+		rush = move_toward(rush, 1.0 if not calmo and stick > (0.9 if rush < 0.3 else 0.72) and foe == null and (grounded or lua.fase > 0) and not charging and not blocking and velocity.length() > 5.0 else 0.0, delta * (0.9 if stick > 0.72 else 3.0))
 		speed *= 1.0 + 1.25 * smoothstep(0.35, 1.0, rush)
 		# FUGA: depois de um tempo no disparo o chão começa a sobrar, e a passada vira salto
 		fuga = move_toward(fuga, 1.0 if rush >= 1.0 and gravity_mult < 1.05 and not main.in_room and (velocity.length() > 9.5 or lua.fase > 0) else 0.0, delta * (0.20 if rush >= 1.0 else 1.6))
@@ -1937,7 +1943,12 @@ func _passo_f(delta: float) -> void:
 		elif stick > 0.15:
 			idle_t = 0.0
 			rest_pick = ""
-			walk_anim(Vector2(velocity.x, velocity.z).length())
+			var vh := Vector2(velocity.x, velocity.z).length()
+			if calmo and vh < 2.2:
+				marcha = 0
+				step_anim("c/calma", vh, 0.3)
+			else:
+				walk_anim(vh)
 		elif anim.assigned_animation in STRIDE and flat.length() > 0.9:
 			top_speed = maxf(top_speed, flat.length())
 			walk_anim(flat.length(), 0.24)

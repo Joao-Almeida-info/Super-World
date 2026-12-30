@@ -6,9 +6,9 @@ const C := Vector3(0.0, 1.705, -0.012)
 # casco: u vai da beira do rosto até a nuca; v dá a volta por cima, de um lado ao outro do queixo
 static func _ponto(u: float, v: float, folga: float) -> Vector3:
 	var a := v * lerpf(2.62, PI, smoothstep(0.02, 0.22, u))      # aberto embaixo do queixo, fechado na nuca
-	var fecha := sqrt(maxf(1.0 - pow(maxf(0.0, (u - 0.56) / 0.45), 2.0), 0.0))
-	var rx := (0.142 + 0.016 * sin(PI * minf(u * 1.3, 1.0))) * lerpf(0.10, 1.0, fecha) + folga
-	var ry := (0.176 + 0.012 * sin(PI * u)) * lerpf(0.14, 1.0, fecha) + folga
+	var fecha := sqrt(maxf(1.0 - pow(maxf(0.0, (u - 0.56) / 0.44), 2.0), 0.0))
+	var rx := (0.142 + 0.016 * sin(PI * minf(u * 1.3, 1.0))) * lerpf(0.0, 1.0, fecha) + folga * minf(1.0, fecha * 4.0)
+	var ry := (0.176 + 0.012 * sin(PI * u)) * lerpf(0.0, 1.0, fecha) + folga * minf(1.0, fecha * 4.0)
 	var x := rx * sin(a)
 	var y := C.y - 0.018 - 0.045 * u * u + ry * cos(a)
 	# embaixo ele afina e encosta no pescoço
@@ -16,7 +16,7 @@ static func _ponto(u: float, v: float, folga: float) -> Vector3:
 		ry += 0.035 * smoothstep(0.15, 0.6, u)      # a barra desce para dentro da gola
 		x *= 1.0 - 0.34 * pow(-cos(a), 1.6)
 		y = C.y - 0.018 - 0.045 * u * u + ry * cos(a) * 0.98
-	var z := lerpf(0.128, -0.186, u) + folga * 0.2
+	var z := lerpf(0.128, -0.186, u) + folga * lerpf(0.2, -1.8, smoothstep(0.55, 0.9, u))
 	# a beira avança em cima (faz sombra no rosto) e recua no queixo
 	z += (1.0 - u) * (0.040 * cos(a) - 0.030 * maxf(0.0, -cos(a)))
 	# bico leve no alto e pano que sobra atrás
@@ -35,9 +35,12 @@ static func _malha(folga: float, dentro: bool) -> ArrayMesh:
 	for i in nu:
 		for j in nv:
 			var q: Array = []
+			var w: Array = []
 			for k in [[0, 0], [1, 0], [1, 1], [0, 1]]:
+				w.append(smoothstep(0.08, 0.50, float(i + k[0]) / nu) * (1.0 - smoothstep(0.66, 0.90, float(i + k[0]) / nu)) * (1.0 - smoothstep(0.50, 0.82, absf((float(j + k[1]) / nv) * 2.0 - 1.0))))      # a beira segura no rosto, a sobra de trás é solta
 				q.append(_ponto(float(i + k[0]) / nu, (float(j + k[1]) / nv) * 2.0 - 1.0, folga))
 			for k in ([0, 2, 1, 0, 3, 2] if dentro else [0, 1, 2, 0, 2, 3]):
+				st.set_uv2(Vector2(w[k], 0))
 				st.add_vertex(q[k])
 	if not dentro:
 		# barra dobrada na beira do rosto
@@ -46,6 +49,7 @@ static func _malha(folga: float, dentro: bool) -> ArrayMesh:
 			for k in [[0, 0], [1, 0], [1, 1], [0, 1]]:
 				q.append(_ponto(0.0, (float(j + k[1]) / nv) * 2.0 - 1.0, folga if k[0] == 1 else -0.006) + Vector3(0, 0, 0.006 if k[0] == 1 else 0.0))
 			for k in [0, 1, 2, 0, 2, 3]:
+				st.set_uv2(Vector2.ZERO)
 				st.add_vertex(q[k])
 	st.index()
 	st.generate_normals()
@@ -69,6 +73,7 @@ static func _gola() -> ArrayMesh:
 				var dob: float = 1.0 + 0.035 * sin(a * 9.0) * (i + k[0]) / 5.0
 				q.append(Vector3(sin(a) * r[0] * dob, r[2] - 0.030 * pow(fr, 6.0) * (i + k[0]) / 5.0 - 0.052 * pow(fr, 1.5) * (1.0 - (i + k[0]) / 5.0) + 0.006 * sin(a * 9.0), cos(a) * r[1] * dob - 0.012))
 			for k in [0, 1, 2, 0, 2, 3]:
+				st.set_uv2(Vector2(pow(float(i + (1 if k in [1, 2] else 0)) / (P.size() - 1), 1.4), 0))
 				st.add_vertex(q[k])
 	st.index()
 	st.generate_normals()
@@ -82,7 +87,12 @@ static func veste(f, cor: Color) -> void:
 	m.next_pass = null
 	f._part(h, _malha(-0.006, true), m)
 	fora.set_meta("capuz", true)
-	f._part(f._holder("spine_03"), _gola(), f._plain(cor.darkened(0.06)))
+	var gola: MeshInstance3D = f._part(f._holder("spine_03"), _gola(), f._plain(cor.darkened(0.06)))
+	f.capuz_m = [[fora.material_override, "Head"], [m, "Head"], [gola.material_override, "spine_03"]]
+	for x in f.capuz_m:
+		for y in [x[0], x[0].next_pass]:
+			if y:
+				y.set_shader_parameter("solto", 1.0 if x[1] == "Head" else 1.25)
 
 
 # o cabelo entra no capuz: o que sobraria para fora é trazido para dentro do casco
@@ -108,10 +118,11 @@ static func recolhe(f) -> void:
 					if k.length() > lim:
 						k = k.normalized() * lim
 					p = Vector3(k.x, maxf(p.y, 1.50), k.y - 0.02)
-				var q := (p - C) / Vector3(0.112, 0.138, 0.118)
+				var raio := Vector3(0.112, 0.138 if p.y < C.y else 0.124, 0.118)
+				var q := (p - C) / raio
 				var l := q.length()
 				if l > 1.0:
-					p = C + q / l * (1.0 + 0.05 * minf(l - 1.0, 1.0)) * Vector3(0.112, 0.138, 0.118)
+					p = C + q / l * (1.0 + 0.05 * minf(l - 1.0, 1.0)) * raio
 				if p.z < -0.02 and p.y > 1.70:
 					# atrás e no alto o pano desce: o cabelo desce junto
 					p.y = minf(p.y, 1.835 + (p.z + 0.02) * 0.62)

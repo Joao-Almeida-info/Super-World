@@ -107,6 +107,7 @@ static func _monta() -> void:
 "p/aquece": {"l": [_livre(0.0, SOLTA), palma, _e(_e(esfrega, 0), 1.6), _e(_e(palma, 0), 2.95), _livre(4.3, SOLTA)], "r": [_livre(0.0, SOLTA), _e(palma, 0.3), _e(esfrega, 1.6), _e(palma, 2.95), _livre(4.3, SOLTA)], "cara": [[0.0, ""], [0.6, "smile"], [3.2, "dorme"], [4.2, "smile"]]},
 		"p/pega": {"r": [_livre(0.0, SOLTA), _livre(0.4, ABERTA), _livre(0.78, MEIA), [2.3, "pelvis", Vector3(-0.17, 0.03, 0.05), Vector3(0.1, -1, 0.1), Vector3(-1, 0, 0.1), MEIA], _livre(2.75, SOLTA)], "l": [_livre(0.0, SOLTA), _e(_e(agachado, 0), 0.10), _livre(1.0, SOLTA)], "cara": [[0.0, ""], [1.3, "focus"], [2.2, "smile"]]},
 		"p/espia": {"l": [_livre(0.0, SOLTA), _e(_e(jo, 0), 0.25), _livre(2.0, SOLTA)], "r": [_livre(0.0, SOLTA), _e(jo, 0.25), _livre(2.0, SOLTA)], "cara": [[0.0, ""], [0.6, "focus"], [2.1, "smile"]]},
+		"p/menu": {"r": [_livre(0.0, SOLTA), _livre(0.14, [0.04, 0.08, 0.86, 0.92, 0.62]), _livre(0.85, SOLTA)], "cara": [[0.0, ""]]},
 		"p/toca": {"r": [_livre(0.0, SOLTA), _livre(0.3, ABERTA), _livre(1.4, SOLTA)], "cara": [[0.0, "focus"], [1.35, "wow"], [1.9, "smile"]]},
 		"p/sino": {"r": [_livre(0.0, SOLTA), _livre(0.2, ABERTA), _e(orelha, 0.72), _livre(2.0, SOLTA)], "l": [_livre(0.0, SOLTA), _livre(0.2, ABERTA), _e(_e(orelha, 0), 0.72), _livre(2.0, SOLTA)], "cara": [[0.0, "effort"], [0.6, "hurt"], [1.9, "smile"]]},
 		"p/le": {"r": [_livre(0.0, SOLTA), _livre(0.2, [0.0, 0.85, 0.9, 0.95, 0.6]), _livre(2.2, SOLTA)], "cara": [[0.0, "focus"]]},

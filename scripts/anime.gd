@@ -684,8 +684,9 @@ func aura(k: Color) -> void:
 
 func vento(pull: Vector3, wind: float, gust: float) -> void:
 	for m in soltos:
-		m.set_shader_parameter("pull", pull)
-		m.set_shader_parameter("wind", wind)
+		var preso: bool = f.tem_capuz and m.get_shader_parameter("capuz") == 1.0      # cabelo debaixo do capuz não voa
+		m.set_shader_parameter("pull", Vector3.DOWN if preso else pull)
+		m.set_shader_parameter("wind", 0.0 if preso else wind)
 		m.set_shader_parameter("gust", gust)
 
 

@@ -31,6 +31,7 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - `gelo.gd`, `pegadas.gd` e `shaders/frio.gdshaderinc`: a Serra Branca (região de neve; `world.neve()` faz a mesma conta do shader).
 - `casos.gd` (casos da guilda, em dados) e `irmaos.gd` (fogueiras dos Sete e a roda de pedra).
 - `miragem.gd` (+ `shaders/miragem.gdshader`): os encapuzados observando de longe. Aparecem no canto do olho, somem quando encarados, nunca ajudam nem se explicam.
+- Botão Andar: `progress.n["andar"]`, lido em `player.gd` (`calmo`). O vento da neve é `Fighter.brisa`, posto em `vida.gd`; capa, cabelo e capuz (`capuz.gd` + `shaders/capuz.gdshaderinc`) leem dele.
 - `online.gd` (sala e mensagens), `parca.gd` (corpo do amigo), `aliados.gd` (nome, vida, seta): jogar junto.
 - `painel.gd`: menu de dentro do jogo. `world.gd`, `cidade.gd`, `mata.gd`: mundo.
 

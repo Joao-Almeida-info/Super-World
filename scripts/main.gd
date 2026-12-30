@@ -111,6 +111,11 @@ var cam_mola := Vector3.ZERO
 var cam_passo := 0.0         # o tranquinho de cada pisada
 var cam_passo_v := 0.0
 var corre_v := 0.0
+var calmo_k := 0.0
+var risco_t := 0.0      # quanto falta para o risco do menu deixar de valer
+var risco_x := 0.0
+var risco_y := 0.0
+var risco_p := 0.0
 var cam_lua := 0.0
 var cam_mola_v := Vector3.ZERO
 var melee := 0.0       # 0 atrás do ombro, 1 de lado na troca de golpes
@@ -813,7 +818,7 @@ func _build_ui() -> void:
 	joy2_knob.visible = false
 	hud.add_child(joy2_knob)
 
-	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["espada", Color(0.62, 0.88, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["foto", Color(0.75, 0.95, 0.65)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Color(1.0, 0.8, 0.3)], ["menu", Color(0.8, 0.85, 1.0)]]:
+	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["espada", Color(0.62, 0.88, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["foto", Color(0.75, 0.95, 0.65)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Color(1.0, 0.8, 0.3)], ["menu", Color(0.8, 0.85, 1.0)], ["andar", Color(0.85, 0.95, 0.8)]]:
 		var h = HudButton.new()
 		h.key = b[0]
 		h.color = b[1]
@@ -1012,8 +1017,9 @@ func _layout() -> void:
 	put.call("foto", Vector2(s.x - 378, 48), 62)
 	put.call("espada", hub + Vector2(-104.0, -326.0) * k, 74)
 	put.call("heal", Vector2(272 * k, s.y - 74 * k), 78)
+	put.call("andar", Vector2(302 * k, s.y - 166 * k), 74)
 	put.call("use", Vector2(s.x * 0.5, s.y - 112), 116)
-	var names := {"atk": "Atacar", "dodge": "Esquiva", "blk": "Defesa", "pulo": "Pular", "ki": "Ki", "tp": "Teleporte", "blast": "Rajada", "beam": "Onda", "fly": "Voar", "caca": "Caça", "lock": "Mira"}
+	var names := {"atk": "Atacar", "dodge": "Esquiva", "blk": "Defesa", "pulo": "Pular", "ki": "Ki", "tp": "Teleporte", "blast": "Rajada", "beam": "Onda", "fly": "Voar", "caca": "Caça", "andar": "Andar", "lock": "Mira"}
 	for n in names:
 		buttons[n].set_caption(names[n] if ajustes.v["legendas"] > 0.5 else "")
 	perf.label.visible = ajustes.v["fps"] > 0.5 or testing
@@ -1463,6 +1469,12 @@ func _input(event: InputEvent) -> void:
 		elif event.index == joy2_touch:
 			joy2_vec = ((event.position - joy2_base.position - Vector2(100, 100)) / 86.0).limit_length(1.0)
 		elif event.index == look_touch:
+			# puxar o menu: risco rápido para baixo começando no alto da tela
+			if risco_t > 0.0 and event.position.y - risco_y > 170.0 and absf(event.position.x - risco_x) < 90.0:
+				risco_t = 0.0
+				cam_pitch = risco_p
+				painel.open_it()
+				return
 			if player.jet:
 				jet_drag += Vector2(event.relative.x * 0.0065, event.relative.y * 0.0065) * ajustes.v["camera"]
 				return
@@ -1480,7 +1492,7 @@ func _press(index: int, pos: Vector2) -> void:
 			continue
 		if pos.distance_to(b.position + b.size * 0.5) <= b.size.x * 0.56:
 			held[index] = key
-			if key in ["menu", "ficha", "gesto", "foto", "use", "espada"]:
+			if key in ["menu", "ficha", "gesto", "foto", "use", "espada", "andar"]:
 				_release(index)
 			key_down(key)
 			return
@@ -1494,6 +1506,10 @@ func _press(index: int, pos: Vector2) -> void:
 			joy_origin = pos
 	elif look_touch == -1:
 		look_touch = index
+		risco_t = 0.40 if pos.y < get_viewport().get_visible_rect().size.y * 0.30 and not player.flying else 0.0
+		risco_x = pos.x
+		risco_y = pos.y
+		risco_p = cam_pitch
 
 
 func _release(index: int) -> void:
@@ -1530,7 +1546,7 @@ func _caca_tela() -> void:
 
 # o mesmo comando, venha do dedo ou do controle
 func key_down(key: String) -> void:
-	if not key in ["menu", "ficha", "gesto", "foto", "use", "espada"]:
+	if not key in ["menu", "ficha", "gesto", "foto", "use", "espada", "andar"]:
 		buttons[key].set_down(true)
 	if clash:
 		if key in ["atk", "beam"]:
@@ -1554,6 +1570,13 @@ func key_down(key: String) -> void:
 			gestos.open_it()
 		"espada":
 			player.alterna_espada()
+		"andar":
+			var vai: bool = progress.n.get("andar", 0) != 1
+			progress.n["andar"] = 1 if vai else 0
+			progress.save()
+			buttons["andar"].set_ready(1.0 if vai else 0.0)
+			_msg("Andando" if vai else "Correndo", 1.0)
+			fx.sound("bipe", 1.2 if vai else 1.6, -12.0)
 		"foto":
 			foto.abre()
 		"lock":
@@ -1747,7 +1770,9 @@ func _passo(delta: float) -> void:
 	var chao_v: float = smoothstep(5.0, 11.5, player.velocity.length()) if player.grounded and not player.flying else 0.0
 	corre_v = lerpf(corre_v, chao_v, 1.0 - exp(-3.0 * delta))
 	veloz = maxf(veloz, 0.20 * corre_v + 0.40 * corre_v * smoothstep(14.0, 30.0, player.velocity.length()))
-	var want_dist: float = 4.7 + 0.9 * veloz + 0.6 * player.kick + 0.35 * corre_v
+	# andando devagar a câmera chega mais perto: dá para ver a roupa mexer
+	calmo_k = lerpf(calmo_k, 1.0 if player.calmo and player.grounded and not player.flying and chao_v < 0.3 and player.velocity.length() > 0.6 else 0.0, 1.0 - exp(-1.2 * delta))
+	var want_dist: float = 4.7 + 0.9 * veloz + 0.6 * player.kick + 0.35 * corre_v - 0.75 * calmo_k
 	var on: bool = locked and started and is_instance_valid(enemy) and not enemy.dead
 	if on:
 		# por cima do ombro, com o inimigo sempre no quadro
@@ -1966,6 +1991,7 @@ func _process(delta: float) -> void:
 	casos.tick(delta)
 	irmaos.tick(delta)
 	miragem.tick(delta)
+	risco_t = maxf(0.0, risco_t - delta)
 	vida.tick(delta)
 	if pf:
 		lab.marca("vida")
@@ -3535,6 +3561,8 @@ func _hud_state() -> void:
 	buttons["dodge"].set_ready(player.stamina / player.dodge_cost)
 	buttons["ki"].set_ready(player.ki / player.max_ki)
 	buttons["lock"].set_ready(1.0 if locked else 0.0)
+	buttons["andar"].visible = not player.flying and not agua.swim
+	buttons["andar"].set_ready(1.0 if progress.n.get("andar", 0) == 1 else 0.0)
 	buttons["espada"].visible = player.tem_espada() and not in_room
 	buttons["espada"].set_ready(1.0 if progress.n.get("lamina", 0) == 1 else 0.0)
 	# no alto, o botão de gestos vira queda livre

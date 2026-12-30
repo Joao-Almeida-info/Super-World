@@ -1,6 +1,7 @@
 extends Node3D
 # O mundo respirando: o caramelo, galinhas, passarinhos, chuva, neve, areia, grilos e galo.
 const Bicho = preload("res://scripts/bicho.gd")
+const Fighter = preload("res://scripts/fighter.gd")
 var main
 var dog: Node3D
 var hens: Array = []       # [bicho, casa, alvo, espera]
@@ -320,6 +321,11 @@ func _sky(delta: float) -> void:
 	main.world.frio = move_toward(main.world.frio, main.world.frio_em(main.player.global_position) if not main.world.empty else 0.0, maxf(delta, 0.05) * 1.5)
 	if main.world.frio > 0.5:
 		pl = 2
+	# o mesmo vento que leva a neve bate na roupa, no cabelo e no capuz
+	var fora: bool = not main.in_room and main.masmorra == null and not main.espaco.on
+	var raj := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.00045) + 0.22 * sin(Time.get_ticks_msec() * 0.0019)
+	var forca := (2.6 + 2.8 * raj) if main.world.frio > 0.5 else 2.2 * weather * (0.6 + 0.4 * raj)
+	Fighter.brisa = Fighter.brisa.lerp(Vector3(0.886, 0, 0.463) * forca if fora else Vector3.ZERO, 1.0 - exp(-1.6 * delta))
 	fall.visible = weather * embaixo > 0.02
 	_frio(delta)
 	main.world.gray = weather * [0.75, 0.55, 0.5, 0.7, 0.3][pl]

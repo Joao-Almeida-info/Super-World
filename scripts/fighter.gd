@@ -48,6 +48,8 @@ var pull_b := Vector3.DOWN  # segunda mola, mais lenta, para as mechas não anda
 var pull_bv := Vector3.ZERO
 var on_solid := false
 var wind := 0.0
+static var brisa := Vector3.ZERO      # o vento do lugar (a neve sopra): bate em todo mundo que está no chão
+var capuz_m: Array = []      # panos do capuz: [material, osso]
 var jato := 0.0            # 0 a 1: voo rápido, tudo que é mole vira bandeira
 var gust := 0.0
 var last_pos := Vector3.INF
@@ -338,16 +340,18 @@ func apply_look(d: Dictionary) -> void:
 				_ribbon("pelvis", Vector3(0.070 + 0.040 * k, 1.078, 0.095 + thick * 0.8), Vector3(0, 0, 1), Vector3(1, 0, 0), 0.30 - 0.07 * k, 0.034, suit[2].darkened(0.10), suit[1])
 	else:
 		_hanging(d["cut"], suit)
-	coat = 1.0 if d["acc"] in [1, 5, 7] else 0.0
+	coat = 1.0 if d["acc"] in [1, 5, 7] or int(d["acc"]) == 0 and Look.ACESS.find("Capuz") in [int(d["acess"]), int(d.get("acess2", 0))] else 0.0
 	if not style in ["Careca", "Raspado"] and not Anime.CABELOS.has(style):
 		_hair(style, hairc, Look.cor(d, "tipc", Color(0, 0, 0, 0)))
 	var capuz: bool = Look.ACESS[d["acess"]] == "Capuz" or Look.ACESS[int(d.get("acess2", 0))] == "Capuz"
 	tem_capuz = capuz
+	capuz_m.clear()
 	if not capuz:
 		_extra(Look.EXTRAS[d["extra"]], hairc, skin, suit[2])
 	var ja: Array = skeleton.get_children()
 	_tail(Look.TAILS[Look.rabo(d)], hairc, skin)
-	_accessory(Look.ACCS[d["acc"]], suit, skin)
+	# quem põe o capuz e não leva nada nas costas ganha a capa comprida: é a mesma peça
+	_accessory("Capa longa" if capuz and int(d["acc"]) == 0 else Look.ACCS[d["acc"]], suit, skin)
 	atras = skeleton.get_children().filter(func(n): return not n in ja)
 	_trinket(Look.ACESS[d["acess"]], suit, skin)
 	if int(d.get("acess2", 0)) > 0 and d.get("acess2", 0) != d["acess"]:
@@ -4047,7 +4051,8 @@ func _soft(delta: float) -> void:
 	var acc := ((vel - last_vel) * 14.0).limit_length(45.0)
 	last_vel = last_vel.lerp(vel, 1.0 - exp(-14.0 * delta))
 	var sp := last_vel.length()
-	wind = lerpf(wind, clampf(sp / 13.0, 0.0, 1.8) + aura_size * 0.55, 1.0 - exp(-6.0 * delta))
+	var ar_l := brisa if not no_vento() else Vector3.ZERO
+	wind = lerpf(wind, clampf(sp / 13.0 + ar_l.length() * 0.11, 0.0, 1.8) + aura_size * 0.55, 1.0 - exp(-6.0 * delta))
 	# fase acumulada: se fosse tempo x vento, cada mudança de velocidade dava um tranco no pano
 	var voando := no_vento()
 	jato = lerpf(jato, smoothstep(12.0, 70.0, sp) if voando else 0.0, 1.0 - exp(-4.0 * delta))
@@ -4055,7 +4060,7 @@ func _soft(delta: float) -> void:
 	var goal := Vector3.DOWN / (1.0 + sp * 0.03) - last_vel.limit_length(26.0) * 0.05 - acc * 0.011
 	# o ki empurra tudo para cima
 	goal += Vector3.UP * aura_size * (1.75 if sp < 4.0 else 0.4)
-	goal += Vector3.UP * rise
+	goal += Vector3.UP * rise + ar_l * (0.075 + 0.030 * sin(gust * 0.7))
 	if jato > 0.01:
 		# o ar não é liso: rajadas de tamanhos diferentes puxam o cabelo para os lados
 		goal += Vector3(sin(gust * 0.37) + 0.6 * sin(gust * 0.83 + 2.0), sin(gust * 0.51 + 1.0) + 0.5 * sin(gust * 1.07), cos(gust * 0.43 + 0.5)) * 0.16 * jato
@@ -4074,6 +4079,14 @@ func _soft(delta: float) -> void:
 			x.set_shader_parameter("pull", to_model * pull)
 			x.set_shader_parameter("wind", wind)
 			x.set_shader_parameter("gust", gust)
+	for x in capuz_m:
+		var hi := skeleton.find_bone(x[1])
+		var so := (skeleton.get_bone_global_pose(hi).basis * skeleton.get_bone_global_rest(hi).basis.inverse()).orthonormalized().inverse() * to_model * pull - Vector3.DOWN
+		for y in [x[0], x[0].next_pass]:
+			if y:
+				y.set_shader_parameter("sopro", so.limit_length(1.5))
+				y.set_shader_parameter("brisa_k", wind)
+				y.set_shader_parameter("brisa_t", gust)
 	if an and not an.soltos.is_empty():
 		an.vento(to_model * pull, wind, gust)
 	# o ki corre no cabelo: pouco com a aura, muito transformado; estoura quando carrega
@@ -4087,9 +4100,9 @@ func _soft(delta: float) -> void:
 		for x in [m, m.next_pass]:
 			if x == null:
 				continue
-			x.set_shader_parameter("flow", head * pull - Vector3.DOWN)
-			x.set_shader_parameter("flow2", head * pull_b - Vector3.DOWN)
-			x.set_shader_parameter("air", wind + 2.6 * jato)
+			x.set_shader_parameter("flow", head * pull - Vector3.DOWN if not tem_capuz else Vector3.ZERO)
+			x.set_shader_parameter("flow2", head * pull_b - Vector3.DOWN if not tem_capuz else Vector3.ZERO)
+			x.set_shader_parameter("air", wind + 2.6 * jato if not tem_capuz else 0.0)
 			x.set_shader_parameter("surge", surge_now)
 			x.set_shader_parameter("gust", gust)
 	if panos.is_empty() and tails.is_empty():
@@ -4115,6 +4128,7 @@ func _soft(delta: float) -> void:
 	# o ar que chega no pano cresce com a velocidade, mas satura: disparar não vira prancha
 	var air := -last_vel.normalized() * (6.5 * (1.0 - exp(-sp / 9.0)) + 7.0 * jato) if sp > 0.05 else Vector3.ZERO
 	air += Vector3(0.35 * sin(gust * 0.31), 0.0, 0.3 * cos(gust * 0.23)) + Vector3.UP * aura_size * (3.4 if sp < 1.5 else 0.3)
+	air += ar_l
 	var push := (-acc * 0.07).limit_length(3.0)
 	if chao:            # subir e descer morro não sopra o pano
 		air.y = maxf(air.y, 0.0) if aura_size > 0.1 else air.y * 0.2

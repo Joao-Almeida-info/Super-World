@@ -5,7 +5,9 @@ uniform vec3 color : source_color = vec3(1.0);
 uniform vec4 glow : source_color = vec4(0.0);
 uniform float strands = 0.0;
 uniform float sway = 0.0;
+#include "res://shaders/capuz.gdshaderinc"
 void vertex() {
+	VERTEX = capuz_vento(VERTEX, NORMAL, UV2.x);
 	float k = UV.x * UV.x * sway;
 	VERTEX.x += sin(TIME * 3.2 - UV.x * 4.0) * k;
 	VERTEX.y += cos(TIME * 2.5 - UV.x * 5.0) * k * 0.4;

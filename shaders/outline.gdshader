@@ -8,7 +8,9 @@ uniform float bulk = 0.0;
 uniform float cut = -1.0; // só o corpo: roupa que está por cima
 #include "res://shaders/bulk.gdshaderinc"
 #include "res://shaders/coberto.gdshaderinc"
+#include "res://shaders/capuz.gdshaderinc"
 void vertex() {
+	if (solto > 0.0) VERTEX = capuz_vento(VERTEX, NORMAL, UV2.x);
 	if (bulk != 0.0) VERTEX += NORMAL * bulk * bulk_mask(vec3(UV, UV2.x), UV2.y);
 	if (cut > -0.5) VERTEX += NORMAL * shape_off(vec3(UV, UV2.x), UV2.y) + hb * face_move(vec3(UV, UV2.x), UV2.y);
 	// no sulco do pescoço fino o traço furava a pele

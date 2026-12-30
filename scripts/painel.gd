@@ -77,7 +77,10 @@ func open_it() -> void:
 	saindo = false
 	visible = true
 	main.fx.sound("bipe", 1.7, -8.0)
-	_aba(aba if aba in ["equipar", "ajustes", "online"] else "equipar", false)
+	# a mão risca o ar e o menu desce atrás dela
+	if main.player.grounded and not main.player.flying and not main.agua.swim:
+		main.player.gesture("p/menu")
+	_aba(aba if aba in ["equipar", "ajustes", "online", "status"] else "equipar", false)
 
 
 func close_it() -> void:
@@ -184,11 +187,9 @@ func _aba(k: String, som := true) -> void:
 	if som:
 		main.fx.sound("bipe", 2.0, -10.0)
 	match k:
-		"status", "livro", "mapa":
+		"livro", "mapa":
 			_fecha()
-			if k == "status":
-				main.ficha.open_it()
-			elif k == "livro":
+			if k == "livro":
 				main.livro.open_it(0)
 			else:
 				main._open_map(true)
@@ -208,7 +209,7 @@ func _enche() -> void:
 		c.queue_free()
 	var topo := HBoxContainer.new()
 	corpo.add_child(topo)
-	nome = _l({"equipar": "Equipar", "online": "Jogar junto"}.get(aba, "Ajustes"), 27)
+	nome = _l({"equipar": "Equipar", "online": "Jogar junto", "status": main.creator.hero_name()}.get(aba, "Ajustes"), 27)
 	nome.size_flags_horizontal = SIZE_EXPAND_FILL
 	topo.add_child(nome)
 	topo.add_child(_b("X", Vector2(52, 46), false, close_it))
@@ -220,6 +221,8 @@ func _enche() -> void:
 		_equipar()
 	elif aba == "online":
 		_online()
+	elif aba == "status":
+		_status()
 	else:
 		_ajustes()
 
@@ -278,6 +281,42 @@ func _equipar() -> void:
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		b.disabled = dono != ""
 		g.add_child(b)
+
+
+func _status() -> void:
+	var p = main.progress
+	var F = main.ficha
+	corpo.add_child(_l("Nível %d" % p.level, 22, AMBAR.darkened(0.15)))
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 16)
+	bar.add_theme_stylebox_override("background", C.style(Color(0.74, 0.79, 0.87, 0.9), 3))
+	bar.add_theme_stylebox_override("fill", C.style(AMBAR, 3))
+	bar.max_value = p.need()
+	bar.value = p.xp
+	corpo.add_child(bar)
+	corpo.add_child(_l("%d de %d de experiência.  %s" % [p.xp, p.need(), ("%d ponto%s para usar" % [p.points, "" if p.points == 1 else "s"]) if p.points > 0 else "Sem pontos agora"], 17))
+	var now: Dictionary = F.valores()
+	for r in F.ROWS:
+		var h := HBoxContainer.new()
+		h.size_flags_vertical = SIZE_EXPAND_FILL
+		h.add_theme_constant_override("separation", 10)
+		corpo.add_child(h)
+		var c := ColorRect.new()
+		c.color = (r[2] as Color).darkened(0.12)
+		c.custom_minimum_size = Vector2(5, 0)
+		h.add_child(c)
+		var a := _l("%s  %d" % [r[1], p.lv[r[0]]], 21)
+		a.size_flags_horizontal = SIZE_EXPAND_FILL
+		h.add_child(a)
+		h.add_child(_l(now[r[0]], 21, Color(TINTA, 0.75)))
+		var k: String = r[0]
+		var b := _b("+", Vector2(64, 44), p.points > 0, func():
+			F._add(k)
+			_enche.call_deferred())
+		b.disabled = p.points <= 0
+		b.size_flags_vertical = SIZE_SHRINK_CENTER
+		h.add_child(b)
 
 
 func _capuz(cap: int, com: bool) -> void:
