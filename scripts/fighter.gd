@@ -2619,6 +2619,8 @@ func _feet(delta: float) -> void:
 			pisou[sd] = true
 			if velocity.length() > 0.7:
 				var pai = get_parent()
+				if "molhado" in pai and pai.molhado != null and pai.molhado.nivel > 0.3:
+					pai.molhado.pisa(self, Vector3(A.x, global_position.y + foot_y[sd], A.z))
 				if "pegadas" in pai and pai.pegadas != null and pai.world.frio > 0.3:
 					pai.pegadas.pisa(self, sd, Vector3(A.x, global_position.y + foot_y[sd], A.z), clampf(0.75 + velocity.length() * 0.03, 0.75, 1.0))
 				passo.emit(sd, Vector3(A.x, global_position.y + foot_y[sd], A.z))

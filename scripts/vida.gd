@@ -33,8 +33,8 @@ func _ready() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var q := QuadMesh.new()
 	mm.mesh = q
-	mm.instance_count = 420
-	for i in 420:
+	mm.instance_count = 760
+	for i in 760:
 		mm.set_instance_transform(i, Transform3D.IDENTITY)
 	fall.multimesh = mm
 	fall_m.shader = load("res://shaders/tempo.gdshader")
@@ -388,13 +388,14 @@ func _frio(delta: float) -> void:
 
 
 func _kind(pl: int) -> void:
-	fall.multimesh.visible_instance_count = 420 if main.gfx > 0 else 200
+	# chuva de verdade é muito risco fino, e não poucos grossos
+	fall.multimesh.visible_instance_count = ([200, 420, 620, 760] if pl in [0, 3] else [200, 420, 420, 420])[main.gfx]
 	# cor, vento, tamanho, risco ou floco, balanço
 	var k: Array = [
-		[Color(0.80, 0.90, 1.0, 0.62), Vector3(2.5, -22.0, 0.6), Vector2(0.018, 0.9), 1.0, 0.0],
+		[Color(0.80, 0.90, 1.0, 0.50), Vector3(2.5, -22.0, 0.6), Vector2(0.012, 0.85), 1.0, 0.0],
 		[Color(1.0, 0.80, 0.55, 0.42), Vector3(17.0, -0.7, 4.0), Vector2(0.020, 1.1), 1.0, 0.3],
 		[Color(1.0, 1.0, 1.0, 0.95), Vector3(1.3, -2.4, 0.5), Vector2(0.075, 0.075), 0.0, 0.5],
-		[Color(0.88, 0.68, 1.0, 0.55), Vector3(1.5, -24.0, -1.0), Vector2(0.016, 0.8), 1.0, 0.0],
+		[Color(0.88, 0.68, 1.0, 0.55), Vector3(1.5, -24.0, -1.0), Vector2(0.011, 0.8), 1.0, 0.0],
 		[Color(1.0, 0.50, 0.18, 0.95), Vector3(0.7, 0.8, 0.3), Vector2(0.060, 0.060), 0.0, 0.8],
 	][pl]
 	var names := ["color", "wind", "size", "streak", "sway"]

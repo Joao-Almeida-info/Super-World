@@ -11,6 +11,8 @@ uniform float calm = 0.0;
 uniform float sway = 0.0;
 uniform vec2 offset;
 #include "res://shaders/frio.gdshaderinc"
+#include "res://shaders/molhado.gdshaderinc"
+varying vec3 cena;
 varying float nev_v;
 varying float cima;
 varying vec3 p;
@@ -19,6 +21,7 @@ varying vec2 fu;          // tecido da face, já pronto
 varying float cimo;
 void vertex() {
 	p = VERTEX;
+	cena = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	nev_v = gelo((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz);
 	cima = normalize(mat3(MODEL_MATRIX) * NORMAL).y;
 	q = NORMAL;
@@ -99,8 +102,27 @@ void fragment() {
 	NORMAL = n;
 	vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	// perto do chão chega menos céu
+	vec3 brilha = vec3(0.0);
+	if (molha > 0.01) {
+		// o que olha para cima encharca; a parede só escorre
+		mediump float topo = smoothstep(0.10, 0.60, cima) * (1.0 - ne);
+		c = encharca(c, mix(0.30, 1.0, topo));
+		vec3 I = (INV_VIEW_MATRIX * vec4(normalize(VERTEX), 0.0)).xyz;
+		brilha = m_beira * pow(1.0 - max(-dot(I, wn), 0.0), 4.0) * molha * topo * (m > 0.35 ? 0.38 : 0.12);
+		// calçada e pátio: a poça mora na junta e na pedra gasta. Mesa e telhado não
+		if (m_poca > 0.5 && cima > 0.985 && p.y < 0.40 && cam < 70.0 && m > 0.35) {
+			mediump float a = poca(cena.xz + offset, 1.0 - h * 0.8, (1.0 - ne) * smoothstep(70.0, 45.0, cam));
+			if (a > 0.01) {
+				float f;
+				vec3 e = poca_cor(cena, CAMERA_POSITION_WORLD, f);
+				c = mix(c, c * 0.46 * (1.0 - f), a);
+				brilha = mix(brilha, e * f, a);
+				NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, a));
+			}
+		}
+	}
 	ALBEDO = c;
-	EMISSION = c * ambient(wn.y) * 1.25 * cimo * (0.70 + 0.45 * h);
+	EMISSION = c * ambient(wn.y) * 1.25 * cimo * (0.70 + 0.45 * h) + brilha;
 	ROUGHNESS = 1.0;
 }
 void light() {

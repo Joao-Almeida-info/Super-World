@@ -15,6 +15,10 @@ uniform vec3 rocha : source_color = vec3(0.56, 0.46, 0.38);
 uniform vec3 pico : source_color = vec3(0.96, 0.97, 1.0);
 uniform vec3 copa : source_color = vec3(0.20, 0.45, 0.20);
 #include "res://shaders/frio.gdshaderinc"
+#ifdef LONGE
+#define MOLHA_SO
+#endif
+#include "res://shaders/molhado.gdshaderinc"
 varying mediump vec2 frio_v;       // quanto é neve, quanto é mato
 #define snow frio_v.x
 #define green frio_v.y
@@ -179,8 +183,30 @@ void fragment() {
 		NORMAL = n;
 		wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	}
+	vec3 brilha = vec3(0.0);
+	if (molha > 0.01) {
+		mediump float seco = max(snow, 0.0);
+		c = encharca(c, 1.0 - seco);
+#ifndef LONGE
+		vec3 I = (INV_VIEW_MATRIX * vec4(normalize(VERTEX), 0.0)).xyz;
+		// tudo molhado brilha quando o olhar passa rasante; mato menos, terra batida e pedra mais
+		brilha = m_beira * pow(1.0 - max(-dot(I, wn), 0.0), 4.0) * molha * (1.0 - seco) * mix(0.10, 0.34, max(max(rock, sand), bare));
+		if (m_poca > 0.5 && cam < 90.0 && slope > 0.975) {
+			// no sulco da roda e na terra nua a água para primeiro
+			mediump float capim = green * (1.0 - bare);      // o mato bebe: ali a poça é pouca, e de longe some na folha
+			mediump float m = poca(wp, 1.0 - h + sulco * 0.9 + bare * 0.35 - capim * 0.34, smoothstep(0.975, 0.992, slope) * (1.0 - rock) * (1.0 - sand) * (1.0 - seco) * smoothstep(mix(90.0, 46.0, capim), mix(60.0, 24.0, capim), cam));
+			if (m > 0.01) {
+				float f;
+				vec3 e = poca_cor(vec3(sp.x, wy, sp.y), CAMERA_POSITION_WORLD, f);
+				c = mix(c, c * 0.42 * (1.0 - f), m);
+				brilha = mix(brilha, e * f, m);
+				NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(nw, 0.0)).xyz, m));
+			}
+		}
+#endif
+	}
 	ALBEDO = c;
-	EMISSION = c * ambient(wn.y) * (0.85 + 0.45 * h);
+	EMISSION = c * ambient(wn.y) * (0.85 + 0.45 * h) + brilha;
 	ROUGHNESS = 1.0;
 }
 void light() {

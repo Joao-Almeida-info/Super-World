@@ -271,6 +271,11 @@ func dust(pos: Vector3, count: int, spread: float, color := Color(0.72, 0.64, 0.
 	# no gelo o que sobe é neve, não terra
 	if get_parent().get("world") and get_parent().world.frio > 0.5 and color.r > color.b and color.r < 0.8:
 		color = Color(0.95, 0.97, 1.0, color.a)
+	# chão molhado não solta pó: solta água
+	var mo = get_parent().get("molhado")
+	if mo != null and mo.molhou() and color.r > color.b + 0.05 and get_parent().world.frio < 0.5:
+		mo.espirra(pos, count, spread)
+		return
 	for i in count:
 		var a := TAU * i / count + randf()
 		var dir := Vector3(cos(a), 0, sin(a))

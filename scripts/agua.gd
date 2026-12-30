@@ -182,6 +182,9 @@ func tick(delta: float) -> void:
 		lens = maxf(0.0, lens - delta * (0.55 + sp * 0.012))      # saiu da água: escorre em menos de dois segundos
 	if under > 0.5:
 		lens = 1.0
+	elif main.gfx >= 2 and main.molhado != null and main.molhado.fora() and main.vida.fall.visible:
+		# chuva na lente: umas poucas, e mais quando se voa de cara para ela
+		lens = maxf(lens, main.molhado.chove() * (0.20 if p.flying and sp > 14.0 else 0.07))
 	for i in 3:
 		var c: Gotas = spray[i]
 		var s: float = [1.0, -1.0, 0.0][i]

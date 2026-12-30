@@ -47,6 +47,7 @@ var painel
 var livro
 var gestos
 var pegadas
+var molhado                  # poça, respingo e chão encharcado
 var casos
 var irmaos
 var vigias
@@ -740,6 +741,7 @@ func _recenter() -> void:
 	var d := Vector3(snappedf(p.x, 128.0), 0, snappedf(p.z, 128.0))
 	world.shift(d.x, d.z)
 	vida.shift(-d)
+	molhado.shift(-d)
 	cam_focus -= d
 	for c in get_children():
 		if c is Node3D and c != world and c != fx:
@@ -953,6 +955,9 @@ func _build_ui() -> void:
 	agua = load("res://scripts/agua.gd").new()
 	agua.main = self
 	add_child(agua)
+	molhado = load("res://scripts/molhado.gd").new()
+	molhado.main = self
+	add_child(molhado)
 	pegadas = load("res://scripts/pegadas.gd").new()
 	pegadas.main = self
 	add_child(pegadas)
@@ -2131,6 +2136,7 @@ func _process(delta: float) -> void:
 	vigias.tick(delta)
 	risco_t = maxf(0.0, risco_t - delta)
 	vida.tick(delta)
+	molhado.tick(delta)
 	if pf:
 		lab.marca("vida")
 	saga_d += delta

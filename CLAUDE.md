@@ -48,6 +48,7 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - Objeto `RefCounted` com `await` precisa de alguém segurando: solto, ele some na primeira pausa e o resto não acontece (foi assim que o arrozal ficou vazio).
 
 - `tools/folego/`: peça em C que avisa o Android 13+ do ritmo do jogo, para o processador não baixar a marcha. `monta.sh PASTA` gera; a pasta entra como `res://folego/` só na cópia que vira APK (aqui tem `.gdignore`). O jogo usa em `perf.gd` se existir.
+- `molhado.gd` + `shaders/molhado.gdshaderinc`: chão encharcado, poça com reflexo, anel e respingo. Chão novo que toma chuva inclui o `.gdshaderinc` e entra em `_mats()`. `fx.dust` vira água sozinho quando está molhado.
 - `models/anime/pelo_*.res`: barba e cabeça raspada prontas. Mexeu em `barba.gd`? Rode `tools/pelos.gd`.
 - Gente, bicho e casa que aparecem no meio do voo: nunca calcular malha na hora. Arquivo pronto, outro fio, ou um pedaço por quadro.
 

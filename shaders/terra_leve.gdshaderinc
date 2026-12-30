@@ -49,6 +49,8 @@ vec3 lampadas(vec3 n) {
 }
 #endif
 #include "res://shaders/frio.gdshaderinc"
+#define MOLHA_SO
+#include "res://shaders/molhado.gdshaderinc"
 varying mediump vec2 frio_v;       // quanto é neve, quanto é mato
 #define snow frio_v.x
 #ifdef SEMLUZ
@@ -170,6 +172,7 @@ void fragment() {
 	c = mix(c, pedra_v * (0.30 + 1.45 * mix(t2.b, t1.b, 0.30 + 0.30 * longe_v.x)), rock);
 	c *= mix(vec3(0.80, 0.90, 0.86), vec3(1.20, 1.10, 0.92), smoothstep(0.25, 0.75, mac));
 	c *= sombra_c;
+	if (molha > 0.01) c = encharca(c, 0.72 * (1.0 - snow));
 #ifdef SEMLUZ
 	mediump vec3 sol = sol_v;
 	if (luz_n > 0) sol += lampadas(nw);
@@ -283,6 +286,7 @@ void fragment() {
 		NORMAL = n;
 		wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	}
+	if (molha > 0.01) c = encharca(c, 0.72 * (1.0 - snow));
 #ifdef SEMLUZ
 	vec3 sol = sol_cor * clamp(dot(wn, sol_dir) * 0.9 + 0.1, 0.0, 1.0);
 	if (luz_n > 0) sol += lampadas(wn);

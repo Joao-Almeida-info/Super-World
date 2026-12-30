@@ -1,6 +1,7 @@
 // GRAMA FIO POR FIO: cada fio é uma tira de verdade, sem imagem nem recorte. A malha só diz onde o fio nasce, para onde olha
 // e em que altura dele está este ponto; a forma, a curva e o vento são contas daqui
 #include "res://shaders/luz.gdshaderinc"
+uniform float molha = 0.0;        // capim molhado escurece
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform vec3 who;               // o herói: afasta o capim com o corpo
 uniform vec3 anda;              // para onde e quão depressa ele vai: deita o capim atrás
@@ -95,8 +96,9 @@ void vertex() {
 }
 void fragment() {
 	NORMAL = vn;
-	ALBEDO = cor;
-	EMISSION = cor * ambient(1.0) * amb_k;
+	vec3 cr = cor * mix(vec3(1.0), vec3(0.66, 0.72, 0.62), molha);
+	ALBEDO = cr;
+	EMISSION = cr * ambient(1.0) * amb_k;
 	ROUGHNESS = 1.0;
 }
 void light() {

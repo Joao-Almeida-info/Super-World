@@ -20,7 +20,8 @@ void vertex() {
 	vec3 up = streak > 0.5 ? normalize(wind) : normalize((INV_VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	vec3 side = normalize(cross(up, to));
 	vec3 w = CAMERA_POSITION_WORLD + rel + side * VERTEX.x * size.x + up * VERTEX.y * size.y;
-	fade = smoothstep(7.2, 5.0, length(rel)) * smoothstep(0.5, 1.6, length(rel)) * step(h(i + 5.0), power);
+	// risco colado na lente virava um poste branco na tela: ele some antes de chegar
+	fade = smoothstep(7.2, 5.0, length(rel)) * (streak > 0.5 ? smoothstep(1.5, 3.4, length(rel)) : smoothstep(0.5, 1.6, length(rel))) * step(h(i + 5.0), power);
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 }
 void fragment() {

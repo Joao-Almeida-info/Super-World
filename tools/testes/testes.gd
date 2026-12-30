@@ -99,6 +99,14 @@ func _process(_d):
 			main.player.flying = true; main.player.global_position.y += 25.0; main.player.ki = 100.0; main.player.alterna_espada()
 			prova("puxa a espada voando", main.player.porte == "p/lam_saca"); main.player.on_button("blast")
 			prova("corte de ki voando", main.player.anim.assigned_animation.begins_with("p/lam_")); main.progress.n["lamina"] = 0; main.player.armado = false
+			# chuva: encharca, espirra em vez de levantar pó, não entra na masmorra, e seca
+			var mo = main.molhado; main.player.flying = false; main.player.global_position.y = main.world.ground(main.player.global_position.x, main.player.global_position.z); main.set_gfx(2); main.vida.weather = 1.0; mo.nivel = 0.0
+			for i in 400: mo.tick(0.05)
+			prova("chuva encharca", mo.nivel > 0.95 and mo.molhou() and float(main.world.ground_mat.get_shader_parameter("molha")) > 0.9)
+			var px: int = mo.prox; main.fx.dust(main.player.global_position, 5, 1.0); prova("queda no molhado espirra", mo.prox != px)
+			main.vida.weather = 0.0
+			for i in 3200: mo.tick(0.05)
+			prova("depois seca", mo.nivel < 0.01 and float(main.world.ground_mat.get_shader_parameter("molha")) < 0.01)
 			t0 = f; et = 7; andar = 0; main.travel(main.world.sitios[0]["pos"] + Vector2(900, 0)); main.player.flying = true
 		7:
 			# chegar voando nos lugares de parar e olhar: a obra em pedaços tem que terminar
