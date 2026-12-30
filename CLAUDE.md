@@ -68,4 +68,6 @@ A última linha tem que dizer `0 ruins`. O teste usa o progresso salvo da pasta 
 `tools/testes/rede.gd` põe dois jogadores na mesma sala: abra dois processos com `QUEM=a` e `QUEM=b` e a mesma `SALA=123456`.
 
 ## Publicar (só o João, ou com o sim dele)
+Em 30/12/2026 o João deixou o sim dado para o Claude que trabalha com ele: conserto e melhoria testados (`0 ruins`) vão direto. História, falas, gasto de voz e qualquer coisa que apague progresso continuam precisando de pergunta.
+
 Aumente `config/version` e `config/build` em `project.godot` e junte na `main`. O GitHub monta tudo, e o jogo se atualiza ao abrir.
