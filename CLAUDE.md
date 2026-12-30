@@ -52,6 +52,7 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 
 - Viagem pelo mapa troca a origem do mundo sem mover os nós: quem cria gente fora de `places` usa `Casos.alinha()`.
 - `? :` encadeado em shader precisa de `if`: o Godot lê errado.
+- O Android 15 trava em 60 quem se declara jogo. Por isso o APK sai com `package/app_category=8` (vídeo), não 2 (jogo). Só muda com APK novo.
 
 ## Testar
 ```
