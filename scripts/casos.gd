@@ -348,14 +348,40 @@ func usa() -> Dictionary:
 	if not is_instance_valid(no) or main.player.global_position.distance_to(no.global_position) > 3.2:
 		return {}
 	var e := _etapa(atual())
+	if e.get("t", "") == "fica" and e.get("noite", false) and main.world.night < 0.55:
+		return {"kind": "caso_noite", "id": no_id, "label": "Esperar a noite", "npc": no}
 	if e.get("t", "fala") != "fala":
 		return {}
 	return {"kind": "caso", "id": no_id, "label": "Conversar", "npc": no}
 
 
+# senta do lado e deixa a tarde passar: ninguém precisa ficar quinze minutos olhando para o céu
+func espera_noite() -> void:
+	var pl = main.player
+	var w = main.world
+	main.talking = true
+	main._free_touch()
+	pl.gesture("p/senta")
+	main._msg("A tarde passa.", 4.0)
+	var de: float = w.clock
+	var falta := fposmod(0.785 - de, 1.0)
+	var k := 0.0
+	while k < 1.0:
+		await get_tree().process_frame
+		if not is_instance_valid(pl) or pl.dead or not main.started:
+			break
+		k = minf(1.0, k + get_process_delta_time() / 5.0)
+		w.clock = fposmod(de + falta * smoothstep(0.0, 1.0, k), 1.0)
+	main.talking = false
+	main.progress.save()
+
+
 func conversa() -> void:
 	var c := atual()
 	if c.is_empty():
+		return
+	# toque repetido bem na hora em que o passo muda: não há mais o que conversar aqui
+	if aberto() and not _etapa(c).is_empty() and _etapa(c).get("t", "fala") != "fala":
 		return
 	if not aberto():
 		await main._say(c["quem"], c["abre"])

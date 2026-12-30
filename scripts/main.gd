@@ -72,6 +72,7 @@ var level_t := 0.0
 var in_room := false
 var rastro = null              # a trilha até o acampamento, no passo 1
 var sulco = null               # o pé que arrasta (sulco.gd)
+var rumo = preload("res://scripts/rumo.gd").new(self)     # o que fazer quando não há missão
 var dentro = null              # o mundo de dentro (dentro.gd), do gesto até o ki voltar
 var masmorra = null            # a masmorra do Brann, quando se está dentro dela
 var wins := 0
@@ -141,6 +142,8 @@ var goal := {}            # lugar da missão atual
 var goal_key := ""
 var fight := {}           # luta de lugar em andamento: id, tipo, restantes
 var fight_wait := 0.0
+var emb_lim := 75.0            # quanto tempo andando até a próxima emboscada; cresce a cada uma no mesmo lugar
+var emb_em := Vector2(INF, INF)
 var goal_label: Label
 var boss_label: Label
 var save_t := 0.0
@@ -2552,6 +2555,7 @@ func _talk_camera(delta: float) -> bool:
 # ---------- mundo vivo ----------
 func _world_logic(delta: float) -> void:
 	livre.passo(delta)
+	rumo.tick(delta)
 	if player_dead or map_open or talking:
 		return
 	save_t += delta
@@ -2641,9 +2645,16 @@ func _world_logic(delta: float) -> void:
 	var safe: Dictionary = places.inside(player.global_position, 90.0)
 	safe_now = safe
 	var quiet: bool = safe.is_empty() or not safe["kind"] in ["vila", "santuario"]
-	calm = calm + delta if quiet and player.velocity.length() < 16.0 and player.altitude() < 25.0 and not in_room else 0.0
-	if calm > 40.0:
+	# quem parou para olhar, sentar ou resolver um caso não é interrompido; e no mesmo lugar eles vão desistindo
+	var aqui: Vector2 = world.to_abs(player.global_position)
+	var ocupado: bool = player.gesto != "" or player.velocity.length() < 1.0 or goal_abs().x != INF and goal_abs().distance_to(aqui) < 60.0 or not places.inside(player.global_position, 60.0).is_empty()
+	calm = 0.0 if not quiet or player.velocity.length() >= 16.0 or player.altitude() >= 25.0 or in_room else calm if ocupado else calm + delta
+	if emb_em.x == INF or emb_em.distance_to(aqui) > 900.0:
+		emb_lim = 75.0
+	if calm > emb_lim:
 		calm = 0.0
+		emb_lim = minf(emb_lim * 1.7, 420.0)
+		emb_em = aqui
 		_msg("Emboscada!", 1.5)
 		fight = {"id": "", "kind": "emboscada", "left": 0}
 		_spawn_enemy()
@@ -3212,7 +3223,11 @@ func _goal_update() -> void:
 
 func goal_abs() -> Vector2:
 	if goal.is_empty() and world.planet == 0 and casos != null and progress.hunt == "":
-		return casos.alvo()
+		var ca: Vector2 = casos.alvo()
+		if ca.x != INF:
+			return ca
+	if goal.is_empty() and rumo.alvo().x != INF:
+		return rumo.alvo()
 	return goal.get("pos", Vector2(INF, INF))
 
 
@@ -3248,6 +3263,9 @@ func _hud_goal() -> void:
 		t += ("\n" if t != "" else "") + casos.texto()
 		var dc: float = casos.alvo().distance_to(world.to_abs(player.global_position))
 		t += "  -  " + ("%d m" % int(dc) if dc < 1000.0 else "%.1f km" % (dc / 1000.0))
+	if rumo.texto() != "":
+		var dr: float = rumo.alvo().distance_to(world.to_abs(player.global_position))
+		t += ("\n" if t != "" else "") + rumo.texto() + "  -  " + ("%d m" % int(dr) if dr < 1000.0 else "%.1f km" % (dr / 1000.0))
 	if not progress.job.is_empty():
 		t += "\nPedido: %s" % progress.job["texto"]
 	var hu: String = aventura.hunt_text()
@@ -3365,6 +3383,8 @@ func _use() -> void:
 			await espadas.pega(u)
 		"caso":
 			await casos.conversa()
+		"caso_noite":
+			await casos.espera_noite()
 		"fogueira":
 			await irmaos.senta()
 		"roda":

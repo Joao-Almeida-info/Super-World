@@ -145,6 +145,15 @@ func _process(_d):
 			if f - t0 == 900:
 				prova("ninguém preso depois %s %s" % [P.action, E2.state], P.action != "nq_solta" and E2.state != "preso")
 				P.action = ""; P.start_action("nq_carga", 9.0); main.btn["atk"] = false
+			if f - t0 == 1105:
+				# sem missão nenhuma, o jogo aponta algo; e o próximo é de outro tipo
+				var R = main.rumo; var pg = main.progress; var gch = pg.chapter; var gn = pg.n.duplicate(); var gg = main.goal
+				pg.chapter = 1; main.goal = {}; pg.hunt = ""; pg.job = {}
+				for c in main.casos.CASOS: pg.n["caso_" + c["id"]] = 1
+				pg.n["caso_em"] = ""; R.planeta = main.world.planet; R.tipo = ""; R.tick(0.1); R.tick(0.1); var t1: String = R.tipo
+				prova("rumo aponta algo: %s" % R.texto(), t1 != "" and R.alvo().x != INF); R._troca(); prova("rumo muda de tipo: %s" % R.tipo, R.tipo != t1)
+				pg.n["caso_sanfona"] = 1; pg.n.erase("caso_sanfona"); pg.n["caso_em"] = "sanfona"; pg.n["caso_passo"] = 2; main.world.night = 0.0; main.casos.conversa(); prova("toque repetido não quebra o caso", int(pg.n["caso_passo"]) == 2 and not main.talking)
+				pg.n = gn; pg.chapter = gch; main.goal = gg; R.tipo = ""; R.ativo = false
 			if f - t0 == 1100: prova("carga larga sozinha", P.action not in ["nq_carga", "nq_solta"]); main.livre.para(); prova("devolve a Nanquim", main.progress.espada == "velha" and not P.pesada() and not main.espadas.tem("nanquim"))
 			if f - t0 < 1110: return false
 			main.travel(main.world.spawn + Vector2(-90, -60)); main.fight_wait = 99.0; et = 9; t0 = f; nq = {}
