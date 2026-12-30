@@ -25,6 +25,7 @@ var larga := 1.0            # ombro de gente grande pede manto maior
 var barra := 0.0
 var calma := 0.0            # relógio lento: o pano grosso nunca treme
 var rumo_v := Vector3.ZERO
+var corre := 0.0             # 0 andando, 1 na corrida
 var inclina := Vector3.ZERO # para onde o manto inteiro está pendendo
 var vulto_m: ShaderMaterial = null
 
@@ -160,20 +161,23 @@ func _molda(k: float) -> void:
 
 
 func quer_abrir() -> float:
-	var sp := Vector2(f.velocity.x, f.velocity.z).length()
 	if f.get("dead") == true or f.get("caido") == true:
-		return 1.0
-	if str(f.get("action") if f.get("action") != null else "") != "" or f.no_vento() or f.aura_size > 0.25 or f.get("armado") == true or f.get("guard_up") == true:
-		return 1.0
+		return 0.55
+	# na briga e no voo a frente se afasta e o braço sai; o ombro e as costas continuam cobertos
+	if str(f.get("action") if f.get("action") != null else "") != "" or f.aura_size > 0.25 or f.get("armado") == true or f.get("guard_up") == true:
+		return 0.55
 	var pose: String = f.anim.assigned_animation
 	if pose.begins_with("p/idle") or pose.begins_with("p/side_") or pose == "p/back" or pose.begins_with("p/lam_") or pose == "p/menu" or pose == "p/nada" or pose == "p/boia":
-		return 1.0
+		return 0.55
 	if pose in ["p/senta", "p/medita", "p/baixa", "p/deita"]:
-		return 0.7      # sentado, o pano abre no joelho e escorre para trás
-	return smoothstep(2.6, 5.5, sp)
+		return 0.5      # sentado, o pano abre no joelho e escorre para trás
+	if f.no_vento():
+		return 0.22
+	return 0.16 * corre
 
 
 func step(delta: float, caps: Array, air: Vector3, push: Vector3, gust: float, floor_y: float, hang := -9.0, gn := Vector3.UP) -> void:
+	corre = lerpf(corre, smoothstep(2.6, 7.0, Vector2(f.velocity.x, f.velocity.z).length()) if not f.no_vento() else 0.0, 1.0 - exp(-4.0 * delta))
 	var quer := quer_abrir()
 	if absf(quer - abre) > 0.002:
 		abre = move_toward(abre, quer, delta * (4.5 if quer > abre else 1.4))
@@ -201,15 +205,14 @@ func step(delta: float, caps: Array, air: Vector3, push: Vector3, gust: float, f
 # Pano pesado no vento não bate na barra: ele pende inteiro, numa linha só do ombro ao pé,
 # e uma onda comprida desce por ele devagar
 func _pende(delta: float, air: Vector3) -> void:
-	var quer := (Vector3(air.x, 0, air.z) * 0.056).limit_length(0.34)
+	var quer := (Vector3(air.x, 0, air.z) * lerpf(0.056, 0.092, corre)).limit_length(lerpf(0.34, 0.60, corre))
 	# e nunca pende parado: vai e volta de lado, sem pressa
-	quer += Vector3(-quer.z, 0, quer.x) * 0.38 * sin(calma * 0.55) + quer * 0.22 * sin(calma * 0.8 + 1.0)
+	quer += Vector3(-quer.z, 0, quer.x) * 0.38 * (1.0 - 0.7 * corre) * sin(calma * 0.55) + quer * 0.22 * (1.0 - 0.5 * corre) * sin(calma * 0.8 + 1.0)
 	inclina = inclina.lerp(quer, 1.0 - exp(-1.5 * delta))
 	if fresh:
 		return
-	if abre > 0.3:
+	if f.no_vento():
 		_voa(delta, air)
-	if abre > 0.95:
 		return
 	var basis_f: Basis = f.global_transform.basis
 	var base: Transform3D = Transform3D(basis_f, Vector3.ZERO) * f.model.transform * f.skeleton.transform
@@ -219,7 +222,7 @@ func _pende(delta: float, air: Vector3) -> void:
 	var forca := inclina.length()
 	var rumo := inclina / forca if forca > 0.001 else Vector3.ZERO
 	var a := (1.0 - exp(-13.0 * delta)) * (1.0 - abre)
-	var junto := smoothstep(0.7, 0.2, abre)
+	var junto := smoothstep(0.7, 0.55, abre)
 	for j in range(fix, GH):
 		var s := (j - 1.0) / (GH - 2.0)
 		var onda_j := minf(1.0, s * 2.6)
@@ -230,6 +233,9 @@ func _pende(delta: float, air: Vector3) -> void:
 			var lado := n.dot(rumo)
 			# de onde o vento vem o pano encosta no corpo; do outro lado ele enche
 			var alvo := home + inclina * s * (1.0 + 0.35 * maxf(lado, 0.0))
+			# na corrida a barra sobe com o ar e solta a passada; a onda corre mais
+			alvo.y += s * s * forca * (0.10 + 0.34 * corre)
+			alvo += n * corre * 0.028 * s * sin(calma * 3.6 - j * 0.9 + i * 1.1)
 			alvo += n * (onda_j * (0.012 + 0.13 * forca) * sin(calma - j * 0.62 + i * 0.75) + (0.16 if lado > 0.0 else 0.03) * forca * lado * sin(PI * minf(s * 0.8 + 0.1, 1.0)))
 			var novo := q[k].lerp(alvo, a)
 			# perna e mão empurram o pano por dentro, e ele contorna sem deixar passar
@@ -239,38 +245,32 @@ func _pende(delta: float, air: Vector3) -> void:
 				var dy: float = absf(novo.y - mp.y)
 				if dy < 0.46:
 					var falta: float = (mp.x - xf.origin.x) * n.x + (mp.z - xf.origin.z) * n.z + m[1] - ((novo.x - xf.origin.x) * n.x + (novo.z - xf.origin.z) * n.z)
-					if falta > 0.0:
+					if falta > 0.0 and (i > 1 and i < GW - 2 or corre < 0.3):      # correndo, a perna sai pela frente aberta
 						fora = maxf(fora, falta * smoothstep(0.46, 0.16, dy))
 			novo += n * fora * junto
 			old[k] = old[k].lerp(novo, 0.35 * (1.0 - abre)) + (novo - q[k]) * 0.65
 			q[k] = novo
 
 
-# correndo ou voando ele não embola: estica inteiro para trás, com uma onda comprida do ombro à ponta
+# no ar ele continua em volta do corpo, esticado para onde o vento corre
 func _voa(delta: float, air: Vector3) -> void:
-	var forca := smoothstep(2.0, 6.0, air.length())
-	rumo_v = rumo_v.lerp(air.normalized() * forca, 1.0 - exp(-5.0 * delta))
-	if rumo_v.length() < 0.05:
-		return
+	var forca := smoothstep(1.0, 6.0, air.length())
+	rumo_v = rumo_v.lerp(air.normalized() * forca, 1.0 - exp(-3.5 * delta))
 	var sc: float = f.model.scale.y
-	var d := (Vector3.DOWN * 0.75 + rumo_v * 1.25).normalized()
-	var lado: Vector3 = f.global_transform.basis.x
-	var cima := d.cross(lado).normalized()
-	if cima.y < 0.0:
-		cima = -cima
-	var meio := q[GW + GW / 2]
-	var a := (1.0 - exp(-9.0 * delta)) * abre * minf(1.0, rumo_v.length() * 1.3)
-	var des := 0.0
+	var xf: Transform3D = Transform3D(f.global_transform.basis, Vector3.ZERO) * f.model.transform * f.skeleton.transform * f.skeleton.get_bone_global_pose(bone)
+	var d := (Vector3.DOWN * 0.8 + rumo_v * 1.15).normalized()
+	var c0: Vector3 = xf * (rest_inv * Vector3(0, FILAS[1], -0.034))
+	var a := 1.0 - exp(-8.0 * delta)
 	for j in range(fix, GH):
-		des += len_v[j * GW + GW / 2]
 		var s := (j - 1.0) / (GH - 2.0)
+		var meio: Vector3 = c0 + d * ((FILAS[1] - FILAS[j]) * sc)
+		var eixo := rest_inv * Vector3(0, FILAS[j], -0.03)
 		for i in GW:
 			var k := j * GW + i
-			var w := (i / (GW - 1.0) - 0.5) * 2.0
-			var alvo := meio + d * des + lado * (w * lerpf(0.26, 0.34, s) * sc)
-			# as beiradas abraçam as costas em cima e abrem embaixo; a onda desce por ele inteiro
-			alvo -= cima * absf(w) * absf(w) * lerpf(0.13, 0.03, s) * sc
-			alvo += cima * (0.02 + 0.075 * s) * sin(calma * 3.4 - s * 4.2 + w * 0.9) * sc
+			var rad: Vector3 = xf.basis * (rest[k] - eixo)
+			rad -= d * rad.dot(d) * s
+			var alvo: Vector3 = meio + rad * lerpf(1.0, 0.72, s)
+			alvo += rad.normalized() * (0.015 + 0.055 * s) * sin(calma * 2.8 - s * 4.0 + i * 0.7) * (0.4 + 0.6 * forca) * sc
 			var novo := q[k].lerp(alvo, a)
 			old[k] = old[k].lerp(novo, 0.35 * a) + (novo - q[k]) * 0.6
 			q[k] = novo

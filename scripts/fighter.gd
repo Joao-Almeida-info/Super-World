@@ -2049,7 +2049,13 @@ func _body_layers() -> void:
 					# e o braço balança menos: o pano segura
 					var om := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
 					var mao := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin - om
-					if mao.y < -0.2:
+					var cot := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin - om
+					if x.corre > 0.2:
+						# correndo: o cotovelo de trás não sobe, quem trabalha é o antebraço, na abertura da frente
+						for vez in 2:
+							cot = skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin - om
+							_rot("upperarm_" + sd, Vector3(clampf(atan2(cot.z, maxf(-cot.y, 0.02)), -1.4, 1.4) * (0.62 if cot.z < 0.0 else 0.20) * x.corre, 0, 0))
+					elif mao.y < -0.2:
 						_rot("upperarm_" + sd, Vector3(atan2(mao.z, -mao.y) * 0.72 * (1.0 - x.abre), 0, 0))
 					_rot("upperarm_" + sd, Vector3(0, 0, -j if sd == "l" else j))
 	if stoop > 0.0 and not in_air():

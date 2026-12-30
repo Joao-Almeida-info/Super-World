@@ -25,9 +25,9 @@ void fragment() {
 	if (dentro) c *= 0.42;
 	// a neve pousa onde o pano olha para cima, em placas com a borda comida
 	vec2 q = vec2(atan(repouso.x, repouso.z) * 0.32, repouso.y);
-	float g = ns(q * 21.0) * 0.55 + ns(q * 52.0) * 0.30 + ns(q * 120.0) * 0.15;
+	float g = ns(q * 12.0) * 0.58 + ns(q * 44.0) * 0.27 + ns(q * 115.0) * 0.15;
 	float cima = smoothstep(0.10, 0.80, nw.y);
-	float pousa = suja * (0.20 + 0.62 * cima);
+	float pousa = suja * (0.20 + 0.50 * cima);
 	float pe = smoothstep(0.42, 0.05, repouso.y) * barra;
 	float neve = max(step(1.0 - pousa * 0.92, g + 0.14 * cima * suja), step(1.02 - pe * 0.62, g));
 	if (dentro) neve = step(1.02 - pe * 0.55, g);
