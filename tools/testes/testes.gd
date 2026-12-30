@@ -94,5 +94,24 @@ func _process(_d):
 				main.painel.open_it(); main.painel._aba(k); prova("menu " + k, main.painel.visible); main.painel._fecha(); prova("menu fecha " + k, not main.talking)
 			for pt in main.painel.PARTES:
 				main.painel.open_it(); main.painel.parte = pt[0]; main.painel._veste(pt[0], 1); prova("veste " + pt[0], int(main.player.look[pt[0]]) == 1); main.painel._veste(pt[0], 0); main.painel._fecha()
+			# espada no ar: puxa, e a rajada vira corte de verdade
+			main.player.set_look(K.full(K.preset("Abissal"))); main.progress.espadas = ["velha"]; main.progress.n["lamina"] = 0; main.player.armado = false; main.player.action = ""
+			main.player.flying = true; main.player.global_position.y += 25.0; main.player.ki = 100.0; main.player.alterna_espada()
+			prova("puxa a espada voando", main.player.porte == "p/lam_saca"); main.player.on_button("blast")
+			prova("corte de ki voando", main.player.anim.assigned_animation.begins_with("p/lam_")); main.progress.n["lamina"] = 0; main.player.armado = false
+			t0 = f; et = 7; andar = 0; main.travel(main.world.sitios[0]["pos"] + Vector2(900, 0)); main.player.flying = true
+		7:
+			# chegar voando nos lugares de parar e olhar: a obra em pedaços tem que terminar
+			var s: Dictionary = main.world.sitios[andar]
+			var at: Vector2 = main.world.to_abs(main.player.global_position)
+			var falta: Vector2 = s["pos"] - at
+			main.player.velocity = Vector3.ZERO; main.talking = false
+			if falta.length() > 4.0:
+				var q2: Vector2 = falta.normalized() * minf(5.0, falta.length()); main.player.global_position += Vector3(q2.x, 0, q2.y); t0 = f
+				main.player.global_position.y = main.world.ground(main.player.global_position.x, main.player.global_position.z) + 25.0; return false
+			if f - t0 < 300: return false
+			var no = main.places.live.get(s["id"]); prova("construiu " + s["tipo"], no != null and no.get_node("corpo").get_child_count() > 15)
+			andar += 1; t0 = f
+			if andar < main.world.sitios.size(): return false
 			print("# TOTAL %d provas ok, %d ruins" % [ok, ruins.size()]); return true
 	return f > 200000

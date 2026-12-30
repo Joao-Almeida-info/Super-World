@@ -2033,6 +2033,41 @@ func _limite_coluna() -> void:
 		_rot("Head", Vector3(0, x * 0.5, 0))
 
 
+# PORTE: braço e peito fazem uma coisa enquanto as pernas continuam a delas (puxar a espada voando, por exemplo)
+var porte := ""
+var porte_t := 0.0
+var porte_w := 0.0
+var porte_a := ""            # o que ainda está saindo do corpo
+static var porte_osso := {}
+func porta(n: String) -> void:
+	if n != porte:
+		porte_t = 0.0
+	porte = n
+	if n != "":
+		porte_a = n
+
+
+func _porte(delta: float) -> void:
+	if porte == "" and porte_w <= 0.0:
+		return
+	porte_t += delta
+	porte_w = move_toward(porte_w, 1.0 if porte != "" else 0.0, delta * (9.0 if porte != "" else 6.0))
+	var a := anim.get_animation(porte_a)
+	var ch := porte_a + str(skeleton.get_bone_count())
+	if not porte_osso.has(ch):
+		var l := []
+		for i in a.get_track_count():
+			var b := str(a.track_get_path(i).get_concatenated_subnames())
+			var k := skeleton.find_bone(b)
+			if k >= 0 and a.track_get_type(i) == Animation.TYPE_ROTATION_3D and ease_lag.size() > k and ease_lag[k] >= 0.10 and not b.begins_with("neck"):
+				l.append([i, k])
+		porte_osso[ch] = l
+	var x := fmod(porte_t, a.length) if a.loop_mode != Animation.LOOP_NONE else minf(porte_t, a.length)
+	var w := porte_w * porte_w * (3.0 - 2.0 * porte_w)
+	for q in porte_osso[ch]:
+		skeleton.set_bone_pose_rotation(q[1], skeleton.get_bone_pose_rotation(q[1]).slerp(a.rotation_track_interpolate(q[0], x), w))
+
+
 func _body_layers() -> void:
 	# sempre: a caminhada não grava a coluna, e a entrada na curva ia se somando até torcer a cintura meia volta
 	_limpa()
@@ -2075,6 +2110,7 @@ func _body_layers() -> void:
 	if head_add != Vector3.ZERO:
 		_rot("neck_01", head_add * 0.35)
 		_rot("Head", head_add * 0.65)
+	_porte(get_process_delta_time())
 	_air(get_process_delta_time())
 	_look_at_gaze()
 	_flinch(get_process_delta_time())
@@ -3051,7 +3087,7 @@ func _colide(delta: float) -> void:
 		var c := minf(_reta(h, _ponto("thigh_l"), _ponto("calf_l")), _reta(h, _ponto("thigh_r"), _ponto("calf_r")))
 		if d < 0.31 or c < 0.24 or h.distance_to(_ponto("hand_" + o)) < 0.24:
 			perto.append(sd)
-	if String(anim.assigned_animation).begins_with("p/lam_"):
+	if String(anim.assigned_animation).begins_with("p/lam_") or porte_w > 0.4:
 		perto.clear()      # duas mãos no mesmo cabo: encostar uma na outra é o certo
 	if dq_pose != anim.assigned_animation:
 		dq_pose = anim.assigned_animation

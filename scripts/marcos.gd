@@ -249,7 +249,9 @@ func build(pl: Dictionary) -> Node3D:
 	n.add_child(body)
 	var perto: bool = places.live.is_empty() or pl["pos"].distance_to(w.to_abs(main.player.global_position)) < 160.0
 	if pl.has("sitio"):
-		Jardins.new().ergue(self, n, body, pl, not perto)
+		var obra := Jardins.new()
+		n.set_meta("obra", obra)      # alguém precisa segurar a obra enquanto ela espera: solta, ela sumia na primeira pausa e o lugar ficava vazio
+		obra.ergue(self, n, body, pl, not perto)
 	else:
 		_ergue(n, body, pl, not perto)
 	return n

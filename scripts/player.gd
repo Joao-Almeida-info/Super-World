@@ -1282,23 +1282,55 @@ func alterna_espada() -> void:
 	armado = on and not main_calmo()
 	main.fx.sound("lam_saca", 1.0 if on else 0.82, -2.0)
 	main._msg("Espada na mão. Rajada vira corte de ki" if on else "Punhos", 1.4)
-	if armado and not flying and not busy() and grounded:
+	if not flying and not busy() and grounded and Vector2(velocity.x, velocity.z).length() < 1.5 and not main_calmo():
 		start_action("saca", 0.44)
-		play("p/lam_saca", 1.0, true, 0.08)
+		play("p/lam_saca" if on else "p/lam_guarda", 1.0, true, 0.08)
+	else:
+		_gesto_lamina("p/lam_saca" if armado else "p/lam_guarda")
+
+
+# voando ou correndo, só os braços: a perna continua o que estava fazendo
+var porte_fim := 0.0
+func _gesto_lamina(n: String) -> void:
+	if na_espada() and flying or busy():
+		return            # o humano está em pé em cima dela
+	if prancha == null:
+		_ganha_espada()
+	porta("")
+	porta(n)
+	porte_fim = 0.46 if n == "p/lam_saca" else 0.40
+
+
+func _porte_passo(delta: float) -> void:
+	porte_fim = maxf(0.0, porte_fim - delta)
+	if action != "" or dead or na_espada() and flying or get_parent().talking:
+		porte_fim = 0.0
+		porta("")
+	elif porte_fim > 0.0:
+		return
+	elif armado and flying and get_parent().btn["blk"]:
+		porta("p/lam_block")
+	elif armado and flying and velocity.length() < 16.0 and gesto == "":
+		porta("p/lam_idle")
+	else:
+		porta("")
 
 
 func _espada_passo(delta: float) -> void:
 	var main = get_parent()
+	_porte_passo(delta)
 	if not armado:
 		if quer_espada() and is_instance_valid(main.enemy) and not main.enemy.dead and _target(12.0) != null and action == "":
 			armado = true
 			arm_t = 0.0
+			_gesto_lamina("p/lam_saca")
 			main.fx.sound("lam_saca", 1.0, -4.0)
 		return
 	arm_t = 0.0 if _target(16.0) != null or action == "atk" else arm_t + delta
 	if arm_t > 5.0 or not quer_espada():
 		# briga acabou: ela volta para as costas
 		armado = false
+		_gesto_lamina("p/lam_guarda")
 		main.fx.sound("lam_saca", 0.82, -7.0)
 
 
@@ -1317,7 +1349,7 @@ func _corte_ki() -> bool:
 	wooshed = false
 	cast_dir = -global_transform.basis.z
 	if flying and not is_instance_valid(main.enemy):
-		cast_dir = -main.cam.global_transform.basis.z
+		cast_dir = -main.camera.global_transform.basis.z
 		face(cast_dir)
 	main.treino.did("blast")
 	play("p/" + n, 1.4, true, 0.05)

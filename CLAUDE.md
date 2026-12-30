@@ -44,6 +44,8 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - Quadros por segundo: `main.quadros()`, `poe_quadros()` e `meta` (o que o gráfico adaptável persegue).
 
 - Lugar fechado com briga: pelo menos 8 m de largura e 5 m de teto. A câmera de luta fica de lado, de 4 a 7 m.
+- `Fighter.porta("p/...")`: só peito e braços fazem a animação, as pernas seguem a delas (puxar e guardar a espada voando ou correndo).
+- Objeto `RefCounted` com `await` precisa de alguém segurando: solto, ele some na primeira pausa e o resto não acontece (foi assim que o arrozal ficou vazio).
 
 ## Tropeços conhecidos
 - Em GDScript, `:=` falha quando a função chamada não tem tipo. Escreva o tipo.

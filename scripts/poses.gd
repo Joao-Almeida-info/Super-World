@@ -1523,6 +1523,8 @@ static func _lamina(sk: Skeleton3D) -> void:
 	s1 = fight(sk, g0, Vector3(2, -30, 0), Vector3(-2, -18, 4), Vector3(4, -6, 0), Vector3(0.24, 1.12, 0.30), Vector3(0.75, -0.9, -0.1), Vector3(-0.20, 1.60, -0.10), Vector3(-0.9, 0.4, 0.1), fr, tr)
 	var s2: Dictionary = f.call(Vector3(6, -20, 0), Vector3(6, -8, 0), Vector3(4, -2, 0), Vector3(-0.26, 1.56, 0.20), Vector3(-0.10, 0.95, 0.10), fr, tr, false)
 	_add(sk, "lam_saca", [[0.0, g], [0.12, s1, "out"], [0.17, s1], [0.30, s2, "io"], [0.46, g, "io"]])
+	# guarda: o mesmo caminho de volta, sem pressa. A mão fica um instante no cabo até a lâmina assentar
+	_add(sk, "lam_guarda", [[0.0, g], [0.14, s2, "io"], [0.26, s1, "io"], [0.38, s1], [0.52, s1]])
 
 
 # FERINO: não flutua. Corre em cima do ar, de quatro, e só continua no alto porque continua batendo a pata

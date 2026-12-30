@@ -168,8 +168,12 @@ func _process(delta: float) -> void:
 	if na_mao:
 		visible = f.is_visible_in_tree() and f.visible
 		longe = false
-	if an == "p/lam_saca" and mao <= 0.0 and f.anim.current_animation_position < 0.15:
+	var gesto: String = an if an in ["p/lam_saca", "p/lam_guarda"] else f.porte
+	var gt: float = f.anim.current_animation_position if gesto == an else f.porte_t
+	if gesto == "p/lam_saca" and mao <= 0.0 and gt < 0.15:
 		na_mao = false           # a mão ainda está indo buscar
+	elif gesto == "p/lam_guarda" and not no_ar:
+		na_mao = gt < 0.24       # só larga quando chega no ombro
 	mao = move_toward(mao, 1.0 if na_mao else 0.0, delta * (9.0 if na_mao else 4.5))
 	af_v += (-afunda * 190.0 - af_v * 11.0) * delta
 	afunda += af_v * delta
