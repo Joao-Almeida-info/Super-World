@@ -29,3 +29,5 @@ Ambientes, reunidos em https://github.com/rafaelmardojai/blanket:
 - mar: Luftrum, CC BY (recortado e emendado em laço)
 - vento: felix.blume, CC0; riacho da cachoeira: gluckose, CC0; passaros: kvgarlic, CC0
 - fogueira: ezwa; grilos: Lisa Redfern; taverna: stephan: domínio público
+
+Golpes grandes (gr_*): montados em camadas por tools/camadas.py com as gravações CC0 acima e síntese própria

@@ -1519,6 +1519,7 @@ static func _lamina(sk: Skeleton3D) -> void:
 	var b6: Dictionary = f.call(Vector3(16, 8, 0), Vector3(12, 22, 0), Vector3(4, 0, 0), Vector3(-0.08, 1.26, 0.60), Vector3(0.10, 0.02, 0.99), fr_l, tr_l, false)
 	corte.call("lam_6", [0.28, 0.38, 0.42, 0.60, 1.06], a6, b6, b6, b6)
 	_nanquim(sk, f, fr, tr, fr_l, tr_l)
+	_dentro(sk, g0, fr, tr, fr_l, tr_l)
 	# saca: a mão vai ao ombro, puxa por cima e assenta na guarda
 	var s1: Dictionary = p(g, {})
 	s1 = fight(sk, g0, Vector3(2, -30, 0), Vector3(-2, -18, 4), Vector3(4, -6, 0), Vector3(0.24, 1.12, 0.30), Vector3(0.75, -0.9, -0.1), Vector3(-0.20, 1.60, -0.10), Vector3(-0.9, 0.4, 0.1), fr, tr)
@@ -1530,6 +1531,28 @@ static func _lamina(sk: Skeleton3D) -> void:
 
 # NANQUIM, a lâmina pesada. Quem manda é o peso: o corpo recua para juntar, SEGURA, o quadril vira primeiro e a lâmina só vem depois,
 # passa do alvo arrastando o tronco, e o pé precisa de tempo para achar o chão de novo. Cada golpe começa onde o anterior parou.
+# MUNDO DE DENTRO: junta as mãos; puxa a cerca do chão; racha com um machado que não está na mão, está no céu
+static func _dentro(sk: Skeleton3D, g0: Dictionary, fr: Array, tr: Array, fr_l: Array, tr_l: Array) -> void:
+	var el := Vector3(0.75, -0.9, -0.15)
+	var er := Vector3(-0.8, -0.9, -0.15)
+	var pe_l := [Vector3(0.10, -0.98, 0.10), Vector3(0.05, -0.99, -0.06)]
+	var pe_r := [Vector3(-0.10, -0.98, 0.0), Vector3(-0.05, -0.99, -0.10)]
+	var ab := p(g0, {"fist": 0.0})
+	var a := fight(sk, ab, Vector3(0, 0, 0), Vector3(2, 0, 0), Vector3(2, 0, 0), Vector3(0.24, 1.0, 0.18), el, Vector3(-0.24, 1.0, 0.18), er, pe_l, pe_r)
+	var b := fight(sk, ab, Vector3(2, 0, 0), Vector3(8, 0, 0), Vector3(16, 0, 0), Vector3(0.05, 1.25, 0.28), el, Vector3(-0.05, 1.25, 0.28), er, pe_l, pe_r)
+	var c := fight(sk, ab, Vector3(5, 0, 0), Vector3(12, 0, 0), Vector3(20, 0, 0), Vector3(0.05, 1.22, 0.28), el, Vector3(-0.05, 1.06, 0.38), er, pe_l, pe_r)
+	_add(sk, "mundo_abre", [[0.0, a], [0.40, b, "io"], [0.82, b], [1.14, c, "io"], [1.9, c], [6.0, c]])
+	# a mão raspa o chão e sobe: a cerca vem junto
+	var g := fight(sk, g0, Vector3(6, -20, 0), Vector3(8, -8, 0), Vector3(2, 0, 0), Vector3(0.14, 1.25, 0.36), el, Vector3(-0.16, 1.18, 0.28), er, fr, tr)
+	var e1 := fight(sk, ab, Vector3(26, -30, 0), Vector3(30, -14, 0), Vector3(-22, 10, 0), Vector3(0.34, 0.98, 0.10), el, Vector3(-0.36, 0.42, 0.26), er, fr_l, tr_l)
+	var e2 := fight(sk, ab, Vector3(-2, 26, 0), Vector3(-8, 22, -4), Vector3(4, -8, 0), Vector3(0.36, 0.96, -0.12), el, Vector3(-0.10, 1.86, 0.44), er, fr, tr)
+	_add(sk, "mundo_ergue", [[0.0, g], [0.16, e1, "io"], [0.21, e1], [0.32, e2, "acel"], [0.50, e2], [0.72, g, "io"]])
+	# as duas mãos fechadas num cabo que não se vê: sobem atrás da cabeça e descem até o joelho
+	var r1 := fight(sk, g0, Vector3(-8, 0, 0), Vector3(-20, 0, 0), Vector3(-4, 0, 0), Vector3(0.05, 1.86, -0.10), Vector3(0.8, 0.2, 0.1), Vector3(-0.05, 1.92, -0.04), Vector3(-0.8, 0.2, 0.1), fr, tr)
+	var r2 := fight(sk, g0, Vector3(34, 0, 0), Vector3(38, 0, 0), Vector3(-26, 0, 0), Vector3(0.05, 0.60, 0.50), el, Vector3(-0.05, 0.66, 0.56), er, fr_l, tr_l)
+	_add(sk, "mundo_racha", [[0.0, g], [0.30, r1, "io"], [0.46, r1], [0.62, r2, "acel"], [0.95, r2], [1.25, g, "io"]])
+
+
 static func _nanquim(sk: Skeleton3D, f: Callable, fr: Array, tr: Array, fr_l: Array, tr_l: Array) -> void:
 	var fundo := [Vector3(0.24, -0.42, 0.88), Vector3(0.02, -0.99, -0.14)]       # joelho da frente quase em ângulo reto
 	var atras := [Vector3(-0.22, -0.62, -0.75), Vector3(-0.10, -0.52, -0.85)]

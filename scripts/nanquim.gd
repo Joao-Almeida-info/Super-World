@@ -15,6 +15,7 @@ var eixo := Vector3.RIGHT
 var alvo = null
 var feito := false
 var aviso := false
+var rufo := false
 var bate := Callable()
 var veu: ColorRect
 var solo := false
@@ -110,8 +111,7 @@ func comeca(centro: Vector3, ao_longo: Vector3, c: Color, foe, no_chao: bool, go
 	veu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	veu.color = Color(0.02, 0.01, 0.04, 0.0)
 	cl.add_child(veu)
-	main.fx.sound("lam_corte", 0.62, 4.0)
-	main.fx.sound("an_vacuo", 1.0, -2.0)
+	main.fx.sound("gr_risco", 1.0, 2.0)
 	main.fx.shake(0.18)
 	main.ajustes.buzz(25)
 
@@ -121,13 +121,14 @@ func _process(delta: float) -> void:
 	m.set_shader_parameter("idade", t)
 	me.set_shader_parameter("idade", t - ABRE)
 	veu.color.a = 0.34 * smoothstep(0.05, 0.45, t) if t < ABRE else 0.34 * (1.0 - smoothstep(0.0, 0.10, t - ABRE))
+	if not rufo and t > ABRE - 0.10:
+		rufo = true
+		main.fx.sound("gr_abre", 1.0, 3.0)      # tools/camadas.py: o estalo cai 0,1 s depois do começo
 	if not aviso and t > ABRE - 0.06:
 		aviso = true
 		main.fx.sound("lam_toque", 1.35, -1.0)      # a lâmina encosta em casa
 	if not feito and t >= ABRE:
 		feito = true
-		main.fx.sound("boom", 0.72, 4.0)
-		main.fx.sound("rasga", 0.6, 2.0)
 		main.fx.shake(0.95)
 		main.fx.flash(global_position, cor, 3.4)
 		main.ajustes.buzz(90)

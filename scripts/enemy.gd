@@ -761,6 +761,8 @@ func take_damage(amount: float, smash: bool, _kind := "", blow := {}) -> void:
 			freeze(0.05, 0.016, blow["dir"])
 			main.player.freeze(0.07)
 			return
+	if main.dentro != null and main.dentro.on:
+		amount = main.dentro.segura(self, amount, smash)
 	if state == "caido" and hp - amount * 0.45 > 0.0:
 		hp -= amount * 0.45
 		main.fx.impact(blow["at"], false, blow["dir"])

@@ -103,6 +103,10 @@ static func _monta() -> void:
 		"p/abre": {"l": [_livre(0.0, SOLTA), _livre(0.35, MEIA), _livre(1.2, SOLTA)], "r": [_livre(0.0, SOLTA), _livre(0.35, MEIA), _livre(1.2, SOLTA)], "cara": [[0.0, ""], [0.4, "effort"], [1.1, "wow"], [1.9, "happy"]]},
 		"p/bebe": {"l": [_livre(0.0, SOLTA), _livre(0.5, MEIA), _e(_e(concha, 0), 0.95), _livre(2.15, SOLTA)],
 			"r": [_livre(0.0, SOLTA), _livre(0.5, MEIA), _e(concha, 0.95), [2.15, "Head", Vector3(0.02, -0.075, 0.155), Vector3(0.90, 0.25, -0.35), Vector3(0.1, -0.25, 0.95), SOLTA, 0.02], _livre(2.75, SOLTA)], "cara": [[0.0, ""], [1.2, "dorme"], [2.1, "smile"]]},
+		# mundo de dentro: palma com palma; a direita vira para o chão e pinga
+		"p/mundo_abre": {"l": [_livre(0.0, SOLTA), [0.30, "spine_03", Vector3(0.026, -0.03, 0.25), Vector3(-0.05, 1, 0.25), Vector3(1, 0.05, 0), RETA]],
+			"r": [_livre(0.0, SOLTA), [0.30, "spine_03", Vector3(-0.026, -0.03, 0.25), Vector3(0.05, 1, 0.25), Vector3(-1, 0.05, 0), RETA], [0.86, "spine_01", Vector3(-0.06, 0.06, 0.36), Vector3(0.10, -0.55, 1), Vector3(0, 1, 0.45), ABERTA]],
+			"cara": [[0.0, "dorme"], [1.40, "focus"]]},
 		"p/fonte": {"l": [colo], "r": [_e(colo, 0.0)], "cara": [[0.0, "dorme"], [3.6, "smile"], [5.6, "dorme"]]},
 "p/aquece": {"l": [_livre(0.0, SOLTA), palma, _e(_e(esfrega, 0), 1.6), _e(_e(palma, 0), 2.95), _livre(4.3, SOLTA)], "r": [_livre(0.0, SOLTA), _e(palma, 0.3), _e(esfrega, 1.6), _e(palma, 2.95), _livre(4.3, SOLTA)], "cara": [[0.0, ""], [0.6, "smile"], [3.2, "dorme"], [4.2, "smile"]]},
 		"p/pega": {"r": [_livre(0.0, SOLTA), _livre(0.4, ABERTA), _livre(0.78, MEIA), [2.3, "pelvis", Vector3(-0.17, 0.03, 0.05), Vector3(0.1, -1, 0.1), Vector3(-1, 0, 0.1), MEIA], _livre(2.75, SOLTA)], "l": [_livre(0.0, SOLTA), _e(_e(agachado, 0), 0.10), _livre(1.0, SOLTA)], "cara": [[0.0, ""], [1.3, "focus"], [2.2, "smile"]]},

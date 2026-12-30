@@ -37,7 +37,7 @@ func on() -> bool:
 func leva(tirou: float) -> void:
 	var main = p.get_parent()
 	var foe = main.enemy
-	if on() or espera > 0.0 or p.dead or not is_instance_valid(foe) or foe.dead or main.clash:
+	if main.dentro != null or on() or espera > 0.0 or p.dead or not is_instance_valid(foe) or foe.dead or main.clash:
 		return
 	if com != foe:
 		com = foe

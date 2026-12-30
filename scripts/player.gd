@@ -882,6 +882,8 @@ func toggle_fly() -> void:
 var raiva = preload("res://scripts/raiva.gd").new(self)
 func on_button(key: String) -> void:
 	var main = get_parent()
+	if main.dentro != null and main.dentro.botao(key):
+		return
 	if key == "atk" and raiva.tenta():
 		return
 	if key == "ki" and coil():
@@ -1070,6 +1072,8 @@ func take_hit(amount: float, from: Vector3, unblockable: bool, blow := {}) -> vo
 	to = to.normalized()
 	if main.btn["blk"] and blk_t < (0.20 if blk_gap > 0.45 else 0.07) and not busy() and (-global_transform.basis.z).dot(to) > -0.2 and to.length() > 0.1:
 		_apara(from, blow)
+		return
+	if main.dentro != null and main.dentro.on and main.dentro.apara(from, amount):
 		return
 	amount *= armor
 	some_n = 0
@@ -1311,7 +1315,7 @@ func quer_espada() -> bool:
 
 func main_calmo() -> bool:
 	var main = get_parent()
-	return main.in_room or gym != "" or main.agua.swim
+	return main.in_room and main.dentro == null or gym != "" or main.agua.swim
 
 
 # botão: puxa ou guarda. No chão e parado ele faz o gesto inteiro; correndo, ela vem sozinha para a mão

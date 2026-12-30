@@ -147,5 +147,29 @@ func _process(_d):
 				P.action = ""; P.start_action("nq_carga", 9.0); main.btn["atk"] = false
 			if f - t0 == 1100: prova("carga larga sozinha", P.action not in ["nq_carga", "nq_solta"]); main.livre.para(); prova("devolve a Nanquim", main.progress.espada == "velha" and not P.pesada() and not main.espadas.tem("nanquim"))
 			if f - t0 < 1110: return false
+			main.travel(main.world.spawn + Vector2(-90, -60)); main.fight_wait = 99.0; et = 9; t0 = f; nq = {}
+		9:
+			# o mundo de dentro: só o Humano, só com a vida por um fio; ninguém morre lá, e o mundo volta como era
+			var P = main.player; var D = load("res://scripts/dentro.gd"); var W = main.world
+			if f - t0 == 60:
+				P.set_look(load("res://scripts/look.gd").full(load("res://scripts/look.gd").preset("Humano"))); main.fight = {}; main._remove_enemy(); main._spawn_enemy(); P.action = ""; P.flying = false; P.hp = P.max_hp; P.ki = P.max_ki; main.progress.level = 30; main.progress.n["lamina"] = 0; P.armado = false
+				prova("terreiro fechado com vida cheia", D.motivo(main) != "")
+				P.hp = P.max_hp * 0.3
+				prova("terreiro abre com a vida por um fio '%s'" % D.motivo(main), D.motivo(main) == "")
+				nq["vis"] = W.get_children().filter(func(c): return c is Node3D and c.visible).size(); nq["far"] = main.camera.far; main.dentro_cd = 0.0; main.key_down("mundo")
+				prova("abriu", main.dentro != null); return main.dentro == null
+			if f - t0 < 62: return false
+			if main.dentro != null and main.dentro.fase == "luta":
+				if not nq.has("luta"):
+					nq["luta"] = f; prova("dentro do papel", main.masmorra == main.dentro and W.chao_fixo > -INF); P.on_button("blast"); P.hp = P.max_hp * 0.3
+				P.invul = 1.0
+				if f - nq["luta"] == 90: P.on_button("beam")
+				if f - nq["luta"] == 200: nq["foe"] = main.enemy; main.enemy.take_damage(99999.0, true); prova("ninguém morre no papel", is_instance_valid(main.enemy) and not main.enemy.dead)
+			if main.dentro == null and nq.has("foe"):
+				prova("o último golpe cai fora", not is_instance_valid(nq["foe"]) or nq["foe"].dead)
+				prova("mundo de fora voltou", main.masmorra == null and W.chao_fixo == -INF and main.camera.far == nq["far"] and W.get_children().filter(func(c): return c is Node3D and c.visible).size() >= nq["vis"] - 2)
+				prova("herói no chão e solto", absf(P.global_position.y - W.ground(P.global_position.x, P.global_position.z)) < 2.0 and P.action != "mundo")
+			elif f - t0 > 2400: prova("terreiro travou em " + (main.dentro.fase if main.dentro else "?"), false)
+			else: return false
 			print("# TOTAL %d provas ok, %d ruins" % [ok, ruins.size()]); return true
 	return f > 200000

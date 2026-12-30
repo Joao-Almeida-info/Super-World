@@ -71,6 +71,7 @@ var ko_e: Node3D = null
 var level_t := 0.0
 var in_room := false
 var rastro = null              # a trilha até o acampamento, no passo 1
+var dentro = null              # o mundo de dentro (dentro.gd), do gesto até o ki voltar
 var masmorra = null            # a masmorra do Brann, quando se está dentro dela
 var wins := 0
 var msg_timer := 0.0
@@ -891,7 +892,7 @@ func _build_ui() -> void:
 	joy2_knob.visible = false
 	hud.add_child(joy2_knob)
 
-	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["espada", Color(0.62, 0.88, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["foto", Color(0.75, 0.95, 0.65)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Tema.OURO], ["menu", Color(0.8, 0.85, 1.0)], ["andar", Color(0.85, 0.95, 0.8)]]:
+	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["espada", Color(0.62, 0.88, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["foto", Color(0.75, 0.95, 0.65)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Tema.OURO], ["menu", Color(0.8, 0.85, 1.0)], ["andar", Color(0.85, 0.95, 0.8)], ["mundo", Color(0.95, 0.93, 0.86)]]:
 		var h = HudButton.new()
 		h.key = b[0]
 		h.color = b[1]
@@ -903,6 +904,7 @@ func _build_ui() -> void:
 	hud.add_child(HudButton.Legendas.new(buttons.values()))
 	buttons["use"].visible = false
 	buttons["caca"].visible = false
+	buttons["mundo"].visible = false
 
 	if devagar: await _folego()
 	_build_map()
@@ -1086,6 +1088,7 @@ func _layout() -> void:
 	for e in [["fly", 87.0], ["ki", 111.0], ["blast", 135.0], ["beam", 159.0], ["tp", 181.0]]:
 		put.call(e[0], hub + Vector2(cos(deg_to_rad(e[1])), -sin(deg_to_rad(e[1]))) * 247.0 * k, 84)
 	put.call("caca", hub + Vector2(-24.0, -346.0) * k, 84)
+	put.call("mundo", hub + Vector2(-24.0, -346.0) * k, 96)      # no lugar da Caça: um só aparece voando livre, o outro só na luta
 	put.call("lock", Vector2(s.x - 138, 48), 66)
 	put.call("menu", Vector2(s.x - 54, 48), 62)
 	put.call("ficha", Vector2(s.x - 222, 48), 62)
@@ -1095,7 +1098,7 @@ func _layout() -> void:
 	put.call("heal", Vector2(272 * k, s.y - 74 * k), 78)
 	put.call("andar", Vector2(302 * k, s.y - 166 * k), 74)
 	put.call("use", Vector2(s.x * 0.5, s.y - 112), 116)
-	var names := {"atk": "Atacar", "dodge": "Esquiva", "blk": "Defesa", "pulo": "Pular", "ki": "Ki", "tp": "Teleporte", "blast": "Rajada", "beam": "Onda", "fly": "Voar", "caca": "Caça", "andar": "Andar", "lock": "Mira"}
+	var names := {"atk": "Atacar", "dodge": "Esquiva", "blk": "Defesa", "pulo": "Pular", "ki": "Ki", "tp": "Teleporte", "blast": "Rajada", "beam": "Onda", "fly": "Voar", "caca": "Caça", "andar": "Andar", "lock": "Mira", "mundo": "Terreiro"}
 	for n in names:
 		buttons[n].set_caption(names[n] if ajustes.v["legendas"] > 0.5 else "")
 	perf.label.visible = ajustes.v["fps"] > 0.5 or testing
@@ -1557,6 +1560,8 @@ func _volta_lugar(no_ar := true) -> void:
 func _to_menu() -> void:
 	if livre.on:
 		livre.para()
+	if dentro != null:
+		dentro.sai()
 	if masmorra != null:
 		masmorra.sai()
 	_guarda_lugar()
@@ -1716,6 +1721,8 @@ func key_down(key: String) -> void:
 			buttons["andar"].set_ready(1.0 if vai else 0.0)
 			_msg("Andando" if vai else "Correndo", 1.0)
 			fx.sound("bipe", 1.2 if vai else 1.6, -12.0)
+		"mundo":
+			_abre_dentro()
 		"foto":
 			foto.abre()
 		"lock":
@@ -1936,7 +1943,7 @@ func _passo(delta: float) -> void:
 			if melee > 0.3 and wrapf(cam_yaw - base, -PI, PI) < 0.0:
 				turn_to = -turn_to
 			cam_yaw = lerp_angle(cam_yaw, base + turn_to, 1.0 - exp(-lerpf(6.0, 5.0, mk) * delta))
-		cam_pitch = lerpf(cam_pitch, clampf(lerpf(0.2, 0.1, mk) + away.y / maxf(gap, 3.0) * 0.6, -0.6, 1.0), 1.0 - exp(-4.0 * delta))
+		cam_pitch = lerpf(cam_pitch, clampf((lerpf(0.2, 0.1, mk) if dentro == null or not dentro.on else -0.02) + away.y / maxf(gap, 3.0) * 0.6, -0.6, 1.0), 1.0 - exp(-4.0 * delta))
 		focus = head.lerp(enemy.global_position + Vector3(0, 1.2, 0), lerpf(0.35 if gap < 12.0 else 0.15, 0.5, mk))
 		want_dist = lerpf(clampf(4.4 + gap * 0.25, 4.6, 7.5), clampf(3.3 + gap * 0.45, 3.6, 7.5), mk) + (1.3 if not enemy.boss.is_empty() else 0.0)
 	else:
@@ -3684,6 +3691,8 @@ func on_enemy_defeated(dead_enemy: Node3D) -> void:
 func on_player_defeated() -> void:
 	if player_dead:
 		return
+	if dentro != null and dentro.on:
+		dentro.sai()
 	if online != null and online.perdi():
 		return
 	_guarda_lugar()
@@ -3710,7 +3719,30 @@ func _respawn_player() -> void:
 
 
 # aros dos botões mostram recurso e recarga; música acompanha a luta
+func _abre_dentro() -> void:
+	if dentro_cd > 0.0 or Dentro.motivo(self) != "":
+		return
+	dentro_cd = 90.0 if not livre.on else 12.0
+	_free_touch()
+	dentro = Dentro.new()
+	add_child(dentro)
+	dentro.abre(self)
+
+
+const Dentro = preload("res://scripts/dentro.gd")
+var dentro_cd := 0.0
+var dentro_ok := false
 func _hud_state() -> void:
+	dentro_cd = maxf(0.0, dentro_cd - get_process_delta_time())
+	var pode: bool = dentro_cd <= 0.0 and Dentro.motivo(self) == ""
+	if pode != dentro_ok:
+		dentro_ok = pode
+		buttons["mundo"].visible = pode
+		buttons["mundo"].set_ready(1.0)
+		if pode and not livre.on:
+			fx.sound("an_gota", 0.7, -2.0)
+			if progress.n.get("mundo_vez", 0) == 0:
+				_msg("Ele fecha os olhos e vê o terreiro.\nToque no círculo de tinta", 4.0)
 	buttons["blast"].set_ready(player.ki / 12.0)
 	buttons["beam"].set_ready(player.ki / 35.0)
 	buttons["tp"].set_ready(minf(player.ki / 15.0, 1.0 - player.tp_cd))
@@ -3719,7 +3751,7 @@ func _hud_state() -> void:
 	buttons["lock"].set_ready(1.0 if locked else 0.0)
 	buttons["andar"].visible = not player.flying and not agua.swim
 	buttons["andar"].set_ready(1.0 if progress.n.get("andar", 0) == 1 else 0.0)
-	buttons["espada"].visible = player.tem_espada() and not in_room
+	buttons["espada"].visible = player.tem_espada() and (not in_room or dentro != null)
 	buttons["espada"].set_ready(1.0 if progress.n.get("lamina", 0) == 1 else 0.0)
 	# no alto, o botão de gestos vira queda livre
 	# voando, o botão de voar solta o corpo; caindo, segura no ar de novo
