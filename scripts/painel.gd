@@ -78,7 +78,7 @@ func _ready() -> void:
 	esp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	esp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	esp.mouse_filter = MOUSE_FILTER_IGNORE
-	esp.position = Vector2(104, 60)
+	esp.position = Vector2(702, 60)       # na ponta: o braço dele trabalha na lista e nunca passa na frente do espelho
 	esp.size = Vector2(214, 500)
 	esp.visible = false
 	esp_f = Panel.new()
@@ -251,8 +251,10 @@ func _mapa_casa(volta: bool) -> void:
 	var casa: Node = main.map_panel if volta else mapa2
 	if m.get_parent() == casa:
 		return
+	m.muda = true            # troca de casa sem perder o desenho
 	m.get_parent().remove_child(m)
 	casa.add_child(m)
+	m.muda = false
 	m.claro = not volta
 	m.pressing = false
 	if volta:
@@ -423,9 +425,9 @@ func _process(delta: float) -> void:
 			return
 	var abre := clampf((t - 0.10) / 0.46, 0.0, 1.0) if not saindo else 1.0 - clampf(t / 0.24, 0.0, 1.0)
 	var foco_e: bool = aba == "equipar" and not bolso
-	var x0 := 330.0 if foco_e else 104.0
+	var x0 := 104.0
 	caixa.position = Vector2(x0, 14)
-	caixa.size = Vector2(TAM.x - x0 - 14.0, TAM.y - 28.0)
+	caixa.size = Vector2(586.0 if foco_e else TAM.x - x0 - 14.0, TAM.y - 28.0)
 	esp.visible = foco_e
 	esp_f.visible = foco_e
 	for i in bolas.size():
@@ -544,12 +546,12 @@ func _mao(pl) -> void:
 		pl.mao_abre = 1.0
 		holo.fio.visible = false
 		if dedo < 0:
-			desl += emp * 0.10 * dt * 8.0      # o embalo leva a mão mais um pouco
-		else:
-			desl *= exp(-0.9 * dt)
+			desl += emp * 0.8 * dt      # o embalo leva a mão mais um pouco
 		emp *= exp(-7.0 * dt)
-		desl = desl.limit_length(0.42)
-		var e := pe + (f * 0.37 + r * 0.34 + Vector3(0, 1.36, 0) + r * desl.x * 0.62 - Vector3(0, desl.y * 0.62, 0)) * k
+		desl = desl.limit_length(0.30)
+		# em cima do que está rolando, na linha do dedo de quem joga, com um palmo de ar até a folha
+		var hp = toca_h if toca_h != null else holo
+		var e: Vector3 = _alcanca(pl, hp.no_mundo(ult) + hp.global_transform.basis.z.normalized() * 0.09 * k + (r * desl.x - Vector3(0, desl.y, 0)) * k, 0.17)
 		pl.dedo_em = e.lerp(descansa, smoothstep(0.45, 1.1, solta_t) if dedo < 0 else 0.0)
 		return
 	pl.mao_abre = 0.35 if modo == "?" else 0.0
@@ -558,10 +560,27 @@ func _mao(pl) -> void:
 	var n: Vector3 = h.global_transform.basis.z.normalized()
 	var toca: bool = modo == "ponta" and (dedo >= 0 or solta_t < 0.15)
 	var off := 0.004 if toca else (0.055 if dedo >= 0 else lerpf(0.02, 0.10, smoothstep(0.15, 0.40, solta_t)))
-	pl.dedo_em = p + n * off
+	pl.dedo_em = _alcanca(pl, p + n * off, 0.30)
 	if dedo < 0:
 		pl.dedo_em = (pl.dedo_em as Vector3).lerp(descansa, smoothstep(0.45, 1.1, solta_t))
 	holo.liga(pl.ponta_dedo(), p, 1.0 if toca and pl.dedo_w > 0.8 else 0.0)
+
+
+# longe demais para o braço: em vez de parar no meio do caminho, a mão fica entre os olhos de quem joga e o ponto tocado.
+# Na tela ela cai em cima do dedo, e não de outra parte da folha
+func _alcanca(pl, alvo: Vector3, mao: float) -> Vector3:
+	var k: float = pl.model.scale.y
+	var f := Vector3(-sin(pl.rotation.y), 0, -cos(pl.rotation.y))
+	var om: Vector3 = pl.global_position + (f * 0.12 + f.cross(Vector3.UP) * 0.22 + Vector3(0, 1.40, 0)) * k
+	var raio: float = (pl._arm_len() + mao) * k
+	if alvo.distance_to(om) <= raio:
+		return alvo
+	var o: Vector3 = main.camera.global_position
+	var d := (alvo - o).normalized()
+	var m := (om - o).dot(d)
+	var perto := (o + d * m).distance_to(om)
+	var s := m + sqrt(maxf(raio * raio - perto * perto, 0.0))
+	return o + d * minf(s, o.distance_to(alvo))
 
 
 # para onde ele olha: o ponto tocado, ou o caminho quando anda
@@ -702,6 +721,7 @@ func _sobe(i: int, pos: Vector2) -> void:
 			dedo_uv = uv
 		dedo = -1
 		solta_t = 0.0
+		desl = Vector2.ZERO
 		if modo == "?":
 			modo = "ponta"            # soltou sem arrastar: era clique, e agora ele cutuca
 		if toca_h == holo2 and seg == "livro" and modo == "palma":

@@ -3007,7 +3007,7 @@ func _aponta(delta: float) -> void:
 
 
 const COTO := Vector3(-0.55, -1.0, -0.25)
-const PUNHO := 0.70
+const PUNHO := 0.80
 # onde o cotovelo vai parar, com a mesma conta do _arm
 func _cotovelo(sd: String, goal: Vector3, polo: Vector3) -> Vector3:
 	var S := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin

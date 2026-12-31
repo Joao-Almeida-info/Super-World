@@ -18,6 +18,7 @@ var result: Dictionary = {}
 var lock := Mutex.new()
 var dragged := 0.0
 var pressing := false
+var muda := false
 var claro := false       # dentro da folha de luz
 
 
@@ -63,7 +64,8 @@ func finish() -> void:
 
 
 func _exit_tree() -> void:
-	finish()
+	if not muda:
+		finish()
 
 
 func _process(_d: float) -> void:
@@ -88,12 +90,12 @@ func _process(_d: float) -> void:
 			tex_center = r["c"]
 			tex_span = r["s"]
 			tex_planet = r["p"]
-	var grow := 1.5 if mini else 1.0
+	var grow := 1.5 if mini or claro else 1.0       # sobra em volta, para arrastar sem ver a beira
 	var stale: bool = tex == null or tex_planet != world.planet or absf(tex_span - (pedido if mini and pedido > 0.0 else span) * grow) > 1.0
 	if not stale:
 		stale = tex_center.distance_to(center) > span * (0.2 if mini else 0.002)
-	if stale and task < 0 and not pressing:
-		var px := 96 if mini else (360 if span > 150000.0 else 240)
+	if stale and task < 0 and (not pressing or claro and tex_center.distance_to(center) > span * 0.12):
+		var px := 96 if mini else (360 if span > 150000.0 or claro else 240)
 		task = WorkerThreadPool.add_task(_job.bind(center, (pedido if mini and pedido > 0.0 else span) * grow, px, px if mini else int(px * size.y / size.x), world.planet))
 	# o do canto muda devagar: quinze vezes por segundo o olho não nota, e perguntar todos os lugares em volta a cada quadro pesava
 	pinta_t -= _d
