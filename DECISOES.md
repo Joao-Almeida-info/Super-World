@@ -35,4 +35,8 @@ De noite o lago se fechou, e nunca mais abriu.
 
 **Bigorna.** O ferreiro batia nela todo dia. Quando ele morreu, o filho subiu a montanha com ela nas costas.
 
-Faltam: Vento, Folha, Bronze do templo, Brasa (várias versões reprovadas).
+**Bronze do templo.** Na guerra, levaram o sino para derreter e fazer espada. O monge pediu para ir junto. Nunca tinha lutado. Deram a ele a lâmina que saiu do sino, e ele foi para a frente com os outros.
+Batia com o cabo. Batia de chapa. A espada tocava, e o homem caía desmaiado, mas vivo.
+Voltou anos depois, sem um braço. Pendurou a espada onde ficava o sino. De tarde, quando venta, ela toca.
+
+Faltam: Vento, Folha, Brasa (várias versões reprovadas; reprovou pai, filho e irmão morto em todas elas).
