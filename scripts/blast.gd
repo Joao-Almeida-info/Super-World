@@ -11,64 +11,65 @@ var age := 0.0
 var grande := 1.0
 var vermelha := false
 var enfeite := false         # tiro do amigo: só desenho, quem conta o acerto é o celular dele
-static var bola: SphereMesh
-static var aro: SphereMesh
+static var bola: ArrayMesh
 static var tintas := {}
 
 
-# as malhas e as tintas são as mesmas para todas: doze por segundo não podem nascer do zero
-static func _tinta(c: Color, halo: bool) -> StandardMaterial3D:
-	var k := [c, halo]
-	if not tintas.has(k):
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = c.lightened(0.6) if not halo else Color(c.r, c.g, c.b, 0.45)
-		if halo:
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		tintas[k] = m
-	return tintas[k]
+# a malha e a tinta são as mesmas para todas: doze por segundo não podem nascer do zero
+static func _tinta(c: Color) -> ShaderMaterial:
+	if not tintas.has(c):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/ki_gota.gdshader")
+		m.set_shader_parameter("cor", c)
+		tintas[c] = m
+	return tintas[c]
+
+
+# gota: frente redonda em -Z, cauda comprida em +Z
+static func _gota() -> ArrayMesh:
+	if bola == null:
+		var c := []
+		var r := []
+		for i in 7:
+			var a := PI * 0.5 * i / 6.0
+			c.append(Vector3(0, 0, -cos(a)))
+			r.append(maxf(sin(a), 0.02))
+		for i in range(1, 11):
+			var u := i / 10.0
+			c.append(Vector3(0, 0, 2.6 * u))
+			r.append(pow(1.0 - u, 0.75) * (1.0 - 0.25 * u) + 0.01)
+		bola = preload("res://scripts/forja.gd").cano(c, r, 12)
+	return bola
 
 
 func cor() -> Color:
-	return (Color(1.0, 0.10, 0.08) if vermelha else Color(1.0, 0.6, 0.15)) if from_player or enfeite else Color(1.0, 0.3, 0.9)
+	if vermelha:
+		return Color(1.0, 0.10, 0.08)
+	if from_player and not enfeite:
+		return get_parent().player.aura_color      # o ki que sai da mão é o mesmo que está em volta do corpo
+	return Color(1.0, 0.6, 0.15) if enfeite else Color(1.0, 0.3, 0.9)
 
 
 func _ready() -> void:
 	add_to_group("blast")
-	if bola == null:
-		bola = SphereMesh.new()
-		bola.radius = 0.25
-		bola.height = 0.5
-		bola.radial_segments = 10
-		bola.rings = 5
-		aro = SphereMesh.new()
-		aro.radius = 0.45
-		aro.height = 0.9
-		aro.radial_segments = 10
-		aro.rings = 5
 	var lamina := is_equal_approx(grande, 2.1)      # corte de ki que saiu de uma espada
-	mesh = bola
-	material_override = _tinta(cor(), false)
+	mesh = _gota()
+	material_override = _tinta(cor())
 	cast_shadow = SHADOW_CASTING_SETTING_OFF
-	var halo := MeshInstance3D.new()
-	halo.mesh = aro
-	halo.material_override = _tinta(cor(), true)
-	halo.cast_shadow = SHADOW_CASTING_SETTING_OFF
-	add_child(halo)
-	scale = Vector3.ONE * grande
+	_vira()
 	if vermelha:
 		speed = 32.0
 	if lamina:
 		speed = 36.0
-		halo.queue_free()
 		mesh = _meia_lua()
 		scale = Vector3.ONE
 		var m := ShaderMaterial.new()
-		var pes: bool = from_player and get_parent().player.pesada()
-		if pes:
+		var letra: String = get_parent().player.lam_letra() if from_player else "v"
+		if letra in ["n", "b"]:
 			scale = Vector3.ONE * 1.45
-		m.shader = load("res://shaders/rastro_tinta.gdshader" if pes else "res://shaders/rastro.gdshader")
-		m.set_shader_parameter("cor", preload("res://scripts/prancha.gd").tinta(get_parent().player.aura_color if from_player else cor()))
+		m.shader = load("res://shaders/rastro_tinta.gdshader")
+		m.set_shader_parameter("tipo", preload("res://scripts/rastro_lamina.gd").TIPOS.get(letra, 0))
+		m.set_shader_parameter("cor", get_parent().player._cor_lam() if from_player else cor())
 		material_override = m
 		var z := dir.normalized()
 		var tomba := Vector3.UP.rotated(z, randf_range(0.5, 0.9))
@@ -91,6 +92,13 @@ static func _meia_lua() -> ArrayMesh:
 			st.add_vertex(Vector3(0, sin(a) * r, -cos(a) * r + 0.6))
 	lua = st.commit()
 	return lua
+
+
+func _vira() -> void:
+	if mesh != bola:
+		return
+	var z := dir.normalized()
+	basis = Basis.looking_at(z, Vector3.UP if absf(z.y) < 0.95 else Vector3.RIGHT) * (0.27 * grande * (1.0 + 0.05 * sin(age * 40.0)))
 
 
 func _enter_tree() -> void:
@@ -117,6 +125,7 @@ func _passo(delta: float) -> void:
 				dir = dir.rotated(ax.normalized(), minf(ang, (2.5 + 9.0 * minf(age / 0.35, 1.0)) * delta)).normalized()
 			speed = move_toward(speed, 34.0 if not vermelha else 46.0, 22.0 * delta)
 	global_position += dir * (speed if from_player else 22.0) * delta
+	_vira()
 	life -= delta
 	# choque entre esferas de ki
 	for other in get_tree().get_nodes_in_group("blast"):

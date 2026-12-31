@@ -213,23 +213,18 @@ func flash(pos: Vector3, color := Color.WHITE, size := 1.0) -> void:
 	_fade(_spawn(_sphere(0.3 * size), m, pos), m, 2.4, 0.18)
 
 
-# faíscas de impacto em estrela
-func impact(pos: Vector3, heavy := false, along := Vector3.ZERO) -> void:
-	_card(S_STAR, pos, 0.72 if heavy else 0.40, 1.5, 0.22 if heavy else 0.15, Color(1.0, 0.45, 0.08) if heavy else Color(1.0, 0.66, 0.15))
+# onde o golpe encosta: ver `estalo.gd`
+const Estalo = preload("res://scripts/estalo.gd")
+func impact(pos: Vector3, heavy := false, along := Vector3.ZERO, cor := Color(0, 0, 0, 0)) -> void:
+	var c := cor if cor.a > 0.0 else (Color(0.93, 0.20, 0.09) if heavy else Color(1.0, 0.52, 0.12))
+	# um palmo para o lado de quem joga: o estalo não pode nascer escondido atrás do próprio soco
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		pos += (cam.global_position - pos).limit_length(0.34)
+	Estalo.nova(self, pos, along if along != Vector3.ZERO else Vector3.UP * 0.001, c, 1.35 if heavy else 0.80, heavy)
 	if heavy and along != Vector3.ZERO:
-		ring_facing(pos, along, Color(1, 1, 1, 0.75), 1.7)
-	var line := BoxMesh.new()
-	line.size = Vector3(0.03, 0.03, 0.55)
-	for i in (10 if heavy else 6):
-		# as faíscas saem para onde a força foi
-		var dir := (Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized() + along * 0.9).normalized()
-		var m := _mat(Color(1, 1, 0.8, 0.95))
-		var mi := _spawn(line, m, pos + dir * 0.3)
-		mi.look_at(pos + dir * 3.0, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT)
-		var tw := mi.create_tween()
-		tw.tween_property(mi, "global_position", pos + dir * (1.8 if heavy else 1.1), 0.16)
-		tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.16)
-		tw.tween_callback(mi.queue_free)
+		ring_facing(pos + along * 0.15, along, Color(0.97, 0.94, 0.84), 1.35)
+		ring_facing(pos + along * 0.75, along, c, 0.80)
 
 
 func bafo(pos: Vector3, para: Vector3) -> void:
@@ -251,16 +246,35 @@ func fio(pos: Vector3, along: Vector3, color: Color, size := 1.5) -> void:
 	tw.tween_callback(mi.queue_free)
 
 
-func ring(pos: Vector3, color: Color, size: float, time := 0.4) -> void:
-	var t := TorusMesh.new()
-	t.inner_radius = 0.88
-	t.outer_radius = 1.0
-	t.rings = 32
-	t.ring_segments = 6
-	var m := _mat(color)
-	var mi := _spawn(t, m, pos)
+# aro de uma pincelada só, deitado
+var aro_m: ArrayMesh
+func _aro(pos: Vector3, color: Color, size: float, time: float) -> MeshInstance3D:
+	if aro_m == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 48:
+			for q in [[i, 0], [i + 1, 0], [i + 1, 1], [i, 0], [i + 1, 1], [i, 1]]:
+				var a: float = TAU * q[0] / 48.0
+				var r: float = 1.0 - 0.17 * q[1]
+				st.set_uv(Vector2(q[0] / 48.0, q[1]))
+				st.add_vertex(Vector3(cos(a) * r, 0.05 * q[1], sin(a) * r))
+		aro_m = st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/aro_pincel.gdshader")
+	m.set_shader_parameter("cor", Color(color.r, color.g, color.b))
+	m.set_shader_parameter("semente", randf())
+	var mi := _spawn(aro_m, m, pos)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.scale = Vector3.ONE * 0.3
-	_fade(mi, m, size, time)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE * size, time).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.parallel().tween_method(func(k: float): m.set_shader_parameter("some", k), 0.0, 1.0, time).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(mi.queue_free)
+	return mi
+
+
+func ring(pos: Vector3, color: Color, size: float, time := 0.4) -> void:
+	_aro(pos, color, size, time)
 
 
 func dust(pos: Vector3, count: int, spread: float, color := Color(0.72, 0.64, 0.5, 0.55)) -> void:
@@ -447,9 +461,8 @@ func smash_ground(pos: Vector3, size: float) -> void:
 
 func explosion(pos: Vector3, color: Color, size := 1.0) -> void:
 	world.tranco(pos, 0.7 * size, 7.0 + size * 6.0)
-	flash(pos, Color.WHITE, 2.0 * size)
-	flash(pos, color, 3.5 * size)
-	ring(pos, color, 3.5 * size, 0.5)
+	Estalo.nova(self, pos, Vector3.ZERO, color, 1.9 * sqrt(size), size > 0.35)
+	ring_facing(pos, (get_viewport().get_camera_3d().global_position - pos) if get_viewport().get_camera_3d() else Vector3.UP, color, 2.6 * size)
 	if pos.y - world.ground(pos.x, pos.z) < 2.0 and size > 0.8:
 		smash_ground(pos, 1.8 * size)
 	sound("boom", 1.0 if size > 0.8 else 1.6)
@@ -685,16 +698,9 @@ func _arc(im: ImmediateMesh, color: Color) -> void:
 
 
 func ring_facing(pos: Vector3, dir: Vector3, color: Color, size: float) -> void:
-	var t := TorusMesh.new()
-	t.inner_radius = 0.9
-	t.outer_radius = 1.0
-	t.rings = 32
-	t.ring_segments = 6
-	var m := _mat(color)
-	var mi := _spawn(t, m, pos)
-	mi.quaternion = Quaternion(Vector3.UP, dir) if dir.dot(Vector3.UP) > -0.99 else Quaternion.IDENTITY
+	var mi := _aro(pos, color, size, 0.50)
+	mi.quaternion = Quaternion(Vector3.UP, dir.normalized()) if dir.normalized().dot(Vector3.UP) > -0.99 else Quaternion.IDENTITY
 	mi.scale = Vector3.ONE * 0.3
-	_fade(mi, m, size, 0.55)
 
 
 # risco de vento que fica parado no ar enquanto o jogador passa

@@ -3,12 +3,13 @@ const Tema = preload("res://scripts/tema.gd")
 # Livro do herói: procurados, títulos e números da viagem.
 const C = preload("res://scripts/creator.gd")
 const A = preload("res://scripts/aventura.gd")
-const TABS := ["PROCURADOS", "TÍTULOS", "NÚMEROS", "CORRIDAS"]
+const TABS := ["PROCURADOS", "TÍTULOS", "NÚMEROS", "CORRIDAS", "ESPADAS"]
 var main
 var tab := 0
 var page := 0
 var tab_b: Array = []
 var body: VBoxContainer
+var rolo: ScrollContainer = null      # a página de texto que rola
 var head: Label
 var prev: Button
 var next: Button
@@ -46,7 +47,7 @@ func _ready() -> void:
 	top.add_theme_constant_override("separation", 8)
 	v.add_child(top)
 	for i in TABS.size():
-		var b := _bt(TABS[i], Vector2(178 if folha == null else 186, 54), func():
+		var b := _bt(TABS[i], Vector2(152 if folha == null else 158, 54), func():
 			page = _here() if i in [0, 3] else 0
 			tab = i
 			fill())
@@ -157,7 +158,7 @@ func fill() -> void:
 	for c in body.get_children():
 		body.remove_child(c)
 		c.queue_free()
-	for i in 4:
+	for i in TABS.size():
 		if folha != null:
 			folha._estilo(tab_b[i], i == tab)
 			continue
@@ -216,6 +217,29 @@ func fill() -> void:
 					if folha != null:
 						folha.marcou(main.bigmap.target)
 					main._msg("Largada marcada no mapa. É o aro verde.", 3.5)) if here else Callable())
+		4:
+			# uma espada por página. A que ele não achou não conta nem o nome
+			var es = main.espadas
+			pages = es.ORDEM.size()
+			page = clampi(page, 0, pages - 1)
+			var id: String = es.ORDEM[page]
+			var tem: bool = es.tem(id)
+			head.text = String(es.de(id)["nome"]) if tem else "???"
+			var sc := ScrollContainer.new()
+			sc.size_flags_vertical = SIZE_EXPAND_FILL
+			sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			body.add_child(sc)
+			rolo = sc
+			var mg := MarginContainer.new()
+			mg.size_flags_horizontal = SIZE_EXPAND_FILL
+			for lado in ["left", "right"]:
+				mg.add_theme_constant_override("margin_" + lado, 46)
+			sc.add_child(mg)
+			var tx := _l(24, Color(0.24, 0.13, 0.08))
+			tx.text = es.HISTORIA[id] if tem else "Você ainda não achou esta espada."
+			tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			tx.size_flags_horizontal = SIZE_EXPAND_FILL
+			mg.add_child(tx)
 		2:
 			head.text = "%s, %s" % [main.creator.hero_name(), pr.title if pr.title != "" else pr.honor_name()]
 			var mi := int(av.main.progress.n.get("tempo", 0.0)) / 60

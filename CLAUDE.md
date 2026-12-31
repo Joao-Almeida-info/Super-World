@@ -36,8 +36,9 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
   - `poder.gd` + `shaders/tinta_viva.gdshader`: o poder (Pesado segurado e solto) e a `marca` que o golpe forte deixa. Peça longe do nó some da tela: use `solto = true`. `pagina.gd` + `shaders/pagina.gdshader`: a página. `rastro_tinta.gdshader`: o rastro, um desenho por espada (`tipo`).
   - Ela só volta para a bainha quando ele manda, ou quando a mão precisa estar livre (conversa, menu, mapa, gesto): `player._espada_passo`. Parado, descansa com ela baixa; `Fighter.play_rest` não faz gesto com a lâmina na mão.
   - Botões `pes` e `est` (`main.esp_on`): Pesado, no ar mergulha, no meio da sequência escolhe o fim; Estocada fura a guarda. Golpe novo precisa entrar em `GOLPES` e em `Poses.times`.
-  - Texto de história das espadas: só entra com o sim do João.
   - Confira SEMPRE pela câmera do jogo. Pintura nova entra em `Poder.aquece()`, senão trava na primeira vez.
+- SOCO, KI E AURA: o ki é tinta viva e o corpo é o pincel. Nada de bolha lisa, esfera ou aura de anime famoso. `ki.gd` + `ki_pincel.gdshader` (as pinceladas que saem do corpo; na frente dele viram fio, o rosto nunca some), `ki_chao.gdshader` (o círculo no chão), `estalo.gd` (onde soco e ki batem; no forte a força sai do outro lado), `blast.gd` + `ki_gota.gdshader` (a rajada, na cor da aura), `beam.gd` + `onda.gdshader` (o raio), `fx._aro` + `aro_pincel.gdshader` (todo aro do jogo).
+- Histórias das espadas: `Espadas.HISTORIA`, na aba Espadas do Livro. Aprovadas pelo João palavra por palavra.
 - Vozes de luta (`voz_*`) são gravações livres de gente. Não volte a fabricar voz no computador: o João achou horrível.
 - `patas.gd`, `pedra_voo.gd`, `voo_raca.gd`: o que segura cada raça no ar. `nascer.gd`: sorteio da raça.
 - `gelo.gd`, `pegadas.gd` e `shaders/frio.gdshaderinc`: a Serra Branca (região de neve; `world.neve()` faz a mesma conta do shader).

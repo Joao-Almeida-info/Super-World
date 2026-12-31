@@ -720,6 +720,8 @@ func _arrasta(i: int, pos: Vector2) -> void:
 					toca_h.manda(Vector2(-1, -1), "sobe")      # larga o botão que estava debaixo: isto é virar a página
 		if modo == "palma":
 			desl += d
+			if toca_h == holo2 and seg == "livro" and is_instance_valid(livro2.rolo):
+				livro2.rolo.scroll_vertical -= int(d.y * 1050.0)      # texto comprido sobe com a mão
 			emp = emp.lerp(d / maxf(get_process_delta_time(), 0.004) * 0.5, 0.5).limit_length(1.4)
 		toque_a = pos
 		var uv := _uv(pos)
@@ -752,7 +754,7 @@ func _sobe(i: int, pos: Vector2) -> void:
 		if toca_h == holo2 and seg == "livro" and modo == "palma":
 			var dx := (pos.x - toque_o.x) / get_viewport_rect().size.y
 			var b: Button = livro2.next if dx < 0.0 else livro2.prev
-			if absf(dx) > 0.10 and b.visible and not b.disabled:
+			if absf(dx) > 0.10 and absf(dx) > absf(pos.y - toque_o.y) / get_viewport_rect().size.y and b.visible and not b.disabled:
 				main.fx.sound("bipe", 2.0, -10.0)
 				b.pressed.emit()
 			return

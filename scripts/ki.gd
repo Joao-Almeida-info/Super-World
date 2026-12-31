@@ -1,10 +1,11 @@
 extends Node3D
-# Aura de ki em 3D: bolha com pontas na borda, em volta do corpo; de pé quando parado, deitada no voo.
+# Aura de ki: pinceladas vivas que saem do corpo (`shaders/ki_pincel.gdshader`). De pé quando parado, para trás no voo.
 const BONES := ["Head", "spine_03", "spine_01", "pelvis", "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "calf_l", "calf_r", "foot_l", "foot_r"]
 static var quad: ArrayMesh
 var f
 var ids: Array = []
-var shells: Array = []
+var tiras: Array = []
+const QTD := [40, 18]
 var flames := MultiMeshInstance3D.new()
 var pool := MeshInstance3D.new()
 var lamp := OmniLight3D.new()
@@ -13,69 +14,44 @@ var dir := Vector3.UP
 var size := 0.0
 
 
-static var egg: ArrayMesh
-
-
-# malha da bolha: 96 lados por 60 alturas; o formato vem do shader
-static func _egg() -> ArrayMesh:
-	if egg:
-		return egg
-	var v := PackedVector3Array()
-	var u := PackedVector2Array()
-	var idx := PackedInt32Array()
-	for j in 61:
-		for i in 97:
-			var a := TAU * i / 96.0
-			v.append(Vector3(sin(a), j * 0.045, cos(a)))
-			u.append(Vector2(i / 96.0, j / 60.0))
-			if i < 96 and j < 60:
-				var k := j * 97 + i
-				idx.append_array([k, k + 97, k + 1, k + 1, k + 97, k + 98])
-	var A := []
-	A.resize(Mesh.ARRAY_MAX)
-	A[Mesh.ARRAY_VERTEX] = v
-	A[Mesh.ARRAY_NORMAL] = v
-	A[Mesh.ARRAY_TEX_UV] = u
-	A[Mesh.ARRAY_INDEX] = idx
-	egg = ArrayMesh.new()
-	egg.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
-	return egg
-
-
 func setup(fighter) -> void:
 	f = fighter
 	for b in BONES:
 		ids.append(f.skeleton.find_bone(b))
-	for layer in 2:
-		var m := MeshInstance3D.new()
-		m.mesh = _egg()
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var mt := _mat("res://shaders/ki_bolha.gdshader")
-		mt.set_shader_parameter("layer", float(layer))
-		mt.render_priority = -1 - layer
-		m.material_override = mt
-		m.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 6, 4))
-		add_child(m)
-		shells.append(m)
 	if quad == null:
+		# uma tira comprida: o caminho da pincelada é feito no shader
+		var v := PackedVector3Array()
+		var u := PackedVector2Array()
+		var idx := PackedInt32Array()
+		for k in 15:
+			for x in 2:
+				v.append(Vector3(x * 2.0 - 1.0, k / 14.0, 0))
+				u.append(Vector2(x, k / 14.0))
+			if k < 14:
+				idx.append_array([k * 2, k * 2 + 1, k * 2 + 3, k * 2, k * 2 + 3, k * 2 + 2])
 		var A := []
 		A.resize(Mesh.ARRAY_MAX)
-		A[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-1, 0, 0), Vector3(1, 0, 0), Vector3(1, 1, 0), Vector3(-1, 1, 0)])
-		A[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
-		A[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+		A[Mesh.ARRAY_VERTEX] = v
+		A[Mesh.ARRAY_TEX_UV] = u
+		A[Mesh.ARRAY_INDEX] = idx
 		quad = ArrayMesh.new()
 		quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = quad
-	mm.instance_count = 22
-	for i in 22:
-		mm.set_instance_transform(i, Transform3D.IDENTITY)
-	flames.multimesh = mm
-	flames.material_override = _mat("res://shaders/ki_chama.gdshader")
-	flames.custom_aabb = AABB(Vector3(-4, -3, -4), Vector3(8, 8, 8))
-	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(flames)
+	# duas mãos de tinta: a segunda usa a outra cor da aura, se ele escolheu uma
+	for vez in 2:
+		var fl: MultiMeshInstance3D = flames if vez == 0 else MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = quad
+		mm.instance_count = QTD[vez]
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, Transform3D.IDENTITY)
+		fl.multimesh = mm
+		fl.material_override = _mat("res://shaders/ki_pincel.gdshader")
+		fl.material_override.set_shader_parameter("outra", vez * 57.0)
+		fl.custom_aabb = AABB(Vector3(-4, -3, -4), Vector3(8, 8, 8))
+		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(fl)
+		tiras.append(fl)
 	var pl := PlaneMesh.new()
 	pl.size = Vector2(5.4, 5.4)
 	pool.mesh = pl
@@ -102,7 +78,6 @@ func color(c: Color) -> void:
 		m.set_shader_parameter("color", c)
 	if f.aura_b.a > 0.0:
 		mats[1].set_shader_parameter("color", f.aura_b)
-		mats[2].set_shader_parameter("color", f.aura_b)
 	if f.embers and sparks == null:
 		_embers()
 	if sparks:
@@ -150,8 +125,6 @@ func _embers() -> void:
 
 func show_all(on: bool) -> void:
 	visible = on
-	for s in shells:
-		s.visible = on
 	if sparks:
 		sparks.emitting = on
 
@@ -181,18 +154,6 @@ func update(delta: float, s: float, grounded: bool, slope: Vector3) -> void:
 	var local := (inv * dir).normalized()
 	var reach := clampf(0.55 + s * 0.65 + sp / 26.0, 0.6, 2.4)
 	var power := clampf(s * 1.25, 0.0, 1.0)
-	# vista por trás ou de frente a bolha vira um anel em cima do herói: some quase toda
-	var cam := get_viewport().get_camera_3d()
-	if cam and sp > 4.0:
-		var al := absf(dir.dot((cam.global_position - f.global_position).normalized()))
-		power *= lerpf(1.0, 0.05, smoothstep(0.50, 0.93, al))
-	# a bolha se deita na direção do voo: cabeça redonda na frente, pontas para trás
-	var y := local
-	var x := (Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).cross(y).normalized()
-	var hip: Vector3 = f.model.transform * f.skeleton.transform * f.skeleton.get_bone_global_pose(ids[3]).origin
-	var k := (0.62 + 0.4 * s) * float(f.model.scale.x)
-	for sh in shells:
-		sh.transform = Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3.ONE * k), hip - y * 1.0 * k)
 	for m in mats:
 		m.set_shader_parameter("power", power)
 		m.set_shader_parameter("reach", reach)
@@ -200,10 +161,11 @@ func update(delta: float, s: float, grounded: bool, slope: Vector3) -> void:
 	var xf: Transform3D = f.model.transform * f.skeleton.transform
 	for i in ids:
 		pts.append(xf * f.skeleton.get_bone_global_pose(i).origin)
-	var fm: ShaderMaterial = flames.material_override
-	fm.set_shader_parameter("body", pts)
-	fm.set_shader_parameter("dir", local)
-	flames.multimesh.visible_instance_count = int(clampf(8.0 + s * 12.0, 8.0, 22.0))
+	for k in tiras.size():
+		var fm: ShaderMaterial = tiras[k].material_override
+		fm.set_shader_parameter("body", pts)
+		fm.set_shader_parameter("dir", local)
+		tiras[k].multimesh.visible_instance_count = int(clampf((0.35 + s * 0.55) * QTD[k], 4.0, QTD[k]))
 	pool.visible = grounded and sp < 9.0
 	if pool.visible:
 		pool.position = Vector3(0, 0.05, 0)

@@ -32,7 +32,18 @@ void vertex() {
 		VERTEX.z += cos(idade * 9.0 + y * 3.0 + sorte * 9.1) * 0.11 * y;
 		VERTEX.y *= 0.80 + 0.20 * sin(idade * 13.0 + sorte * 20.0);
 	}
-	VERTEX = em_pe > 0.5 ? VERTEX * vec3(mix(0.35, 1.0, e), e, mix(0.35, 1.0, e)) : VERTEX * e;
+	if (modo == 9) {
+		// pingo: voa para onde foi jogado, perde força e cai
+		mat3 mm = mat3(MODEL_MATRIX);
+		vec3 rumo = normalize(mm[1]);
+		vec3 anda = rumo * (1.0 - exp(-idade * 7.0)) * (0.55 + 0.75 * sorte) + vec3(0.0, -4.2, 0.0) * idade * idade;
+		VERTEX += inverse(mm) * anda;
+		e = 1.0;
+	}
+	if (modo != 9) {
+		if (em_pe > 0.5) VERTEX *= vec3(mix(0.35, 1.0, e), e, mix(0.35, 1.0, e));
+		else VERTEX *= e;
+	}
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 void fragment() {
@@ -82,6 +93,15 @@ void fragment() {
 		c = luz > 0.52 ? mix(cor, PAPEL, 0.25) : cor * 0.55;
 		c = mix(c, TINTA, smoothstep(0.022, 0.010, abs(op.x)) * 0.7);
 		perfil = 0.0;
+	} else if (modo == 8) {
+		// estalo: papel branco no miolo, a cor no corpo, tinta na ponta
+		float q = op.y + (gr - 0.5) * 0.30;
+		c = q < 0.34 ? PAPEL : (q < 0.68 ? cor : TINTA);
+		c = mix(c, PAPEL, smoothstep(0.70, 0.76, n(vec2(op.x * 22.0 + sorte * 9.0, op.y * 2.0))) * step(q, 0.68) * 0.8);
+		perfil *= 0.92;
+	} else if (modo == 9) {
+		c = sorte > 0.55 ? TINTA : cor;
+		perfil *= 0.6;
 	} else if (modo == 7) {
 		// aro de som
 		c = mix(cor, PAPEL, 0.55);

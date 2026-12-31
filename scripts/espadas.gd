@@ -11,6 +11,17 @@ const L := {
 	"brasa": {"nome": "Brasa", "diz": "Nunca esfriou. O cabo é a única parte que dá para segurar.", "cor": [Color(0.42, 0.24, 0.22), Color(0.70, 0.34, 0.14), Color(0.16, 0.12, 0.12)], "luz": Color(1.0, 0.42, 0.10), "larg": 1.05, "curva": 0.04, "dano": 1.18, "arma": 1.0, "ki": 12.0, "folego": 1.10, "tam": 0.98},
 	"nanquim": {"nome": "Nanquim", "diz": "Preta até no sol. O corte chega antes do barulho.", "cor": [Color(0.055, 0.055, 0.075), Color(0.44, 0.33, 0.18), Color(0.50, 0.07, 0.07)], "luz": Color(1.0, 0.24, 0.18), "larg": 0.84, "curva": 0.125, "dano": 1.45, "arma": 1.0, "ki": 14.0, "folego": 1.0, "pesada": true, "tam": 1.16},
 }
+# a história de cada uma, aprovada pelo João em 31/12/2026, palavra por palavra. Não mude sem ele. A da Geada é ideia dele.
+const HISTORIA := {
+	"": "Ela lutou com aquela espada a vida toda, e bastava chamar pelo nome que a espada vinha.\n\nFicou velha e começou a esquecer. Primeiro foi o caminho do poço. Depois o marido, que todo dia se apresentava de novo. Depois o nome dela mesma.\n\nAmarraram uma fita no cabo, para ela achar a espada dentro de casa. Ela esqueceu para que servia a fita.\n\nUma tarde foi para o quintal e quis chamar a espada. O nome não veio. Chamou por outro. Chamou pelo nome do marido, pelo nome de um cachorro que teve quando era menina.\n\nA espada veio em todos.",
+	"geada": "Ele sempre dizia que um dia ia ver a neve. Morreu antes, e só deixou a espada.\n\nEla amarrou a espada nas costas e saiu andando. A lâmina era grande demais para ela e batia na perna a cada passo. Passou por vila, deserto e guerra. Ofereceram dinheiro, ofereceram ajuda para carregar. Ela não deixou ninguém pôr a mão.\n\nLevou anos para chegar na serra. Nevava. Ela andou até o meio do lago gelado, onde dava para ver tudo branco em volta, virou de costas e ficou parada um tempo, para ele ver também.\n\nO gelo abriu.\n\nA espada puxava para o fundo. Era só soltar a correia. Ela segurou com as duas mãos.\n\nDe noite o lago se fechou, e nunca mais abriu.",
+	"folha": "Cortaram a mão direita dele no meio de uma luta, com a espada ainda nela. A ferida fechou. A mão, não. De noite ela doía, apertada, segurando um cabo que não estava mais lá.\n\nEle foi ao ferreiro e pediu duas espadas iguais. O ferreiro olhou para a manga vazia e não perguntou nada.\n\nNaquela noite ele dormiu com a segunda do lado direito. A dor parou.\n\nFoi morar no bambuzal e aprendeu tudo de novo com a esquerda. Quando treinava, fincava a outra no chão, do lado direito, no lugar dela.\n\nEncontraram as duas muito tempo depois. O cabo da esquerda estava gasto de tanto uso.\n\nO da direita também.",
+	"mare": "O pescador limpava só o lado que o filho via.",
+	"sino": "Na guerra, levaram o sino para derreter e fazer espada. O monge pediu para ir junto. Nunca tinha lutado. Deram a ele a lâmina que saiu do sino, e ele foi para a frente com os outros.\n\nBatia com o cabo. Batia de chapa. A espada tocava, e o homem caía desmaiado, mas vivo.\n\nVoltou anos depois, sem um braço. Pendurou a espada onde ficava o sino. De tarde, quando venta, ela toca.",
+	"bigorna": "O ferreiro batia nela todo dia. Quando ele morreu, o filho subiu a montanha com ela nas costas.",
+	"brasa": "No começo, acendiam a fogueira dos mortos com o que tivesse. Numa noite de chuva a lenha não pegava. Ele deixou a espada no fogo da cozinha até ficar vermelha e encostou na palha. Pegou.\n\nDepois disso, sempre chamavam ele.\n\nEle dizia o nome, encostava a lâmina e ficava até o fim. No primeiro mês, a espada esfriava antes de o sol nascer. No inverno já não dava tempo, porque tinha outra fogueira para acender.\n\nA guerra acabou, e ele voltou para casa andando, com ela na mão. Nenhuma bainha aguentava.\n\nNa estrada, uma moça perguntou por um deles. Ele tentou falar e não conseguiu. Virou a espada e deu o cabo para ela segurar.\n\nAinda estava quente.",
+	"nanquim": "Todo ano, no mesmo dia, o pintor desenhava a mulher dele. Quando ela morreu, ele não conseguiu desenhar mais nada. Derramou no aço toda a tinta que tinha e fez a bainha da cor do vestido dela. Depois subiu a serra e deixou a espada onde não havia nada para desenhar.",
+}
 # o que falta para a pessoa levar, dito do jeito que ela sentiria
 const ORDEM := ["", "folha", "mare", "sino", "geada", "bigorna", "brasa", "nanquim"]
 var main
@@ -234,7 +245,7 @@ func pega(u: Dictionary) -> void:
 	pl.start_action("saca", 0.44)
 	pl.play(pl.lam_nome("saca"), 1.0, true, 0.1)
 	main._gain(120)
-	main._msg("%s\n%s" % [String(e["nome"]).to_upper(), e["diz"]], 5.0)
+	main._msg("%s\n%s\nA história dela está no Livro." % [String(e["nome"]).to_upper(), e["diz"]], 6.0)
 
 
 func usa_esta(id: String) -> void:
