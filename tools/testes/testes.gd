@@ -234,5 +234,17 @@ func _process(_d):
 			else: return false
 			main.progress.espadas = ["folha"]; main.espadas.todas()
 			prova("atalho das espadas", main.progress.espadas.size() == 7 and main.progress.espada == "nanquim" and main.player.tem_espada())
+			for g in main.player.HITS:
+				if g.begins_with("lam_"): prova("golpe %s completo" % g, load("res://scripts/poses.gd").times.has(g) and main.player.LIMB.has(g) and main.player.ARMA.has(g) and main.player.anim.has_animation("p/" + g))
+			for g in main.player.NO_PASSO + ["p/lam_ar", "p/lam_par", "p/lam_mergulha", "p/lam_crava"]: prova("pose " + g, main.player.anim.has_animation(g))
+			main.progress.n["lamina"] = 1; main.agua.swim = false; main._hud_state()
+			prova("botões da espada na tela", main.esp_on and main.buttons["pes"].visible and main.buttons["est"].visible)
+			var vis: Array = ["atk", "pulo", "blk", "dodge", "fly", "ki", "blast", "beam", "tp", "pes", "est", "espada"]
+			for i in vis.size():
+				for j in i:
+					var b1 = main.buttons[vis[i]]; var b2 = main.buttons[vis[j]]
+					if b1.get_rect().get_center().distance_to(b2.get_rect().get_center()) < (b1.size.x + b2.size.x) * 0.5 - 6.0: prova("botões %s e %s não se cobrem" % [vis[i], vis[j]], false)
+			main.progress.n["lamina"] = 0; main._hud_state()
+			prova("botões da espada somem com ela guardada", not main.buttons["pes"].visible)
 			print("# TOTAL %d provas ok, %d ruins" % [ok, ruins.size()]); return true
 	return f > 200000

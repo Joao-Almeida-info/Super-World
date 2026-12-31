@@ -1,6 +1,7 @@
 extends "res://scripts/fighter.gd"
 
 const Parada = preload("res://scripts/parada.gd")
+const Fenda = preload("res://scripts/fenda.gd")
 const SPEED := 6.5
 const ANDAR := 1.5      # o passo do botão Andar
 var calmo := false
@@ -25,10 +26,18 @@ const HITS := {
 	"lam_1": ["p/lam_1", 9.0, 0, 2.3, 3.6, 0.6], "lam_2": ["p/lam_2", 9.0, 0, 2.3, 3.0, 0.0], "lam_3": ["p/lam_3", 11.0, 0, 3.0, 3.4, 1.2],
 	"lam_n1": ["p/lam_n1", 13.0, 0, 3.9, 3.4, 0.6], "lam_n2": ["p/lam_n2", 13.0, 0, 4.1, 3.0, 1.0], "lam_n3": ["p/lam_n3", 20.0, 0, 7.0, 3.2, 1.5],
 	"lam_4": ["p/lam_4", 15.0, 0, 4.2, 2.8, 0.1], "lam_5": ["p/lam_5", 16.0, 0, 4.8, 3.2, 1.5], "lam_6": ["p/lam_6", 14.0, 0, 4.2, 5.0, 0.0],
+	"lam_r": ["p/lam_r", 10.0, 0, 3.4, 7.0, 0.4], "lam_rp": ["p/lam_rp", 17.0, 0, 6.2, 6.0, 1.4], "lam_n6": ["p/lam_n6", 16.0, 0, 5.8, 5.4, 0.0],
 }
 # quantas vezes mais rápido o corpo arma: golpe leve sai no reflexo, pesado ainda se vê chegando
 const ARMA := {"jab": 1.9, "cross": 1.85, "hook": 1.75, "body": 1.75, "upper": 1.65, "knee": 1.75, "kick": 1.6, "palm": 1.4, "hammer": 1.35, "spin": 1.5,
-	"lam_n1": 1.0, "lam_n2": 1.0, "lam_n3": 1.0, "lam_1": 1.5, "lam_2": 1.5, "lam_3": 1.4, "lam_4": 1.25, "lam_5": 1.3, "lam_6": 1.4}
+	"lam_n1": 1.0, "lam_n2": 1.0, "lam_n3": 1.0, "lam_1": 1.5, "lam_2": 1.5, "lam_3": 1.4, "lam_4": 1.25, "lam_5": 1.3, "lam_6": 1.4,
+	"lam_r": 1.25, "lam_rp": 1.05, "lam_n6": 1.0}
+# de quão longe o golpe ainda busca o outro, e a que velocidade o corpo vai junto
+const BUSCA := {"lam_r": [8.5, 36.0], "lam_rp": [8.5, 28.0], "lam_6": [6.2, 26.0], "lam_n6": [5.8, 19.0], "lam_5": [4.4, 12.0], "lam_n3": [4.4, 12.0]}
+# golpe pesado depois de 1, 2 ou 3 cortes: joga para o alto, gira em volta, racha o chão
+const RAMO_L := ["lam_3", "lam_4", "lam_5"]
+const RAMO_P := ["lam_n2", "lam_n3", "lam_n3"]
+const FECHA := ["lam_4", "lam_5", "lam_6", "lam_n3", "lam_n6", "lam_rp"]      # depois destes o corpo precisa voltar para a guarda
 const VOLTA := 1.08          # e quanto a volta à guarda é mais curta
 const FIM_DIR := {"frente": "palm", "tras": "upper", "lado": "spin", "baixo": "hammer"}
 const FIM_LAM := {"frente": "lam_6", "tras": "lam_3", "lado": "lam_4", "baixo": "lam_5"}
@@ -268,6 +277,7 @@ func start_action(a: String, d: float) -> void:
 	dur = d
 	did_hit = false
 	queued = false
+	ramo = ""
 
 
 func _stop_beam() -> void:
@@ -287,8 +297,14 @@ func power() -> float:
 	return (1.0 + dmg_bonus) * ([1.35, 1.6, 2.0, 2.4][form] if impeto > 0.0 else 1.0)
 
 
-func _start_hit(i: int) -> void:
-	if i == 0:
+var ramo := ""               # botão pesado ou estocada apertado no meio da sequência
+var chegou_v := 0.0            # a velocidade com que ele chegou
+func _start_hit(i: int, pronta: Array = []) -> void:
+	if not pronta.is_empty():
+		chain = pronta
+		armado = true
+		arm_t = 0.0
+	elif i == 0:
 		if quer_espada():
 			armado = true
 			arm_t = 0.0
@@ -296,7 +312,7 @@ func _start_hit(i: int) -> void:
 		chain_i = (chain_i + 1) % mine.size()
 		chain = mine[chain_i]
 	fim_k = 1.0
-	if i >= 2 and not (armado and pesada()):
+	if i >= 2 and pronta.is_empty() and not (armado and pesada()):
 		# do terceiro golpe em diante, o direcional escolhe como termina
 		var fim := _fim_dir()
 		if fim != "":
@@ -954,12 +970,15 @@ func on_button(key: String) -> void:
 		return
 	if key in ["dodge", "tp"] and _troca_sumico():
 		return
+	if armado and action == "atk" and key in ["pes", "est"]:
+		ramo = key
+		return
 	if key in ["atk", "blast", "beam"] and action == "atk" and did_hit and t < hit_at + 0.45:
 		# depois que o golpe encostou, o corpo está livre para emendar em ki
 		if key == "blast" and ki >= 8.0 or key == "beam" and ki >= 35.0 and combo >= 1:
 			action = ""
 	elif action in ["hurt", "appear", "vanish", "dodge", "brake", "land"] or action == "atk" and key in ["blast", "beam"]:
-		if key in ["atk", "dodge", "tp", "beam", "blast"] and not (action == "dodge" and key == "dodge"):
+		if key in ["atk", "dodge", "tp", "beam", "blast", "pes", "est"] and not (action == "dodge" and key == "dodge"):
 			_guarda_botao(key)
 	match key:
 		"atk":
@@ -991,7 +1010,10 @@ func on_button(key: String) -> void:
 				queued = true
 			elif not busy() and stamina >= 7.0:
 				var e := _target(30.0)
-				if e and main.locked and global_position.distance_to(e.global_position) > 3.2 and ki >= 6.0:
+				if _correndo_com_ela() and (e == null or global_position.distance_to(e.global_position) > 2.2) and (e == null or not main.locked or global_position.distance_to(e.global_position) < 8.5):
+					# a lâmina já vinha atrás do quadril: o corte sai dali, sem parar de correr
+					_start_hit(0, ["lam_rp", "lam_n1", "lam_n3"] if pesada() else ["lam_r", "lam_2", "lam_5"])
+				elif e and main.locked and global_position.distance_to(e.global_position) > 3.2 and ki >= 6.0:
 					# investida até o inimigo travado
 					ki -= 6.0
 					start_action("dash", 1.2)
@@ -1018,6 +1040,98 @@ func on_button(key: String) -> void:
 			_teleport()
 		"dodge":
 			_dodge()
+		"pes":
+			_pesado()
+		"est":
+			if not busy() and quer_espada() and stamina >= 7.0:
+				_embala()
+				_start_hit(0, ["lam_n6"] if pesada() else ["lam_6"])
+
+
+# ---- botões da espada
+func _embala() -> void:
+	chegou_v = clampf(Vector2(velocity.x, velocity.z).length(), 0.0, 13.0)
+
+
+func _correndo_com_ela() -> bool:
+	_embala()
+	return quer_espada() and grounded and not flying and chegou_v > 5.2 and get_parent().joy_vec.length() > 0.5
+
+
+# pesado: racha de cima; no ar, mergulha; segurado, guarda a lâmina no quadril e espera
+func _pesado() -> void:
+	var main = get_parent()
+	if busy() or not quer_espada() or stamina < 8.0 or main.clash:
+		return
+	_embala()
+	if not grounded and altitude() > 1.6 and altitude() < 60.0:
+		armado = true
+		arm_t = 0.0
+		stamina = maxf(0.0, stamina - 16.0)
+		flying = false
+		falling = false
+		start_action("mergulho", 6.0)
+		wooshed = false
+		play("p/lam_mergulha", 1.0, true, 0.06)
+		main.fx.voice("voz_golpe3", tone)
+		return
+	_start_hit(0, ["lam_n3"] if pesada() else ["lam_5"])
+
+
+# SAQUE (espada leve, botão pesado segurado): passa pelo outro e guarda a lâmina. Ele só sente quando ela encosta em casa
+var iai_foe = null
+func _iai_solta() -> void:
+	var main = get_parent()
+	ki -= 20.0
+	stamina = maxf(0.0, stamina - 16.0)
+	start_action("iai", 1.42)
+	wooshed = false
+	iai_foe = _target(12.0)
+	var fr := -global_transform.basis.z
+	if iai_foe:
+		var to: Vector3 = iai_foe.global_position - global_position
+		to.y = 0.0
+		face(to)
+		# passa rente, pelo lado direito dele, e para dois passos depois
+		fr = to + to.normalized().cross(Vector3.UP) * 0.75 + to.normalized() * 2.6
+		iai_foe.freeze(1.0, 0.010, to.normalized())
+	else:
+		fr *= 7.5
+	dodge_dir = fr / 0.15
+	invul = maxf(invul, 0.35)
+	play("p/lam_nsolta", 1.25, true, 0.02)
+	main.fx.voice("voz_impeto", tone, 1.0)
+	main.fx.sound("lam_corte", 1.35, 3.0)
+	main.fx.sound("teleport", 1.3, -4.0)
+	main.fx.ghost(self, aura_color, 0.35)
+	if grounded:
+		main.fx.dust(global_position, 7, 1.4)
+
+
+func _cor_lam() -> Color:
+	return preload("res://scripts/prancha.gd").tinta(aura_color if pesada() else (lamina()["luz"] as Color))
+
+
+# a lua que o corte pesado deixa no ar
+func _fenda(n: String) -> void:
+	var main = get_parent()
+	var fr := -global_transform.basis.z
+	var e: float = model.scale.y * (1.25 if pesada() else 1.0)
+	var o := global_position + Vector3(0, 1.10, 0) * model.scale.y + fr * 0.35
+	var c := _cor_lam()
+	var tin := pesada()
+	match n:
+		"lam_r":
+			Fenda.nova(main, o, fr, -0.42, 2.0 * e, c, tin, 0.40, 3.2)
+		"lam_rp":
+			Fenda.nova(main, o, fr, -1.45, 2.1 * e, c, tin, 0.55, 2.6)
+		"lam_5", "lam_n3", "crava":
+			Fenda.nova(main, o + Vector3(0, 0.15, 0), fr, 1.50, 1.9 * e, c, tin, 0.46, 2.4)
+		"lam_4":
+			for i in 3:
+				Fenda.nova(main, o - fr * 0.35, fr.rotated(Vector3.UP, TAU * i / 3.0), PI + 0.06 * (i - 1), 1.65 * e, c, tin, 0.36, 0.8)
+		"lam_3", "lam_n2":
+			Fenda.nova(main, o, fr, -1.10, 1.8 * e, c, tin, 0.40, 1.8)
 
 
 # postura quebrada: um golpe só, com a câmera e o tempo do lado dele
@@ -1315,7 +1429,9 @@ func _lamina_bate(alvo, n: String) -> float:
 		"geada":
 			main.fx.lascas(at, 8 if fim else 3, Color(0.78, 0.94, 1.0))
 		"brasa":
-			main.fx.explosion(at, Color(1.0, 0.45, 0.12), 0.55 if fim else 0.25)
+			# brasa solta: pedaços acesos e um risco de fogo, nada de bola
+			main.fx.lascas(at, 12 if fim else 4, Color(1.0, 0.46, 0.10))
+			main.fx.fio(at, -global_transform.basis.z + Vector3.UP * 0.4, Color(1.0, 0.45, 0.12), 2.6 if fim else 1.5)
 		"sino":
 			main.fx.sound("sino", 1.6 if n != "lam_5" else 1.1, -13.0 if not fim else -6.0)
 		"bigorna":
@@ -1394,7 +1510,11 @@ func alterna_espada() -> void:
 	arm_t = 0.0
 	armado = on and not main_calmo()
 	main.fx.sound("lam_saca", 1.0 if on else 0.82, -2.0)
-	main._msg("Espada na mão. Rajada vira corte de ki" if on else "Punhos", 1.4)
+	if on and main.progress.n.get("esp_dica", 0) < 3:
+		main.progress.n["esp_dica"] = int(main.progress.n.get("esp_dica", 0)) + 1
+		main._msg("Pesado: racha. No ar, mergulha. Segure e solte: saque\nEstocada: fura a defesa. Correndo, Cortar passa pelo outro", 5.0)
+	else:
+		main._msg("Espada na mão" if on else "Punhos", 1.4)
 	if not flying and not busy() and grounded and Vector2(velocity.x, velocity.z).length() < 1.5 and not main_calmo():
 		start_action("saca", 0.44)
 		play("p/lam_saca" if on else "p/lam_guarda", 1.0, true, 0.08)
@@ -1425,12 +1545,58 @@ func _porte_passo(delta: float) -> void:
 		porta("p/lam_block")
 	elif armado and flying and velocity.length() < 16.0 and gesto == "":
 		porta("p/lam_idle")
+	elif armado and not flying:
+		porta(_porte_chao())
 	else:
 		porta("")
 
 
+# correr com espada não é correr com uma coisa na mão: ver `Poses._lamina_anda`
+func _porte_chao() -> String:
+	var main = get_parent()
+	if main.btn["blk"] or main.agua.swim or falling or lua.fase > 0 or main.painel.andando():
+		return ""
+	var a := String(anim.assigned_animation)
+	var p := pesada()
+	if not grounded and chao_t > 0.08:
+		return "p/lam_par" if p else "p/lam_ar"
+	if a in STRIDE:
+		var v := Vector2(velocity.x, velocity.z).length()
+		var foe := _target(9.0) if main.locked else null
+		if foe and v < 4.6:
+			return "p/lam_nidle" if p else "p/lam_idle"      # rodeando alguém: a guarda não se desfaz por causa do passo
+		if a in ["c/anda", "c/calma", "p/side_l", "p/side_r", "p/back"]:
+			return "p/lam_panda" if p else "p/lam_anda"
+		if a == "p/fuga":
+			return "p/lam_pfuga" if p else "p/lam_fuga"
+		return "p/lam_pcorre" if p else "p/lam_corre"
+	if a.begins_with("p/para_") or a.begins_with("p/settle_") or a.begins_with("p/rest_"):
+		return "p/lam_nidle" if p else "p/lam_idle"
+	return ""
+
+
+# a ponta da pesada passa rente ao chão: onde encosta, risca
+var risca_t := 0.0
+func _ponta_no_chao(delta: float) -> void:
+	risca_t -= delta
+	if risca_t > 0.0 or not pesada() or porte != "p/lam_pcorre" or prancha == null or porte_m < 1.0:
+		return
+	var main = get_parent()
+	var ponta: Vector3 = prancha.global_transform * Vector3(0, 0, 0.70)
+	var g: float = main.world.ground(ponta.x, ponta.z)
+	if ponta.y - g < 0.20:
+		risca_t = 0.10
+		ponta.y = g + 0.04
+		main.fx.dust(ponta, 1, 0.3)
+		if randf() < 0.6:
+			main.fx.lascas(ponta, 1, Color(1.0, 0.72, 0.35))
+		if randf() < 0.35:
+			main.fx.sound("lam_toque", 0.45 + randf() * 0.12, -20.0)
+
+
 func _espada_passo(delta: float) -> void:
 	var main = get_parent()
+	_ponta_no_chao(delta)
 	_porte_passo(delta)
 	if not armado:
 		if quer_espada() and is_instance_valid(main.enemy) and not main.enemy.dead and _target(12.0) != null and action == "":
@@ -1472,11 +1638,11 @@ func _corte_ki() -> bool:
 # a lâmina passa perto do chão: ele responde
 func _risca_chao(n: String) -> void:
 	var main = get_parent()
-	if n == "lam_6":
+	if n in ["lam_6", "lam_n6"]:
 		# estocada não faz arco: é uma linha só, da mão para a frente
 		var d := -global_transform.basis.z
-		main.fx.fio(global_position + Vector3(0, 1.25, 0) * model.scale.y + d * 1.9, d, aura_color, 2.4)
-		main.fx.ring_facing(global_position + Vector3(0, 1.25, 0) * model.scale.y + d * 2.2, d, aura_color.lightened(0.4), 1.6)
+		main.fx.fio(global_position + Vector3(0, 1.25, 0) * model.scale.y + d * 1.9, d, _cor_lam(), 2.4)
+		main.fx.ring_facing(global_position + Vector3(0, 1.25, 0) * model.scale.y + d * 2.2, d, _cor_lam().lightened(0.4), 1.6)
 	if not grounded:
 		return
 	var fr := -global_transform.basis.z
@@ -1486,6 +1652,16 @@ func _risca_chao(n: String) -> void:
 			main.fx.shake(0.5)
 			main.fx.sound("pedrao", 0.7, -2.0)
 			main.ajustes.buzz(55)
+		"lam_rp":
+			main.fx.debris(global_position + fr * 1.2, 7, 1.0)
+			main.fx.dust(global_position + fr * 1.0, 6, 1.4)
+			main.fx.shake(0.35)
+			main.fx.sound("pedrao", 1.0, -4.0)
+			main.ajustes.buzz(40)
+		"lam_r":
+			main.fx.dust(global_position + fr * 0.6, 4, 1.2)
+		"lam_n6":
+			main.fx.shake(0.2)
 		"lam_n1", "lam_n2":
 			main.fx.dust(global_position + fr * 0.9, 3, 1.2)
 			main.fx.shake(0.10)
@@ -1568,8 +1744,75 @@ func _update_action(delta: float) -> void:
 				main.fx.sound("an_gota", 0.5 + minf(t, 1.6) * 0.25, -16.0)
 				main.ajustes.buzz(8)
 			main.fx.shake(0.02 + 0.05 * minf(t / 1.6, 1.0))
-			if t > 0.58 and not main.btn["atk"] or t > 2.6:
+			if t > 0.58 and not (main.btn["atk"] or main.btn["pes"]) or t > 2.6:
 				_nq_solta()
+			return
+		"iai_carga":
+			var fi := _target(18.0)
+			if fi:
+				turn(fi.global_position - global_position, delta)
+			if t > 0.46 and anim.assigned_animation != "p/lam_nsegura":
+				play("p/lam_nsegura", 1.0, true, 0.12)
+				main.fx.sound("lam_toque", 1.5, -8.0)       # pronta: dá para ouvir
+				main.fx.fio(global_transform * Vector3(-0.22, 0.86, -0.22), (global_transform.basis * Vector3(0.6, 0.35, -0.7)).normalized(), _cor_lam(), 0.8)
+				main.ajustes.buzz(16)
+			if t > 0.46 and not main.btn["pes"] or t > 2.6:
+				_iai_solta()
+			return
+		"iai":
+			if t < 0.15:
+				velocity = Vector3(dodge_dir.x, velocity.y, dodge_dir.z)
+			elif not wooshed:
+				wooshed = true
+				var pf: Vector3 = iai_foe.global_position if is_instance_valid(iai_foe) else global_position + global_transform.basis.z * 3.6
+				var df := global_transform.basis.z
+				for q in [[-0.55, 0.0], [0.70, 0.5], [2.55, -0.4]]:
+					Fenda.nova(main, pf + Vector3(0, 1.15, 0) + df * 0.9, (-df).rotated(Vector3.UP, q[1]), q[0], 1.55, _cor_lam(), false, 0.80, 0.25)
+				if grounded:
+					main.fx.dust(global_position, 6, 1.2)
+			if not did_hit and t >= 0.86:
+				# a guarda encosta: agora sim
+				did_hit = true
+				main.fx.sound("lam_toque", 1.2, 1.0)
+				if is_instance_valid(iai_foe) and not iai_foe.dead:
+					iai_foe.hold = 0.0
+					iai_foe.anim.speed_scale = 1.0
+					main.golpe_conta(true, true)
+					main.fx.shake(0.5)
+					main.ajustes.buzz(55)
+					main.fx.sound("lam_corte", 0.7, 3.0)
+					iai_foe.take_damage(dmg * 7.0 * power() * _lamina_bate(iai_foe, "lam_4"), true, "", blow_on(iai_foe, "lam_4", 1.4))
+		"mergulho":
+			var fm := _target(16.0)
+			if t < 0.16:
+				velocity = Vector3(0, 3.0, 0)
+				if fm:
+					face(fm.global_position - global_position)
+			else:
+				if not wooshed:
+					wooshed = true
+					main.fx.sound("lam_corte", 0.62, 3.0)
+				var hv := -global_transform.basis.z * maxf(chegou_v * 0.6, 3.0)
+				if fm:
+					var tm2: Vector3 = fm.global_position - global_position
+					tm2.y = 0.0
+					hv = tm2.normalized() * clampf((tm2.length() - 1.25) * 9.0, 0.0, 16.0)
+				velocity = Vector3(hv.x, -36.0, hv.z)
+				if Engine.get_process_frames() % 2 == 0:
+					main.fx.streak(global_position, velocity)
+			if grounded and t > 0.16:
+				start_action("crava", 0.86)
+				play("p/lam_crava", 1.0, true, 0.03)
+				var pc := global_position - global_transform.basis.z * 1.3
+				main.fx.smash_ground(pc, 1.35 if pesada() else 1.0)
+				main.fx.sound("pedrao", 0.85, 0.0)
+				main.fx.shake(0.6)
+				main.ajustes.buzz(60)
+				_fenda("crava")
+				var fc := _target(3.8)
+				if fc:
+					main.golpe_conta(true, false)
+					fc.take_damage(dmg * (6.4 if pesada() else 5.0) * power() * _lamina_bate(fc, "lam_5"), true, "", blow_on(fc, "lam_5", 1.4))
 			return
 		"nq_solta":
 			if t < 0.13:
@@ -1581,18 +1824,36 @@ func _update_action(delta: float) -> void:
 			if combo == 0 and t > 0.30 and t < arm_at and fim_k == 1.0 and armado and pesada() and main.btn["atk"] and ki >= 35.0:
 				_carrega()
 				return
+			if combo == 0 and armado and main.btn["pes"] and t > 0.19 and t < hit_at and fim_k == 1.0 and chain[0] in ["lam_5", "lam_n3"]:
+				# segurou o pesado: em vez de descer, ela volta para o quadril
+				if pesada() and ki >= 35.0:
+					_carrega()
+					return
+				if not pesada() and ki >= 20.0:
+					start_action("iai_carga", 9.0)
+					stored = ""
+					play("p/lam_ncarga", 1.2, true, 0.12)
+					main.fx.sound("lam_saca", 0.8, -1.0)
+					return
 			var c: Array = HITS[chain[combo]]
+			var bs: Array = BUSCA.get(chain[combo], [3.4, 11.0]) if armado else [3.4, 11.0]
+			var corrido: bool = chain[combo] in ["lam_r", "lam_rp"]
 			# o passo sai junto com o golpe, não durante o preparo
-			var near := _target(3.4)
+			var near := _target(bs[0])
 			if near and not did_hit:
 				# o passo é do tamanho exato para o golpe chegar na pele
 				# mira até armar; depois o golpe já saiu e não faz curva atrás de quem desviou
 				if t < arm_at * 0.8:
 					face(near.global_position - global_position)
-				if t > arm_at * 0.45:
-					velocity += -global_transform.basis.z * clampf(strike_gap(near, chain[combo]) / maxf(hit_at - t, 0.05), -3.5, 11.0)
+				if t > arm_at * 0.45 or corrido:
+					velocity += -global_transform.basis.z * clampf(strike_gap(near, chain[combo]) / maxf(hit_at - t, 0.05), -3.5, bs[1])
 					if flying:
 						velocity.y = (near.global_position.y - global_position.y) * 8.0
+			elif corrido:
+				# vem no chegou_v, passa, e a sola segura derrapando
+				velocity += -global_transform.basis.z * maxf(chegou_v, 6.0) * (1.15 if t < hit_at else exp(-(t - hit_at) * 5.0) * (0.55 if foe_hit else 1.0))
+				if t > hit_at and grounded:
+					main.sulco.pisa(self, velocity)
 			elif t > arm_at * 0.7 and t < hit_at:
 				velocity += -global_transform.basis.z * float(c[4]) * 1.5
 			if not wooshed and t >= arm_at:
@@ -1601,6 +1862,7 @@ func _update_action(delta: float) -> void:
 			if not did_hit and t >= hit_at:
 				if armado:
 					_risca_chao(chain[combo])
+					_fenda(chain[combo])
 				if String(LIMB[chain[combo]][0]).begins_with("foot"):
 					main.fx.slash(global_transform.translated(Vector3(0, 1.15, 0)), aura_color.lightened(0.45), 1.25, c[5])
 				_do_hit()
@@ -1613,6 +1875,11 @@ func _update_action(delta: float) -> void:
 				return
 			if stored == "dodge" and did_hit:
 				_dodge()
+				return
+			if ramo != "" and t >= chain_at and not chain[combo] in FECHA and stamina >= 6.0:
+				# o botão pesado e a estocada entram no meio da sequência e escolhem como ela termina
+				var r: String = ("lam_n6" if pesada() else "lam_6") if ramo == "est" else (RAMO_P if pesada() else RAMO_L)[mini(combo, 2)]
+				_start_hit(combo + 1, chain.slice(0, combo + 1) + [r])
 				return
 			if queued and t >= chain_at and combo < chain.size() - 1 and stamina >= 6.0:
 				_start_hit(combo + 1)
@@ -2266,7 +2533,7 @@ func _passo_f(delta: float) -> void:
 			main.fx.shake(0.3)
 		raspa = 1.0
 		velocity.y = maxf(velocity.y, 2.5)
-	elif was_air and grounded:
+	elif was_air and grounded and action != "mergulho":
 		# pulo comum não racha o chão: só quem caiu de alto
 		var racha: float = -28.0 * lua.ritmo if lua.fase > 0 else (-19.0 if pulando else -13.0)
 		if lua.fase > 0:

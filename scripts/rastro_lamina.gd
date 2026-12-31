@@ -6,6 +6,7 @@ var im := ImmediateMesh.new()
 var mat := ShaderMaterial.new()
 var ult: Transform3D
 var tem := false
+var pre := Vector3.INF      # onde ela estava um quadro antes: a mão faz curva, e a curva precisa de três pontos
 
 
 func _init() -> void:
@@ -45,11 +46,12 @@ func anda(lam: Transform3D, riscando: bool, a: float, b: float, delta: float) ->
 			for i in range(1, n + 1):
 				var u := float(i) / n
 				var z := Basis(q0.slerp(q1, u)) * Vector3(0, 0, 1)
-				var o := ult.origin.lerp(lam.origin, u)
+				var o := ult.origin.lerp(lam.origin, u) if pre == Vector3.INF else ult.origin.cubic_interpolate(lam.origin, pre, lam.origin * 2.0 - ult.origin, u)
 				pts.append([o + z * a, o + z * b, delta * (1.0 - u)])
 		else:
 			var z := lam.basis.orthonormalized().z
 			pts.append([lam.origin + z * a, lam.origin + z * b, 0.0])
+		pre = ult.origin if tem else Vector3.INF
 		ult = lam
 	tem = riscando
 	visible = pts.size() > 2
@@ -63,7 +65,7 @@ func anda(lam: Transform3D, riscando: bool, a: float, b: float, delta: float) ->
 		i_p += 1
 		# lua: pontuda nas duas pontas, gorda no meio
 		var s := float(i_p) / (pts.size() - 1)
-		var gordo := smoothstep(0.0, 0.55, s) * (1.0 - 0.75 * smoothstep(0.72, 1.0, s)) if lua else 1.0
+		var gordo := smoothstep(0.0, 0.55, s) * (1.0 - (0.75 if lua else 0.55) * smoothstep(0.72, 1.0, s))
 		var k: float = clampf(p[2] / VIDA, 0.0, 1.0)
 		for v in 2:
 			im.surface_set_uv(Vector2(k, v))

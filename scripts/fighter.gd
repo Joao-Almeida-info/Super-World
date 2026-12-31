@@ -2044,12 +2044,28 @@ var porte_t := 0.0
 var porte_w := 0.0
 var porte_a := ""            # o que ainda está saindo do corpo
 static var porte_osso := {}
+var porte_de := ""           # de onde ele vem: uma pose de braço vira a outra, sem pulo
+var porte_dt := 0.0
+var porte_m := 1.0
+const NO_PASSO := ["p/lam_corre", "p/lam_anda", "p/lam_fuga", "p/lam_pcorre", "p/lam_panda", "p/lam_pfuga"]      # estas não têm relógio: leem o pé
+var porte_f := 0.0
 func porta(n: String) -> void:
 	if n != porte:
-		porte_t = 0.0
+		if n != "" and porte_a != "" and porte_a != n and porte_w > 0.05:
+			porte_de = porte_a
+			porte_dt = porte_t
+			porte_m = 0.0
+		if n != "":
+			porte_t = 0.0
 	porte = n
 	if n != "":
 		porte_a = n
+
+
+func _porte_onde(n: String, a: Animation, t: float) -> float:
+	if n in NO_PASSO:
+		return porte_f * a.length
+	return fmod(t, a.length) if a.loop_mode != Animation.LOOP_NONE else minf(t, a.length)
 
 
 func _porte(delta: float) -> void:
@@ -2067,10 +2083,25 @@ func _porte(delta: float) -> void:
 			if k >= 0 and a.track_get_type(i) == Animation.TYPE_ROTATION_3D and ease_lag.size() > k and ease_lag[k] >= 0.10 and not b.begins_with("neck"):
 				l.append([i, k])
 		porte_osso[ch] = l
-	var x := fmod(porte_t, a.length) if a.loop_mode != Animation.LOOP_NONE else minf(porte_t, a.length)
+	if anim.assigned_animation in STRIDE and anim.is_playing():
+		porte_f = clampf(anim.current_animation_position / maxf(anim.current_animation_length, 0.01), 0.0, 1.0)
+	var x := _porte_onde(porte_a, a, porte_t)
 	var w := porte_w * porte_w * (3.0 - 2.0 * porte_w)
+	porte_m = move_toward(porte_m, 1.0, delta * 5.5)
+	var antes: Animation = null
+	var x0 := 0.0
+	var m := smoothstep(0.0, 1.0, porte_m)
+	if porte_m < 1.0 and anim.has_animation(porte_de):
+		antes = anim.get_animation(porte_de)
+		porte_dt += delta
+		x0 = _porte_onde(porte_de, antes, porte_dt)
 	for q in porte_osso[ch]:
-		skeleton.set_bone_pose_rotation(q[1], skeleton.get_bone_pose_rotation(q[1]).slerp(a.rotation_track_interpolate(q[0], x), w))
+		var r := a.rotation_track_interpolate(q[0], x)
+		if antes:
+			var i0 := antes.find_track(a.track_get_path(q[0]), Animation.TYPE_ROTATION_3D)
+			if i0 >= 0:
+				r = antes.rotation_track_interpolate(i0, x0).slerp(r, m)
+		skeleton.set_bone_pose_rotation(q[1], skeleton.get_bone_pose_rotation(q[1]).slerp(r, w))
 
 
 func _body_layers() -> void:
@@ -2153,6 +2184,8 @@ const LIMB := {
 	"lam_n1": ["lamina", 1.55, 1.20, "chest", Vector3(-0.75, -0.6, 0.4)], "lam_n2": ["lamina", 1.55, 1.20, "chest", Vector3(0.5, 0.8, 0.35)],
 	"lam_n3": ["lamina", 1.50, 1.15, "chest", Vector3(0, -0.95, 0.4)],
 	"lam_5": ["lamina", 1.25, 1.25, "chest", Vector3(0, -0.9, 0.45)], "lam_6": ["lamina", 1.45, 1.26, "chest", Vector3(0, 0.05, 1)],
+	"lam_r": ["lamina", 1.30, 1.18, "chest", Vector3(0.85, 0.35, 0.4)], "lam_rp": ["lamina", 1.50, 1.05, "chest", Vector3(0.1, 0.95, 0.35)],
+	"lam_n6": ["lamina", 1.75, 1.20, "chest", Vector3(0, 0.08, 1)],
 }
 var foe_hit: Node3D = null    # em quem este golpe vai encostar
 var hold := 0.0               # pausa do impacto: congela só os dois lutadores

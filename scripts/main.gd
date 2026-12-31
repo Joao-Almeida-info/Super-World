@@ -36,7 +36,7 @@ var cam_yaw := 0.0
 var cam_pitch := 0.3
 var jet_drag := Vector2.ZERO     # quanto o nariz virou neste quadro
 var cam_up := Vector3.UP
-var btn := {"atk": false, "blk": false, "pulo": false, "ki": false, "blast": false}
+var btn := {"atk": false, "blk": false, "pulo": false, "ki": false, "blast": false, "pes": false, "est": false}
 var buttons := {}
 var held := {}
 var treino
@@ -912,7 +912,7 @@ func _build_ui() -> void:
 	joy2_knob.visible = false
 	hud.add_child(joy2_knob)
 
-	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["espada", Color(0.62, 0.88, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["foto", Color(0.75, 0.95, 0.65)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Tema.OURO], ["menu", Color(0.8, 0.85, 1.0)], ["andar", Color(0.85, 0.95, 0.8)], ["mundo", Color(0.95, 0.93, 0.86)]]:
+	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["espada", Color(0.62, 0.88, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["foto", Color(0.75, 0.95, 0.65)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Tema.OURO], ["menu", Color(0.8, 0.85, 1.0)], ["andar", Color(0.85, 0.95, 0.8)], ["mundo", Color(0.95, 0.93, 0.86)], ["pes", Color(1.0, 0.32, 0.30)], ["est", Color(0.62, 0.88, 1.0)]]:
 		var h = HudButton.new()
 		h.key = b[0]
 		h.color = b[1]
@@ -925,6 +925,9 @@ func _build_ui() -> void:
 	buttons["use"].visible = false
 	buttons["caca"].visible = false
 	buttons["mundo"].visible = false
+	icone_soco = buttons["atk"].icon
+	buttons["pes"].visible = false
+	buttons["est"].visible = false
 
 	if devagar: await _folego()
 	_build_map()
@@ -1085,6 +1088,8 @@ func _text(px: int) -> Label:
 	return l
 
 
+var icone_soco: Texture2D
+var esp_on := false          # os botões da espada estão na tela
 func _layout() -> void:
 	var s := get_viewport().get_visible_rect().size
 	_msg_lugar()
@@ -1112,7 +1117,11 @@ func _layout() -> void:
 	for e in ring1:
 		put.call(e[0], hub + Vector2(cos(deg_to_rad(e[1])), -sin(deg_to_rad(e[1]))) * 138.0 * k, 94)
 	for e in [["fly", 87.0], ["ki", 111.0], ["blast", 135.0], ["beam", 159.0], ["tp", 181.0]]:
-		put.call(e[0], hub + Vector2(cos(deg_to_rad(e[1])), -sin(deg_to_rad(e[1]))) * 247.0 * k, 84)
+		# com a espada na mão, o pesado e a estocada ficam perto do dedo; onda e teleporte vão um arco para fora
+		var arco := 344.0 if esp_on and e[0] in ["beam", "tp"] else 247.0
+		put.call(e[0], hub + Vector2(cos(deg_to_rad(e[1])), -sin(deg_to_rad(e[1]))) * arco * k, 84)
+	put.call("pes", hub + Vector2(cos(deg_to_rad(159.0)), -sin(deg_to_rad(159.0))) * 247.0 * k, 92)
+	put.call("est", hub + Vector2(cos(deg_to_rad(182.0)), -sin(deg_to_rad(182.0))) * 247.0 * k, 92)
 	put.call("caca", hub + Vector2(-24.0, -346.0) * k, 84)
 	put.call("mundo", hub + Vector2(-24.0, -346.0) * k, 96)      # no lugar da Caça: um só aparece voando livre, o outro só na luta
 	put.call("lock", Vector2(s.x - 138, 48), 66)
@@ -1124,7 +1133,7 @@ func _layout() -> void:
 	put.call("heal", Vector2(272 * k, s.y - 74 * k), 78)
 	put.call("andar", Vector2(302 * k, s.y - 166 * k), 74)
 	put.call("use", Vector2(s.x * 0.5, s.y - 112), 116)
-	var names := {"atk": "Atacar", "dodge": "Esquiva", "blk": "Defesa", "pulo": "Pular", "ki": "Ki", "tp": "Teleporte", "blast": "Rajada", "beam": "Onda", "fly": "Voar", "caca": "Caça", "andar": "Andar", "lock": "Mira", "mundo": "Terreiro"}
+	var names := {"pes": "Pesado", "est": "Estocada", "atk": "Cortar" if esp_on else "Atacar", "dodge": "Esquiva", "blk": "Defesa", "pulo": "Pular", "ki": "Ki", "tp": "Teleporte", "blast": "Corte de ki" if esp_on else "Rajada", "beam": "Onda", "fly": "Voar", "caca": "Caça", "andar": "Andar", "lock": "Mira", "mundo": "Terreiro"}
 	for n in names:
 		buttons[n].set_caption(names[n] if ajustes.v["legendas"] > 0.5 else "")
 	perf.label.visible = ajustes.v["fps"] > 0.5 or testing
@@ -3795,6 +3804,15 @@ func _hud_state() -> void:
 			fx.sound("an_gota", 0.7, -2.0)
 			if progress.n.get("mundo_vez", 0) == 0:
 				_msg("Ele fecha os olhos e vê o terreiro.\nToque no círculo de tinta", 4.0)
+	var eq: bool = player.quer_espada() and not (player.jet and player.caca)
+	if eq != esp_on:
+		esp_on = eq
+		buttons["pes"].visible = eq
+		buttons["est"].visible = eq
+		buttons["atk"].icon = buttons["espada"].icon if eq else icone_soco
+		_layout()
+	buttons["pes"].set_ready(player.stamina / 16.0)
+	buttons["est"].set_ready(player.stamina / 14.0)
 	buttons["blast"].set_ready(player.ki / 12.0)
 	buttons["beam"].set_ready(player.ki / 35.0)
 	buttons["tp"].set_ready(minf(player.ki / 15.0, 1.0 - player.tp_cd))

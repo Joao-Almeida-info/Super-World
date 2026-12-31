@@ -252,14 +252,16 @@ func _process(delta: float) -> void:
 		if mao >= 0.9 and n.begins_with("lam_") and Poses.times.has(n) and f.anim.is_playing():
 			var tm: Array = Poses.times[n]
 			var x: float = f.anim.current_animation_position
-			corta = n != "lam_6" and x > tm[0] + (tm[1] - tm[0]) * 0.25 and x < tm[2] + 0.02
+			corta = not n in ["lam_6", "lam_n6"] and x > tm[0] + (tm[1] - tm[0]) * 0.25 and x < tm[2] + 0.02
 	if corta or not rastro.pts.is_empty():
 		rastro.cor(cor_corte())
-		rastro.anda(global_transform, corta, 0.16 * esc * alvo, (1.38 if pesada else 1.0) * esc * alvo, 0.0 if f.hold > 0.0 else delta)
+		rastro.anda(global_transform, corta, (0.16 if pesada else 0.40) * esc * alvo, (1.38 if pesada else 1.0) * esc * alvo, 0.0 if f.hold > 0.0 else delta)
 	brilho.albedo_color = luz_e * (0.35 + 0.75 * maxf(k, 1.6 if corta else 0.0))
 
 
 func cor_corte() -> Color:
+	if not pesada:
+		return tinta(luz_e)      # cada espada corta com a luz dela
 	return tinta(f.aura_color if f.get("aura_color") is Color else Color(0.35, 0.7, 1.0))
 
 

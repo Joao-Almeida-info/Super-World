@@ -1539,6 +1539,8 @@ static func _lamina(sk: Skeleton3D) -> void:
 	var b6: Dictionary = f.call(Vector3(16, 8, 0), Vector3(12, 22, 0), Vector3(4, 0, 0), Vector3(-0.08, 1.26, 0.60), Vector3(0.10, 0.02, 0.99), fr_l, tr_l, false)
 	corte.call("lam_6", [0.28, 0.38, 0.42, 0.60, 1.06], a6, b6, b6, b6)
 	_nanquim(sk, f, fr, tr, fr_l, tr_l)
+	_lamina_anda(sk, f, fr, tr)
+	_lamina_golpes(sk, f, fr, tr, fr_l, tr_l)
 	_dentro(sk, g0, fr, tr, fr_l, tr_l)
 	# saca: a mão vai ao ombro, puxa por cima e assenta na guarda
 	var s1: Dictionary = p(g, {})
@@ -1631,6 +1633,94 @@ static func _nanquim(sk: Skeleton3D, f: Callable, fr: Array, tr: Array, fr_l: Ar
 	var ez: Dictionary = f.call(Vector3(3, 10, 0), Vector3(3, 8, 0), Vector3(14, -2, 0), Vector3(0.15, 0.94, 0.20), Vector3(0.48, -0.30, -0.82), leve, tr, false, Vector3(0.26, 0.92, 0.10))
 	times["lam_nsolta"] = [0.07, 0.13, 0.20, 1.90]
 	_add(sk, "lam_nsolta", [[0.0, q1], [0.07, lz, "io"], [0.13, bz, "acel"], [0.20, cz, "out"], [0.32, xz, "out"], [0.72, xz], [0.94, dz, "io"], [1.04, ez, "out"], [1.42, ez], [1.90, g, "io"]])
+
+
+# ANDAR E CORRER COM ELA NA MÃO. São só peito e braços (as pernas são as da passada, no mesmo pé); quem lê é `Fighter.porta`.
+# A leve vai baixa, ao lado do quadril, ponta para trás, e o outro braço rema por dois. A pesada pede as duas mãos no cabo,
+# o peito vira para ela e a ponta quase risca o chão. Devagar, a pesada descansa no ombro.
+# fase 0 = pé esquerdo na frente
+static func _lamina_anda(sk: Skeleton3D, f: Callable, fr: Array, tr: Array) -> void:
+	for tipo in ["corre", "anda", "fuga", "pcorre", "panda", "pfuga"]:
+		var N := 8 if tipo in ["pcorre", "pfuga"] else 12
+		var ks: Array = []
+		for i in N + 1:
+			var a := TAU * i / N
+			var s := cos(a - 0.12)            # 1 = pé esquerdo na frente: o braço direito vem, o esquerdo vai
+			var s2 := cos(a - 0.55)           # a mão chega depois do ombro, a ponta depois da mão
+			var s3 := cos(a - 1.05)
+			var b2 := cos(2.0 * a - 1.2)      # o peso caindo a cada pisada
+			var b3 := cos(2.0 * a - 2.0)
+			var d: Dictionary
+			match tipo:
+				"corre":
+					d = f.call(Vector3(9, 0, 0), Vector3(7 + 3.0 * b2, -15 + 13 * s, -3.0 * s2), Vector3(2, 0, 0), Vector3(-0.37, 0.90 - 0.020 * b2, -0.10 + 0.075 * s2), Vector3(-0.17 - 0.05 * s3, -0.27 - 0.07 * b3, -0.94), fr, tr, false,
+						Vector3(lerpf(0.10, 0.33, s * 0.5 + 0.5), lerpf(1.24, 0.98, s2 * 0.5 + 0.5), lerpf(0.36, -0.20, s * 0.5 + 0.5)))
+				"anda":
+					d = f.call(Vector3(2, 0, 0), Vector3(2, -4 + 6 * s, 0), Vector3(1, 0, 0), Vector3(-0.31, 0.83 - 0.006 * b2, 0.02 + 0.05 * s2), Vector3(-0.16, -0.60 - 0.03 * s3, -0.78), fr, tr, false,
+						Vector3(0.29, 0.90 + 0.02 * absf(s2), 0.02 - 0.15 * s2))
+				"fuga":
+					# na última velocidade o braço vai com o vento, e a lâmina vira um leme
+					d = f.call(Vector3(14, 0, 0), Vector3(8 + 1.5 * b2, -20 + 4 * s, 0), Vector3(2, 0, 0), Vector3(-0.38, 1.00 - 0.012 * b2, -0.26 + 0.02 * s2), Vector3(-0.22 - 0.02 * s3, 0.02 - 0.03 * b3, -0.97), fr, tr, false,
+						Vector3(0.36, 1.02 - 0.012 * b3, -0.26 - 0.02 * s2))
+				"pcorre":
+					d = f.call(Vector3(9, 0, 0), Vector3(12 + 4.0 * b2, -36 + 7 * s, 3 - 2.0 * s2), Vector3(2, 0, 0), Vector3(-0.27, 0.87 - 0.032 * b3, 0.03 + 0.045 * s2), Vector3(-0.30 - 0.05 * s3, -0.50 - 0.06 * b3, -0.81), fr, tr)
+				"pfuga":
+					d = f.call(Vector3(14, 0, 0), Vector3(12 + 2.0 * b2, -38 + 3 * s, 3), Vector3(2, 0, 0), Vector3(-0.28, 0.92 - 0.018 * b3, 0.0 + 0.02 * s2), Vector3(-0.32 - 0.03 * s3, -0.40 - 0.03 * b3, -0.86), fr, tr)
+				"panda":
+					# descansa no ombro; a cada passo ela bate de leve na clavícula
+					d = f.call(Vector3(2, 0, 0), Vector3(1, -6 + 5 * s, 2), Vector3(1, 0, 0), Vector3(-0.27, 1.395 - 0.010 * b3, 0.19), Vector3(-0.06, 0.37 + 0.014 * b3, -0.93), fr, tr, false,
+						Vector3(0.29, 0.90 + 0.02 * absf(s2), 0.02 - 0.15 * s2))
+			ks.append([1.0 * i / N, d, "lin"])
+		_add(sk, "lam_" + tipo, ks, true)
+	# no ar: abre para o equilíbrio, a lâmina fica para trás
+	var ar: Dictionary = f.call(Vector3(6, 0, 0), Vector3(4, -14, 4), Vector3(4, 0, 0), Vector3(-0.44, 1.12, -0.10), Vector3(-0.46, 0.02, -0.88), fr, tr, false, Vector3(0.46, 1.24, 0.10))
+	var ar2: Dictionary = f.call(Vector3(6, 0, 0), Vector3(6, -12, 3), Vector3(4, 0, 0), Vector3(-0.44, 1.15, -0.09), Vector3(-0.44, 0.08, -0.88), fr, tr, false, Vector3(0.46, 1.28, 0.08))
+	_add(sk, "lam_ar", [[0.0, ar], [0.4, ar2, "io"], [0.8, ar, "io"]], true)
+	var pa: Dictionary = f.call(Vector3(6, 0, 0), Vector3(6, -30, 3), Vector3(4, 0, 0), Vector3(-0.25, 1.04, 0.04), Vector3(-0.34, 0.12, -0.93), fr, tr)
+	var pa2: Dictionary = f.call(Vector3(6, 0, 0), Vector3(8, -30, 3), Vector3(4, 0, 0), Vector3(-0.25, 1.06, 0.05), Vector3(-0.33, 0.20, -0.92), fr, tr)
+	_add(sk, "lam_par", [[0.0, pa], [0.5, pa2, "io"], [1.0, pa, "io"]], true)
+
+
+# GOLPES DE BOTÃO PRÓPRIO: corte correndo, estocada da pesada, mergulho
+static func _lamina_golpes(sk: Skeleton3D, f: Callable, fr: Array, tr: Array, fr_l: Array, tr_l: Array) -> void:
+	var fundo := [Vector3(0.24, -0.34, 0.92), Vector3(0.03, -0.99, -0.14)]
+	var atras := [Vector3(-0.22, -0.60, -0.77), Vector3(-0.10, -0.50, -0.86)]
+	# CORTE CORRENDO (leve): sai de onde ela já estava, atrás do quadril. Passa pelo outro deslizando, e só olha depois
+	var r0: Dictionary = f.call(Vector3(12, -16, 0), Vector3(10, -18, 0), Vector3(3, 0, 0), Vector3(-0.36, 0.90, -0.10), Vector3(-0.18, -0.28, -0.94), fr, tr, false, Vector3(0.20, 1.16, 0.26))
+	var ra: Dictionary = f.call(Vector3(18, -44, 0), Vector3(16, -30, 0), Vector3(3, 0, 0), Vector3(-0.40, 0.88, -0.20), Vector3(-0.44, -0.20, -0.87), fr_l, tr_l, false, Vector3(0.12, 1.18, 0.32))
+	var rl: Dictionary = f.call(Vector3(18, -14, 0), Vector3(16, -28, 0), Vector3(4, 0, 0), Vector3(-0.42, 0.96, 0.12), Vector3(-0.90, -0.14, -0.41), fundo, tr_l, false, Vector3(0.24, 1.08, 0.18))
+	var rb: Dictionary = f.call(Vector3(16, 10, 0), Vector3(14, 6, 0), Vector3(4, 0, 0), Vector3(-0.10, 1.14, 0.53), Vector3(-0.10, 0.10, 0.99), fundo, atras, false, Vector3(0.38, 1.00, -0.04))
+	var rc: Dictionary = f.call(Vector3(12, 34, 0), Vector3(8, 34, -4), Vector3(3, 4, 0), Vector3(0.36, 1.40, 0.20), Vector3(0.84, 0.46, -0.28), fundo, atras, false, Vector3(0.40, 0.98, -0.18))
+	var rx: Dictionary = f.call(Vector3(14, 38, 0), Vector3(8, 38, -5), Vector3(4, 4, 0), Vector3(0.36, 1.44, 0.10), Vector3(0.62, 0.52, -0.59), fundo, atras, false, Vector3(0.40, 0.98, -0.20))
+	var rv: Dictionary = f.call(Vector3(6, -4, 0), Vector3(8, 6, 0), Vector3(3, 0, 0), Vector3(-0.10, 1.10, 0.36), Vector3(0.30, 0.10, 0.95), fr_l, tr, false, Vector3(0.36, 1.06, 0.06))
+	var g: Dictionary = f.call(Vector3(6, -22, 0), Vector3(8, -8, 0), Vector3(3, -2, 0), Vector3(-0.07, 1.06, 0.36), Vector3(0.10, 0.62, 0.78), fr, tr)
+	times["lam_r"] = [0.17, 0.30, 0.37, 1.16]
+	_add(sk, "lam_r", [[0.0, r0], [0.12, ra, "io"], [0.17, ra], [0.23, rl, "io"], [0.28, rb, "acel"], [0.35, rc, "out"], [0.46, rx, "out"], [0.72, rx], [0.94, rv, "io"], [1.16, g, "io"]])
+	# CORTE CORRENDO (pesada): a ponta que vinha arrastando rasga o chão e sobe com terra e tudo
+	var gn: Dictionary = f.call(Vector3(8, -40, 0), Vector3(10, -12, 0), Vector3(4, 0, 0), Vector3(-0.27, 0.88, 0.05), Vector3(-0.34, -0.44, -0.83), fr, tr)
+	var pa: Dictionary = f.call(Vector3(24, -48, 0), Vector3(26, -28, 0), Vector3(0, 0, 0), Vector3(-0.30, 0.74, -0.04), Vector3(-0.34, -0.36, -0.87), fr_l, tr_l)
+	var pl: Dictionary = f.call(Vector3(22, -14, 0), Vector3(26, -26, 0), Vector3(2, 0, 0), Vector3(-0.28, 0.72, 0.14), Vector3(-0.46, -0.66, -0.59), fundo, tr_l)
+	var pb: Dictionary = f.call(Vector3(12, 4, 0), Vector3(10, 4, 0), Vector3(2, 0, 0), Vector3(-0.05, 1.02, 0.54), Vector3(-0.05, -0.08, 0.99), fundo, tr_l)
+	var pc: Dictionary = f.call(Vector3(-6, 20, 0), Vector3(-14, 18, -4), Vector3(-6, 2, 0), Vector3(0.12, 1.72, 0.26), Vector3(0.26, 0.92, -0.30), fr, tr)
+	var px: Dictionary = f.call(Vector3(-9, 24, 0), Vector3(-18, 22, -5), Vector3(-8, 2, 0), Vector3(0.14, 1.78, 0.12), Vector3(0.26, 0.62, -0.74), fr, tr)
+	times["lam_rp"] = [0.26, 0.43, 0.51, 1.56]
+	_add(sk, "lam_rp", [[0.0, gn], [0.18, pa, "io"], [0.26, pa], [0.34, pl, "io"], [0.40, pb, "acel"], [0.49, pc, "out"], [0.62, px, "out"], [0.96, px], [1.56, gn, "io"]])
+	# ESTOCADA DA PESADA: as duas mãos, o corpo inteiro atrás da ponta
+	var ea: Dictionary = f.call(Vector3(8, -58, 0), Vector3(12, -28, 0), Vector3(2, -4, 0), Vector3(-0.26, 1.10, 0.00), Vector3(0.24, 0.02, 0.97), fr, tr_l)
+	var eb: Dictionary = f.call(Vector3(20, -6, 0), Vector3(16, 6, 0), Vector3(5, 0, 0), Vector3(-0.05, 1.18, 0.55), Vector3(0.02, 0.02, 1.0), fundo, atras)
+	var ex: Dictionary = f.call(Vector3(23, -4, 0), Vector3(20, 8, 0), Vector3(6, 0, 0), Vector3(-0.05, 1.14, 0.54), Vector3(0.02, -0.03, 1.0), fundo, atras)
+	times["lam_n6"] = [0.42, 0.55, 0.61, 1.52]
+	_add(sk, "lam_n6", [[0.0, gn], [0.30, ea, "io"], [0.42, ea], [0.54, eb, "acel"], [0.64, ex, "out"], [0.92, ex], [1.52, gn, "io"]])
+	# MERGULHO: vira no ar com ela em cima da cabeça, desce, crava, e puxa de volta
+	var enc := [Vector3(0.20, -0.44, 0.88), Vector3(0.06, -0.86, -0.50)]
+	var enc_r := [Vector3(-0.22, -0.66, 0.40), Vector3(-0.10, -0.70, -0.70)]
+	var ma: Dictionary = p(f.call(Vector3(-8, 0, 0), Vector3(-20, 0, 0), Vector3(16, 0, 0), Vector3(-0.05, 1.82, -0.02), Vector3(0.0, 0.20, -0.98), enc, enc_r), {"air": true, "y": 0.0})
+	var md: Dictionary = p(f.call(Vector3(16, 0, 0), Vector3(8, 0, 0), Vector3(22, 0, 0), Vector3(-0.04, 1.46, 0.44), Vector3(0.0, -0.62, 0.78), enc, enc_r), {"air": true, "y": 0.0})
+	var md2: Dictionary = p(f.call(Vector3(17, 0, 0), Vector3(9, 0, 1), Vector3(22, 0, 0), Vector3(-0.04, 1.44, 0.44), Vector3(0.0, -0.64, 0.77), enc, enc_r), {"air": true, "y": 0.0})
+	_add(sk, "lam_mergulha", [[0.0, ma], [0.10, ma], [0.22, md, "acel"], [0.6, md2, "io"], [1.0, md, "io"]])
+	var mc: Dictionary = f.call(Vector3(30, 0, 0), Vector3(32, 0, 0), Vector3(14, 0, 0), Vector3(-0.03, 0.66, 0.46), Vector3(0.0, -0.52, 0.85), fundo, atras)
+	var mt: Dictionary = f.call(Vector3(22, -10, 0), Vector3(22, -6, 0), Vector3(4, 0, 0), Vector3(-0.08, 0.86, 0.40), Vector3(0.0, -0.20, 0.98), fr_l, tr_l)
+	_add(sk, "lam_crava", [[0.0, mc], [0.05, p(mc, {"y": -0.40}), "out"], [0.34, mc, "io"], [0.58, mt, "io"], [0.95, g, "io"]])
 
 
 # FERINO: não flutua. Corre em cima do ar, de quatro, e só continua no alto porque continua batendo a pata
