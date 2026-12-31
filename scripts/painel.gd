@@ -551,7 +551,7 @@ func _mao(pl) -> void:
 		desl = desl.limit_length(0.30)
 		# em cima do que está rolando, na linha do dedo de quem joga, com um palmo de ar até a folha
 		var hp = toca_h if toca_h != null else holo
-		var e: Vector3 = _alcanca(pl, hp.no_mundo(ult) + hp.global_transform.basis.z.normalized() * 0.09 * k + (r * desl.x - Vector3(0, desl.y, 0)) * k, 0.17)
+		var e: Vector3 = _alcanca(pl, hp.no_mundo(ult) + hp.global_transform.basis.z.normalized() * 0.09 * k + (r * desl.x - Vector3(0, desl.y, 0)) * k, -0.13)
 		pl.dedo_em = e.lerp(descansa, smoothstep(0.45, 1.1, solta_t) if dedo < 0 else 0.0)
 		return
 	pl.mao_abre = 0.35 if modo == "?" else 0.0
