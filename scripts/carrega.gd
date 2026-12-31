@@ -325,6 +325,7 @@ func _monta(d: float) -> void:
 				lados[1 - vez].q.visible = false
 				get_viewport().disable_3d = false
 				set_meta("n", 0)
+				jogo.painel.aquece()
 				fase = 5
 		5:
 			set_meta("n", int(get_meta("n")) + 1)

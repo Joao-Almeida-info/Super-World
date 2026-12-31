@@ -1,5 +1,4 @@
 extends Node3D
-# O CORPO DO MENU: uma folha curva de luz na frente do herói, que anda com ele. A tela de verdade (botões, listas) mora em `sv`;
 # aqui ela vira malha curva, e o toque da pessoa vira ponto na folha, que é também onde o dedo dele encosta.
 const TAM := Vector2(930, 640)       # tamanho lógico da tela
 const NIT := 1.6
@@ -11,7 +10,6 @@ var sv: SubViewport
 var raiz: Control
 var folha: MeshInstance3D
 var mat := ShaderMaterial.new()
-var luz: OmniLight3D
 var fio: MeshInstance3D
 var espelho: SubViewport             # o rosto dele, visto de frente, para se arrumar
 var esp_cam: Camera3D
@@ -43,13 +41,7 @@ func _ready() -> void:
 	folha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	folha.layers = 1 << 11
 	add_child(folha)
-	luz = OmniLight3D.new()
-	luz.add_to_group("lampada")
-	luz.omni_range = 2.6
-	luz.light_energy = 0.0
-	luz.shadow_enabled = false
-	luz.position = Vector3(0, 0, 0.18)
-	add_child(luz)
+	# sem lâmpada aqui: acender uma obrigava a placa a preparar de novo grama, chão e casa, e o jogo parava um segundo e meio
 	fio = MeshInstance3D.new()
 	var b := BoxMesh.new()
 	b.size = Vector3(0.004, 0.004, 1.0)
@@ -157,12 +149,9 @@ func passo(delta: float, abre: float, cor: Color, aperta: float) -> void:
 	mat.set_shader_parameter("aperta", aperta)
 	mat.set_shader_parameter("cor", cor)
 	mat.set_shader_parameter("brilho", lerpf(1.0, 0.74, main.world.night))
-	luz.light_color = cor
-	luz.light_energy = 0.55 * smoothstep(0.3, 1.0, abre) + 0.25 * aperta
 	(fio.material_override as StandardMaterial3D).albedo_color = cor * 0.9
 
 
-# o braço não chegou: um fio de luz sai da ponta do dedo e completa o caminho
 func liga(ponta: Vector3, alvo: Vector3, forca: float) -> void:
 	var d := alvo - ponta
 	fio.visible = forca > 0.05 and d.length() > 0.045
@@ -173,7 +162,16 @@ func liga(ponta: Vector3, alvo: Vector3, forca: float) -> void:
 
 
 # ------------------------------------------------------------------ espelho
+# o mundo inteiro entrava na conta do espelho (quase dobrava o que a placa desenha): agora só ele tem essa marca
+const SO_ELE := 1 << 13
+func marca() -> void:
+	for x in main.player.find_children("*", "GeometryInstance3D", true, false):
+		x.layers |= SO_ELE
+
+
 func espelha(sim: bool) -> void:
+	if sim:
+		marca()
 	if sim and espelho == null:
 		espelho = SubViewport.new()
 		espelho.size = Vector2i(300, 690)
@@ -183,17 +181,13 @@ func espelha(sim: bool) -> void:
 		esp_cam = Camera3D.new()
 		esp_cam.near = 0.1
 		esp_cam.far = 3.6
-		esp_cam.cull_mask = 0xFFFFF & ~(1 << 11) & ~(1 << 12)
+		esp_cam.cull_mask = SO_ELE
 		var e := Environment.new()
 		e.background_mode = Environment.BG_CLEAR_COLOR
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		e.ambient_light_color = Color(0.75, 0.75, 0.8)
 		esp_cam.environment = e
 		espelho.add_child(esp_cam)
-		# céu, nuvem e serra são pinturas que cobrem a tela inteira: no espelho só entra gente
-		for x in main.find_children("*", "GeometryInstance3D", true, false):
-			if x.extra_cull_margin >= 1000.0 and x.layers == 1:
-				x.layers = 1 << 12
 		esp_cam.current = true
 	if espelho:
 		espelho.render_target_update_mode = SubViewport.UPDATE_ALWAYS if sim and ligado else SubViewport.UPDATE_DISABLED

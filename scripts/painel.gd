@@ -38,6 +38,8 @@ var joy := -1                 # dedo no direcional
 var joy_o := Vector2.ZERO
 var dedo := -1                # dedo na folha
 var dedo_uv := Vector2(-1, -1)
+var era_palma := false        # já estava rolando: o próximo toque não vira dedo antes da hora
+var uv_o := Vector2.ZERO
 var modo := ""                # "?" ainda não se sabe; "ponta" clique; "palma" rolar
 var toque_o := Vector2.ZERO
 var toque_a := Vector2.ZERO
@@ -150,7 +152,6 @@ func _faz_segunda() -> void:
 	holo2 = Holo.new()
 	holo2.main = main
 	main.add_child(holo2)
-	holo2.luz.visible = false
 	holo2.mat.render_priority = 41
 	livro2 = Livro.new()
 	livro2.main = main
@@ -320,6 +321,27 @@ func _exit_tree() -> void:
 			h.queue_free()
 
 
+# na tela de carregar: a folha e o espelho aparecem um instante, para a placa já conhecer os dois.
+# Sem isto, a primeira vez que se abria o menu travava um segundo e meio
+func aquece() -> void:
+	if holo2 == null:
+		_faz_segunda()
+	var c := get_viewport().get_camera_3d()
+	if c == null:
+		return
+	holo.espelha(true)
+	holo.esp_cam.global_position = main.player.global_position + Vector3(0, 1.0, 2.6)
+	for h in [holo, holo2]:
+		h.acende(true)
+		h.global_transform = c.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, -2.0))
+		h.passo(0.01, 1.0, Color.WHITE, 1.0)
+	holo.espelha(true)
+	for i in 3:
+		await get_tree().process_frame
+	for h in [holo, holo2]:
+		h.acende(false)
+
+
 # aberto como folha de luz, com ele livre para andar
 func andando() -> bool:
 	return visible and not bolso
@@ -370,7 +392,6 @@ func open_it() -> void:
 	holo.acende(true)
 	chapa.visible = bolso
 	holo.folha.visible = not bolso
-	holo.luz.visible = not bolso
 	_poe_folha(1.0)
 	for i in bolas.size():
 		bolas[i].visible = not bolso or i == 0
@@ -423,7 +444,8 @@ func _process(delta: float) -> void:
 		if calma <= 0.0 and (main.talking or pl.dead or main.player_dead or is_instance_valid(main.enemy) or pl.flying or pl.falling or pl.altitude() > 1.6 or pl.action == "hurt" or main.agua.swim or main.corte.kind != ""):
 			_fecha()
 			return
-	var abre := clampf((t - 0.10) / 0.46, 0.0, 1.0) if not saindo else 1.0 - clampf(t / 0.24, 0.0, 1.0)
+	# a folha nasce do risco: a luz desce junto com os dois dedos (p/menu, de 0,31 a 0,54)
+	var abre := clampf((t - 0.29) / 0.50, 0.0, 1.0) if not saindo else 1.0 - clampf(t / 0.24, 0.0, 1.0)
 	var foco_e: bool = aba == "equipar" and not bolso
 	var x0 := 104.0
 	caixa.position = Vector2(x0, 14)
@@ -432,13 +454,13 @@ func _process(delta: float) -> void:
 	esp_f.visible = foco_e
 	for i in bolas.size():
 		# a coluna desce de uma vez, uma bola depois da outra
-		var u := clampf((t - 0.36 - 0.035 * i) / 0.22, 0.0, 1.0) if not saindo else 1.0
+		var u := clampf((t - 0.58 - 0.035 * i) / 0.22, 0.0, 1.0) if not saindo else 1.0
 		u = 1.0 - pow(1.0 - u, 3.0)
 		var passo := minf(86.0, (TAM.y - 40.0) / bolas.size())
 		var y0 := TAM.y * 0.5 - passo * (bolas.size() - 1) * 0.5
 		bolas[i].position = Vector2(12.0, lerpf(y0 - 60.0, y0 + passo * i, u) - 38.0)
 		bolas[i].modulate.a = u
-	var w := clampf((t - 0.44) / 0.20, 0.0, 1.0) if not saindo else 1.0
+	var w := clampf((t - 0.64) / 0.20, 0.0, 1.0) if not saindo else 1.0
 	w = 1.0 - pow(1.0 - w, 3.0)
 	caixa.modulate.a = w
 	esp.modulate.a = w
@@ -519,7 +541,7 @@ func _poe_uma(h, f: Vector3, r: Vector3, k: float, fr_d: float, lado: float, vir
 # a mão tem dois gestos. CLIQUE: o indicador encosta no ponto, cutuca e recua. ROLAR: a palma aberta empurra o ar, longe da folha,
 # e não tampa o que está passando. Sem ninguém mexendo, ela desce para a frente do peito e depois solta.
 func _mao(pl) -> void:
-	if t < 0.55 and not saindo or saindo or pl.gesto == "p/menu" and dedo < 0:
+	if t < 0.72 and not saindo or saindo or pl.gesto == "p/menu" and dedo < 0:
 		if saindo:
 			pl.dedo_em = Vector3.INF
 		return
@@ -541,20 +563,21 @@ func _mao(pl) -> void:
 		pl.dedo_em = holo2.no_mundo(Vector2(0.80, 0.55)) + holo2.global_transform.basis.z.normalized() * 0.07
 		solta_t = minf(solta_t, 0.5)
 		return
-	pl.mao_v = pl.mao_v.lerp(emp if modo == "palma" else Vector2.ZERO, 1.0 - exp(-12.0 * dt))
-	if modo == "palma":
+	var rola: bool = modo == "palma" or modo == "?" and era_palma
+	pl.mao_v = pl.mao_v.lerp(emp if rola else Vector2.ZERO, 1.0 - exp(-12.0 * dt))
+	if rola:
 		pl.mao_abre = 1.0
 		holo.fio.visible = false
 		if dedo < 0:
 			desl += emp * 0.8 * dt      # o embalo leva a mão mais um pouco
-		emp *= exp(-7.0 * dt)
+		emp *= exp(-5.0 * dt)
 		desl = desl.limit_length(0.30)
 		# em cima do que está rolando, na linha do dedo de quem joga, com um palmo de ar até a folha
 		var hp = toca_h if toca_h != null else holo
-		var e: Vector3 = _alcanca(pl, hp.no_mundo(ult) + hp.global_transform.basis.z.normalized() * 0.09 * k + (r * desl.x - Vector3(0, desl.y, 0)) * k, -0.13)
-		pl.dedo_em = e.lerp(descansa, smoothstep(0.45, 1.1, solta_t) if dedo < 0 else 0.0)
+		var e: Vector3 = _alcanca(pl, hp.no_mundo(uv_o.lerp(ult, 0.70)) + hp.global_transform.basis.z.normalized() * lerpf(0.13, 0.07, clampf(pl.mao_v.length() * 1.6, 0.0, 1.0)) * k + (r * desl.x - Vector3(0, desl.y, 0)) * k, -0.17)
+		pl.dedo_em = e.lerp(descansa, smoothstep(0.9, 2.0, solta_t) if dedo < 0 else 0.0)
 		return
-	pl.mao_abre = 0.35 if modo == "?" else 0.0
+	pl.mao_abre = 0.35 if modo == "?" else smoothstep(0.35, 0.8, solta_t)      # clicou, recuou, a mão relaxa
 	var h = toca_h if toca_h != null else holo
 	var p: Vector3 = h.no_mundo(ult)
 	var n: Vector3 = h.global_transform.basis.z.normalized()
@@ -640,9 +663,11 @@ func _desce(i: int, pos: Vector2) -> void:
 	if dedo < 0:
 		toca_h = _qual(pos)
 	var uv := _uv(pos)
-	if uv.x >= 0.0 and dedo < 0 and t > 0.45:
+	if uv.x >= 0.0 and dedo < 0 and t > 0.62:
 		dedo = i
 		dedo_uv = uv
+		era_palma = modo == "palma" and solta_t < 1.8
+		uv_o = uv
 		solta_t = 0.0
 		modo = "?"
 		toque_o = pos
@@ -960,8 +985,14 @@ func _equipar() -> void:
 			for q2 in ["icon_normal_color", "icon_hover_color", "icon_pressed_color"]:
 				b.add_theme_color_override(q2, Color.WHITE)
 		else:
-			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			b.add_theme_font_size_override("font_size", 16)
+			var tx := _l(b.text, 16, Color(TINTA, 0.5 if dono != "" else 1.0))
+			b.text = ""
+			tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tx.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			tx.mouse_filter = MOUSE_FILTER_IGNORE
+			tx.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 6)
+			b.add_child(tx)
 		b.custom_minimum_size = Vector2(0, 112)
 		g.add_child(b)
 
@@ -1019,6 +1050,7 @@ func _veste(k: String, i: int) -> void:
 	var s: float = pl.stamina
 	pl.set_look(d)
 	main.online.trocou_roupa()
+	holo.marca.call_deferred()
 	pl.hp = v
 	pl.stamina = s
 	main.creator.d = d
@@ -1232,6 +1264,8 @@ func frame(delta: float) -> bool:
 	main.cam_yaw = cy
 	if aba == "equipar":
 		_espelho(pl, k)
+		if seg == "":
+			holo.espelho.render_target_update_mode = SubViewport.UPDATE_ONCE if Engine.get_process_frames() % 2 == 0 else SubViewport.UPDATE_DISABLED
 	return true
 
 

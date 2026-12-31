@@ -37,6 +37,8 @@ const FATIAS := 5
 # outro pedaço dela: não refaz nada e não atrasa. Perto da altura das nuvens entra o volume da vista, que tem profundidade
 var ceu: SubViewport
 var ceu_p: SubViewport
+var ceu_v: SubViewport           # o de antes, que vai sumindo enquanto o novo chega
+var ceu_ant := Vector3.ZERO
 var ceu_r: Array = []
 var ceu_c := ShaderMaterial.new()
 var ceu_y := 0
@@ -135,7 +137,7 @@ func setup(m) -> void:
 		ceu_c.set_shader_parameter(k, conta.get_shader_parameter(k))
 	ceu_c.set_shader_parameter("redonda", true)
 	ceu_c.set_shader_parameter("metade", true)
-	for i in 2:
+	for i in 3:
 		var ev := SubViewport.new()
 		ev.disable_3d = true
 		ev.transparent_bg = true
@@ -148,8 +150,10 @@ func setup(m) -> void:
 		ceu_r.append(er)
 		if i == 0:
 			ceu = ev
-		else:
+		elif i == 1:
 			ceu_p = ev
+		else:
+			ceu_v = ev
 	mat.shader = S_VISTA
 	mat.set_shader_parameter("volume", pronta.get_texture())
 	mat.render_priority = -15       # depois do mar e do sol, antes de aura, rastro e poeira
@@ -167,31 +171,31 @@ func setup(m) -> void:
 
 
 # resolução e passos por qualidade: no Baixo o volume é refeito um quadro sim, dois não
+var tam_v := Vector2i(320, 144)
+var tam_c := 512
 func size(g: int) -> void:
 	gfx = g
 	faixas = [5, 4, 4, 4][g]
 	var t: Vector2i = [Vector2i(224, 100), Vector2i(320, 144), Vector2i(368, 166), Vector2i(384, 172)][g]
-	for sv in [vista, pronta]:
+	# o céu que está na tela NUNCA é apagado: a qualidade nova entra no próximo a ser pintado (apagar fazia as nuvens sumirem por uns quadros)
+	tam_v = t
+	for sv in ([vista] if ceu_tem or vista_ok > 0 else [vista, pronta]):
 		sv.size = t
 		sv.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
 	faixa = 0
-	tem_antes = 0.0
 	var lc: int = [384, 512, 576, 640][g]
-	for sv in [ceu, ceu_p]:
+	tam_c = lc
+	for sv in ([ceu] if ceu_tem else [ceu, ceu_p, ceu_v]):
 		sv.size = Vector2i(lc, lc)
 		sv.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
 	ceu_y = 0
-	ceu_ok = 0
-	vista_ok = 0
-	ceu_c.set_shader_parameter("memoria", 0.0)
 	ceu_c.set_shader_parameter("ponto", Vector2.ONE / lc)
 	ceu_c.set_shader_parameter("passo", [26.0, 22.0, 20.0, 18.0][g])
 	ceu_c.set_shader_parameter("voltas", [27, 36, 40, 44][g])
-	mat.set_shader_parameter("ceu_p", Vector2.ONE / lc)
 	conta.set_shader_parameter("ponto", Vector2.ONE / Vector2(t))
 	conta.set_shader_parameter("passo", [24.0, 20.0, 18.0, 16.0][g])
 	conta.set_shader_parameter("voltas", [29, 38, 42, 46][g])
-	mat.set_shader_parameter("pixel", Vector2.ONE / Vector2(t))
+	mat.set_shader_parameter("pixel", Vector2.ONE / Vector2(pronta.size))
 
 
 # as mesmas nuvens fazem sombra no mundo: chão, mata, capim e pedra perguntam pelo mesmo céu
@@ -265,6 +269,11 @@ func tick(delta: float) -> void:
 	var cs: Vector3 = c.global_position + Vector3(w.ox - wind, 0, w.oz) - ceu_era
 	Tinta.poe(mat, "ceu_s", cs if cs.length() < 400.0 else Vector3.ZERO)
 	visible = visible and (not chao or ceu_tem)
+	if chao:
+		# chega até quatro quintos da volta e descansa: quando a próxima troca vem, só o novo está na tela
+		var c2: Vector3 = c.global_position + Vector3(w.ox - wind, 0, w.oz) - ceu_ant
+		mat.set_shader_parameter("ceu_s2", c2)
+		mat.set_shader_parameter("ceu_f", 1.0 if ceu_ok < 2 or c2.length() > 400.0 else clampf(float(ceu_y) / ceu.size.x * 1.25, 0.0, 1.0))
 	_sombra(off, base)
 	cor_t -= delta
 	if cor_t <= 0.0 or delta == 0.0:
@@ -289,16 +298,27 @@ func trail_vazio() -> bool:
 # um tanto certo de linhas por quadro, girando ou parado. Lugar novo: sai em oito quadros
 func _ceu(c: Camera3D, base: float, off: Vector2) -> void:
 	var w = main.world
+	if ceu_y == 0 and ceu.size.x != tam_c:
+		ceu.size = Vector2i(tam_c, tam_c)
+		ceu.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
 	var lado: int = ceu.size.x
 	var aqui: Vector3 = c.global_position + Vector3(w.ox - wind, 0, w.oz)
 	if ceu_y >= lado:
 		ceu_y = 0
 		ceu_ok += 1
+		# roda de três: o que ficou pronto aparece, o que aparecia vira o de antes, e o mais velho vai ser refeito
 		var x := ceu
-		ceu = ceu_p
+		ceu = ceu_v
+		ceu_v = ceu_p
 		ceu_p = x
-		ceu_r.reverse()
+		ceu_r = [ceu_r[2], ceu_r[0], ceu_r[1]]
+		ceu_ant = ceu_era
 		ceu_era = ceu_de
+		mat.set_shader_parameter("ceu_t2", ceu_v.get_texture())
+		if ceu.size.x != tam_c:
+			ceu.size = Vector2i(tam_c, tam_c)
+			ceu.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+			lado = tam_c
 		ceu_tem = true
 		mat.set_shader_parameter("ceu_t", ceu_p.get_texture())
 		ceu_c.set_shader_parameter("antes", ceu_p.get_texture())
@@ -341,6 +361,10 @@ func _vista(delta: float, c: Camera3D, base: float, off: Vector2) -> void:
 		vista = pronta
 		pronta = x
 		faixa_r.reverse()
+		if vista.size != tam_v:
+			vista.size = tam_v
+			vista.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+		mat.set_shader_parameter("pixel", Vector2.ONE / Vector2(pronta.size))
 		mat.set_shader_parameter("volume", pronta.get_texture())
 		mat.set_shader_parameter("cam", cam_n[0])
 		mat.set_shader_parameter("lens", cam_n[1])

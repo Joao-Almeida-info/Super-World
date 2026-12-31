@@ -513,6 +513,7 @@ var antes_fps := 0.0
 var folga := 0.0              # segundos seguidos com o jogo liso
 var aperto := 0               # medidas seguidas abaixo da meta
 var cansou := 0.0
+var leve: Array = []          # o degrau leve que foi abandonado, e a quantos quadros ele estava
 var teima := 40.0
 var espera := {}              # degrau -> segundos até poder tentar de novo
 var castigo := {}
@@ -535,6 +536,7 @@ func _reinicia_degrau() -> void:
 	folga = 0.0
 	aperto = 0
 	cansou = 0.0
+	leve = []
 	teima = 40.0
 	espera.clear()
 	castigo.clear()
@@ -613,6 +615,7 @@ func _escada(fps: float, s: float) -> void:
 				veio = de
 				antes_fps = era
 				return
+			leve = [degrau, fps]
 			cansou = teima              # cada tentativa em vão espaça a próxima: trocar de modo também custa
 			teima = minf(teima * 3.0, 900.0)
 			_pisa(de, fps)
@@ -628,6 +631,18 @@ func _escada(fps: float, s: float) -> void:
 	aperto = aperto + 1 if fps < 53.5 else 0
 	# trocar de modo refaz o mapa em volta: no meio da luta ou da cena, só a nitidez mexe
 	var calmo := _calmo()
+	# voltou para o pesado achando que o leve não adiantava, e agora está pior do que estava lá: a medida tinha caído num momento ruim.
+	# Sem isto ele ficava quarenta segundos preso no degrau pesado
+	if cansou > 0.0 and aperto >= 2 and not leve.is_empty() and leve[0] < degrau and fps < leve[1] * 0.88 and (calmo or ESCADA[leve[0]][0] == gfx):
+		cansou = 0.0
+		teima = 40.0
+		var d: int = leve[0]
+		leve = []
+		for k in range(d + 1, ESCADA.size()):
+			espera[k] = 60.0
+		_pisa(d, fps)
+		veio = -1
+		return
 	if aperto >= 2 and degrau > _chao() and cansou <= 0.0 and (calmo or ESCADA[degrau - 1][0] == gfx):
 		# muito longe da meta: desce de uma vez, em vez de arrastar o jogo a 23 quadros testando de um em um
 		var salto := 1 if fps > 44.0 or not calmo else (2 if fps > 32.0 else 3)

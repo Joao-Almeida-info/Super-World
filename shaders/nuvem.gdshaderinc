@@ -21,9 +21,27 @@ vec4 olha_cupula(vec3 dd) {
 	return (textureLod(cupula, k + vec2(e, e * 0.4), 0.0) + textureLod(cupula, k - vec2(e, e * 0.4), 0.0) + textureLod(cupula, k + vec2(-e * 0.4, e), 0.0) + textureLod(cupula, k + vec2(e * 0.4, -e), 0.0)) * 0.25;
 }
 uniform sampler2D ceu_t : filter_linear, repeat_disable;       // o céu do chão, preso ao mundo
-uniform vec2 ceu_p = vec2(0.002);
 uniform vec3 ceu_s;
-vec4 le_ceu(vec2 u) { return textureLod(ceu_t, u, 0.0); }
+uniform sampler2D ceu_t2 : filter_linear, repeat_disable;      // o céu de antes: um some enquanto o outro chega, senão as nuvens piscavam na troca
+uniform vec3 ceu_s2;
+uniform float ceu_f = 1.0;
+#ifndef SO_VISTA
+// o tamanho sai da própria imagem: na troca de qualidade, a velha e a nova têm tamanhos diferentes por um instante
+vec4 pinta_ceu(sampler2D q, vec3 anda, vec3 dn, out vec4 t0) {
+	vec2 e = 1.0 / vec2(textureSize(q, 0));
+	vec2 k = meia(dn);
+	t0 = (textureLod(q, k + e * vec2(2.5, 0.8), 0.0) + textureLod(q, k - e * vec2(2.5, 0.8), 0.0) + textureLod(q, k + e * vec2(-0.8, 2.5), 0.0) + textureLod(q, k + e * vec2(0.8, -2.5), 0.0)) * 0.25;
+	float lo = t0.a > 0.02 ? t0.g / t0.a : 1.0;
+	k = meia(dn * max(lo * lo * 14000.0, 220.0) + anda);
+	vec2 g = k / e - 0.5, f = fract(g);
+	g = floor(g) + 0.5;
+	vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w3 = f * f * f / 6.0;
+	vec2 w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w2 = 1.0 - w0 - w1 - w3, a = w0 + w1, b = w2 + w3;
+	vec2 p0 = (g - 1.0 + w1 / a) * e, p1 = (g + 1.0 + w3 / b) * e;
+	vec4 t = (textureLod(q, p0, 0.0) * a.x + textureLod(q, vec2(p1.x, p0.y), 0.0) * b.x) * a.y + (textureLod(q, vec2(p0.x, p1.y), 0.0) * a.x + textureLod(q, p1, 0.0) * b.x) * b.y;
+	return mix(t, t0, 0.22);
+}
+#endif
 varying vec3 vv;      // direção do olhar: é reta na tela, então a conta cabe no vértice
 varying vec3 vd;
 varying vec3 vo;
@@ -52,18 +70,14 @@ void fragment() {
 	{
 		vec3 dn = normalize(vd);
 		if (dn.y < 0.002) discard;
-		vec2 k = meia(dn), e = ceu_p;
-		t0 = (le_ceu(k + e * vec2(2.5, 0.8)) + le_ceu(k - e * vec2(2.5, 0.8)) + le_ceu(k + e * vec2(-0.8, 2.5)) + le_ceu(k + e * vec2(0.8, -2.5))) * 0.25;
-		float lo = t0.a > 0.02 ? t0.g / t0.a : 1.0;
-		vec3 dr = dn * max(lo * lo * 14000.0, 220.0) + ceu_s;
-		k = meia(dr);
-		vec2 g = k / e - 0.5, f = fract(g);
-		g = floor(g) + 0.5;
-		vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w3 = f * f * f / 6.0;
-		vec2 w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w2 = 1.0 - w0 - w1 - w3, a = w0 + w1, b = w2 + w3;
-		vec2 p0 = (g - 1.0 + w1 / a) * e, p1 = (g + 1.0 + w3 / b) * e;
-		t = (le_ceu(p0) * a.x + le_ceu(vec2(p1.x, p0.y)) * b.x) * a.y + (le_ceu(vec2(p0.x, p1.y)) * a.x + le_ceu(p1) * b.x) * b.y;
-		t = mix(t, t0, 0.22) * smoothstep(0.002, 0.03, dn.y);
+		t = pinta_ceu(ceu_t, ceu_s, dn, t0);
+		if (ceu_f < 0.995) {
+			vec4 a0;
+			vec4 a = pinta_ceu(ceu_t2, ceu_s2, dn, a0);
+			t = mix(a, t, ceu_f);
+			t0 = mix(a0, t0, ceu_f);
+		}
+		t *= smoothstep(0.002, 0.03, dn.y);
 	}
 #else
 	{

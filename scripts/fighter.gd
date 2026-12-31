@@ -2963,6 +2963,10 @@ var dedo_w := 0.0
 var dedo_p := Vector3.ZERO     # onde a ponta está agora, no espaço do corpo
 var ponta_l := 0.0
 var mao_abre := 0.0            # 0 aponta com o indicador, 1 palma aberta virada para a frente (rolar a lista)
+var mao_p := 0.9
+var mao_pv := 0.0
+var mao_y := 0.12
+var mao_yv := 0.0
 var mao_va := 0.0              # quanto está aberta agora
 var mao_v := Vector2.ZERO      # para onde a mão vai: o punho dobra no fim do empurrão
 func _aponta(delta: float) -> void:
@@ -2974,7 +2978,7 @@ func _aponta(delta: float) -> void:
 		ponta_l = skeleton.get_bone_global_rest(skeleton.find_bone("hand_r")).origin.distance_to(skeleton.get_bone_global_rest(skeleton.find_bone("index_03_r")).origin) + 0.024
 	if quer:
 		var a := skeleton.global_transform.affine_inverse() * dedo_em
-		dedo_p = a if dedo_w < 0.15 else dedo_p.lerp(a, 1.0 - exp(-22.0 * delta))
+		dedo_p = a if dedo_w < 0.15 else dedo_p.lerp(a, 1.0 - exp(-lerpf(22.0, 8.5, mao_va) * delta))      # rolando, o braço vai atrás com calma
 	mao_va = lerpf(mao_va, mao_abre, 1.0 - exp(-16.0 * delta))
 	var w := smoothstep(0.0, 1.0, dedo_w)
 	var ombro := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_r")).origin
@@ -2990,19 +2994,24 @@ func _aponta(delta: float) -> void:
 	var mao := _palm("r", dir, Vector3(-0.25, 1, 0.1))
 	var ded_m: Array = dedo_f.duplicate()
 	if mao_va > 0.01:
-		# palma aberta: dedos para cima, costas da mão para o rosto. No meio do empurrão eles caem para o lado de onde a mão veio
-		var fl := Vector3(clampf(mao_v.x, -1.0, 1.0) * 0.55, 1.0, 0.10 + clampf(mao_v.y, -1.0, 1.0) * 0.60).normalized()
+		# mão solta, como quem alisa o ar: o punho puxa e os dedos vêm atrás; na parada eles passam um pouco e voltam (mola)
+		var dm := minf(delta, 0.033)
+		mao_pv += ((0.92 + 1.0 * clampf(mao_v.y, -0.8, 0.8) - mao_p) * 120.0 - mao_pv * 12.5) * dm
+		mao_p += mao_pv * dm
+		mao_yv += ((0.12 + 0.95 * clampf(mao_v.x, -0.8, 0.8) - mao_y) * 120.0 - mao_yv * 12.5) * dm
+		mao_y += mao_yv * dm
+		var fl := Vector3(mao_y, sin(mao_p), cos(mao_p)).normalized()
 		# punho de gente dobra uns 40 graus: o que faltar quem dá é o cotovelo, que desce para o antebraço subir
 		var ante := (dedo_p - fl * 0.085 - _cotovelo("r", dedo_p - fl * 0.085, COTO)).normalized()
 		var ang := ante.angle_to(fl)
 		if ang > PUNHO:
 			fl = ante.slerp(fl, PUNHO / ang).normalized()
-		var pb := _palm("r", fl, Vector3(0.0, 0.8, -1.0))      # costas para o rosto e para o alto: vale com os dedos em pé ou para a frente
+		var pb := _palm("r", fl, Vector3(-0.42, 0.9, -0.75))      # costas para o alto e um pouco para fora: o polegar fica por cima, sem força
 		alvo = alvo.lerp(dedo_p - fl * 0.085, mao_va)
 		mao = Basis(mao.orthonormalized().get_rotation_quaternion().slerp(pb.orthonormalized().get_rotation_quaternion(), smoothstep(0.0, 1.0, mao_va)))
 		# cada dedo abre no seu tempo: o mindinho por último
 		for i in 5:
-			var ab: float = [0.03, 0.05, 0.09, 0.15, 0.04][i]
+			var ab: float = lerpf([0.12, 0.20, 0.34, 0.46, 0.34][i], [0.05, 0.08, 0.17, 0.28, 0.20][i], clampf(mao_v.length() * 1.6, 0.0, 1.0))      # parada, os dedos caem; no embalo, abrem
 			var q := smoothstep(0.0, 1.0, clampf(mao_va * 1.5 - i * 0.12, 0.0, 1.0))
 			if ded_m[i] is Array:
 				ded_m[i] = [lerpf(ded_m[i][0], ab, q), lerpf(ded_m[i][1], ab, q), lerpf(ded_m[i][2], ab, q)]

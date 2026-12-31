@@ -243,7 +243,7 @@ func gesture(a: String) -> void:
 	gesto = a
 	idle_t = 0.0
 	rest_pick = ""
-	play(a, 1.0, true, 0.35)
+	play(a, 1.0, true, 0.35 if a != "p/menu" else 0.10)
 	var main = get_parent()
 	if a in ["p/vitoria", "p/provoca"]:
 		main.fx.voice("voz_golpe3", tone, -4.0)

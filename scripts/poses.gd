@@ -654,7 +654,8 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 	# abre o menu: dois dedos sobem na frente do rosto e riscam o ar para baixo
 	var mn0 := p(stand, {"spine": Vector3(1, 8, 0), "head": Vector3(-3, -6, 0), "fist": 0.3, "ar": reach(-1.0, Vector3(-0.19, 1.57, 0.36), Vector3(-0.8, -1, -0.1))})
 	var mn1 := p(mn0, {"spine": Vector3(5, 12, 0), "head": Vector3(8, -8, 0), "ar": reach(-1.0, Vector3(-0.17, 1.17, 0.38), Vector3(-0.9, -0.7, -0.1))})
-	_add(sk, "menu", [[0.0, stand], [0.17, mn0, "out"], [0.38, mn1, "io"], [0.80, p(mn1, {"spine": Vector3(4, 11, 0)}), "io"], [1.35, stand, "io"]])
+	var mnA := p(mn0, {"spine": Vector3(2, 9, 0), "ar": reach(-1.0, Vector3(-0.18, 1.50, 0.40), Vector3(-0.8, -1, -0.1))})
+	_add(sk, "menu", [[0.0, stand], [0.22, mn0, "out"], [0.31, mnA, "io"], [0.54, mn1, "io"], [0.90, p(mn1, {"spine": Vector3(4, 11, 0)}), "io"], [1.45, stand, "io"]])
 	# chama com a mão: "vem"
 	var come := p(g, {"spine": Vector3(-2, 10, 0), "head": Vector3(-10, 12, 6), "fist": 0.15, "al": [Vector3(0.35, -0.10, 0.93), Vector3(0.05, 0.15, 0.99)], "ar": reach(-1.0, Vector3(-0.21, 1.045, -0.03), Vector3(-1.0, 0.0, -0.45))})
 	var call_ := p(come, {"fist": 0.9, "al": [Vector3(0.35, -0.10, 0.93), Vector3(-0.05, 0.62, 0.78)]})
