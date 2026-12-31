@@ -156,6 +156,7 @@ func passo(delta: float, abre: float, cor: Color, aperta: float) -> void:
 	mat.set_shader_parameter("toque_t", toque_t)
 	mat.set_shader_parameter("aperta", aperta)
 	mat.set_shader_parameter("cor", cor)
+	mat.set_shader_parameter("brilho", lerpf(1.0, 0.74, main.world.night))
 	luz.light_color = cor
 	luz.light_energy = 0.55 * smoothstep(0.3, 1.0, abre) + 0.25 * aperta
 	(fio.material_override as StandardMaterial3D).albedo_color = cor * 0.9
@@ -182,13 +183,17 @@ func espelha(sim: bool) -> void:
 		esp_cam = Camera3D.new()
 		esp_cam.near = 0.1
 		esp_cam.far = 3.6
-		esp_cam.cull_mask = 0xFFFFF & ~(1 << 11)
+		esp_cam.cull_mask = 0xFFFFF & ~(1 << 11) & ~(1 << 12)
 		var e := Environment.new()
 		e.background_mode = Environment.BG_CLEAR_COLOR
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		e.ambient_light_color = Color(0.75, 0.75, 0.8)
 		esp_cam.environment = e
 		espelho.add_child(esp_cam)
+		# céu, nuvem e serra são pinturas que cobrem a tela inteira: no espelho só entra gente
+		for x in main.find_children("*", "GeometryInstance3D", true, false):
+			if x.extra_cull_margin >= 1000.0 and x.layers == 1:
+				x.layers = 1 << 12
 		esp_cam.current = true
 	if espelho:
 		espelho.render_target_update_mode = SubViewport.UPDATE_ALWAYS if sim and ligado else SubViewport.UPDATE_DISABLED

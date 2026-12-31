@@ -46,7 +46,7 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - `mundo.gd` + `mundo_palcos.gd` + `shaders/desenho.gdshader`: o filme do mundo em nanquim. Quem anda pisa em `altura()`, a mesma conta da malha. Voz em `sounds/narra_mundo.ogg`, música nossa em `music/mundo.ogg`.
 - `quintal.gd` + `dedo.gd`: a infância jogável, que é o tutorial. Ordem do começo: filme, quintal, cena do dedo (`main._infancia`).
 - `online.gd` (sala e mensagens), `parca.gd` (corpo do amigo), `aliados.gd` (nome, vida, seta): jogar junto.
-- `painel.gd` + `holo.gd` + `shaders/holo.gdshader`: o menu de dentro do jogo, uma folha curva de luz na frente do herói. Só abre com o pé no chão, o mundo não para e ele anda com ela aberta (`painel.andando()`). A tela mora num `SubViewport`; o toque vira ponto na curva (`holo.acerta`) e o indicador dele vai junto (`Fighter.dedo_em`). O tamanho lógico é `Holo.TAM`. A criança usa a mesma tela, lisa (`bolso`).
+- `painel.gd` + `holo.gd` + `shaders/holo.gdshader`: o menu de dentro do jogo, uma folha curva de luz na frente do herói. Só abre com o pé no chão, o mundo não para e ele anda com ela aberta (`painel.andando()`). A tela mora num `SubViewport`; o toque vira ponto na curva (`holo.acerta`) e o indicador dele vai junto (`Fighter.dedo_em`). O tamanho lógico é `Holo.TAM`. É CLARA, de vidro branco com laranja no escolhido: pedido do João, não escureça. A criança usa a mesma tela, lisa e em tinta (`bolso`).
 - `world.gd`, `cidade.gd`, `mata.gd`: mundo.
 
 - Não existe ponto de volta: `main._guarda_lugar()` salva posição, altura e hora ao sair, e `_volta_lugar()` devolve. Quem mexe em `world.clock` numa cena devolve a hora depois.

@@ -9,6 +9,7 @@ uniform vec2 toque = vec2(-9.0);
 uniform float toque_t = 9.0;
 uniform float aperta = 0.0;        // dedo encostado agora
 uniform float asp = 1.45;
+uniform float brilho = 1.0;        // de noite a folha branca baixa, senão cega
 float h(float x) { return fract(sin(x * 91.7) * 43758.5); }
 void fragment() {
 	vec2 uv = UV;
@@ -35,11 +36,13 @@ void fragment() {
 	float quad = step(0.965, fract(uv.x * asp * 17.0)) + step(0.965, fract(uv.y * 17.0));
 	vec3 vidro = cor * (0.35 + beira * 1.3 + quad * 0.20);
 	float av = 0.07 + beira * 0.55 + quad * 0.05;
-	float at = c.a * mix(0.70, 0.99, smoothstep(0.03, 0.40, lum));
-	vec3 col = mix(vidro, c.rgb * 1.04 + cor * 0.035, at);
+	float at = c.a * mix(0.98, 0.93, smoothstep(0.3, 0.9, lum));
+	vec3 col = mix(vidro, c.rgb * mix(vec3(1.0), 0.97 + cor * 0.06, 0.6) * brilho, at);
 	float al = max(av, at + av * (1.0 - at));
 	// varredura fina, e uma faixa clara que sobe devagar
-	float ln = 0.955 + 0.045 * sin(uv.y * 1150.0);
+	// de longe as linhas somem, em vez de brigar com os pontos da tela
+	float fw = fwidth(uv.y) * 90.0;
+	float ln = 1.0 - 0.035 * (0.5 + 0.5 * sin(uv.y * 565.0)) * smoothstep(0.5, 0.22, fw);
 	float faixa = exp(-pow((fract(uv.y + tempo * 0.11) - 0.5) * 16.0, 2.0)) * 0.045;
 	col = col * ln + cor * faixa;
 	// o dedo: clarão no ponto e o anel que sai dele

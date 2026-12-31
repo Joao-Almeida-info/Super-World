@@ -6,8 +6,10 @@ const Holo = preload("res://scripts/holo.gd")
 const TAM := Holo.TAM
 const C = preload("res://scripts/creator.gd")
 const Look = preload("res://scripts/look.gd")
-const TINTA := Tema.PAPEL        # a cor da letra
-const AMBAR := Tema.VERM
+# a folha de luz é CLARA (pedido do João): vidro branco, letra grafite, laranja no que está escolhido. A folha de tinta fica só no bolso
+const TINTA := Color(0.17, 0.19, 0.24)        # a cor da letra
+const AMBAR := Color(0.98, 0.58, 0.07)
+const VIDRO := Color(0.965, 0.975, 0.99)
 const ABAS := [["equipar", "m_equipar", "Equipar"], ["status", "m_status", "Status"], ["livro", "m_livro", "Livro"], ["mapa", "m_mapa", "Mapa"], ["online", "m_online", "Jogar junto"], ["ajustes", "m_ajustes", "Ajustes"], ["sair", "m_sair", "Sair"]]
 # parte do corpo -> [nome, lista]
 const PARTES := [["acess", "Rosto"], ["acess2", "Mais um"], ["extra", "Cabeça"], ["pescoco", "Pescoço"], ["acc", "Costas"], ["cinto", "Cinto"], ["luva", "Braços"]]
@@ -31,6 +33,7 @@ static func nomes(k: String) -> Array:
 var holo
 var chapa: TextureRect        # a mesma tela, deitada na tela do celular: só no bolso da criança
 var esp: TextureRect
+var esp_f: Panel
 var joy := -1                 # dedo no direcional
 var joy_o := Vector2.ZERO
 var dedo := -1                # dedo na folha
@@ -69,10 +72,21 @@ func _ready() -> void:
 	esp.position = Vector2(104, 60)
 	esp.size = Vector2(214, 500)
 	esp.visible = false
+	esp_f = Panel.new()
+	esp_f.mouse_filter = MOUSE_FILTER_IGNORE
+	esp_f.position = esp.position
+	esp_f.size = esp.size
+	var fs := StyleBoxFlat.new()
+	fs.bg_color = Color(VIDRO, 0.80)
+	fs.set_corner_radius_all(6)
+	fs.set_border_width_all(1)
+	fs.border_color = Color.WHITE
+	esp_f.add_theme_stylebox_override("panel", fs)
+	raiz.add_child(esp_f)
 	raiz.add_child(esp)
 	caixa = PanelContainer.new()
-	caixa.add_theme_stylebox_override("panel", Tema.painel(Color(Tema.TINTA, 0.93), 26.0))
 	raiz.add_child(caixa)
+	_veste_caixa()
 	corpo = VBoxContainer.new()
 	corpo.add_theme_constant_override("separation", 9)
 	caixa.add_child(corpo)
@@ -88,6 +102,20 @@ func _ready() -> void:
 	chapa.mouse_filter = MOUSE_FILTER_IGNORE
 	chapa.visible = false
 	add_child(chapa)
+
+
+func _veste_caixa() -> void:
+	if bolso:
+		caixa.add_theme_stylebox_override("panel", Tema.painel(Color(Tema.TINTA, 0.93), 26.0))
+		return
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(VIDRO, 0.88)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(18)
+	sb.content_margin_top = 10
+	sb.set_border_width_all(1)
+	sb.border_color = Color(1, 1, 1, 1)
+	caixa.add_theme_stylebox_override("panel", sb)
 
 
 func _exit_tree() -> void:
@@ -132,6 +160,7 @@ func open_it() -> void:
 	# a mão risca o ar de cima para baixo, e é desse risco que a folha abre
 	pl.velocity = Vector3.ZERO
 	pl.gesture("p/menu")
+	_veste_caixa()
 	yaw = pl.rotation.y
 	pe = pl.global_position
 	holo.acende(true)
@@ -194,6 +223,7 @@ func _process(delta: float) -> void:
 	caixa.position = Vector2(x0, 14)
 	caixa.size = Vector2(TAM.x - x0 - 14.0, TAM.y - 28.0)
 	esp.visible = foco_e
+	esp_f.visible = foco_e
 	for i in bolas.size():
 		# a coluna desce de uma vez, uma bola depois da outra
 		var u := clampf((t - 0.36 - 0.035 * i) / 0.22, 0.0, 1.0) if not saindo else 1.0
@@ -206,6 +236,7 @@ func _process(delta: float) -> void:
 	w = 1.0 - pow(1.0 - w, 3.0)
 	caixa.modulate.a = w
 	esp.modulate.a = w
+	esp_f.modulate.a = w
 	linha.queue_redraw()
 	queue_redraw()
 	if bolso:
@@ -384,6 +415,9 @@ func _desenha() -> void:
 
 
 func _estilo(b: Button, ligado: bool, redondo := false) -> void:
+	if not bolso:
+		_estilo_claro(b, ligado, redondo)
+		return
 	for s in ["normal", "hover", "pressed", "disabled"]:
 		var lig: bool = ligado or s == "pressed"
 		if redondo:
@@ -403,6 +437,37 @@ func _estilo(b: Button, ligado: bool, redondo := false) -> void:
 	b.add_theme_color_override("font_disabled_color", Color(Tema.APAGA, 0.5))
 	for s in ["icon_normal_color", "icon_hover_color", "icon_pressed_color"]:
 		b.add_theme_color_override(s, Tema.PAPEL)
+
+
+# cartão branco que se solta do vidro; escolhido, acende em laranja
+func _estilo_claro(b: Button, ligado: bool, redondo: bool) -> void:
+	for s in ["normal", "hover", "pressed", "disabled"]:
+		var lig: bool = ligado or s == "pressed"
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = AMBAR if lig else Color(1, 1, 1, 0.94 if s != "disabled" else 0.35)
+		sb.anti_aliasing = true
+		if redondo:
+			sb.set_corner_radius_all(38)
+			sb.set_content_margin_all(19)
+			sb.set_border_width_all(4)
+			sb.border_color = Color(1, 1, 1, 1) if lig else Color(0.80, 0.83, 0.88)
+		else:
+			sb.set_corner_radius_all(4)
+			sb.set_content_margin_all(7)
+			sb.content_margin_left = 12
+			sb.content_margin_right = 12
+			sb.border_width_bottom = 2
+			sb.border_color = AMBAR.darkened(0.16) if lig else Color(0.80, 0.83, 0.88, 1.0 if s != "disabled" else 0.4)
+		b.add_theme_stylebox_override(s, sb)
+	var c := Color.WHITE if ligado else TINTA
+	b.add_theme_color_override("font_color", c)
+	b.add_theme_color_override("font_hover_color", c)
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color(TINTA, 0.42))
+	var ci := Color.WHITE if ligado else Color(0.36, 0.40, 0.47)
+	b.add_theme_color_override("icon_normal_color", ci)
+	b.add_theme_color_override("icon_hover_color", ci)
+	b.add_theme_color_override("icon_pressed_color", Color.WHITE)
 
 
 func _l(txt: String, tam: int, cor := TINTA) -> Label:
@@ -458,7 +523,7 @@ func _enche() -> void:
 	var topo := HBoxContainer.new()
 	corpo.add_child(topo)
 	nome = _l({"equipar": "Equipar" if not bolso else "Bolso", "online": "Jogar junto", "status": main.creator.hero_name()}.get(aba, "Ajustes"), 27)
-	Tema.letra(nome, 31, Tema.PAPEL, "titulo")
+	Tema.letra(nome, 31, Tema.PAPEL if bolso else TINTA, "titulo")
 	nome.size_flags_horizontal = SIZE_EXPAND_FILL
 	topo.add_child(nome)
 	topo.add_child(_b("X", Vector2(52, 46), false, close_it))
@@ -562,11 +627,11 @@ func _equipar() -> void:
 func _status() -> void:
 	var p = main.progress
 	var F = main.ficha
-	corpo.add_child(_l("Nível %d" % p.level, 22, Tema.OURO.darkened(0.15)))
+	corpo.add_child(_l("Nível %d" % p.level, 22, Color(0.74, 0.38, 0.0)))
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 16)
-	bar.add_theme_stylebox_override("background", C.style(Color(0.30, 0.26, 0.26), 3))
+	bar.add_theme_stylebox_override("background", C.style(Color(0.80, 0.83, 0.88), 3))
 	bar.add_theme_stylebox_override("fill", C.style(AMBAR, 3))
 	bar.max_value = p.need()
 	bar.value = p.xp
@@ -709,6 +774,7 @@ func _teclado() -> void:
 		g.add_child(b)
 
 
+static var pino: ImageTexture
 func _ajustes() -> void:
 	var a = main.ajustes
 	for r in [["Música", "musica", 0.0, 1.0], ["Efeitos", "efeitos", 0.0, 1.0], ["Vozes", "voz", 0.0, 1.0], ["Câmera", "camera", 0.4, 2.0]]:
@@ -723,6 +789,17 @@ func _ajustes() -> void:
 		s.value = a.v[r[1]]
 		s.custom_minimum_size = Vector2(0, 46)
 		s.size_flags_horizontal = SIZE_EXPAND_FILL
+		for q in [["slider", Color(0.74, 0.77, 0.83)], ["grabber_area", AMBAR], ["grabber_area_highlight", AMBAR]]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = q[1]
+			sb.set_corner_radius_all(3)
+			sb.content_margin_top = 3
+			sb.content_margin_bottom = 3
+			s.add_theme_stylebox_override(q[0], sb)
+		if pino == null:
+			pino = Tema.bola(30, AMBAR)
+		for q in ["grabber", "grabber_highlight"]:
+			s.add_theme_icon_override(q, pino)
 		s.value_changed.connect(func(x):
 			a.v[r[1]] = x
 			a.save()
