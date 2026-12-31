@@ -2534,6 +2534,7 @@ func longe_da_camera() -> bool:
 
 var quebra_v := 17.0         # a partir daqui pedra e árvore não seguram ninguém
 var chao_sabe := {"l": [], "r": []}
+var parada = null            # os últimos passos de quem está parando (parada.gd)
 func _feet(delta: float) -> void:
 	if world_ref == null:
 		var p = get_parent()
@@ -2642,6 +2643,8 @@ func _feet(delta: float) -> void:
 	Si = S.affine_inverse()
 	for q in plan:
 		_leg(q[0], q[1], Si * (S * skeleton.get_bone_global_pose(q[1]).origin + q[6] * foot_w + Vector3(0, (q[3] - desce) * foot_w, 0)), (Si.basis * q[4]).normalized(), foot_w * (1.0 - smoothstep(0.05, 0.24, q[5] - 0.09 * model.scale.y)))
+	if parada != null and parada.w > 0.0:
+		parada.perna(delta)
 
 
 func _floor(space: PhysicsDirectSpaceState3D, p: Vector3) -> float:
@@ -2668,7 +2671,7 @@ func _leg(sd: String, fi: int, goal: Vector3, n: Vector3, flat: float) -> void:
 	var bend := (K - H) - d * (K - H).dot(d)
 	if bend.length() < 0.012:
 		bend = bend + (Vector3(0, 0, 1) - d * d.z) * 0.02     # perna esticada: o joelho dobra para a frente
-	if anim.assigned_animation in STRIDE:
+	if anim.assigned_animation in STRIDE or parada != null and parada.w > 0.0:
 		# correndo ou andando, joelho dobra para a frente: na ladeira a perna encolhia e ele abria para o lado
 		bend = Vector3(bend.x * 0.3, bend.y, maxf(bend.z, 0.35 * bend.length()))
 		bend -= d * bend.dot(d)

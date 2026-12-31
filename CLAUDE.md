@@ -8,6 +8,7 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - Poucas atualizações, bem testadas, cada uma com várias melhorias.
 - Nunca ponha senha, chave privada ou o keystore do APK no repositório, que é público. A chave `sb_publishable_...` do código é pública de propósito.
 - História, falas e personagens: pergunte ao João antes de mudar.
+- `DECISOES.md`: o que ele já decidiu e ainda não foi feito, e o que falta ele decidir. Leia antes de começar coisa nova.
 
 ## Regras da casa
 - O jogo é 3D: confira modelo, mão e animação de todos os lados, nunca só de frente. Antes de publicar pose nova: frente, os dois lados, cima, baixo e de perto (o João cobra isso).
@@ -26,6 +27,7 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - `poses.gd` e `pulos.gd`: animações feitas em código. `corpo.gd` + `surra.gd`: corpos guiados nas cenas (diz onde vai a mão, os ossos se resolvem).
 - `cena.gd`, `filme.gd`, `capitulo1.gd`: as cenas. `story.gd`, `progress.gd`: capítulos e o que fica salvo.
 - `guilda.gd`, `masmorra.gd`, `rastro.gd`: lugares jogáveis do capítulo 1.
+- `parada.gd`: parar de andar e de correr. Planeja os últimos passos (onde e quando cada pé pousa), manda na velocidade e nas pernas; o pé pousado fica preso no chão. Tronco e braços são `p/para_a|c|d|e` + pé da frente. Voltou a andar, `larga()`. Três jeitos: andando, correndo (crava e dá um passo curto), disparada (derrapa).
 - `prancha.gd` (espada: nas costas, debaixo do pé, na mão), `rastro_lamina.gd` (pincelada do corte), `espadas.gd` (as que se acham pelo mundo).
 - `patas.gd`, `pedra_voo.gd`, `voo_raca.gd`: o que segura cada raça no ar. `nascer.gd`: sorteio da raça.
 - `gelo.gd`, `pegadas.gd` e `shaders/frio.gdshaderinc`: a Serra Branca (região de neve; `world.neve()` faz a mesma conta do shader).

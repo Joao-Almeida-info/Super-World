@@ -1,5 +1,6 @@
 extends "res://scripts/fighter.gd"
 
+const Parada = preload("res://scripts/parada.gd")
 const SPEED := 6.5
 const ANDAR := 1.5      # o passo do botão Andar
 var calmo := false
@@ -2055,10 +2056,29 @@ func _passo_f(delta: float) -> void:
 			main.fx.dust(global_position + Vector3(flat.x, 0, flat.y) * 0.06, 5, 1.5)
 			main.fx.sound("passo_chao", 0.72, -4.0)
 		var letting_go := stick < 0.15 and foe == null and not charging and not blocking and grounded
+		if letting_go and freia <= 0.0 and flat.length() > 0.9 and anim.assigned_animation in STRIDE and not main.agua.swim and lua.fase == 0 and gesto == "" and not longe_da_camera():
+			if parada == null:
+				parada = Parada.new(self)
+			if not parada.on:
+				parada.comeca(flat, main.world.no_gelo(global_position))
+				top_speed = 0.0
+				if parada.jeito != "a":
+					main.fx.sound("passo_chao", 0.72, -6.0 if parada.jeito == "c" else -2.0)
+				if parada.jeito == "d":
+					main.fx.sound("dodge", 0.8, -9.0)
 		if freia > 0.0 and grounded:
 			flat = flat.move_toward(Vector2.ZERO, 40.0 * delta)
 			velocity.x = flat.x
 			velocity.z = flat.y
+		elif letting_go and parada != null and parada.on:
+			var pv: Vector3 = parada.vel(delta)
+			velocity.x = pv.x
+			velocity.z = pv.z
+			flat = Vector2(pv.x, pv.z)
+			parada.poeira -= delta
+			if parada.derrapa() and parada.poeira <= 0.0:
+				parada.poeira = 0.17
+				main.fx.dust(global_position + parada.rumo * 0.40, 1, 0.35)
 		elif letting_go:
 			# gente não para de uma vez: dá mais dois passos, cada um menor
 			flat = flat.move_toward(Vector2.ZERO, (9.0 + flat.length() * 1.6) * delta)
@@ -2138,6 +2158,11 @@ func _passo_f(delta: float) -> void:
 				step_anim("c/calma", vh, 0.3)
 			else:
 				walk_anim(vh)
+		elif parada != null and parada.on:
+			idle_t = 0.0
+			rest_pick = ""
+			anim.speed_scale = 1.0
+			play(parada.pose(), 1.0, false, 0.20)
 		elif anim.assigned_animation in STRIDE and flat.length() > 0.9:
 			top_speed = maxf(top_speed, flat.length())
 			walk_anim(flat.length(), 0.24)
@@ -2147,7 +2172,7 @@ func _passo_f(delta: float) -> void:
 			var side := "l" if foot_ahead() else "r"
 			play(("p/settle_" if top_speed > 3.5 else "p/rest_") + side, 1.0, true, 0.22)
 			top_speed = 0.0
-		elif anim.assigned_animation.begins_with("p/settle_") and anim.is_playing() or anim.assigned_animation.begins_with("p/rest_") and anim.is_playing():
+		elif anim.assigned_animation.begins_with("p/settle_") and anim.is_playing() or anim.assigned_animation.begins_with("p/para_") and anim.is_playing() or anim.assigned_animation.begins_with("p/rest_") and anim.is_playing():
 			velocity.x = 0.0
 			velocity.z = 0.0
 		else:
@@ -2223,7 +2248,10 @@ func _passo_f(delta: float) -> void:
 	move_on_world(main.world)
 	velocity.x -= push.x
 	velocity.z -= push.z
-	main.sulco.pisa(self, push if action in ["", "brake", "mundo"] else velocity if action == "brake" else Vector3.ZERO)
+	# as pernas da parada valem enquanto ele está nela, ou parado em cima dela
+	if parada != null and parada.w > 0.0 and not (grounded and (parada.on or velocity.length_squared() < 0.05) and (anim.assigned_animation.begins_with("p/para_") or anim.assigned_animation == stand_pose and not parada.on)):
+		parada.larga()
+	main.sulco.pisa(self, velocity if parada != null and parada.derrapa() else push if action in ["", "brake", "mundo"] else velocity if action == "brake" else Vector3.ZERO)
 	if foe == null and hp > max_hp * 0.5:
 		cortes = maxf(0.0, cortes - delta * 0.05)      # fora da briga, fecha devagar
 

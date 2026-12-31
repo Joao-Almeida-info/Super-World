@@ -180,6 +180,11 @@ func _process(_d):
 				main.painel._aba("mapa")
 				var nv = main.nuvens; nv.ceu_tem = true; var tm: Vector2i = nv.ceu_p.size; var g9: int = nv.gfx; nv.size(0 if g9 != 0 else 2); prova("trocar a qualidade não apaga o céu da tela", nv.ceu_p.size == tm and nv.ceu.size.x == nv.tam_c); nv.size(g9)
 				var es0: Array = [main.degrau, main.cansou, main.leve, main.escolhido, main.ajustes.v["adapta"], P.velocity]; main.escolhido = 3; main.ajustes.v["adapta"] = 1.0; P.velocity = Vector3.ZERO; main.degrau = 7; main.veio = -1; main.cansou = 40.0; main.leve = [6, 58.0]; main.aperto = 1; main._escada(40.0 * main.meta / 60.0, 1.2); prova("pior do que no leve: volta para o leve na hora", main.degrau == 6 and main.cansou <= 0.0); main.degrau = es0[0]; main.cansou = es0[1]; main.leve = []; main.escolhido = es0[3]; main.ajustes.v["adapta"] = es0[4]
+				for vv in [1.5, 5.0, 11.0, 21.0]:
+					var pr = load("res://scripts/parada.gd").new(P); pr.comeca(Vector2(0, -vv), false); var dd := 0.0; var n0 := 0; var salto := 0.0; var va: float = vv
+					while pr.on and n0 < 200:
+						var vz: Vector3 = pr.vel(0.0167); dd += vz.length() * 0.0167; salto = maxf(salto, absf(va - vz.length())); va = vz.length(); n0 += 1
+					prova("parada a %.1f m/s: jeito, distância, sem tranco, com pose" % vv, pr.jeito == ("a" if vv < 2.4 else ("c" if vv < 8.0 else "d")) and absf(dd - pr.D) < 0.05 and salto < vv * 0.12 + 0.05 and va < 0.2 and n0 * 0.0167 < 1.5 and P.anim.has_animation(pr.pose()))
 				main.painel._fecha(); prova("menu fecha e devolve tudo", not main.painel.visible and main.joy_vec == Vector2.ZERO and P.dedo_em == Vector3.INF)
 				# alguém na estrada: vem andando, bate o ombro, conversa, roda, e só então briga
 				main.livre.para(); P.action = ""; P.flying = false; var B = main.tromba
