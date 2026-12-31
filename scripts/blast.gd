@@ -56,6 +56,8 @@ func _ready() -> void:
 	mesh = _gota()
 	material_override = _tinta(cor())
 	cast_shadow = SHADOW_CASTING_SETTING_OFF
+	if not is_equal_approx(grande, 2.1):
+		add_child(preload("res://scripts/luz_ki.gd").clarao(cor(), 3.0, 0.85))
 	_vira()
 	if vermelha:
 		speed = 32.0
@@ -141,7 +143,7 @@ func _passo(delta: float) -> void:
 				target.take_damage(damage, grande > 1.5)
 			else:
 				target.take_hit(damage, global_position - dir * 2.0, false)
-			main.fx.explosion(global_position, cor().lightened(0.25), 0.4 * grande)
+			main.fx.explosion(global_position, cor(), 0.4 * grande)
 			if from_player:
 				# a fumaça de uma emenda na da outra e esconde o alvo; a última abre um buraco nela
 				main.fx.dust(global_position + Vector3(0, -0.4, 0), 2 if grande < 1.5 else 9, 1.3 * grande, Color(0.62, 0.58, 0.56, 0.5))

@@ -232,6 +232,7 @@ func _start(m: String, speed := 1.0) -> void:
 	if m == "onda":
 		beam_cd = 9.0
 		fx.sound("beamcharge", 0.7)
+		preload("res://scripts/carga.gd").nova.call_deferred(self, VIOLET, maxf(windup, 0.5))
 	# arma o golpe devagar e segura; o ataque em si sai rápido
 	if m == "mergulho":
 		dive = Vector3.ZERO

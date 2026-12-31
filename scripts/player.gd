@@ -1044,6 +1044,7 @@ func on_button(key: String) -> void:
 				start_action("beam", 1.9)
 				play("p/beam_charge", 0.85, true, 0.12)
 				main.fx.sound("beamcharge")
+				preload("res://scripts/carga.gd").nova(self, aura_color, 0.55)
 				main.fx.voice("voz_onda", tone)
 				if is_instance_valid(main.enemy):
 					face(main.enemy.global_position - global_position)

@@ -216,15 +216,15 @@ func flash(pos: Vector3, color := Color.WHITE, size := 1.0) -> void:
 # onde o golpe encosta: ver `estalo.gd`
 const Estalo = preload("res://scripts/estalo.gd")
 func impact(pos: Vector3, heavy := false, along := Vector3.ZERO, cor := Color(0, 0, 0, 0)) -> void:
-	var c := cor if cor.a > 0.0 else (Color(0.93, 0.20, 0.09) if heavy else Color(1.0, 0.52, 0.12))
+	var c := cor if cor.a > 0.0 else (Color(1.0, 0.36, 0.08) if heavy else Color(1.0, 0.62, 0.16))
 	# um palmo para o lado de quem joga: o estalo não pode nascer escondido atrás do próprio soco
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		pos += (cam.global_position - pos).limit_length(0.34)
 	Estalo.nova(self, pos, along if along != Vector3.ZERO else Vector3.UP * 0.001, c, 1.35 if heavy else 0.80, heavy)
-	if heavy and along != Vector3.ZERO:
-		ring_facing(pos + along * 0.15, along, Color(0.97, 0.94, 0.84), 1.35)
-		ring_facing(pos + along * 0.75, along, c, 0.80)
+	if heavy:
+		# a fumaça vem por último, empurrada pela força
+		dust(pos + along * 0.25 - Vector3(0, 0.25, 0), 4, 1.5, Color(0.86, 0.84, 0.80, 0.42))
 
 
 func bafo(pos: Vector3, para: Vector3) -> void:
@@ -246,29 +246,16 @@ func fio(pos: Vector3, along: Vector3, color: Color, size := 1.5) -> void:
 	tw.tween_callback(mi.queue_free)
 
 
-# aro de uma pincelada só, deitado
-var aro_m: ArrayMesh
+# onda de choque deitada
+const LuzKi = preload("res://scripts/luz_ki.gd")
 func _aro(pos: Vector3, color: Color, size: float, time: float) -> MeshInstance3D:
-	if aro_m == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in 48:
-			for q in [[i, 0], [i + 1, 0], [i + 1, 1], [i, 0], [i + 1, 1], [i, 1]]:
-				var a: float = TAU * q[0] / 48.0
-				var r: float = 1.0 - 0.17 * q[1]
-				st.set_uv(Vector2(q[0] / 48.0, q[1]))
-				st.add_vertex(Vector3(cos(a) * r, 0.05 * q[1], sin(a) * r))
-		aro_m = st.commit()
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/aro_pincel.gdshader")
-	m.set_shader_parameter("cor", Color(color.r, color.g, color.b))
-	m.set_shader_parameter("semente", randf())
-	var mi := _spawn(aro_m, m, pos)
+	var m := LuzKi.tinta("anel", {"cor": Color(color.r, color.g, color.b), "semente": randf(), "some": 0.0})
+	var mi := _spawn(LuzKi.anel(), m, pos)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.scale = Vector3.ONE * 0.3
 	var tw := mi.create_tween()
 	tw.tween_property(mi, "scale", Vector3.ONE * size, time).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.parallel().tween_method(func(k: float): m.set_shader_parameter("some", k), 0.0, 1.0, time).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.parallel().tween_method(func(k: float): m.set_shader_parameter("some", k), 0.0, 1.0, time)
 	tw.tween_callback(mi.queue_free)
 	return mi
 
@@ -462,7 +449,6 @@ func smash_ground(pos: Vector3, size: float) -> void:
 func explosion(pos: Vector3, color: Color, size := 1.0) -> void:
 	world.tranco(pos, 0.7 * size, 7.0 + size * 6.0)
 	Estalo.nova(self, pos, Vector3.ZERO, color, 1.9 * sqrt(size), size > 0.35)
-	ring_facing(pos, (get_viewport().get_camera_3d().global_position - pos) if get_viewport().get_camera_3d() else Vector3.UP, color, 2.6 * size)
 	if pos.y - world.ground(pos.x, pos.z) < 2.0 and size > 0.8:
 		smash_ground(pos, 1.8 * size)
 	sound("boom", 1.0 if size > 0.8 else 1.6)

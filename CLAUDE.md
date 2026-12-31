@@ -37,7 +37,13 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
   - Ela só volta para a bainha quando ele manda, ou quando a mão precisa estar livre (conversa, menu, mapa, gesto): `player._espada_passo`. Parado, descansa com ela baixa; `Fighter.play_rest` não faz gesto com a lâmina na mão.
   - Botões `pes` e `est` (`main.esp_on`): Pesado, no ar mergulha, no meio da sequência escolhe o fim; Estocada fura a guarda. Golpe novo precisa entrar em `GOLPES` e em `Poses.times`.
   - Confira SEMPRE pela câmera do jogo. Pintura nova entra em `Poder.aquece()`, senão trava na primeira vez.
-- SOCO, KI E AURA: o ki é tinta viva e o corpo é o pincel. Nada de bolha lisa, esfera ou aura de anime famoso. `ki.gd` + `ki_pincel.gdshader` (as pinceladas que saem do corpo; na frente dele viram fio, o rosto nunca some), `ki_chao.gdshader` (o círculo no chão), `estalo.gd` (onde soco e ki batem; no forte a força sai do outro lado), `blast.gd` + `ki_gota.gdshader` (a rajada, na cor da aura), `beam.gd` + `onda.gdshader` (o raio), `fx._aro` + `aro_pincel.gdshader` (todo aro do jogo).
+- SOCO, KI E AURA são LUZ, não tinta: miolo branco quente, cor forte em volta, brilho macio, erosão com dois ruídos correndo. (Em 31/12/2026 tentei em pinceladas com contorno preto e o João reprovou; mandou pesquisar as melhores referências antes. Faça isso ANTES de qualquer efeito novo.)
+  - Ordem do tempo: aviso, estouro (o quadro mais claro e maior, já no tamanho inteiro), e a maior parte gastando. Leve 0,3 s, forte 0,6 s. Forma segura e afina; não desbota.
+  - `luz_ki.gd` e `luz_ki.gdshaderinc`: peças que todos dividem (clarão, faísca, anel, rampa de calor).
+  - Aura: `ki.gd` + `ki_chama.gdshader` (uma folha atrás do corpo que recebe os ossos no plano da câmera, por isso a chama nasce na silhueta e nunca tampa o rosto), `ki_risco` (riscos em 3D), `ki_chao`. `_acende` é o estouro de ligar.
+  - Soco: `estalo.gd` + `golpe.gdshader` (clarão, estrela, linhas de foco), `faisca`, `anel`.
+  - Raio: `carga.gd` (a esfera nas mãos), `beam.gd` + `onda.gdshader`. Rajada: `blast.gd` + `ki_gota.gdshader`.
+  - Pintura nova entra na lista de `elenco.gd`, senão trava na primeira vez.
 - Histórias das espadas: `Espadas.HISTORIA`, na aba Espadas do Livro. Aprovadas pelo João palavra por palavra.
 - Vozes de luta (`voz_*`) são gravações livres de gente. Não volte a fabricar voz no computador: o João achou horrível.
 - `patas.gd`, `pedra_voo.gd`, `voo_raca.gd`: o que segura cada raça no ar. `nascer.gd`: sorteio da raça.

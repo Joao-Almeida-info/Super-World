@@ -2077,7 +2077,8 @@ func spawn_beam(from: Node3D, from_player: bool, damage: float) -> Node3D:
 		beam_e = b
 	fx.sound("blast", 0.6)
 	fx.shake(0.25)
-	fx.ring(b.origin, b.color, 2.5)
+	for q in 3:
+		fx.ring_facing(b.origin + b.dir * 0.7 * q, b.dir, b.color, 2.3 - 0.5 * q)      # a boca do raio empurra o ar para os lados
 	return b
 
 

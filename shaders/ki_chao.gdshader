@@ -1,30 +1,27 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
-// o ki empurra o chão: riscos de pincel correndo para fora em volta do pé, e um círculo de tinta que ninguém fechou
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled, blend_premul_alpha;
+// a luz da aura no chão: clarão, ondas que saem do pé e se gastam no caminho, e raios de vento
+#include "luz_ki.gdshaderinc"
 uniform vec3 color : source_color = vec3(1.0, 0.8, 0.2);
 uniform float power = 0.0;
-const vec3 TINTA = vec3(0.012, 0.010, 0.020);
-float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float r = length(p), a = atan(p.y, p.x) / 6.2831 + 0.5;
-	float luz = pow(max(1.0 - r, 0.0), 2.6) * 0.42;
-	float n = 34.0, id = floor(a * n), f = abs(fract(a * n) - 0.5) * 2.0;
-	float s = h2(vec2(id, 3.0)), an = fract(r * 0.9 - TIME * (0.9 + 0.6 * s) + s * 5.0);
-	float larg = (0.25 + 0.55 * s) * smoothstep(0.0, 0.3, an) * smoothstep(1.0, 0.55, an);
-	float faixa = smoothstep(0.16, 0.26, r) * smoothstep(0.98, 0.62, r) * step(0.35, s);
-	float risco = step(f, larg) * faixa, tinta = step(larg * 0.55, f) * risco;
-	// o círculo
-	float raio = 0.34 + 0.02 * sin(a * 18.0) + 0.012 * sin(TIME * 9.0);
-	float pinc = vn(vec2(a * 9.0 - TIME * 0.35, r * 60.0));
-	float volta = fract(a - TIME * 0.35);
-	float circ = step(abs(r - raio), 0.034 * smoothstep(0.0, 0.20, volta) * smoothstep(1.0, 0.86, volta)) * step(0.30 * volta, pinc);
-	vec3 c = mix(color, vec3(1.0), 0.15);
-	float al = luz;
-	c = mix(c, mix(color, TINTA, tinta), risco); al = max(al, risco * 0.85);
-	c = mix(c, TINTA, circ); al = max(al, circ * 0.9);
-	ALBEDO = c;
-	ALPHA = clamp(al * power, 0.0, 1.0);
+	float fim = smoothstep(1.0, 0.70, r);
+	vec3 c = color * (exp(-r * 4.6) * 0.95 + exp(-r * 1.9) * 0.16);
+	float al = exp(-r * 6.0) * 0.30;
+	for (int i = 0; i < 2; i++) {
+		float k = fract(TIME * 0.95 + float(i) * 0.5);
+		float raio = 0.10 + 0.84 * (1.0 - pow(1.0 - k, 2.0));
+		float n = kv(vec2(a * 14.0, r * 7.0 - TIME * 2.0 + float(i) * 9.0), 14.0);
+		float w = 0.085 * (1.0 - k * 0.6);
+		float q = 1.0 - abs(r - raio) / w;
+		float on = smoothstep(k * 0.95, k * 0.95 + 0.10, q * 0.75 + n * 0.55) * step(0.0, q);
+		c += rampa(q * 0.9 - k * 0.45, color) * on * (1.0 - k) * 1.1;
+		al = max(al, on * (1.0 - k) * 0.6);
+	}
+	float v = kv(vec2(a * 46.0, r * 1.6 - TIME * 3.2), 46.0);
+	c += mix(color, vec3(1.0), 0.3) * smoothstep(0.70, 0.86, v) * smoothstep(0.10, 0.30, r) * 0.42;
+	ALBEDO = c * power * fim;
+	ALPHA = clamp(al * power * fim, 0.0, 1.0);
 }
