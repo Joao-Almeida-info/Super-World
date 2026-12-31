@@ -336,7 +336,7 @@ func _entra(i: int) -> void:
 			_sol(Vector3(0.3, -0.5, 0.8), Color(1, 0.9, 0.75), 0.25)
 			poe("pedra", "vazio", Vector3(-2.3, 0, 0), 0.35, "p/fold", 0.8)
 			poe("pernas", "vazio", Vector3(0, 0, 0.4), 0.0, "p/calm", 0.9)
-			poe("lamina", "vazio", Vector3(2.2, 0, 0), -0.35, "p/lam_idle", 0.8)
+			poe("lamina", "vazio", Vector3(2.2, 0, 0), -0.35, "p/lam_vi", 0.8)
 		"pedra":
 			_palco("vazio")
 			_ceu(Color(0.30, 0.25, 0.22), Color(0.85, 0.70, 0.48), P[2])

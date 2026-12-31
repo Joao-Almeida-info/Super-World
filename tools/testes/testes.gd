@@ -98,8 +98,21 @@ func _process(_d):
 			# espada no ar: puxa, e a rajada vira corte de verdade
 			main.player.set_look(K.full(K.preset("Abissal"))); main.progress.espadas = ["velha"]; main.progress.n["lamina"] = 0; main.player.armado = false; main.player.action = ""
 			main.player.flying = true; main.player.global_position.y += 25.0; main.player.ki = 100.0; main.player.alterna_espada()
-			prova("puxa a espada voando", main.player.porte == "p/lam_saca"); main.player.on_button("blast")
+			prova("puxa a espada voando", main.player.porte.ends_with("saca")); main.player.on_button("blast")
 			prova("corte de ki voando", main.player.anim.assigned_animation.begins_with("p/lam_")); main.progress.n["lamina"] = 0; main.player.armado = false
+			for q in ["i", "saca", "guarda", "1", "2", "3", "4", "c", "x"]:
+				for l in ["v", "g", "f", "m", "s", "b", "q"]:
+					if not main.player.anim.has_animation("p/lam_" + l + q): prova("animação lam_" + l + q, false)
+			var For = load("res://scripts/forja.gd"); var Est = load("res://scripts/estilos.gd"); var Pod = load("res://scripts/poder.gd")
+			for id in load("res://scripts/espadas.gd").L:
+				prova("espada %s: lâmina e bainha próprias" % id, For.pecas(id).size() > 4 and For.casa(id).size() > 1 and Est.SEQ.has(Est.LETRA[id]))
+				main.progress.espada = id; main.player.prancha.veste(id)
+				var po = Pod.solta(main.player, null, Est.LETRA[id], Color.CYAN, func(_x): pass) if id != "nanquim" else null
+				if po: 
+					for k in 30: po._process(0.05)
+				Pod.marca(main, main.player.global_position, Vector3.FORWARD, Est.LETRA[id], Color.CYAN)
+			main.progress.espada = ""; main.player.prancha.veste("")
+			prova("poder das espadas roda até o fim", true)
 			# chuva: encharca, espirra em vez de levantar pó, não entra na masmorra, e seca
 			var mo = main.molhado; main.player.flying = false; main.player.global_position.y = main.world.ground(main.player.global_position.x, main.player.global_position.z); main.set_gfx(2); main.vida.weather = 1.0; mo.nivel = 0.0
 			for i in 400: mo.tick(0.05)

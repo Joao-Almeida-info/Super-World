@@ -92,6 +92,13 @@ func chega(e: Array, pos_anim: float, fl: int) -> void:
 		an = "p/calm"
 	var n := int(on.num(e[7], 0, 1000))
 	var vel: float = on.num(e[8], 0.0, 6.0, 1.0)
+	# a espada dele: quem conta é a primeira letra do golpe (ver estilos.gd)
+	if an.begins_with("p/lam_") and an.substr(7) in ["i", "saca", "guarda", "1", "2", "3", "4", "c", "x", "idle", "carga", "segura", "solta"]:
+		_ganha_espada()
+		if prancha and prancha.letra != an.substr(6, 1):
+			for id in Prancha.Estilos.LETRA:
+				if Prancha.Estilos.LETRA[id] == an.substr(6, 1):
+					prancha.veste(id)
 	if n != gesto_n or anim.assigned_animation != an:
 		var mesmo: bool = anim.assigned_animation == an
 		gesto_n = n

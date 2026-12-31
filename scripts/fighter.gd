@@ -1586,6 +1586,19 @@ func _ganha_espada() -> void:
 		prancha.monta(self)
 
 
+# o nome da animação no jeito da espada que ele carrega: i, saca, guarda, 1 2 3 4, c, x
+func lam_letra() -> String:
+	if prancha:
+		return prancha.letra
+	var m = get_parent()
+	return Prancha.Estilos.LETRA.get(m.progress.espada, "v") if m and m.get("player") == self and m.get("progress") else "v"
+
+
+func lam_nome(q: String) -> String:
+	var l := lam_letra()
+	return "p/lam_nidle" if l == "n" and q == "i" else "p/lam_" + l + q
+
+
 func play(n: String, speed := 1.0, restart := false, blend := 0.16) -> void:
 	if (n.begins_with("p/esp_") or n.begins_with("p/lam_")) and prancha == null:
 		_ganha_espada()
@@ -1801,7 +1814,7 @@ func play_guard_step() -> void:
 	var sp := Vector2(lv.x, lv.z).length()
 	if sp < 0.5:
 		anim.speed_scale = 1.0
-		play(("p/lam_nidle" if pesada() else "p/lam_idle") if armado else "p/idle", 1.0, false, 0.22)
+		play(lam_nome("i") if armado else "p/idle", 1.0, false, 0.22)
 	elif -lv.z > absf(lv.x) * 0.8:
 		walk_anim(sp)
 	elif lv.z > absf(lv.x) * 1.2:
@@ -2047,7 +2060,7 @@ static var porte_osso := {}
 var porte_de := ""           # de onde ele vem: uma pose de braço vira a outra, sem pulo
 var porte_dt := 0.0
 var porte_m := 1.0
-const NO_PASSO := ["p/lam_corre", "p/lam_anda", "p/lam_fuga", "p/lam_pcorre", "p/lam_panda", "p/lam_pfuga"]      # estas não têm relógio: leem o pé
+const NO_PASSO := ["p/lam_corre", "p/lam_anda", "p/lam_fuga", "p/lam_pcorre", "p/lam_panda", "p/lam_pfuga", "p/lam_fanda", "p/lam_fcorre", "p/lam_ffuga"]      # estas não têm relógio: leem o pé
 var porte_f := 0.0
 func porta(n: String) -> void:
 	if n != porte:
@@ -2085,6 +2098,8 @@ func _porte(delta: float) -> void:
 		porte_osso[ch] = l
 	if anim.assigned_animation in STRIDE and anim.is_playing():
 		porte_f = clampf(anim.current_animation_position / maxf(anim.current_animation_length, 0.01), 0.0, 1.0)
+	elif anim.assigned_animation == "p/calm":
+		porte_f = lerpf(porte_f, 0.25 + 0.035 * sin(porte_t * 1.7), 1.0 - exp(-4.0 * delta))      # parado: só a respiração mexe nela
 	var x := _porte_onde(porte_a, a, porte_t)
 	var w := porte_w * porte_w * (3.0 - 2.0 * porte_w)
 	porte_m = move_toward(porte_m, 1.0, delta * 5.5)
@@ -2172,7 +2187,7 @@ func _body_layers() -> void:
 
 # ---------------------------------------------------------------- contato
 # golpe -> [membro, alcance à frente (m), altura natural, onde mira, força no espaço de quem bate (direita, cima, frente)]
-const LIMB := {
+static var LIMB := _membros({
 	"jab": ["hand_l", 0.49, 1.40, "head", Vector3(0, 0, 1)], "cross": ["hand_r", 0.66, 1.38, "head", Vector3(-0.15, 0, 1)],
 	"hook": ["hand_l", 0.50, 1.44, "head", Vector3(1, 0, 0.35)], "body": ["hand_l", 0.62, 1.00, "gut", Vector3(0.7, 0.25, 0.65)],
 	"upper": ["hand_r", 0.40, 1.50, "chin", Vector3(0, 1, 0.3)], "knee": ["foot_r", 1.08, 1.13, "chest", Vector3(0, 0.35, 1)],
@@ -2186,7 +2201,15 @@ const LIMB := {
 	"lam_5": ["lamina", 1.25, 1.25, "chest", Vector3(0, -0.9, 0.45)], "lam_6": ["lamina", 1.45, 1.26, "chest", Vector3(0, 0.05, 1)],
 	"lam_r": ["lamina", 1.30, 1.18, "chest", Vector3(0.85, 0.35, 0.4)], "lam_rp": ["lamina", 1.50, 1.05, "chest", Vector3(0.1, 0.95, 0.35)],
 	"lam_n6": ["lamina", 1.75, 1.20, "chest", Vector3(0, 0.08, 1)],
-}
+})
+
+
+# os golpes de cada espada vêm de `estilos.gd`
+static func _membros(d: Dictionary) -> Dictionary:
+	var G: Dictionary = preload("res://scripts/estilos.gd").GOLPES
+	for q in G:
+		d["lam_" + q] = ["lamina", G[q][5], G[q][6], G[q][7], G[q][8]]
+	return d
 var foe_hit: Node3D = null    # em quem este golpe vai encostar
 var hold := 0.0               # pausa do impacto: congela só os dois lutadores
 var hold_len := 0.1
@@ -3161,8 +3184,9 @@ func _cruza(delta: float) -> void:
 		acerto_v[i] = lerpf(acerto_v[i], acerto[i], 0.14)
 	_poe_cruz(A, B, m, h, X, up, fw, w, acerto_v[1], acerto_v[2], acerto_v[3], acerto_v[5])
 	if w > 0.5:
-		_dedos(B, [0.34, 0.38, 0.42, 0.46, 1.0])      # contorna as costelas para trás, por dentro do braço, sem furar ele
-		_dedos(A, [0.30, 0.33, 0.36, 0.40, 1.0])      # rente ao peito, some atrás do braço; o polegar vai recolhido por dentro
+		var fe := cruz_magro * 5.0      # braço fino: os dedos dobram mais, para caber atrás dele
+		_dedos(B, [0.34 + fe, 0.38 + fe, 0.42 + fe, 0.46 + fe, 1.0])      # contorna as costelas para trás, por dentro do braço, sem furar ele
+		_dedos(A, [0.22 + fe, 0.25 + fe, 0.28 + fe, 0.32 + fe, 0.75])      # rente ao peito, some atrás do braço; o polegar vai recolhido por dentro
 	_pano_cede(w, fw)
 
 
@@ -3616,32 +3640,42 @@ var acerto_n := 0
 var acerto_v: Array = []
 var acerto: Array = []        # [jeito, folga da mão de cima, folga do antebraço de baixo, folga entre os dois, dedos]
 var toque
+var cruz_magro := 0.0
 func _poe_cruz(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3, fw: Vector3, w: float, mao: float, baixo: float, entre: float, alto: float) -> void:
 	# quem manda é o COTOVELO: os dois caem junto das costelas, um pouco à frente, na mesma altura. Dali o antebraço vai para o outro lado
 	# até onde o tamanho dele deixa. Antes a mão era levada ao outro braço à força: em ombro largo o braço esticava e o cotovelo subia
 	var gr: float = an.braco_g if an else 0.0
 	var R := 0.046 + thick * 0.4 + gr
+	# quem cruza o braço fecha os ombros para a frente: sem isso o punho não chega e a mão fica pendurada no ar
+	_rot("clavicle_" + A, X.cross(fw).normalized() * 0.36 * w)
+	_rot("clavicle_" + B, (-X).cross(fw).normalized() * 0.36 * w)
 	var SA := _ponto("upperarm_" + A)
 	var SB := _ponto("upperarm_" + B)
 	var a := SA.distance_to(_ponto("lowerarm_" + A))
 	var b := _ponto("lowerarm_" + A).distance_to(_ponto("hand_" + A))
-	# quem é largo traz os cotovelos para dentro e para a frente, até a mão chegar no braço do outro lado
-	var junta := clampf((SA.distance_to(SB) + gr - b - 0.045) * 2.0, 0.0, 0.42)
-	var lado := 0.10 + gr * 2.0 - junta
-	var EA := SA + (-up * 0.84 + fw * (0.44 + R * 0.8 + entre * 2.0 + junta * 0.75) + X * lado).normalized() * a
-	var EB := SB + (-up * 0.88 + fw * (0.36 + R * 0.6 + baixo * 3.0 + junta * 0.75) - X * lado).normalized() * a
+	# o cotovelo vem para dentro o quanto precisar para o punho encostar no braço do outro lado
+	var dentro := clampf((SA.distance_to(SB) - b - 0.150) / a, 0.05, 0.40)
+	var estreito := clampf((0.42 - SA.distance_to(SB)) / 0.06, 0.0, 1.0)
+	var magro := clampf(0.092 - R + estreito * 0.004, 0.0, 0.050)
+	cruz_magro = magro + estreito * 0.030
+	# braço fino esconde menos mão: o punho para antes, senão a ponta do dedo sai do outro lado
+	var EA := SA + (-up * 0.74 + fw * (0.50 + R * 0.8 + entre * 2.2 + baixo * 2.0) - X * dentro).normalized() * a
+	var EB := SB + (-up * 0.80 + fw * (0.40 + R * 0.6 + baixo * 3.4) + X * dentro).normalized() * a
 	var xa := (SA - EA).normalized()
 	var xb := (SB - EB).normalized()
 	# a de baixo se enfia entre o braço de cima e as costelas
-	var WB := EB + (EA + xa * 0.075 - X * (R + 0.03) + fw * (0.025 + baixo) - EB).normalized() * b
+	var WB := EB + (EA + xa * 0.075 - X * (R + 0.03 + magro * 0.7) + fw * (0.025 + baixo) - EB).normalized() * b
 	var volta := fw * 0.40 * (1.0 - w)      # no caminho as mãos passam pela frente da barriga, não por dentro
 	_arm(B, WB + volta, w, _palm(B, X * 0.62 - fw * 0.78 - up * 0.06, X * 0.78 + fw * 0.62), (_ponto("lowerarm_" + B) - SB).lerp(EB - SB, w))
 	# a de cima passa por cima do antebraço e também some, entre o braço do outro lado e as costelas (pedido do João: as duas para dentro)
 	# ombro estreito: o punho já chega perto do braço, então a mão entra mais baixa (abaixo do busto) e vira para trás mais cedo
 	var fino := clampf((0.41 - SA.distance_to(SB)) / 0.06, 0.0, 1.0)
 	# alto: quanto a mão sobe para pousar no antebraço, na dobra do cotovelo, em vez de entrar nele
-	var WA := EA + (up * alto + EB + xb * lerpf(0.110, 0.085, fino) + X * lerpf(0.0, 0.045, fino) + fw * (0.030 + entre + mao * (1.0 - fino)) - EA).normalized() * b
-	_arm(A, WA + volta * 1.3, w, _palm(A, -X * lerpf(0.80, 0.60, fino) - fw * lerpf(0.60, 0.80, fino) + up * 0.04, fw * lerpf(0.80, 0.60, fino) - X * lerpf(0.60, 0.80, fino)), (_ponto("lowerarm_" + A) - SA).lerp(EA - SA, w))
+	# o punho para na beirada de dentro do braço do outro lado; dali para a ponta, a mão some entre ele e as costelas
+	var WA := EB + xb * 0.085 + X * (R + 0.004 + magro * 1.1) + up * alto * 0.35 + fw * (-0.012 + entre * 0.5 + mao * 0.5 * (1.0 - fino))
+	var longe := WA - SA
+	WA = SA + longe.normalized() * minf(longe.length(), (a + b) * 0.93)
+	_arm(A, WA + volta * 1.3, w, _palm(A, -X * 0.66 - fw * 0.75 - up * 0.05, fw * 0.66 - X * 0.75), (_ponto("lowerarm_" + A) - SA).lerp(EA - SA, w))
 
 func _ponto(b: String) -> Vector3:
 	return skeleton.get_bone_global_pose(skeleton.find_bone(b)).origin
@@ -4419,6 +4453,12 @@ func play_rest(delta: float) -> void:
 	if tired > 0.72:
 		idle_t = 0.0
 		play("p/tired", 1.0, false, 0.4)
+		return
+	if armado:
+		# com a lâmina na mão ninguém estala o dedo nem cruza o braço: descansa em pé, com ela baixa (`player._porte_chao`)
+		rest_pick = ""
+		idle_t = 0.0
+		play("p/calm", 1.0, false, 0.5)
 		return
 	idle_t += delta
 	if rest_pick != "":

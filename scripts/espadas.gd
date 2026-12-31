@@ -3,12 +3,12 @@ extends Node3D
 # dano, arma (rapidez), ki (preço do corte), folego (cansaço por golpe)
 const L := {
 	"": {"nome": "Espada do vento", "diz": "A que atende quando ele chama.", "cor": [Color(0.62, 0.68, 0.76), Color(0.78, 0.55, 0.22), Color(0.22, 0.13, 0.10)], "luz": Color(0.62, 0.90, 1.0), "larg": 1.0, "curva": 0.0, "dano": 1.0, "arma": 1.0, "ki": 12.0, "folego": 1.0},
-	"geada": {"nome": "Geada", "diz": "Ficou no fundo do lago desde o inverno em que a água fechou.", "cor": [Color(0.70, 0.88, 0.96), Color(0.86, 0.90, 0.95), Color(0.20, 0.30, 0.46)], "luz": Color(0.70, 0.96, 1.0), "larg": 0.92, "curva": 0.0, "dano": 1.08, "arma": 0.98, "ki": 8.0, "folego": 1.0},
-	"folha": {"nome": "Folha", "diz": "Leve. O bambuzal cresceu em volta dela e nunca encostou.", "cor": [Color(0.72, 0.80, 0.68), Color(0.36, 0.52, 0.26), Color(0.30, 0.36, 0.18)], "luz": Color(0.70, 1.0, 0.55), "larg": 0.66, "curva": 0.085, "dano": 0.88, "arma": 1.20, "ki": 12.0, "folego": 0.75},
-	"mare": {"nome": "Maré", "diz": "Enferrujou de um lado só. Do outro ainda dá para se ver.", "cor": [Color(0.46, 0.66, 0.74), Color(0.52, 0.36, 0.26), Color(0.16, 0.24, 0.30)], "luz": Color(0.35, 0.85, 0.90), "larg": 0.88, "curva": 0.055, "dano": 1.0, "arma": 1.06, "ki": 11.0, "folego": 0.60},
-	"sino": {"nome": "Bronze do templo", "diz": "Fundida com o sino velho. Quando corta, ainda toca.", "cor": [Color(0.78, 0.62, 0.36), Color(0.46, 0.32, 0.20), Color(0.40, 0.12, 0.10)], "luz": Color(1.0, 0.82, 0.42), "larg": 1.10, "curva": 0.0, "dano": 1.12, "arma": 0.95, "ki": 11.0, "folego": 1.0},
-	"bigorna": {"nome": "Bigorna", "diz": "Alguém subiu a montanha inteira para largar esse peso.", "cor": [Color(0.34, 0.35, 0.40), Color(0.24, 0.22, 0.24), Color(0.30, 0.20, 0.14)], "luz": Color(1.0, 0.55, 0.28), "larg": 1.62, "curva": 0.0, "dano": 1.34, "arma": 0.80, "ki": 14.0, "folego": 1.35},
-	"brasa": {"nome": "Brasa", "diz": "Nunca esfriou. O cabo é a única parte que dá para segurar.", "cor": [Color(0.42, 0.24, 0.22), Color(0.70, 0.34, 0.14), Color(0.16, 0.12, 0.12)], "luz": Color(1.0, 0.42, 0.10), "larg": 1.05, "curva": 0.04, "dano": 1.18, "arma": 1.0, "ki": 12.0, "folego": 1.10},
+	"geada": {"nome": "Geada", "diz": "Ficou no fundo do lago desde o inverno em que a água fechou.", "cor": [Color(0.70, 0.88, 0.96), Color(0.86, 0.90, 0.95), Color(0.20, 0.30, 0.46)], "luz": Color(0.70, 0.96, 1.0), "larg": 0.92, "curva": 0.0, "dano": 1.08, "arma": 0.98, "ki": 8.0, "folego": 1.0, "tam": 1.0},
+	"folha": {"nome": "Folha", "diz": "Leve. O bambuzal cresceu em volta dela e nunca encostou.", "cor": [Color(0.72, 0.80, 0.68), Color(0.36, 0.52, 0.26), Color(0.30, 0.36, 0.18)], "luz": Color(0.70, 1.0, 0.55), "larg": 0.66, "curva": 0.085, "dano": 0.88, "arma": 1.20, "ki": 12.0, "folego": 0.75, "tam": 0.66},
+	"mare": {"nome": "Maré", "diz": "Enferrujou de um lado só. Do outro ainda dá para se ver.", "cor": [Color(0.46, 0.66, 0.74), Color(0.52, 0.36, 0.26), Color(0.16, 0.24, 0.30)], "luz": Color(0.35, 0.85, 0.90), "larg": 0.88, "curva": 0.055, "dano": 1.0, "arma": 1.06, "ki": 11.0, "folego": 0.60, "tam": 0.98},
+	"sino": {"nome": "Bronze do templo", "diz": "Fundida com o sino velho. Quando corta, ainda toca.", "cor": [Color(0.78, 0.62, 0.36), Color(0.46, 0.32, 0.20), Color(0.40, 0.12, 0.10)], "luz": Color(1.0, 0.82, 0.42), "larg": 1.10, "curva": 0.0, "dano": 1.12, "arma": 0.95, "ki": 11.0, "folego": 1.0, "tam": 0.98},
+	"bigorna": {"nome": "Bigorna", "diz": "Alguém subiu a montanha inteira para largar esse peso.", "cor": [Color(0.34, 0.35, 0.40), Color(0.24, 0.22, 0.24), Color(0.30, 0.20, 0.14)], "luz": Color(1.0, 0.55, 0.28), "larg": 1.62, "curva": 0.0, "dano": 1.34, "arma": 0.80, "ki": 14.0, "folego": 1.35, "tam": 1.08},
+	"brasa": {"nome": "Brasa", "diz": "Nunca esfriou. O cabo é a única parte que dá para segurar.", "cor": [Color(0.42, 0.24, 0.22), Color(0.70, 0.34, 0.14), Color(0.16, 0.12, 0.12)], "luz": Color(1.0, 0.42, 0.10), "larg": 1.05, "curva": 0.04, "dano": 1.18, "arma": 1.0, "ki": 12.0, "folego": 1.10, "tam": 0.98},
 	"nanquim": {"nome": "Nanquim", "diz": "Preta até no sol. O corte chega antes do barulho.", "cor": [Color(0.055, 0.055, 0.075), Color(0.44, 0.33, 0.18), Color(0.50, 0.07, 0.07)], "luz": Color(1.0, 0.24, 0.18), "larg": 0.84, "curva": 0.125, "dano": 1.45, "arma": 1.0, "ki": 14.0, "folego": 1.0, "pesada": true, "tam": 1.16},
 }
 # o que falta para a pessoa levar, dito do jeito que ela sentiria
@@ -232,7 +232,7 @@ func pega(u: Dictionary) -> void:
 	pl.armado = true
 	pl.arm_t = 0.0
 	pl.start_action("saca", 0.44)
-	pl.play("p/lam_saca", 1.0, true, 0.1)
+	pl.play(pl.lam_nome("saca"), 1.0, true, 0.1)
 	main._gain(120)
 	main._msg("%s\n%s" % [String(e["nome"]).to_upper(), e["diz"]], 5.0)
 

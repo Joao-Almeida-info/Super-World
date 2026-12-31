@@ -14,7 +14,7 @@ var world
 
 
 func _ready() -> void:
-	for n in ["risadinha", "an_susto", "an_pavor", "an_gota", "an_veia", "an_brilho", "an_vacuo", "an_impacto", "an_conta", "an_flor", "an_batida", "an_zumbido", "teleport", "blast", "boom", "charge", "wind", "beam", "beamcharge", "warn", "kistart", "zap", "sonic", "rest", "quest", "bipe", "ronco", "coracao", "tosse", "tosse2", "risada_dela", "suga", "desliga", "raio", "vira", "folhas", "dragao", "vapor", "latido", "latido2", "ganido", "galo", "galinha", "passaro", "passaro2", "voz_golpe1", "voz_golpe2", "voz_golpe3", "voz_dor1", "voz_dor2", "voz_ki", "voz_impeto", "voz_onda"]:
+	for n in ["risadinha", "an_susto", "an_pavor", "an_gota", "an_veia", "an_brilho", "an_vacuo", "an_impacto", "an_conta", "an_flor", "an_batida", "an_zumbido", "teleport", "blast", "boom", "charge", "wind", "beam", "beamcharge", "warn", "kistart", "zap", "sonic", "rest", "quest", "bipe", "ronco", "coracao", "tosse", "tosse2", "risada_dela", "suga", "desliga", "raio", "vira", "folhas", "dragao", "vapor", "latido", "latido2", "ganido", "galo", "galinha", "passaro", "passaro2", "voz_golpe1", "voz_golpe2", "voz_golpe3", "voz_golpe4", "voz_golpe5", "voz_dor1", "voz_dor2", "voz_ki", "voz_impeto", "voz_onda"]:
 		streams[n] = load("res://sounds/%s.wav" % n)
 	# gravações de verdade: cada som tem várias tomadas, e nunca toca a mesma duas vezes seguidas
 	for n in TOMADAS:

@@ -1,6 +1,5 @@
 extends MeshInstance3D
 # RASTRO DO CORTE: uma pincelada só, no caminho exato que a lâmina fez. Nasce grossa no fio, seca e some pela cauda.
-const Costura = preload("res://scripts/costura.gd")
 var VIDA := 0.24
 var pts: Array = []        # [base, ponta, idade]
 var im := ImmediateMesh.new()
@@ -20,17 +19,16 @@ func _init() -> void:
 	visible = false
 
 
-# a Nanquim deixa a tinta dela parada no ar por mais tempo
-var lua := true
-func tinta(sim: bool) -> void:
-	VIDA = 0.52 if sim else 0.40
+# cada espada pinta o ar de um jeito (`tipo` no shader)
+const TIPOS := {"v": 0, "g": 1, "f": 2, "m": 3, "s": 4, "b": 5, "q": 6, "n": 7}
+func tinta(letra: String) -> void:
+	VIDA = {"n": 0.62, "m": 0.62, "q": 0.55, "v": 0.55, "b": 0.60, "s": 0.55, "g": 0.50}.get(letra, 0.40)
 	mat.shader = load("res://shaders/rastro_tinta.gdshader")
-	mat.set_shader_parameter("escuro", 1.0 if sim else 0.0)
+	mat.set_shader_parameter("tipo", TIPOS.get(letra, 0))
 
 
 func cor(c: Color) -> void:
 	mat.set_shader_parameter("cor", c)
-	mat.set_shader_parameter("cor2", Costura.par(c))
 
 
 # lam: a espada no mundo. riscando: a lâmina está cortando agora

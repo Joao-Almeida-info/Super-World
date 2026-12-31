@@ -1,8 +1,7 @@
 extends Node3D
 # A ESPADA QUE CARREGA: humano não voa com o corpo, voa em pé na lâmina.
 # Ela mora nas costas. Quando ele sobe, ela sai girando, passa por trás e entra embaixo do pé. Quando ele pisa no chão, ela volta.
-const Look = preload("res://scripts/look.gd")
-static var malhas := []
+const Forja = preload("res://scripts/forja.gd")
 var f                       # de quem é
 var k := 0.0                # 0 nas costas, 1 embaixo do pé
 var v_mola := Vector3.ZERO  # o peso dele afunda a lâmina, e ela devolve
@@ -26,6 +25,7 @@ var tam := NA_MAO
 var pesada := false
 var mao_r := -1
 var rastro: MeshInstance3D
+var rastro2: MeshInstance3D
 var partes: Array = []
 
 
@@ -37,6 +37,8 @@ func monta(dono) -> void:
 	mao_r = f.skeleton.find_bone("hand_r")
 	rastro = Rastro.new()
 	add_child(rastro)
+	rastro2 = Rastro.new()
+	add_child(rastro2)
 	top_level = true
 	var id := ""
 	var pai = f.get_parent()
@@ -49,122 +51,53 @@ func monta(dono) -> void:
 
 
 var corpo_e: Node3D
+var par: Node3D              # a segunda lâmina, de quem luta com duas
+var casas: Array = []        # as bainhas: ficam no corpo mesmo com a lâmina fora
+var dorme := "costas"
+var letra := "v"
+const Estilos = preload("res://scripts/estilos.gd")
 var luz_e := Color(0.62, 0.90, 1.0)
 func veste(id: String) -> void:
 	if corpo_e:
 		corpo_e.queue_free()
 	corpo_e = modelo(id, f, brilho)
 	add_child(corpo_e)
+	for q in casas + [par]:
+		if q:
+			q.queue_free()
+	casas.clear()
+	par = null
+	dorme = Forja.DORME.get(id, "costas")
+	letra = Estilos.LETRA.get(id, "v")
+	if letra == "f":
+		par = modelo(id, f, brilho)
+		add_child(par)
+		par.top_level = true
+	for i in (2 if par else 1):
+		var c := Forja.junta(f, Forja.casa(id), Espadas.de(id)["cor"], brilho)
+		add_child(c)
+		c.top_level = true
+		casas.append(c)
 	luz_e = Espadas.de(id)["luz"]
 	pesada = Espadas.de(id).get("pesada", false)
 	tam = NA_MAO * float(Espadas.de(id).get("tam", 1.0))
-	rastro.tinta(pesada)
+	for q in [rastro, rastro2]:
+		q.tinta(letra)
 	brilho.albedo_color = luz_e
 
 
 # a espada pronta, para ficar na mão de alguém ou cravada no chão
 const Espadas = preload("res://scripts/espadas.gd")
 static func modelo(id: String, quem, sulco: StandardMaterial3D = null) -> Node3D:
-	var e: Dictionary = Espadas.de(id)
-	var n := Node3D.new()
-	var k: Array = [e["larg"], e["curva"]]
-	var lam := _lamina(k[0], k[1])
-	if malhas.is_empty():
-		malhas = [_tubo([[-0.44, 0.030, 0.012], [-0.45, 0.100, 0.021], [-0.468, 0.118, 0.022], [-0.486, 0.100, 0.022], [-0.500, 0.026, 0.018]]),
-			_tubo([[-0.495, 0.018, 0.016], [-0.56, 0.0205, 0.018], [-0.62, 0.018, 0.016], [-0.70, 0.0205, 0.018], [-0.79, 0.017, 0.015]]), _tubo([[-0.785, 0.006, 0.006], [-0.795, 0.027, 0.024], [-0.815, 0.030, 0.027], [-0.835, 0.020, 0.018], [-0.842, 0.002, 0.002]]), _sulco()]
-	var cor: Array = e["cor"]
-	quem._part(n, lam, quem._plain(cor[0], 0.0, false, 0.0))
-	quem._part(n, malhas[0], quem._plain(cor[1], 0.0, false, 0.0))
-	quem._part(n, malhas[1], quem._plain(cor[2], 0.0, false, 0.0))
-	quem._part(n, malhas[2], quem._plain(cor[1], 0.0, false, 0.0))
-	preload("res://scripts/objetos.gd").funde(n)
-	if sulco == null:
-		sulco = StandardMaterial3D.new()
-		sulco.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		sulco.cull_mode = BaseMaterial3D.CULL_DISABLED
-		sulco.albedo_color = e["luz"]
-	if e.get("pesada", false):
-		# só o fio dela tem luz
-		var s := MeshInstance3D.new()
-		s.mesh = _fio(k[0], k[1])
-		s.material_override = sulco
-		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.add_child(s)
-	if float(e["curva"]) == 0.0:
-		var s := MeshInstance3D.new()
-		s.mesh = malhas[3]
-		s.material_override = sulco
-		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.add_child(s)
-	return n
+	return Forja.junta(quem, Forja.pecas(id), Espadas.de(id)["cor"], sulco if sulco else _luz(Espadas.de(id)["luz"]))
 
 
-static func _lamina(larg := 1.0, curva := 0.0) -> ArrayMesh:
-	# ponta em +Z. Corte: fio, bisel, dorso alto com um sulco no meio
-	var perfil := [Vector2(-1, 0), Vector2(-0.70, 0.62), Vector2(-0.14, 1.0), Vector2(0.14, 1.0), Vector2(0.70, 0.62), Vector2(1, 0), Vector2(0.70, -0.62), Vector2(0.14, -1.0), Vector2(-0.14, -1.0), Vector2(-0.70, -0.62)]
-	var fatias: Array = []
-	for i in 7:
-		var u := i / 6.0
-		fatias.append([lerpf(1.0, 0.80, u), 0.064 * pow(sin(u * PI * 0.5), 0.8), 0.010 * minf(1.0, u * 1.5 + 0.1)])
-	for z in ([0.5, 0.2, -0.1] if curva != 0.0 else [0.2]):
-		fatias.append([z, 0.061, 0.011])
-	fatias.append([-0.46, 0.057, 0.012])
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	var n := perfil.size()
-	for i in fatias.size() - 1:
-		for j in n:
-			var q := []
-			for par in [[i, j], [i, (j + 1) % n], [i + 1, (j + 1) % n], [i + 1, j]]:
-				var a: Array = fatias[par[0]]
-				var p: Vector2 = perfil[par[1]]
-				var t: float = (float(a[0]) + 0.46) / 1.46
-				q.append(Vector3(p.x * maxf(a[1] * larg, 0.0005) + curva * t * t, p.y * a[2] * (0.6 + 0.4 * larg), a[0]))
-			for t in [0, 2, 1, 0, 3, 2]:
-				st.add_vertex(q[t])
-	st.generate_normals()
-	return st.commit()
-
-
-static func _fio(larg: float, curva: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for i in 33:
-		var z := lerpf(-0.42, 0.995, i / 32.0)
-		var u := clampf((1.0 - z) / 0.20, 0.0, 1.0)
-		var w: float = (0.064 * pow(sin(u * PI * 0.5), 0.8) if z > 0.8 else lerpf(0.057, 0.064, (z + 0.46) / 1.26)) * larg
-		var t := (z + 0.46) / 1.46
-		var x := -w + curva * t * t
-		for v in 2:
-			st.add_vertex(Vector3(x + (-0.0035 if v == 0 else 0.0095), 0.0, z))
-	return st.commit()
-
-
-static func _tubo(pts: Array) -> ArrayMesh:      # [z, raio de lado, raio de altura]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in pts.size() - 1:
-		for j in 12:
-			var q := []
-			for par in [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]]:
-				var a: float = TAU * par[1] / 12.0
-				q.append(Vector3(cos(a) * pts[par[0]][1], sin(a) * pts[par[0]][2], pts[par[0]][0]))
-			for t in [0, 2, 1, 0, 3, 2]:
-				st.add_vertex(q[t])
-	st.generate_normals()
-	return st.commit()
-
-
-static func _sulco() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for y in [0.0128, -0.0128]:
-		var q := [Vector3(-0.0045, y, -0.40), Vector3(0.0045, y, -0.40), Vector3(0.0015, y * 0.92, 0.72), Vector3(-0.0015, y * 0.92, 0.72)]
-		for t in ([0, 2, 1, 0, 3, 2] if y < 0.0 else [0, 1, 2, 0, 2, 3]):
-			st.add_vertex(q[t])
-	st.generate_normals()
-	return st.commit()
+static func _luz(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = c
+	return m
 
 
 func _process(delta: float) -> void:
@@ -196,11 +129,11 @@ func _process(delta: float) -> void:
 	if na_mao:
 		visible = f.is_visible_in_tree() and f.visible
 		longe = false
-	var gesto: String = an if an in ["p/lam_saca", "p/lam_guarda"] else f.porte
+	var gesto: String = an if an.begins_with("p/lam_") and (an.ends_with("saca") or an.ends_with("guarda")) else f.porte
 	var gt: float = f.anim.current_animation_position if gesto == an else f.porte_t
-	if gesto == "p/lam_saca" and mao <= 0.0 and gt < 0.15:
+	if gesto.ends_with("saca") and mao <= 0.0 and gt < 0.15:
 		na_mao = false           # a mão ainda está indo buscar
-	elif gesto == "p/lam_guarda" and not no_ar:
+	elif gesto.ends_with("guarda") and not no_ar:
 		na_mao = gt < 0.24       # só larga quando chega no ombro
 	mao = move_toward(mao, 1.0 if na_mao else 0.0, delta * (9.0 if na_mao else 4.5))
 	af_v += (-afunda * 190.0 - af_v * 11.0) * delta
@@ -220,11 +153,13 @@ func _process(delta: float) -> void:
 		atras = atras.lerp(meio, 1.0 - exp(-5.0 * delta))
 		desvio = atras - meio
 	var pe := Transform3D(b, atras + b.y * afunda)
-	# nas costas: atravessada, cabo por cima do ombro direito
-	var e: Transform3D = g * f.skeleton.get_bone_global_pose(costas) * f.skeleton.get_bone_global_rest(costas).affine_inverse()
-	var eb := e.basis.orthonormalized()
-	var alvo := tam             # tamanho nas costas e na mão
-	var nas := Transform3D(eb * Basis(Vector3.BACK, 0.62) * Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.BACK, 0.0), e * Vector3(0.05, 1.16, -0.205))
+	var alvo := tam             # tamanho guardada e na mão
+	var nas := descansa(1.0)
+	var vis: bool = f.is_visible_in_tree() and f.visible and f.model.visible
+	for i in casas.size():
+		casas[i].visible = vis
+		if vis:
+			casas[i].global_transform = (nas if i == 0 else descansa(-1.0)).scaled_local(Vector3.ONE * esc * alvo)
 	if k <= 0.0:
 		global_transform = nas.scaled_local(Vector3.ONE * esc * alvo)
 	elif k >= 1.0:
@@ -253,6 +188,17 @@ func _process(delta: float) -> void:
 			var tm: Array = Poses.times[n]
 			var x: float = f.anim.current_animation_position
 			corta = not n in ["lam_6", "lam_n6"] and x > tm[0] + (tm[1] - tm[0]) * 0.25 and x < tm[2] + 0.02
+	if par:
+		var pl: Transform3D = descansa(-1.0).scaled_local(Vector3.ONE * esc * alvo)
+		if k > 0.0:
+			pl = pl.interpolate_with(global_transform * Transform3D(Basis(), Vector3(0.12, 0, -0.04)), k)
+		if mao > 0.0:
+			pl = pl.interpolate_with(pega_e().scaled_local(Vector3.ONE * esc * alvo), mao * mao * (3.0 - 2.0 * mao))
+		par.visible = visible
+		par.global_transform = pl
+		if corta or not rastro2.pts.is_empty():
+			rastro2.cor(cor_corte())
+			rastro2.anda(pl, corta, 0.20 * esc * alvo, esc * alvo, 0.0 if f.hold > 0.0 else delta)
 	if corta or not rastro.pts.is_empty():
 		rastro.cor(cor_corte())
 		rastro.anda(global_transform, corta, (0.16 if pesada else 0.30) * esc * alvo, (1.38 if pesada else 1.0) * esc * alvo, 0.0 if f.hold > 0.0 else delta)
@@ -260,9 +206,7 @@ func _process(delta: float) -> void:
 
 
 func cor_corte() -> Color:
-	if not pesada:
-		return tinta(luz_e)      # cada espada corta com a luz dela
-	return tinta(f.aura_color if f.get("aura_color") is Color else Color(0.35, 0.7, 1.0))
+	return tinta(luz_e)      # cada espada corta com a luz dela
 
 
 static func tinta(c: Color) -> Color:
@@ -276,3 +220,40 @@ func pega() -> Transform3D:
 	var esc: float = sk.global_transform.basis.y.length()
 	var b: Basis = h.basis.orthonormalized() * sk.get_bone_global_rest(mao_r).basis.orthonormalized().inverse()
 	return Transform3D(b, h.origin + b * Vector3(-0.082, -0.030, 0.010) * esc + b.z * 0.575 * tam * esc)
+
+
+func pega_e() -> Transform3D:
+	var sk: Skeleton3D = f.skeleton
+	var i := sk.find_bone("hand_l")
+	var h: Transform3D = sk.global_transform * sk.get_bone_global_pose(i)
+	var esc: float = sk.global_transform.basis.y.length()
+	var b: Basis = h.basis.orthonormalized() * sk.get_bone_global_rest(i).basis.orthonormalized().inverse()
+	return Transform3D(b * Basis(Vector3.BACK, PI), h.origin + b * Vector3(0.082, -0.030, 0.010) * esc + b.z * 0.575 * tam * esc)
+
+
+# onde ela dorme no corpo. lado -1: a segunda, cruzada por cima da primeira
+var bacia := -1
+func descansa(lado: float) -> Transform3D:
+	var sk: Skeleton3D = f.skeleton
+	if bacia < 0:
+		bacia = sk.find_bone("pelvis")
+	var osso := costas if dorme == "costas" else bacia
+	var e: Transform3D = sk.global_transform * sk.get_bone_global_pose(osso) * sk.get_bone_global_rest(osso).affine_inverse()
+	var eb := e.basis.orthonormalized()
+	var g: float = f.thick
+	if dorme == "costas":
+		var fora := 0.028 if letra == "b" else 0.0
+		return Transform3D(eb * Basis(Vector3.BACK, 0.62) * Basis(Vector3.RIGHT, PI * 0.5), e * Vector3(0.05, 1.16, -0.205 - g * 0.6 - fora))
+	var z: Vector3           # para onde a ponta olha
+	var x: Vector3           # o dorso
+	var o: Vector3           # a boca da bainha
+	if dorme == "quadril":
+		z = Vector3(0.16, -0.50 if letra != "n" else -0.34, -0.86).normalized()
+		x = Vector3(0.0, -1.0, 0.0)
+		o = Vector3(0.200 + g * 1.4, 1.00, 0.13)
+	else:
+		z = Vector3(0.93 * lado, -0.36, -0.02).normalized()
+		x = Vector3(0.0, -1.0, 0.0)
+		o = Vector3(-0.235 * lado, 1.09, -0.185 - g * 1.2 - (0.045 if lado < 0.0 else 0.0))
+	x = (x - z * x.dot(z)).normalized()
+	return Transform3D(eb * Basis(x, z.cross(x), z), e * (o + z * 0.44 * tam))

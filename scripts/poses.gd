@@ -862,9 +862,9 @@ static func _solve(sk: Skeleton3D, pose: Dictionary) -> Dictionary:
 			if n.begins_with("lower"):
 				# virar o punho gira metade no antebraço e metade na mão
 				gb = Basis((chest * d).normalized(), deg_to_rad(float(pose.get("p" + side, 0.0))) * (0.5 if side == "l" else -0.5)) * gb
-		elif n.begins_with("hand_") and pose.has("lam") and (side == "r" or pose.get("duas", false)):
+		elif n.begins_with("hand_") and pose.has("lam") and (side == "r" or pose.get("duas", false) or pose.has("lam2")):
 			# mão fechada num cabo: o polegar aponta para a ponta da lâmina e o pulso só vira o que falta
-			var L: Vector3 = (hip * _e(pose["hip"]).inverse() * (pose["lam"] as Vector3)).normalized()
+			var L: Vector3 = (hip * _e(pose["hip"]).inverse() * (pose["lam2" if side == "l" and pose.has("lam2") else "lam"] as Vector3)).normalized()
 			var F: Vector3 = (chest * (pose["a" + side][1] as Vector3)).normalized()
 			var fw := F - L * F.dot(L)
 			fw = (fw if fw.length() > 0.12 else Vector3.DOWN - L * Vector3.DOWN.dot(L) + fw * 4.0).normalized()
@@ -1541,6 +1541,7 @@ static func _lamina(sk: Skeleton3D) -> void:
 	_nanquim(sk, f, fr, tr, fr_l, tr_l)
 	_lamina_anda(sk, f, fr, tr)
 	_lamina_golpes(sk, f, fr, tr, fr_l, tr_l)
+	load("res://scripts/estilos.gd").monta(sk, f, fr, tr, fr_l, tr_l)
 	_dentro(sk, g0, fr, tr, fr_l, tr_l)
 	# saca: a mão vai ao ombro, puxa por cima e assenta na guarda
 	var s1: Dictionary = p(g, {})
