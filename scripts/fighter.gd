@@ -2124,6 +2124,7 @@ func _body_layers() -> void:
 	_cruza(get_process_delta_time())
 	_atua(get_process_delta_time())
 	_hands(get_process_delta_time())
+	_aponta(get_process_delta_time())
 	_contact()
 	_galho()
 	_colide(get_process_delta_time())
@@ -2955,6 +2956,40 @@ const GRIPS := {
 	"colo": [Vector3(0.90, 0.05, 0.40), Vector3(0.0, -0.80, 0.60), 0.060, 0.030, 0.22],
 	"palma": [Vector3(0.45, 0.0, 0.89), Vector3(0, -1, 0), 0.105, 0.030, 0.22],
 }
+
+# DEDO NO MENU: a ponta do indicador direito vai até um ponto do mundo. O tronco ajuda quando o braço sozinho não alcança
+var dedo_em := Vector3.INF     # onde (INF: solta)
+var dedo_w := 0.0
+var dedo_p := Vector3.ZERO     # onde a ponta está agora, no espaço do corpo
+var ponta_l := 0.0
+func _aponta(delta: float) -> void:
+	var quer := dedo_em != Vector3.INF
+	if not quer and dedo_w <= 0.0:
+		return
+	dedo_w = move_toward(dedo_w, 1.0 if quer else 0.0, delta * (7.0 if quer else 3.0))
+	if ponta_l <= 0.0:
+		ponta_l = skeleton.get_bone_global_rest(skeleton.find_bone("hand_r")).origin.distance_to(skeleton.get_bone_global_rest(skeleton.find_bone("index_03_r")).origin) + 0.024
+	if quer:
+		var a := skeleton.global_transform.affine_inverse() * dedo_em
+		dedo_p = a if dedo_w < 0.15 else dedo_p.lerp(a, 1.0 - exp(-22.0 * delta))
+	var w := smoothstep(0.0, 1.0, dedo_w)
+	var ombro := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_r")).origin
+	var falta := clampf(ombro.distance_to(dedo_p) - (_arm_len() + ponta_l) * 0.93, 0.0, 0.30)
+	var vira := clampf(atan2(dedo_p.x - ombro.x, maxf(dedo_p.z - ombro.z, 0.05)), -0.9, 0.9)
+	# estica: o ombro direito vai na frente e o corpo cai um pouco para o lado do ponto
+	for b in ["spine_01", "spine_02", "spine_03"]:
+		_rot(b, Vector3(falta * 0.55 + clampf(1.15 - dedo_p.y, 0.0, 0.4) * 0.30, vira * 0.13 + falta * 0.75, 0.0) * w)
+	ombro = skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_r")).origin
+	var dir := (dedo_p - ombro).normalized().lerp(Vector3(0, 0, 1), 0.35).normalized()
+	_arm("r", dedo_p - dir * ponta_l, w, _palm("r", dir, Vector3(-0.25, 1, 0.1)), Vector3(-0.55, -1.0, -0.25))
+	_dedos("r", [0.03, 0.86, 0.92, 0.95, 0.55], 0.0, w)
+
+
+func ponta_dedo() -> Vector3:
+	var a := _bone_at("index_02_r")
+	var b := _bone_at("index_03_r")
+	return b + (b - a).normalized() * 0.024 * model.scale.y
+
 
 func _arm_len() -> float:
 	var a := skeleton.get_bone_global_rest(skeleton.find_bone("upperarm_r")).origin

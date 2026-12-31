@@ -2021,7 +2021,7 @@ func _passo_f(delta: float) -> void:
 		var speed := SPEED * run / gravity_mult * (0.35 if blocking else 1.0)
 		# correndo reto por um tempo ele dispara
 		# meio dedo é andar de verdade; dali em diante ele corre, e com 90% do dedo já é tudo
-		calmo = main.progress.n.get("andar", 0) == 1 and foe == null and not main.agua.swim and grounded
+		calmo = (main.progress.n.get("andar", 0) == 1 or main.painel.andando()) and foe == null and not main.agua.swim and grounded
 		if calmo and stick > 0.01:
 			# modo andar: passo de quem não tem pressa, com o dedo inteiro no analógico
 			speed = ANDAR * minf(1.0, stick / 0.6) / stick / gravity_mult
@@ -2155,6 +2155,10 @@ func _passo_f(delta: float) -> void:
 	gaze = foe.global_position + Vector3(0, 1.4, 0) if foe else (main.camera.global_position - main.camera.global_transform.basis.z * 30.0 if not flying else Vector3.INF)
 	if not foe and grounded and not flying and stick > 0.15:
 		gaze.y = maxf(gaze.y, global_position.y + 0.9)      # a câmera olha de cima; quem anda olha para a frente, não para o pé
+	if main.painel.andando():
+		gaze = main.painel.olho(stick)
+		idle_t = 0.0
+		rest_pick = ""
 	if gesto != "":
 		if stick > 0.15 or action != "" or flying or not grounded or foe or charging or blocking:
 			gesto = ""

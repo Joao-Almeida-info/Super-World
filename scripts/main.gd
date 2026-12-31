@@ -1612,7 +1612,7 @@ func _toggle_lock() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if map_open or talking or foto and foto.on:
+	if map_open or talking or foto and foto.on or painel.visible:
 		return
 	if event is InputEventScreenTouch:
 		_release(event.index)
@@ -2655,7 +2655,7 @@ func _world_logic(delta: float) -> void:
 	var quiet: bool = safe.is_empty() or not safe["kind"] in ["vila", "santuario"]
 	# quem parou para olhar, sentar ou resolver um caso não é interrompido; e no mesmo lugar eles vão desistindo
 	var aqui: Vector2 = world.to_abs(player.global_position)
-	var ocupado: bool = player.gesto != "" or player.velocity.length() < 1.0 or goal_abs().x != INF and goal_abs().distance_to(aqui) < 60.0 or not places.inside(player.global_position, 60.0).is_empty()
+	var ocupado: bool = painel.visible or player.gesto != "" or player.velocity.length() < 1.0 or goal_abs().x != INF and goal_abs().distance_to(aqui) < 60.0 or not places.inside(player.global_position, 60.0).is_empty()
 	calm = 0.0 if not quiet or player.velocity.length() >= 16.0 or player.altitude() >= 25.0 or in_room else calm if ocupado else calm + delta
 	if emb_em.x == INF or emb_em.distance_to(aqui) > 900.0:
 		emb_lim = 75.0

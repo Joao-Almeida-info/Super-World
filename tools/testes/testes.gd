@@ -154,6 +154,16 @@ func _process(_d):
 				prova("rumo aponta algo: %s" % R.texto(), t1 != "" and R.alvo().x != INF); R._troca(); prova("rumo muda de tipo: %s" % R.tipo, R.tipo != t1)
 				pg.n["caso_sanfona"] = 1; pg.n.erase("caso_sanfona"); pg.n["caso_em"] = "sanfona"; pg.n["caso_passo"] = 2; main.world.night = 0.0; main.casos.conversa(); prova("toque repetido não quebra o caso", int(pg.n["caso_passo"]) == 2 and not main.talking)
 				pg.n = gn; pg.chapter = gch; main.goal = gg; nq = {}
+				# o menu no ar: não abre voando, abre no chão sem parar o mundo, e o toque da tela vira toque na folha
+				main.livre.para(); P.action = ""; P.flying = true; main.painel.open_it(); prova("menu não abre voando", not main.painel.visible)
+				P.flying = false; P.falling = false; P.global_position.y = main.world.ground(P.global_position.x, P.global_position.z); P.grounded = true; main.painel.open_it()
+				prova("menu abre no chão e o mundo segue", main.painel.visible and not main.talking); main.painel.t = 1.0; main.painel.frame(0.03)
+				var hh = main.painel.holo; var bb: Button = main.painel.bolas[5]; main.painel._process(0.01); main.painel.frame(0.03)
+				var uu: Vector2 = (bb.position + bb.size * 0.5) / main.painel.TAM; var pp: Vector2 = main.camera.unproject_position(hh.no_mundo(uu))
+				prova("raio acha o mesmo ponto na curva", main.painel._uv(pp).distance_to(uu) < 0.004)
+				main.painel._desce(3, pp); main.painel._sobe(3, pp); prova("tocar na folha troca de aba: %s" % main.painel.aba, main.painel.aba == "ajustes"); prova("o dedo dele vai junto", P.dedo_em != Vector3.INF or main.painel.solta_t < 0.1)
+				main.painel._desce(4, Vector2(2, 2)); main.painel._arrasta(4, Vector2(2, -60)); prova("anda com o menu aberto", main.joy_vec.y < -0.5 and main.painel.andando()); main.painel._sobe(4, Vector2(2, -60))
+				main.painel._fecha(); prova("menu fecha e devolve tudo", not main.painel.visible and main.joy_vec == Vector2.ZERO and P.dedo_em == Vector3.INF)
 				# alguém na estrada: vem andando, bate o ombro, conversa, roda, e só então briga
 				main.livre.para(); P.action = ""; P.flying = false; var B = main.tromba
 				for e in main.world.trilhas(main.world.spawn, 1200.0):

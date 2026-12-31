@@ -1,6 +1,9 @@
 extends Control
 const Tema = preload("res://scripts/tema.gd")
-# O menu de dentro do jogo: folha de tinta que desce ao lado do herói. O mundo continua rodando atrás.
+# O menu de dentro do jogo: uma folha curva de luz na frente do herói (holo.gd). O mundo não para e ele anda com ela aberta.
+# Onde a pessoa toca, o dedo dele encosta. Só abre com o pé no chão. A criança do quintal não tem isso: tem bolso, numa folha comum.
+const Holo = preload("res://scripts/holo.gd")
+const TAM := Holo.TAM
 const C = preload("res://scripts/creator.gd")
 const Look = preload("res://scripts/look.gd")
 const TINTA := Tema.PAPEL        # a cor da letra
@@ -25,13 +28,29 @@ static func nomes(k: String) -> Array:
 	return {"acess": Look.ACESS, "acess2": Look.ACESS, "extra": Look.EXTRAS, "pescoco": Look.PESCOCOS, "acc": Look.ACCS, "cinto": Look.CINTOS, "luva": Look.LUVAS}[k]
 
 
+var holo
+var chapa: TextureRect        # a mesma tela, deitada na tela do celular: só no bolso da criança
+var esp: TextureRect
+var joy := -1                 # dedo no direcional
+var joy_o := Vector2.ZERO
+var dedo := -1                # dedo na folha
+var dedo_uv := Vector2(-1, -1)
+var solta_t := 9.0            # há quanto tempo ninguém toca
+var ult := Vector2(0.5, 0.5)
+var longe := 0.0              # 0 por cima do ombro, 1 corpo inteiro andando
+var yaw := 0.0
+var pe := Vector3.ZERO        # onde a folha acha que ele está: ela segue com um tiquinho de atraso
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	mouse_filter = MOUSE_FILTER_STOP
+	mouse_filter = MOUSE_FILTER_IGNORE
 	visible = false
-	gui_input.connect(func(e):
-		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed and t > 0.4:
-			close_it())
+	draw.connect(_desenha_joy)
+	holo = Holo.new()
+	holo.main = main
+	main.add_child(holo)
+	var raiz: Control = holo.raiz
 	for i in ABAS.size():
 		var b := Button.new()
 		b.focus_mode = FOCUS_NONE
@@ -41,16 +60,19 @@ func _ready() -> void:
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.pressed.connect(_aba.bind(ABAS[i][0]))
-		add_child(b)
+		raiz.add_child(b)
 		bolas.append(b)
+	esp = TextureRect.new()
+	esp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	esp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	esp.mouse_filter = MOUSE_FILTER_IGNORE
+	esp.position = Vector2(104, 60)
+	esp.size = Vector2(214, 500)
+	esp.visible = false
+	raiz.add_child(esp)
 	caixa = PanelContainer.new()
-	var sb := Tema.painel(Color(Tema.TINTA, 0.93), 30.0)
-	caixa.add_theme_stylebox_override("panel", sb)
-	add_child(caixa)
-	caixa.anchor_left = 0.545
-	caixa.anchor_right = 0.975
-	caixa.anchor_top = 0.07
-	caixa.anchor_bottom = 0.93
+	caixa.add_theme_stylebox_override("panel", Tema.painel(Color(Tema.TINTA, 0.93), 26.0))
+	raiz.add_child(caixa)
 	corpo = VBoxContainer.new()
 	corpo.add_theme_constant_override("separation", 9)
 	caixa.add_child(corpo)
@@ -58,46 +80,98 @@ func _ready() -> void:
 	linha.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	linha.mouse_filter = MOUSE_FILTER_IGNORE
 	linha.draw.connect(_desenha)
-	add_child(linha)
+	raiz.add_child(linha)
+	chapa = TextureRect.new()
+	chapa.texture = holo.sv.get_texture()
+	chapa.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	chapa.stretch_mode = TextureRect.STRETCH_SCALE
+	chapa.mouse_filter = MOUSE_FILTER_IGNORE
+	chapa.visible = false
+	add_child(chapa)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(holo):
+		holo.queue_free()
+
+
+# aberto como folha de luz, com ele livre para andar
+func andando() -> bool:
+	return visible and not bolso
 
 
 # criança não tem capuz, espada nem mapa: tem bolso
 var bolso := false
 func open_it() -> void:
+	if visible:
+		return
 	bolso = main.masmorra != null and main.masmorra.has_method("so_bolso")
 	if bolso and not main.masmorra.so_bolso():
 		return
 	if main.talking or main.player_dead or main.clash or is_instance_valid(main.enemy):
 		main._msg("Agora não: tem briga!", 1.2)
 		return
-	main.talking = true
+	var pl = main.player
+	if not bolso and (pl.flying or pl.falling or not pl.grounded or main.agua.swim or main.espaco.on or main.ceu.ride):
+		main._msg("Voando não dá. Pouse primeiro." if not main.agua.swim else "Nadando não dá.", 1.6)
+		main.fx.sound("bipe", 0.7, -10.0)
+		return
+	if bolso:
+		main.talking = true
 	main._free_touch()
 	main.hud.visible = false
 	t = 0.0
 	saindo = false
+	joy = -1
+	dedo = -1
+	solta_t = 9.0
+	longe = 0.0
 	visible = true
-	main.fx.sound("bipe", 1.7, -8.0)
-	# a mão risca o ar e o menu desce atrás dela
-	if main.player.grounded and not main.player.flying and not main.agua.swim:
-		main.player.gesture("p/menu")
+	main.fx.sound("an_brilho", 1.5, -9.0)
+	main.fx.sound("bipe", 1.7, -10.0)
+	# a mão risca o ar de cima para baixo, e é desse risco que a folha abre
+	pl.velocity = Vector3.ZERO
+	pl.gesture("p/menu")
+	yaw = pl.rotation.y
+	pe = pl.global_position
+	holo.acende(true)
+	chapa.visible = bolso
+	holo.folha.visible = not bolso
+	holo.luz.visible = not bolso
+	_poe_folha(1.0)
 	for i in bolas.size():
 		bolas[i].visible = not bolso or i == 0
 	_aba("equipar" if bolso else (aba if aba in ["equipar", "ajustes", "online", "status"] else "equipar"), false)
 
 
 func close_it() -> void:
-	if saindo:
+	if saindo or not visible:
 		return
 	saindo = true
 	t = 0.0
 	main.fx.sound("bipe", 1.1, -10.0)
+	main.fx.sound("an_brilho", 0.9, -14.0)
 
 
 func _fecha() -> void:
+	if not visible:
+		return
 	visible = false
 	saindo = false
-	main.talking = false
-	main.hud.visible = true
+	if bolso:
+		main.talking = false
+	if joy >= 0:
+		main.joy_vec = Vector2.ZERO
+	joy = -1
+	dedo = -1
+	holo.acende(false)
+	main.player.dedo_em = Vector3.INF
+	main.hud.visible = main.started
+	if not bolso:
+		# a câmera de sempre continua de onde esta parou
+		main.cam_yaw = yaw
+		main.cam_pitch = 0.16
+		main.cam_focus = main.player.global_position + Vector3(0, 1.4, 0)
 	main.progress.save()
 
 
@@ -106,31 +180,197 @@ func _process(delta: float) -> void:
 		return
 	t += delta
 	varre += delta
-	var tela := get_viewport_rect().size
-	var x := tela.x * 0.468
+	solta_t += delta
+	main.hud.visible = false
+	var pl = main.player
+	if not bolso and not saindo:
+		# o mundo não parou: se alguém chega, se ele cai ou se começa uma conversa, a folha se apaga sozinha
+		if main.talking or pl.dead or main.player_dead or is_instance_valid(main.enemy) or pl.flying or pl.falling or pl.altitude() > 1.6 or pl.action == "hurt" or main.agua.swim or main.corte.kind != "":
+			_fecha()
+			return
+	var abre := clampf((t - 0.10) / 0.46, 0.0, 1.0) if not saindo else 1.0 - clampf(t / 0.24, 0.0, 1.0)
+	var foco_e: bool = aba == "equipar" and not bolso
+	var x0 := 330.0 if foco_e else 104.0
+	caixa.position = Vector2(x0, 14)
+	caixa.size = Vector2(TAM.x - x0 - 14.0, TAM.y - 28.0)
+	esp.visible = foco_e
 	for i in bolas.size():
 		# a coluna desce de uma vez, uma bola depois da outra
-		var u := clampf((t - 0.035 * i) / 0.22, 0.0, 1.0)
-		if saindo:
-			u = 1.0 - clampf(t / 0.16, 0.0, 1.0)
+		var u := clampf((t - 0.36 - 0.035 * i) / 0.22, 0.0, 1.0) if not saindo else 1.0
 		u = 1.0 - pow(1.0 - u, 3.0)
-		var passo := minf(92.0, (tela.y - 60.0) / bolas.size())
-		var y0 := tela.y * 0.5 - passo * (bolas.size() - 1) * 0.5
-		bolas[i].position = Vector2(x - 38.0, lerpf(y0 - 60.0, y0 + passo * i, u) - 38.0)
+		var passo := minf(86.0, (TAM.y - 40.0) / bolas.size())
+		var y0 := TAM.y * 0.5 - passo * (bolas.size() - 1) * 0.5
+		bolas[i].position = Vector2(12.0, lerpf(y0 - 60.0, y0 + passo * i, u) - 38.0)
 		bolas[i].modulate.a = u
-	var w := clampf((t - 0.16) / 0.20, 0.0, 1.0) if not saindo else 1.0 - clampf(t / 0.14, 0.0, 1.0)
+	var w := clampf((t - 0.44) / 0.20, 0.0, 1.0) if not saindo else 1.0
 	w = 1.0 - pow(1.0 - w, 3.0)
 	caixa.modulate.a = w
-	caixa.pivot_offset = Vector2(0, caixa.size.y * 0.5)
-	caixa.scale = Vector2(1.0, lerpf(0.02, 1.0, w))
+	esp.modulate.a = w
 	linha.queue_redraw()
-	if saindo and t > 0.18:
+	queue_redraw()
+	if bolso:
+		var tela := get_viewport_rect().size
+		var a := tela.y * 0.88
+		chapa.size = Vector2(a * TAM.x / TAM.y, a)
+		chapa.position = Vector2(tela.x - chapa.size.x - 20.0, tela.y * 0.06)
+		chapa.modulate.a = abre
+		if saindo and t > 0.18:
+			_fecha()
+		return
+	if joy >= 0 or main.joy_vec.length() > 0.05:
+		pl.gesto = ""
+	_poe_folha(delta)
+	holo.passo(delta, abre, _cor(), 1.0 if dedo >= 0 else clampf(1.0 - solta_t * 5.0, 0.0, 1.0))
+	_mao(pl)
+	if saindo and t > 0.26:
 		_fecha()
+
+
+# a luz é a dele: a cor da aura, clareada para dar leitura
+func _cor() -> Color:
+	var c: Color = main.player.aura_color
+	return c.lerp(Color.WHITE, 0.18)
+
+
+# a folha acompanha o corpo como coisa que flutua: chega um instante depois, e balança de leve
+func _poe_folha(delta: float) -> void:
+	var pl = main.player
+	yaw = lerp_angle(yaw, pl.rotation.y, 1.0 - exp(-(4.5 if delta < 0.5 else 99.0) * delta))
+	var alvo: Vector3 = pl.global_position
+	pe = alvo if delta > 0.5 or pe.distance_to(alvo) > 1.2 else pe.lerp(alvo, 1.0 - exp(-13.0 * delta))
+	var k: float = pl.model.scale.y / 1.0
+	var f := Vector3(-sin(yaw), 0, -cos(yaw))
+	var r := f.cross(Vector3.UP)
+	var tt := Time.get_ticks_msec() * 0.001
+	var c := pe + f * 0.66 * k + r * 0.66 * k + Vector3(0, (1.29 + 0.008 * sin(tt * 1.7)) * k, 0)
+	# virada para ele, com o alto um pouco para trás, como estante de leitura
+	var fr := f.rotated(Vector3.UP, -0.16)
+	var b := Basis(fr.cross(Vector3.UP), Vector3.UP, -fr).rotated(fr.cross(Vector3.UP).normalized(), -0.10)
+	holo.global_transform = Transform3D(b.scaled(Vector3.ONE * k), c)
+
+
+# a mão: encostada no ponto; depois do toque recua um palmo e fica esperando; e desce se ninguém mexe
+func _mao(pl) -> void:
+	if t < 0.55 and not saindo or saindo or pl.gesto == "p/menu" and dedo < 0:
+		if saindo:
+			pl.dedo_em = Vector3.INF
+		return
+	if dedo >= 0 and dedo_uv.x >= 0.0:
+		ult = dedo_uv
+	elif solta_t > 2.6:
+		pl.dedo_em = Vector3.INF
+		holo.fio.visible = false
+		return
+	var p: Vector3 = holo.no_mundo(ult)
+	var n: Vector3 = holo.global_transform.basis.z.normalized()
+	var off := 0.004 if dedo >= 0 else lerpf(0.02, 0.10, smoothstep(0.0, 0.25, solta_t))
+	pl.dedo_em = p + n * off
+	if dedo < 0:
+		# esperando: a mão desce para a frente do peito e deixa a folha livre para ler
+		var f := Vector3(-sin(yaw), 0, -cos(yaw))
+		var descansa: Vector3 = pe + (f * 0.40 + f.cross(Vector3.UP) * 0.24 + Vector3(0, 0.98, 0)) * pl.model.scale.y
+		pl.dedo_em = (pl.dedo_em as Vector3).lerp(descansa, smoothstep(0.35, 1.0, solta_t))
+	holo.liga(pl.ponta_dedo(), p, 1.0 if dedo >= 0 and pl.dedo_w > 0.8 else 0.0)
+
+
+# para onde ele olha: o ponto tocado, ou o caminho quando anda
+func olho(stick: float) -> Vector3:
+	var pl = main.player
+	if stick > 0.15 and dedo < 0 and solta_t > 0.8:
+		return pl.global_position - pl.global_transform.basis.z * 6.0 + Vector3(0, 1.2, 0)
+	return holo.no_mundo(ult if solta_t < 3.0 or dedo >= 0 else Vector2(0.45, 0.4))
+
+
+# ---------- toque
+func _uv(pos: Vector2) -> Vector2:
+	if bolso:
+		var q := (pos - chapa.position) / chapa.size
+		return q if q.x >= 0.0 and q.x <= 1.0 and q.y >= 0.0 and q.y <= 1.0 else Vector2(-1, -1)
+	var c: Camera3D = main.camera
+	return holo.acerta(c.project_ray_origin(pos), c.project_ray_normal(pos))
+
+
+func _input(e: InputEvent) -> void:
+	if not visible or saindo or main.controle.on and e is InputEventMouse and e.device != -7:
+		return
+	# o toque e o mouse que o celular imita chegam os dois: vale o primeiro de cada tipo
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			_desce(e.index, e.position)
+		else:
+			_sobe(e.index, e.position)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventScreenDrag:
+		_arrasta(e.index, e.position)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION:
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				_desce(90, e.position)
+			else:
+				_sobe(90, e.position)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION and dedo == 90:
+		_arrasta(90, e.position)
+
+
+func _desce(i: int, pos: Vector2) -> void:
+	var uv := _uv(pos)
+	if uv.x >= 0.0 and dedo < 0 and t > 0.45:
+		dedo = i
+		dedo_uv = uv
+		solta_t = 0.0
+		holo.toca(uv)
+		holo.manda(uv, "desce")
+		if not bolso:
+			main.ajustes.buzz(8)
+	elif uv.x < 0.0 and joy < 0 and not bolso and pos.x < get_viewport_rect().size.x * 0.5:
+		joy = i
+		joy_o = pos
+	elif uv.x < 0.0 and bolso and t > 0.4:
+		close_it()
+
+
+func _arrasta(i: int, pos: Vector2) -> void:
+	if i == joy:
+		main.joy_vec = ((pos - joy_o) / 80.0).limit_length(1.0)
+	elif i == dedo:
+		var uv := _uv(pos)
+		if uv.x < 0.0:
+			return
+		holo.manda(uv, "move", uv - dedo_uv)
+		dedo_uv = uv
+		solta_t = 0.0
+
+
+func _sobe(i: int, pos: Vector2) -> void:
+	if i == joy:
+		joy = -1
+		main.joy_vec = Vector2.ZERO
+	elif i == dedo:
+		var uv := _uv(pos)
+		if uv.x >= 0.0:
+			dedo_uv = uv
+		dedo = -1
+		solta_t = 0.0
+		holo.manda(dedo_uv, "sobe")
+
+
+# o direcional é o mesmo de sempre, no mesmo canto
+func _desenha_joy() -> void:
+	if bolso or saindo:
+		return
+	var s := get_viewport_rect().size
+	var c := joy_o if joy >= 0 else Vector2(130, s.y - 130)
+	var a := clampf(t * 3.0, 0.0, 1.0)
+	draw_circle(c, 90.0, Color(1, 1, 1, 0.13 * a))
+	draw_arc(c, 90.0, 0.0, TAU, 48, Color(_cor(), 0.55 * a), 2.5, true)
+	draw_circle(c + main.joy_vec * 60.0, 35.0, Color(1, 1, 1, 0.5 * a))
 
 
 # o fio que liga a bola escolhida ao painel
 func _desenha() -> void:
-	if saindo or t < 0.3:
+	if saindo or t < 0.7:
 		return
 	var i := 0
 	for q in ABAS.size():
@@ -204,6 +444,9 @@ func _aba(k: String, som := true) -> void:
 			main._to_menu()
 			return
 	aba = k
+	holo.espelha(k == "equipar" and not bolso)
+	if holo.espelho:
+		esp.texture = holo.espelho.get_texture()
 	for i in ABAS.size():
 		_estilo(bolas[i], ABAS[i][0] == aba, true)
 	_enche()
@@ -509,32 +752,76 @@ func _ajustes() -> void:
 	corpo.add_child(_l("O resto dos ajustes fica no menu inicial.", 16, Color(TINTA, 0.65)))
 
 
-# o herói fica de pé à esquerda, olhando para a frente
-func frame(_delta: float) -> bool:
+# a câmera: por cima do ombro para ler; andando, recua e mostra o corpo inteiro com a folha na frente
+func frame(delta: float) -> bool:
 	if not visible:
 		return false
 	var pl = main.player
-	var f: Vector3 = -pl.global_transform.basis.z
-	var lado: Vector3 = f.cross(Vector3.UP)
-	var k := smoothstep(0.0, 0.35, t) if not saindo else 1.0
-	var perto := 1.0 if aba == "equipar" and parte in ["acess", "acess2", "extra", "pescoco"] else 0.0
-	foco = lerpf(foco, perto, 1.0 - exp(-6.0 * _delta))
-	var alto: float = pl.model.scale.y
-	var mid: Vector3 = pl.global_position + Vector3(0, lerpf(1.0, 1.48, foco) * alto, 0)
-	var dist := lerpf(4.4, lerpf(3.4, 1.9, foco), k)
-	var tras := PI if aba == "equipar" and parte == "acc" else 0.0
-	giro = lerp_angle(giro, tras, 1.0 - exp(-5.0 * _delta))
-	var dir := f.rotated(Vector3.UP, giro)
-	var ld := lado.rotated(Vector3.UP, giro)
-	var at: Vector3 = mid + dir * dist + Vector3(0, 0.12, 0)
-	at.y = maxf(at.y, main.world.ground(at.x, at.z) + 0.3)
 	var c: Camera3D = main.camera
-	c.global_position = at
-	c.look_at(mid - ld * dist * 0.30, Vector3.UP)
-	c.fov = 42.0
+	var k: float = pl.model.scale.y
+	if bolso:
+		var fb: Vector3 = -pl.global_transform.basis.z
+		var mid: Vector3 = pl.global_position + Vector3(0, 1.0 * k, 0)
+		c.global_position = mid + fb * 4.4
+		c.look_at(mid - fb.cross(Vector3.UP) * 1.3, Vector3.UP)
+		c.fov = 42.0
+		return true
+	var anda: bool = main.joy_vec.length() > 0.15 and dedo < 0 and solta_t > 0.35
+	longe = move_toward(longe, 1.0 if anda else 0.0, delta * (1.5 if anda else 2.4))
+	var u := smoothstep(0.0, 1.0, longe)
+	var f := Vector3(-sin(yaw), 0, -cos(yaw))
+	var r := f.cross(Vector3.UP)
+	var o := pe
+	var de := o + (Vector3(0, 1.50, 0) - f * 1.02 + r * 0.76) * k
+	var pa := o + (Vector3(0, 1.255, 0) + f * 0.66 + r * 0.33) * k
+	de = de.lerp(o + (Vector3(0, 1.72, 0) - f * 2.35 + r * 0.66) * k, u)
+	pa = pa.lerp(o + (Vector3(0, 1.10, 0) + f * 0.9 + r * 0.34) * k, u)
+	# parede ou barranco atrás: a câmera chega mais perto
+	var ini: Vector3 = o + (Vector3(0, 1.45, 0) + r * 0.25) * k
+	var q := PhysicsRayQueryParameters3D.create(ini, de, 1)
+	q.exclude = [pl.get_rid()]
+	var hit: Dictionary = pl.get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		de = ini.lerp(hit["position"], 0.90)
+	de.y = maxf(de.y, main.world.ground(de.x, de.z) + 0.35)
+	var ab := smoothstep(0.0, 0.40, t) if not saindo else 1.0
+	if t <= delta * 1.5 and not saindo:
+		cam0 = c.global_transform
+		fov0 = c.fov
+	if ab < 1.0:
+		# dá a volta por fora: em linha reta a câmera passava por dentro da cabeça dele
+		var a0: Vector3 = cam0.origin - o
+		var a1 := de - o
+		var g := lerp_angle(atan2(a0.x, a0.z), atan2(a1.x, a1.z), ab)
+		var raio := lerpf(Vector2(a0.x, a0.z).length(), Vector2(a1.x, a1.z).length(), ab) + sin(ab * PI) * 0.35
+		de = o + Vector3(sin(g) * raio, lerpf(a0.y, a1.y, ab), cos(g) * raio)
+		pa = (o + Vector3(0, 1.35 * k, 0)).lerp(pa, ab)
+	c.global_transform = Transform3D(Basis.IDENTITY, de).looking_at(pa, Vector3.UP)
+	# tela menos comprida: abre a lente para a folha caber inteira de lado
+	var tl := get_viewport_rect().size
+	var fv := rad_to_deg(2.0 * atan(tan(deg_to_rad(20.5)) * maxf(1.0, 2.12 * tl.y / maxf(tl.x, 1.0))))
+	c.fov = lerpf(fov0, lerpf(fv, maxf(50.0, fv), u), ab)
 	c.h_offset = 0.0
 	c.v_offset = 0.0
+	# é daqui que sai "para a frente" do direcional
+	main.cam_yaw = yaw
+	if aba == "equipar":
+		_espelho(pl, k)
 	return true
+
+
+var cam0 := Transform3D.IDENTITY
+var fov0 := 65.0
+# o rosto dele na folha: de perto quando a peça é de rosto, de costas quando é de costas
+func _espelho(pl, k: float) -> void:
+	var perto := 1.0 if parte in ["acess", "acess2", "extra", "pescoco"] else 0.0
+	foco = lerpf(foco, perto, 0.12)
+	giro = lerp_angle(giro, PI if parte == "acc" else 0.0, 0.10)
+	var f: Vector3 = (-pl.global_transform.basis.z).rotated(Vector3.UP, giro)
+	var mid: Vector3 = pl.global_position + Vector3(0, lerpf(0.98, 1.46, foco) * k, 0)
+	holo.esp_cam.fov = 40.0
+	holo.esp_cam.global_position = mid + f * lerpf(2.75, 1.25, foco) * k + Vector3(0, 0.05, 0)
+	holo.esp_cam.look_at(mid, Vector3.UP)
 
 var foco := 0.0
 var giro := 0.0

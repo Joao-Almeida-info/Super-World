@@ -40,7 +40,7 @@ func curve(v: Vector2) -> Vector2:
 func in_menu() -> bool:
 	if not main.started or main.talking or main.map_open or main.corte.kind != "" or main.epilogo.kind != "" or main.player_dead:
 		return true
-	for p in [main.ficha, main.livro, main.gestos]:
+	for p in [main.ficha, main.livro, main.gestos, main.painel]:
 		if p != null and p.get("visible") == true:
 			return true
 	return false
