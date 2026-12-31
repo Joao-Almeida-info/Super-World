@@ -3124,9 +3124,9 @@ func _cruza(delta: float) -> void:
 			_acerta(A, B, m, h, X, up, fw, acerto_n - ini, ini == 40)
 	if acerto_v.is_empty():
 		acerto_v = acerto.duplicate(true)
-	for i in [1, 2, 3]:
+	for i in [1, 2, 3, 5]:
 		acerto_v[i] = lerpf(acerto_v[i], acerto[i], 0.14)
-	_poe_cruz(A, B, m, h, X, up, fw, w, acerto_v[1], acerto_v[2], acerto_v[3])
+	_poe_cruz(A, B, m, h, X, up, fw, w, acerto_v[1], acerto_v[2], acerto_v[3], acerto_v[5])
 	if w > 0.5:
 		_dedos(B, [0.34, 0.38, 0.42, 0.46, 1.0])      # contorna as costelas para trás, por dentro do braço, sem furar ele
 		_dedos(A, [0.30, 0.33, 0.36, 0.40, 1.0])      # rente ao peito, some atrás do braço; o polegar vai recolhido por dentro
@@ -3583,7 +3583,7 @@ var acerto_n := 0
 var acerto_v: Array = []
 var acerto: Array = []        # [jeito, folga da mão de cima, folga do antebraço de baixo, folga entre os dois, dedos]
 var toque
-func _poe_cruz(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3, fw: Vector3, w: float, mao: float, baixo: float, entre: float) -> void:
+func _poe_cruz(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3, fw: Vector3, w: float, mao: float, baixo: float, entre: float, alto: float) -> void:
 	# quem manda é o COTOVELO: os dois caem junto das costelas, um pouco à frente, na mesma altura. Dali o antebraço vai para o outro lado
 	# até onde o tamanho dele deixa. Antes a mão era levada ao outro braço à força: em ombro largo o braço esticava e o cotovelo subia
 	var gr: float = an.braco_g if an else 0.0
@@ -3606,7 +3606,8 @@ func _poe_cruz(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vecto
 	# a de cima passa por cima do antebraço e também some, entre o braço do outro lado e as costelas (pedido do João: as duas para dentro)
 	# ombro estreito: o punho já chega perto do braço, então a mão entra mais baixa (abaixo do busto) e vira para trás mais cedo
 	var fino := clampf((0.41 - SA.distance_to(SB)) / 0.06, 0.0, 1.0)
-	var WA := EA + (EB + xb * lerpf(0.110, 0.085, fino) + X * lerpf(0.0, 0.045, fino) + fw * (0.030 + entre + mao * (1.0 - fino)) - EA).normalized() * b
+	# alto: quanto a mão sobe para pousar no antebraço, na dobra do cotovelo, em vez de entrar nele
+	var WA := EA + (up * alto + EB + xb * lerpf(0.110, 0.085, fino) + X * lerpf(0.0, 0.045, fino) + fw * (0.030 + entre + mao * (1.0 - fino)) - EA).normalized() * b
 	_arm(A, WA + volta * 1.3, w, _palm(A, -X * lerpf(0.80, 0.60, fino) - fw * lerpf(0.60, 0.80, fino) + up * 0.04, fw * lerpf(0.80, 0.60, fino) - X * lerpf(0.60, 0.80, fino)), (_ponto("lowerarm_" + A) - SA).lerp(EA - SA, w))
 
 func _ponto(b: String) -> Vector3:
@@ -3616,7 +3617,7 @@ func _ponto(b: String) -> Vector3:
 # encosta de verdade: afasta o que entrou no corpo e fecha cada dedo só até ele tocar a pele
 func _acerta(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3, fw: Vector3, parte: int, ultima: bool) -> void:
 	if acerto.is_empty() or acerto[0] != jeito:
-		acerto = [jeito, 0.0, 0.0, 0.0, 0.043 + (an.braco_g * 0.7 if an else 0.0)]
+		acerto = [jeito, 0.0, 0.0, 0.0, 0.043 + (an.braco_g * 0.7 if an else 0.0), 0.0]
 	if an == null or int(get("passo_q") if "passo_q" in self else 1) > 1:
 		return      # gente longe: ninguém vê dedo
 	var ch := str([jeito, an.sx, an.porte_v, an.vestidas, snappedf(h, 0.001), snappedf(an.braco_g, 0.001), snappedf(thick, 0.001), medidas_ch])
@@ -3634,11 +3635,14 @@ func _acerta(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3
 		var mao: float = acerto[1]
 		var baixo: float = acerto[2]
 		var entre: float = acerto[3]
-		var gb: float = maxf(0.040 + an.braco_g * 0.8, float(acerto[4]) * 0.85)      # com a manga: ela amassa um pouco, mas não some
+		var vestido := false      # tem manga até o punho?
+		for q in an.vestidas:
+			vestido = vestido or float(q[2]) > 0.6
+		var gb: float = maxf(0.040 + an.braco_g * 0.8, float(acerto[4]) * (0.85 if vestido else 1.0))      # com a manga: ela amassa um pouco, mas não some
 		for volta in 2:
 			for q in guarda:
 				skeleton.set_bone_pose_rotation(q[0], q[1])      # sempre a partir da pose da animação, como no quadro de verdade
-			_poe_cruz(A, B, m, h, X, up, fw, 1.0, mao, baixo, entre)
+			_poe_cruz(A, B, m, h, X, up, fw, 1.0, mao, baixo, entre, acerto[5])
 			toque.olha()
 			# antebraço de baixo contra o peito
 			var e1 := _ponto("lowerarm_" + B)
@@ -3648,7 +3652,9 @@ func _acerta(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3
 			for k in [0.25, 0.45, 0.65, 0.85]:
 				fura = maxf(fura, toque.no_tronco(e1.lerp(h1, k)) + gb * 0.55)
 			if fura > 0.0:
-				baixo = minf(baixo + maxf(fura - 0.022, 0.0) * 0.6, 0.026)      # o pano e a pele cedem dois dedos: o resto quem resolve é o braço
+				baixo = minf(baixo + maxf(fura - (0.022 if vestido else 0.006), 0.0) * 0.6, 0.045)      # o pano cede dois dedos, a pele quase nada: o resto quem resolve é o braço
+			elif fura < -0.004:
+				baixo = maxf(baixo + (fura + 0.004) * 0.6, -0.040)      # sobrou ar: o antebraço encosta na barriga
 			# o de cima contra o de baixo
 			var e2 := _ponto("lowerarm_" + A)
 			var h2 := _ponto("hand_" + A)
@@ -3660,6 +3666,12 @@ func _acerta(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3
 				var no := _ponto(n + A)
 				for k in [0.0, 0.35, 0.7, 1.0]:
 					pa = maxf(pa, toque.no_tronco(h2.lerp(no, k)) + 0.017)
+			# a beirada da mão (lado do mindinho) descansa em cima do antebraço de baixo
+			var pb := -1.0
+			var mi := _ponto("pinky_01_" + A)
+			for k in [0.0, 0.25, 0.5, 0.75, 1.0]:
+				pb = maxf(pb, toque.no_braco(h2.lerp(mi, k), B) + 0.016)
+			acerto[5] = clampf(float(acerto[5]) + clampf(pb, -0.015, 0.03) * 0.7, 0.0, 0.075)
 			mao = clampf(mao + clampf(pa, -0.02, 0.03) * 0.8, 0.004, 0.11)
 			entre = clampf(entre + clampf(falta, -0.02, 0.02) * 0.5, 0.0, 0.055)
 		acerto[1] = mao

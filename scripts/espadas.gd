@@ -245,3 +245,16 @@ func usa_esta(id: String) -> void:
 		pl._ganha_espada()
 	if pl.prancha:
 		pl.prancha.veste(id)
+
+
+# atalho do João para testar: todas de uma vez (sete toques na versão, em Ajustes). Só acrescenta, nunca tira nada
+func todas() -> void:
+	for id in ORDEM:
+		if id != "" and not main.progress.espadas.has(id):
+			main.progress.espadas.append(id)
+	main.progress.n["lamina"] = 1
+	if no:
+		no.queue_free()
+		no = null
+	perto = ""
+	usa_esta("nanquim")

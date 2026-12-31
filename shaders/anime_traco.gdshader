@@ -24,7 +24,7 @@ void vertex() {
 		VERTEX.z -= coat * 0.07 * smoothstep(1.56, 1.42, rp.y) * smoothstep(0.03, -0.06, rp.z);
 	} else if (rosto > 0.5) { expressa(VERTEX, NORMAL, VERTEX_ID); VERTEX += molda(rp); }
 	else VERTEX += NORMAL * (engorda(rp) + estufa(rp)) + barriga(rp) + cranio(rp);
-	if (cabelo < 0.5 && rosto < 0.5) { cede(VERTEX, rp, folga > 0.0005 ? 1.0 : 0.0); if (manga_f > 0.0) VERTEX -= NORMAL * encolhe(rp); VERTEX += NORMAL * folga * (bainha > 0.1 ? smoothstep(0.94, 0.82, rp.y) : 1.0); agarra(VERTEX, NORMAL, rp); }
+	if (cabelo < 0.5 && rosto < 0.5) { cede(VERTEX, rp, pano); if (manga_f > 0.0) VERTEX -= NORMAL * encolhe(rp); VERTEX += NORMAL * folga * (bainha > 0.1 ? smoothstep(0.94, 0.82, rp.y) : 1.0); agarra(VERTEX, NORMAL, rp); }
 	float d = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	// nunca mais fino que um ponto da tela: abaixo disso o contorno vira tracejado
 	float px = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) * mix(1.0, 0.45, smoothstep(9.0, 30.0, d)) * (1.0 - step(0.5, PROJECTION_MATRIX[3][3]));      // na sombra (luz sem perspectiva) não engorda

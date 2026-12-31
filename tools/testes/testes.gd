@@ -232,5 +232,7 @@ func _process(_d):
 				prova("herói no chão e solto", absf(P.global_position.y - W.ground(P.global_position.x, P.global_position.z)) < 2.0 and P.action != "mundo")
 			elif f - t0 > 2400: prova("terreiro travou em " + (main.dentro.fase if main.dentro else "?"), false)
 			else: return false
+			main.progress.espadas = ["folha"]; main.espadas.todas()
+			prova("atalho das espadas", main.progress.espadas.size() == 7 and main.progress.espada == "nanquim" and main.player.tem_espada())
 			print("# TOTAL %d provas ok, %d ruins" % [ok, ruins.size()]); return true
 	return f > 200000

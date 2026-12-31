@@ -1149,6 +1149,7 @@ func _teclado() -> void:
 
 
 static var pino: ImageTexture
+var toques := 0
 func _ajustes() -> void:
 	var a = main.ajustes
 	for r in [["Música", "musica", 0.0, 1.0], ["Efeitos", "efeitos", 0.0, 1.0], ["Vozes", "voz", 0.0, 1.0], ["Câmera", "camera", 0.4, 2.0]]:
@@ -1201,6 +1202,13 @@ func _ajustes() -> void:
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		fq.add_child(b)
 	corpo.add_child(_l("O resto dos ajustes fica no menu inicial.", 16, Color(TINTA, 0.65)))
+	corpo.add_child(_b("Versão " + str(ProjectSettings.get_setting("application/config/version", "")), Vector2(180, 40), false, func():
+		toques += 1
+		if toques == 7:
+			toques = 0
+			main.espadas.todas()
+			main.fx.sound("lam_saca", 0.8, 2.0)
+			main._msg("Todas as espadas estão em Equipar.", 4.0)))
 
 
 # a câmera: por cima do ombro para ler; andando, recua e mostra o corpo inteiro com a folha na frente

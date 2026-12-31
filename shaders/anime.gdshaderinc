@@ -38,6 +38,7 @@ uniform vec3 toca_f[2];      // o lado de fora do corpo, em cada braço
 uniform vec4 soco = vec4(0.0);       // onde o punho entrou (no corpo parado) e quanto afundou
 uniform vec3 soco_d = vec3(0.0);     // para onde ele empurra
 // apertos a mais (braço cruzado): a mão no peito, a mão na manga, uma manga em cima da outra
+uniform float pano = 0.0;      // 1: pano solto, que afunda e sobra em volta. 0: pele e malha colada nela (faixa, luva), que cedem juntas
 uniform int aperta_n = 0;
 uniform vec4 aperta_a[5];
 uniform vec3 aperta_b[5];
@@ -72,9 +73,12 @@ void cede(inout vec3 v, vec3 r, float sobra) {      // sobra: 1 no pano solto, 0
 	}
 	bool manga = r.y > 1.2 && abs(r.x) > 0.17;
 	if (r.y < 0.98) return;
-	if (!manga) for (int i = 0; i < toca_n; i++) amassa(v, sobra, r, toca_a[i].xyz, toca_b[i], toca_a[i].w, toca_f[i], 0.034);
+	// pele é carne: cede menos de um dedo. E a mão nunca amassa, quem amassa é o que ela aperta
+	float cede_ate = mix(0.007, 0.030, step(0.01, sobra)) * (manga ? smoothstep(0.70, 0.63, abs(r.x)) : 1.0);
+	if (cede_ate <= 0.0) return;
+	if (!manga) for (int i = 0; i < toca_n; i++) amassa(v, sobra, r, toca_a[i].xyz, toca_b[i], toca_a[i].w, toca_f[i], sobra > 0.01 ? 0.034 : 0.012);
 	for (int i = 0; i < aperta_n; i++) {
-		if (manga ? aperta_l[i] * r.x > 0.0 : aperta_l[i] == 0.0) amassa(v, sobra, r, aperta_a[i].xyz, aperta_b[i], aperta_a[i].w, aperta_f[i], 0.030);
+		if (manga ? aperta_l[i] * r.x > 0.0 : aperta_l[i] == 0.0) amassa(v, sobra, r, aperta_a[i].xyz, aperta_b[i], aperta_a[i].w, aperta_f[i], cede_ate);
 	}
 }
 // a sombra do contato e as pregas que saem dele, desenhadas ponto a ponto (a malha é larga demais para isso)

@@ -490,6 +490,7 @@ func _roupa(p: Array, c1: Color, c2: Color, c3: Color, est: float, porte: Vector
 		x.set_shader_parameter("porte", porte)
 		x.set_shader_parameter("corte", p[3])
 		x.set_shader_parameter("folga", p[4])
+		x.set_shader_parameter("pano", 0.0 if nome == "corpo" else 1.0)
 		x.set_shader_parameter("bufa", p[5] if p.size() > 5 else 0.0)
 		x.set_shader_parameter("bainha", (p[3] as Vector4).x)
 	m.set_shader_parameter("tex", _tex(tx) if tx != "" else _branco())
