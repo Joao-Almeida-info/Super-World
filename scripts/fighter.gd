@@ -3131,7 +3131,7 @@ func _cruza(delta: float) -> void:
 			acerto_v[4][n][j] = lerpf(acerto_v[4][n][j], acerto[4][n][j], 0.14)
 	_poe_cruz(A, B, m, h, X, up, fw, w, acerto_v[1], acerto_v[2], acerto_v[3])
 	if w > 0.5:
-		_dedos(B, [0.30, 0.32, 0.34, 0.36, 0.95])
+		_dedos(B, [0.34, 0.38, 0.42, 0.46, 0.90])      # escondida: contorna as costelas para trás, por dentro do braço, sem furar ele
 		var c: Array = acerto_v[4]
 		_dedos(A, [c[0], c[1], c[2], c[3], POLEGAR], 0.0, 1.0, false)
 	_pano_cede(w, fw)
@@ -3604,9 +3604,9 @@ func _poe_cruz(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vecto
 	var xa := (SA - EA).normalized()
 	var xb := (SB - EB).normalized()
 	# a de baixo se enfia entre o braço de cima e as costelas
-	var WB := EB + (EA + xa * 0.075 - X * (R + 0.02) + fw * (0.025 + baixo) - EB).normalized() * b
+	var WB := EB + (EA + xa * 0.075 - X * (R + 0.03) + fw * (0.025 + baixo) - EB).normalized() * b
 	var volta := fw * 0.40 * (1.0 - w)      # no caminho as mãos passam pela frente da barriga, não por dentro
-	_arm(B, WB + volta, w, _palm(B, X * 0.90 - fw * 0.42 + up * 0.10, fw * 0.95 + up * 0.10), (_ponto("lowerarm_" + B) - SB).lerp(EB - SB, w))
+	_arm(B, WB + volta, w, _palm(B, X * 0.62 - fw * 0.78 - up * 0.06, X * 0.78 + fw * 0.62), (_ponto("lowerarm_" + B) - SB).lerp(EB - SB, w))
 	# a de cima pousa no braço do outro lado e os dedos dão a volta nele, seguindo a inclinação dele
 	var N := (fw - xb * fw.dot(xb)).normalized()
 	var D := N.cross(xb).normalized()
