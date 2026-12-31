@@ -37,7 +37,32 @@ uniform vec3 toca_b[2];
 uniform vec3 toca_f[2];      // o lado de fora do corpo, em cada braço
 uniform vec4 soco = vec4(0.0);       // onde o punho entrou (no corpo parado) e quanto afundou
 uniform vec3 soco_d = vec3(0.0);     // para onde ele empurra
-void cede(inout vec3 v, vec3 r) {
+// apertos a mais (braço cruzado): a mão no peito, a mão na manga, uma manga em cima da outra
+uniform int aperta_n = 0;
+uniform vec4 aperta_a[5];
+uniform vec3 aperta_b[5];
+uniform vec3 aperta_f[5];     // para que lado está quem aperta
+uniform float aperta_l[5];    // quem cede: 0 o tronco, 1 o braço esquerdo, -1 o direito
+varying vec3 vd;              // onde o ponto foi parar depois de ceder: as dobras saem daí
+void amassa(inout vec3 v, float sobra, vec3 r, vec3 a, vec3 b, float raio, vec3 f, float maximo) {
+	vec3 e = b - a;
+	float k = clamp(dot(v - a, e) / dot(e, e), 0.0, 1.0);
+	vec3 d = v - (a + e * k);
+	float fr = dot(d, f);
+	float la = length(d - f * fr);
+	if (la > raio * 2.4) return;
+	// a frente do pano nunca passa das costas de quem aperta
+	float fundo = -sqrt(max(raio * raio - la * la, 0.0)) - 0.004;
+	float beira = smoothstep(raio * 1.9, raio * 0.9, la);
+	if (fr > fundo - 0.012 && fr < raio * 2.2) v += f * max(fundo - fr, -maximo) * beira * smoothstep(-0.012, 0.0, fr - fundo) * smoothstep(raio + 0.085, raio + 0.040, fr);      // cede só um tanto; barriga funda não some: quem sai é o braço
+	// o pano empurrado sobra em volta: uma beirada em gomos, mais funda perto do contato
+	float perto = step(abs(fr), raio * 2.0);
+	float gomo = 0.55 + 0.45 * sin(k * 17.0 + dot(r, vec3(46.0, 31.0, 23.0)));
+	v += f * sobra * (0.004 + 0.008 * gomo) * smoothstep(raio * 0.9, raio * 1.3, la) * smoothstep(raio * 2.2, raio * 1.3, la) * perto;
+}
+uniform float manga_f = 0.0;   // onde a manga acaba: por dentro dela o braço é um fio mais fino, e o músculo dobrado não fura o pano
+float encolhe(vec3 r) { return r.y > 1.20 ? 0.009 * smoothstep(0.15, 0.18, abs(r.x)) * smoothstep(manga_f - 0.004, manga_f - 0.022, abs(r.x)) : 0.0; }
+void cede(inout vec3 v, vec3 r, float sobra) {      // sobra: 1 no pano solto, 0 na pele (que só afunda, senão aparece por cima da manga)
 	if (soco.w > 0.0) {
 		vec3 q = r - soco.xyz;
 		q.z *= 0.75;
@@ -45,22 +70,36 @@ void cede(inout vec3 v, vec3 r) {
 		// o fundo acompanha o punho, a beira sobe e o resto da barriga treme atrás
 		v += soco_d * soco.w * (exp(-d2 / 0.0062) - 0.22 * exp(-(sqrt(d2) - 0.135) * (sqrt(d2) - 0.135) / 0.0016));
 	}
-	if (toca_n < 1 || r.y < 0.98 || (r.y > 1.2 && abs(r.x) > 0.17)) return;
-	for (int i = 0; i < toca_n; i++) {
-		vec3 e = toca_b[i] - toca_a[i].xyz;
-		float k = clamp(dot(v - toca_a[i].xyz, e) / dot(e, e), 0.0, 1.0);
-		vec3 d = v - (toca_a[i].xyz + e * k);
-		float raio = toca_a[i].w;
-		float fr = dot(d, toca_f[i]);
-		float la = length(d - toca_f[i] * fr);
-		if (la < raio * 1.9) {
-			// a frente do pano nunca passa das costas do antebraço
-			float fundo = -sqrt(max(raio * raio - la * la, 0.0)) - 0.004;
-			float beira = smoothstep(raio * 1.9, raio * 0.9, la);
-			if (fr > fundo - 0.012 && fr < raio * 2.2) v += toca_f[i] * max(fundo - fr, -0.030) * beira * smoothstep(-0.012, 0.0, fr - fundo) * smoothstep(raio + 0.085, raio + 0.040, fr);      // cede uns 3 cm; barriga funda não some: quem sai é o braço
-			v += toca_f[i] * 0.007 * smoothstep(raio * 0.9, raio * 1.25, la) * smoothstep(raio * 1.9, raio * 1.25, la) * step(abs(fr), raio * 2.0);
-		}
+	bool manga = r.y > 1.2 && abs(r.x) > 0.17;
+	if (r.y < 0.98) return;
+	if (!manga) for (int i = 0; i < toca_n; i++) amassa(v, sobra, r, toca_a[i].xyz, toca_b[i], toca_a[i].w, toca_f[i], 0.034);
+	for (int i = 0; i < aperta_n; i++) {
+		if (manga ? aperta_l[i] * r.x > 0.0 : aperta_l[i] == 0.0) amassa(v, sobra, r, aperta_a[i].xyz, aperta_b[i], aperta_a[i].w, aperta_f[i], 0.030);
 	}
+}
+// a sombra do contato e as pregas que saem dele, desenhadas ponto a ponto (a malha é larga demais para isso)
+void prega_de(inout vec2 o, vec3 r, vec3 a, vec3 b, float raio, vec3 f) {      // o: distância do contato mais perto, sombra
+	vec3 e = b - a;
+	float l = length(e);
+	float k = dot(vd - a, e) / (l * l);
+	float fora = max(abs(k - 0.5) - 0.5, 0.0) * l;
+	vec3 d = vd - (a + e * k);
+	float fr = dot(d, f);
+	float la = length(vec2(length(d - f * fr), fora));
+	if (la > raio * 3.6 || abs(fr) > raio * 2.6 || la / raio > o.x) return;      // só o contato mais perto risca: dois juntos fariam um xadrez
+	float perto = smoothstep(raio * 2.6, raio * 1.2, abs(fr));
+	float x = k * l + la * 0.35;
+	float comp = raio * (2.1 + 1.3 * sin(k * l * 41.0 + 0.6));      // cada prega tem o seu comprimento
+	float risco = smoothstep(0.35, 1.0, sin(x * 118.0 + sin(x * 33.0) * 1.6)) * pow(smoothstep(comp, raio * 1.05, la), 1.5);
+	o = vec2(la / raio, perto * max(smoothstep(raio * 1.45, raio * 1.0, la), risco * 0.60));
+}
+float pregas(vec3 r) {
+	if (r.y < 0.98) return 0.0;
+	bool manga = r.y > 1.2 && abs(r.x) > 0.17;
+	vec2 o = vec2(99.0, 0.0);
+	if (!manga) for (int i = 0; i < toca_n; i++) prega_de(o, r, toca_a[i].xyz, toca_b[i], toca_a[i].w, toca_f[i]);
+	for (int i = 0; i < aperta_n; i++) if (manga ? aperta_l[i] * r.x > 0.0 : aperta_l[i] == 0.0) prega_de(o, r, aperta_a[i].xyz, aperta_b[i], aperta_a[i].w, aperta_f[i]);
+	return o.y * smoothstep(0.98, 1.09, r.y);
 }
 uniform float bufa = 0.0;             // calça larga: estufa e fecha no tornozelo
 uniform float bainha = 0.2;

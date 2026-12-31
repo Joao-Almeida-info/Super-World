@@ -20,9 +20,10 @@ void vertex() {
 	rp = CUSTOM0.xyz;
 	VERTEX += NORMAL * (engorda(rp) + estufa(rp));
 	VERTEX += barriga(rp);
-	cede(VERTEX, rp);
+	cede(VERTEX, rp, folga > 0.0005 ? 1.0 : 0.4);
 	VERTEX += NORMAL * folga * (bainha > 0.1 ? smoothstep(0.94, 0.82, rp.y) : 1.0);      // a folga vem depois de ceder: onde o braço aperta, o pano continua por cima da pele
 	agarra(VERTEX, NORMAL, rp);
+	vd = VERTEX;
 	if (solta > 0.0) {
 		float k = solta * smoothstep(0.98, 0.30, rp.y);
 		VERTEX += (pull - vec3(0.0, -1.0, 0.0)) * vec3(0.16, 0.05, 0.16) * k;
@@ -79,6 +80,7 @@ void fragment() {
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = n;
 	vec3 em; acaba(c, n, VIEW, em);
+	if (aperta_n + toca_n > 0) c *= mix(vec3(1.0), vec3(0.58, 0.56, 0.68), pregas(rp) * 0.8);
 	ALBEDO = c; EMISSION = em; ROUGHNESS = 1.0;
 }
 void light() { toon_light(NORMAL, LIGHT, VIEW, (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION), LIGHT_COLOR * (LIGHT_IS_DIRECTIONAL ? 0.92 : 0.50), DIFFUSE_LIGHT); }

@@ -3109,7 +3109,7 @@ func _cruza(delta: float) -> void:
 	var up := fw.cross(x).normalized()
 	var m := (sl + sr) * 0.5
 	var h := (sl - sr).length() * 0.5
-	# uma mão pousa por cima do braço do outro lado, com os dedos à mostra; a outra some por dentro, debaixo do braço
+	# as duas mãos somem para dentro, entre o braço do outro lado e as costelas; muda só qual antebraço fica por cima
 	var A := "l" if jeito == 0 else "r"
 	var B := "r" if jeito == 0 else "l"
 	var X := x if A == "l" else -x             # aponta para o lado do braço de cima
@@ -3126,14 +3126,10 @@ func _cruza(delta: float) -> void:
 		acerto_v = acerto.duplicate(true)
 	for i in [1, 2, 3]:
 		acerto_v[i] = lerpf(acerto_v[i], acerto[i], 0.14)
-	for n in 4:
-		for j in 3:
-			acerto_v[4][n][j] = lerpf(acerto_v[4][n][j], acerto[4][n][j], 0.14)
 	_poe_cruz(A, B, m, h, X, up, fw, w, acerto_v[1], acerto_v[2], acerto_v[3])
 	if w > 0.5:
-		_dedos(B, [0.34, 0.38, 0.42, 0.46, 0.90])      # escondida: contorna as costelas para trás, por dentro do braço, sem furar ele
-		var c: Array = acerto_v[4]
-		_dedos(A, [c[0], c[1], c[2], c[3], POLEGAR], 0.0, 1.0, false)
+		_dedos(B, [0.34, 0.38, 0.42, 0.46, 1.0])      # contorna as costelas para trás, por dentro do braço, sem furar ele
+		_dedos(A, [0.30, 0.33, 0.36, 0.40, 1.0])      # rente ao peito, some atrás do braço; o polegar vai recolhido por dentro
 	_pano_cede(w, fw)
 
 
@@ -3607,48 +3603,20 @@ func _poe_cruz(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vecto
 	var WB := EB + (EA + xa * 0.075 - X * (R + 0.03) + fw * (0.025 + baixo) - EB).normalized() * b
 	var volta := fw * 0.40 * (1.0 - w)      # no caminho as mãos passam pela frente da barriga, não por dentro
 	_arm(B, WB + volta, w, _palm(B, X * 0.62 - fw * 0.78 - up * 0.06, X * 0.78 + fw * 0.62), (_ponto("lowerarm_" + B) - SB).lerp(EB - SB, w))
-	# a de cima pousa no braço do outro lado e os dedos dão a volta nele, seguindo a inclinação dele
-	var N := (fw - xb * fw.dot(xb)).normalized()
-	var D := N.cross(xb).normalized()
-	if D.dot(X) > 0.0:
-		D = -D
-	D = (D + xb * 0.22).normalized()
-	var alvo := EB + xb * 0.115 + N * (0.055 + mao + R * 0.35) - D * 0.075
-	var WA := EA + (alvo + fw * entre - EA).normalized() * b
-	_arm(A, WA + volta * 1.3, w, _palm(A, D, N), (_ponto("lowerarm_" + A) - SA).lerp(EA - SA, w))
+	# a de cima passa por cima do antebraço e também some, entre o braço do outro lado e as costelas (pedido do João: as duas para dentro)
+	# ombro estreito: o punho já chega perto do braço, então a mão entra mais baixa (abaixo do busto) e vira para trás mais cedo
+	var fino := clampf((0.41 - SA.distance_to(SB)) / 0.06, 0.0, 1.0)
+	var WA := EA + (EB + xb * lerpf(0.110, 0.085, fino) + X * lerpf(0.0, 0.045, fino) + fw * (0.030 + entre + mao * (1.0 - fino)) - EA).normalized() * b
+	_arm(A, WA + volta * 1.3, w, _palm(A, -X * lerpf(0.80, 0.60, fino) - fw * lerpf(0.60, 0.80, fino) + up * 0.04, fw * lerpf(0.80, 0.60, fino) - X * lerpf(0.60, 0.80, fino)), (_ponto("lowerarm_" + A) - SA).lerp(EA - SA, w))
 
 func _ponto(b: String) -> Vector3:
 	return skeleton.get_bone_global_pose(skeleton.find_bone(b)).origin
 
 
-const TETO := [0.90, 0.92, 0.78]
-const POLEGAR := 0.45
-# quanto este pedaço do dedo (0 base, 1 meio, 2 ponta) entrou no braço
-func _falange(A: String, B: String, n: int, j: int) -> float:
-	var p: Vector3
-	var q: Vector3
-	if j < 2:
-		p = _ponto("%s_0%d_%s" % [DEDOS[n], j + 1, A])
-		q = _ponto("%s_0%d_%s" % [DEDOS[n], j + 2, A])
-	else:
-		p = _ponto(DEDOS[n] + "_03_" + A)
-		q = p + skeleton.get_bone_global_pose(skeleton.find_bone(DEDOS[n] + "_03_" + A)).basis.orthonormalized() * _ponta_eixo(A, n)
-	var den := -1.0
-	for k in [0.2, 0.45, 0.7, 1.0]:
-		den = maxf(den, toque.no_braco(p.lerp(q, k), B) + toque.GORDO + (0.007 if n == 3 else 0.0035))      # o mindinho cai na dobra do cotovelo, onde a carne estufa
-	return den
-
-
-# para onde aponta a última falange, no eixo do próprio osso: o mesmo lado em que a do meio olha para ela
-func _ponta_eixo(A: String, n: int) -> Vector3:
-	var o: Vector3 = skeleton.get_bone_rest(skeleton.find_bone(DEDOS[n] + "_03_" + A)).origin
-	return o.normalized() * o.length() * 0.85
-
-
 # encosta de verdade: afasta o que entrou no corpo e fecha cada dedo só até ele tocar a pele
 func _acerta(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3, fw: Vector3, parte: int, ultima: bool) -> void:
 	if acerto.is_empty() or acerto[0] != jeito:
-		acerto = [jeito, 0.0, 0.0, 0.0, [[0.30, 0.45, 0.30], [0.32, 0.45, 0.30], [0.34, 0.45, 0.30], [0.36, 0.45, 0.30]]]
+		acerto = [jeito, 0.0, 0.0, 0.0, 0.043 + (an.braco_g * 0.7 if an else 0.0)]
 	if an == null or int(get("passo_q") if "passo_q" in self else 1) > 1:
 		return      # gente longe: ninguém vê dedo
 	var ch := str([jeito, an.sx, an.porte_v, an.vestidas, snappedf(h, 0.001), snappedf(an.braco_g, 0.001), snappedf(thick, 0.001), medidas_ch])
@@ -3666,7 +3634,7 @@ func _acerta(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3
 		var mao: float = acerto[1]
 		var baixo: float = acerto[2]
 		var entre: float = acerto[3]
-		var gb: float = 0.040 + an.braco_g * 0.8
+		var gb: float = maxf(0.040 + an.braco_g * 0.8, float(acerto[4]) * 0.85)      # com a manga: ela amassa um pouco, mas não some
 		for volta in 2:
 			for q in guarda:
 				skeleton.set_bone_pose_rotation(q[0], q[1])      # sempre a partir da pose da animação, como no quadro de verdade
@@ -3675,68 +3643,30 @@ func _acerta(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3
 			# antebraço de baixo contra o peito
 			var e1 := _ponto("lowerarm_" + B)
 			var h1 := _ponto("hand_" + B)
+			acerto[4] = clampf(toque.no_braco(e1.lerp(h1, 0.45), B), 0.040, 0.085)
 			var fura := -1.0
 			for k in [0.25, 0.45, 0.65, 0.85]:
 				fura = maxf(fura, toque.no_tronco(e1.lerp(h1, k)) + gb * 0.55)
 			if fura > 0.0:
-				baixo = minf(baixo + maxf(fura - 0.022, 0.0) * 0.6, 0.018)      # o pano e a pele cedem dois dedos: o resto quem resolve é o braço
+				baixo = minf(baixo + maxf(fura - 0.022, 0.0) * 0.6, 0.026)      # o pano e a pele cedem dois dedos: o resto quem resolve é o braço
 			# o de cima contra o de baixo
 			var e2 := _ponto("lowerarm_" + A)
 			var h2 := _ponto("hand_" + A)
 			var c := Geometry3D.get_closest_points_between_segments(e1, h1, e2, h2)
 			var falta: float = gb * 1.9 - (c[1] - c[0]).dot(fw)
-			# a palma contra o braço que ela segura
+			# a mão de cima desliza rente ao peito até sumir atrás do braço: nem dentro dele, nem no ar
 			var pa := -1.0
 			for n in ["index_01_", "middle_01_", "pinky_01_"]:
 				var no := _ponto(n + A)
-				for k in [0.45, 0.75, 1.0]:
-					pa = maxf(pa, toque.no_braco(h2.lerp(no, k), B, true) + 0.010)
-			mao = clampf(mao + clampf(pa, -0.03, 0.03) * 0.9, -0.045, 0.06)
-			entre = clampf(entre + clampf(falta, -0.02, 0.02) * 0.5, 0.0, 0.03)
+				for k in [0.0, 0.35, 0.7, 1.0]:
+					pa = maxf(pa, toque.no_tronco(h2.lerp(no, k)) + 0.017)
+			mao = clampf(mao + clampf(pa, -0.02, 0.03) * 0.8, 0.004, 0.11)
+			entre = clampf(entre + clampf(falta, -0.02, 0.02) * 0.5, 0.0, 0.055)
 		acerto[1] = mao
 		acerto[2] = baixo
 		acerto[3] = entre
 	else:
-		# junta por junta, da base para a ponta: cada pedaço do dedo fecha até ele mesmo encostar, e o dedo abraça o braço
-		_poe_cruz(A, B, m, h, X, up, fw, 1.0, acerto[1], acerto[2], acerto[3])
-		toque.olha()
-		var n := parte - 4
-		var js := [0.0, 0.0, 0.0]
-		for j in 3:
-			var c0 := 0.0
-			var c1: float = TETO[j]
-			var bateu := false
-			# passo largo até encostar, depois acha o ponto certo pela metade
-			var c := 0.0
-			while c < TETO[j]:
-				c = minf(c + 0.20, TETO[j])
-				js[j] = c
-				_dedo(A, n, js)
-				if _falange(A, B, n, j) > 0.001:
-					c1 = c
-					bateu = true
-					break
-				c0 = c
-			if bateu:
-				for v in 3:
-					js[j] = (c0 + c1) * 0.5
-					_dedo(A, n, js)
-					if _falange(A, B, n, j) > 0.001:
-						c1 = js[j]
-					else:
-						c0 = js[j]
-			js[j] = c0 if bateu else TETO[j]
-		# a ponta ainda dentro: as juntas de trás abrem um pouco até ela sair
-		for volta in 14:
-			_dedo(A, n, js)
-			if maxf(_falange(A, B, n, 2), maxf(_falange(A, B, n, 1), _falange(A, B, n, 0))) < 0.002:
-				break
-			var q: int = 1 if js[1] > 0.02 and volta % 3 != 2 else 0
-			js[q] = maxf(js[q] - 0.07, 0.0)
-		acerto[4][n] = js
-		if n == 3:
-			_dedos_juntos(acerto[4])
-		if ultima and n == 3:
+		if ultima and parte == 7:
 			acertos[ch] = acerto.duplicate(true)
 	for q in guarda:
 		skeleton.set_bone_pose_rotation(q[0], q[1])
@@ -3745,31 +3675,6 @@ func _acerta(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3
 const BRACOS := ["clavicle_", "upperarm_", "lowerarm_", "hand_", "upperarm_twist_01_", "lowerarm_twist_01_"]
 # mão de gente: dedo nenhum fica duro nem apontando sozinho; quem parou cedo demais acompanha o vizinho, e a ponta sempre dobra um pouco
 var medidas_ch := ""
-static func _dedos_juntos(d: Array) -> void:
-	# junta por junta: a soma podia estar certa com a base aberta e a ponta fechada, e o mindinho saía apontando
-	for j in 3:
-		var l: Array = [d[0][j], d[1][j], d[2][j], d[3][j]]
-		l.sort()
-		var meio: float = maxf((float(l[1]) + float(l[2])) * 0.5, [0.42, 0.24, 0.13][j])
-		for n in 4:
-			d[n][j] = clampf(float(d[n][j]), meio - 0.11, meio + 0.16)
-	for n in 4:
-		d[n][1] = maxf(float(d[n][1]), 0.18)
-		d[n][2] = maxf(float(d[n][2]), 0.13)
-
-
-# um dedo só, cada junta com a sua dobra (a conta de verdade refaz a mão inteira no fim do quadro)
-func _dedo(sd: String, n: int, js: Array) -> void:
-	if ded.is_empty():
-		_prepara_dedos()
-	var lado := -1.35 if sd == "l" else 1.35
-	for j in 3:
-		var o: Array = ded[sd][n * 3 + j]
-		var c: float = js[j]
-		var g: float = lado * c * (Poses.DOBRA[j] if j < 2 else lerpf(Poses.DOBRA[1] * 0.667, Poses.DOBRA[2], smoothstep(0.75, 1.0, c)))
-		skeleton.set_bone_pose_rotation(o[0], ((o[1] as Basis) * Basis(Vector3(0, 0, 1), g) * (o[2] as Basis)).get_rotation_quaternion())
-
-
 # diz à roupa onde estão os antebraços: ela afunda ali em vez de ser atravessada
 var cedendo := false
 var cede_n := -1
@@ -3778,6 +3683,35 @@ var cede_de := -1
 var cede_a: Array = []
 var cede_b: Array = []
 var cede_f: Array = []
+# braço cruzado: além dos dois antebraços na barriga, a mão aperta o peito, as costelas e a manga, e uma manga aperta a outra
+func _apertos(fw: Vector3) -> Array:
+	var A := "l" if jeito == 0 else "r"
+	var B := "r" if jeito == 0 else "l"
+	var la := 1.0 if A == "l" else -1.0
+	var r := [[], [], [], []]
+	var poe := func(p: Vector3, q: Vector3, raio: float, f: Vector3, lado: float) -> void:
+		r[0].append(Vector4(p.x, p.y, p.z, raio))
+		r[1].append(q)
+		r[2].append(f.normalized())
+		r[3].append(lado)
+	var hA := _ponto("hand_" + A)
+	var hB := _ponto("hand_" + B)
+	var dA := _ponto("middle_02_" + A)
+	var dB := _ponto("middle_02_" + B)
+	var x := _ponto("upperarm_" + A) - _ponto("upperarm_" + B)
+	poe.call(hA, dA, 0.024, fw, 0.0)
+	poe.call(hB, dB, 0.024, fw * 0.5 + x.normalized() * 0.8, 0.0)
+	var m := _ponto("middle_01_" + A)
+	poe.call(m, dA, 0.026, m - Geometry3D.get_closest_point_to_segment(m, _ponto("upperarm_" + B), _ponto("lowerarm_" + B)), -la)
+	m = _ponto("middle_01_" + B)
+	poe.call(m, dB, 0.026, m - Geometry3D.get_closest_point_to_segment(m, _ponto("upperarm_" + A), _ponto("lowerarm_" + A)), la)
+	var eA := _ponto("lowerarm_" + A)
+	var eB := _ponto("lowerarm_" + B)
+	var c := Geometry3D.get_closest_points_between_segments(eB, hB, eA, hA)
+	poe.call(eA, hA, 0.040, (c[1] - c[0]) if c[1].distance_to(c[0]) > 0.01 else fw, -la)
+	return r
+
+
 func _pano_cede(w: float, fw: Vector3) -> void:
 	if an == null:
 		return
@@ -3790,7 +3724,7 @@ func _pano_cede(w: float, fw: Vector3) -> void:
 	var dirs: Array = []
 	for sd in ["l", "r"]:
 		var e := _ponto("lowerarm_" + sd)
-		a.append(Vector4(e.x, e.y, e.z, 0.043 + an.braco_g * 0.7))
+		a.append(Vector4(e.x, e.y, e.z, 0.043 + an.braco_g * 0.7 if cruz <= 0.0 or acerto.is_empty() else float(acerto[4]) * 0.9))
 		var hh := _ponto("hand_" + sd)
 		b.append(hh)
 		# cruzado, o peito olha para a frente; nas outras poses, o lado de fora é o lado em que a mão está
@@ -3813,8 +3747,15 @@ func _pano_cede(w: float, fw: Vector3) -> void:
 	cede_a = a
 	cede_b = b
 	cede_f = dirs
+	var ap: Array = _apertos(fw) if n > 0 and cruz > 0.35 else [[], [], [], []]
 	for m in an.tocados():
 		m.set_shader_parameter("toca_n", n)
+		m.set_shader_parameter("aperta_n", ap[0].size())
+		if ap[0].size() > 0:
+			m.set_shader_parameter("aperta_a", ap[0])
+			m.set_shader_parameter("aperta_b", ap[1])
+			m.set_shader_parameter("aperta_f", ap[2])
+			m.set_shader_parameter("aperta_l", ap[3])
 		if n > 0:
 			m.set_shader_parameter("toca_a", a)
 			m.set_shader_parameter("toca_b", b)

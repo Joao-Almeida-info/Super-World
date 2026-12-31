@@ -362,6 +362,8 @@ func veste(d: Dictionary) -> void:
 	mp.next_pass.set_shader_parameter("barra", bar)
 	mp.set_shader_parameter("manga_x", manga - 0.035 if top[0] in ["camisa", "moletom", "blusa"] and manga < 0.6 and manga > 0.3 and ci != 7 and (top[3] as Vector4).w < 0.15 else 0.0)
 	mp.next_pass.set_shader_parameter("manga_x", mp.get_shader_parameter("manga_x"))
+	for x in [mp, mp.next_pass]:
+		x.set_shader_parameter("manga_f", manga if manga < 0.6 and manga > 0.2 else 0.0)
 	mp.next_pass.set_shader_parameter("decote", (top[3] as Vector4).w if top[0] != "vestido" else 0.0)
 	mp.set_shader_parameter("decote", (top[3] as Vector4).w if top[0] != "vestido" else 0.0)
 	for x in [mp, mp.next_pass]:
