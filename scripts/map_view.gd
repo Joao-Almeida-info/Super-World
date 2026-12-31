@@ -18,6 +18,7 @@ var result: Dictionary = {}
 var lock := Mutex.new()
 var dragged := 0.0
 var pressing := false
+var claro := false       # dentro da folha de luz
 
 
 func _ready() -> void:
@@ -175,7 +176,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(20, size.y - 30), "%s km" % (snappedf(km, 0.1) if km < 10.0 else roundf(km)), HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
 		if task >= 0:
 			draw_string(font, Vector2(size.x - 150, size.y - 20), "Desenhando...", HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.95, 0.75, 0.3), false, 4.0)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.95, 0.75, 0.3) if not claro else Color.WHITE, false, 4.0)
 
 
 func _dot(p: Vector2, c: Color, text: String) -> void:

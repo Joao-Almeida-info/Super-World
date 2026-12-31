@@ -46,7 +46,7 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - `mundo.gd` + `mundo_palcos.gd` + `shaders/desenho.gdshader`: o filme do mundo em nanquim. Quem anda pisa em `altura()`, a mesma conta da malha. Voz em `sounds/narra_mundo.ogg`, música nossa em `music/mundo.ogg`.
 - `quintal.gd` + `dedo.gd`: a infância jogável, que é o tutorial. Ordem do começo: filme, quintal, cena do dedo (`main._infancia`).
 - `online.gd` (sala e mensagens), `parca.gd` (corpo do amigo), `aliados.gd` (nome, vida, seta): jogar junto.
-- `painel.gd` + `holo.gd` + `shaders/holo.gdshader`: o menu de dentro do jogo, uma folha curva de luz na frente do herói. Só abre com o pé no chão, o mundo não para e ele anda com ela aberta (`painel.andando()`). A tela mora num `SubViewport`; o toque vira ponto na curva (`holo.acerta`) e o indicador dele vai junto (`Fighter.dedo_em`). O tamanho lógico é `Holo.TAM`. Dois gestos, pedido do João: apontar é SÓ para clique; rolar é palma aberta (`Fighter.mao_abre`), longe da folha. Arrastar fora da folha gira a câmera (`cy`) e o corpo vira atrás. É CLARA, de vidro branco com laranja no escolhido: pedido do João, não escureça. A criança usa a mesma tela, lisa e em tinta (`bolso`).
+- `painel.gd` + `holo.gd` + `shaders/holo.gdshader`: o menu de dentro do jogo, uma folha curva de luz na frente do herói. Só abre com o pé no chão, o mundo não para e ele anda com ela aberta (`painel.andando()`). A tela mora num `SubViewport`; o toque vira ponto na curva (`holo.acerta`) e o indicador dele vai junto (`Fighter.dedo_em`). O tamanho lógico é `Holo.TAM`. Dois gestos, pedido do João: apontar é SÓ para clique; rolar é palma aberta (`Fighter.mao_abre`), longe da folha. Arrastar fora da folha gira a câmera (`cy`) e o corpo vira atrás. Livro e Mapa abrem numa SEGUNDA folha (`holo2`, `_segunda`), com a primeira aberta do lado; `livro.gd` serve aos dois (papel no mural, luz com `folha`), e o mapa grande é um só, emprestado (`_mapa_casa`). Punho não passa de `PUNHO` (40 graus): quem levanta a mão é o cotovelo. É CLARA, de vidro branco com laranja no escolhido: pedido do João, não escureça. A criança usa a mesma tela, lisa e em tinta (`bolso`).
 - `world.gd`, `cidade.gd`, `mata.gd`: mundo.
 
 - Não existe ponto de volta: `main._guarda_lugar()` salva posição, altura e hora ao sair, e `_volta_lugar()` devolve. Quem mexe em `world.clock` numa cena devolve a hora depois.
@@ -82,6 +82,6 @@ A última linha tem que dizer `0 ruins`. O teste usa o progresso salvo da pasta 
 `tools/testes/rede.gd` põe dois jogadores na mesma sala: abra dois processos com `QUEM=a` e `QUEM=b` e a mesma `SALA=123456`.
 
 ## Publicar (só o João, ou com o sim dele)
-Em 30/12/2026 o João deixou o sim dado para o Claude que trabalha com ele: conserto e melhoria testados (`0 ruins`) vão direto. História, falas, gasto de voz e qualquer coisa que apague progresso continuam precisando de pergunta.
+Em 30/12/2026 o João deixou o sim dado para o Claude que trabalha com ele: conserto e melhoria testados (`0 ruins`) vão direto. História, falas, gasto de voz e qualquer coisa que apague progresso continuam precisando de pergunta. No resto ele prefere que se faça e mostre, sem "quer que eu faça?".
 
 Aumente `config/version` e `config/build` em `project.godot` e junte na `main`. O GitHub monta tudo, e o jogo se atualiza ao abrir.

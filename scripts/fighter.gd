@@ -2991,14 +2991,33 @@ func _aponta(delta: float) -> void:
 	if mao_va > 0.01:
 		# palma aberta: dedos para cima, costas da mão para o rosto. No meio do empurrão eles caem para o lado de onde a mão veio
 		var fl := Vector3(clampf(mao_v.x, -1.0, 1.0) * 0.55, 1.0, 0.10 + clampf(mao_v.y, -1.0, 1.0) * 0.60).normalized()
+		# punho de gente dobra uns 40 graus: o que faltar quem dá é o cotovelo, que desce para o antebraço subir
+		var ante := (dedo_p - fl * 0.085 - _cotovelo("r", dedo_p - fl * 0.085, COTO)).normalized()
+		var ang := ante.angle_to(fl)
+		if ang > PUNHO:
+			fl = ante.slerp(fl, PUNHO / ang).normalized()
 		var pb := _palm("r", fl, Vector3(-0.10, 0.12 * signf(mao_v.y), -1.0))
 		alvo = alvo.lerp(dedo_p - fl * 0.085, mao_va)
 		mao = Basis(mao.orthonormalized().get_rotation_quaternion().slerp(pb.orthonormalized().get_rotation_quaternion(), smoothstep(0.0, 1.0, mao_va)))
 		# cada dedo abre no seu tempo: o mindinho por último
 		for i in 5:
 			ded_m[i] = lerpf(ded_m[i], [0.03, 0.05, 0.09, 0.15, 0.04][i], smoothstep(0.0, 1.0, clampf(mao_va * 1.5 - i * 0.12, 0.0, 1.0)))
-	_arm("r", alvo, w, mao, Vector3(-0.55, -1.0, -0.25))
+	_arm("r", alvo, w, mao, COTO)
 	_dedos("r", ded_m, 0.0, w)
+
+
+const COTO := Vector3(-0.55, -1.0, -0.25)
+const PUNHO := 0.70
+# onde o cotovelo vai parar, com a mesma conta do _arm
+func _cotovelo(sd: String, goal: Vector3, polo: Vector3) -> Vector3:
+	var S := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
+	var E := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin
+	var a := S.distance_to(E)
+	var b := E.distance_to(skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin)
+	var L := clampf(S.distance_to(goal), absf(a - b) + 0.03, (a + b) * 0.995)
+	var d := (goal - S).normalized()
+	var co := clampf((a * a + L * L - b * b) / (2.0 * a * L), -1.0, 1.0)
+	return S + d * (a * co) + (polo - d * polo.dot(d)).normalized() * (a * sqrt(1.0 - co * co))
 
 
 func ponta_dedo() -> Vector3:

@@ -114,9 +114,10 @@ func _ready() -> void:
 
 
 func _veste_caixa() -> void:
-	if bolso:
-		caixa.add_theme_stylebox_override("panel", Tema.painel(Color(Tema.TINTA, 0.93), 26.0))
-		return
+	caixa.add_theme_stylebox_override("panel", Tema.painel(Color(Tema.TINTA, 0.93), 26.0) if bolso else vidro())
+
+
+func vidro() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(VIDRO, 0.88)
 	sb.set_corner_radius_all(6)
@@ -124,12 +125,197 @@ func _veste_caixa() -> void:
 	sb.content_margin_top = 10
 	sb.set_border_width_all(1)
 	sb.border_color = Color(1, 1, 1, 1)
-	caixa.add_theme_stylebox_override("panel", sb)
+	return sb
+
+
+# ---------- a segunda folha: Livro e Mapa. Sai de trás da primeira, puxada pela mão; a primeira encosta do lado e continua valendo
+const Livro = preload("res://scripts/livro.gd")
+const MAPA_R := Rect2(28, 74, 640, 480)
+var holo2 = null
+var seg := ""                 # "", "livro", "mapa"
+var seg_v := 0.0              # quanto ela já saiu
+var seg_t := 9.0
+var livro2
+var mapa2: Panel
+var mapa_n: Label
+var mapa_i: Label
+var ir_b: Button
+var toca_h                    # a folha em que o dedo está
+var dedo2 := -1               # segundo dedo no mapa: abre e fecha, como em qualquer mapa
+var dedo2_p := Vector2.ZERO
+var calma := 0.0
+
+
+func _faz_segunda() -> void:
+	holo2 = Holo.new()
+	holo2.main = main
+	main.add_child(holo2)
+	holo2.luz.visible = false
+	holo2.mat.render_priority = 41
+	livro2 = Livro.new()
+	livro2.main = main
+	livro2.folha = self
+	holo2.raiz.add_child(livro2)
+	mapa2 = Panel.new()
+	mapa2.add_theme_stylebox_override("panel", vidro())
+	mapa2.position = Vector2(11, 14)
+	mapa2.size = TAM - Vector2(22, 28)
+	holo2.raiz.add_child(mapa2)
+	mapa_n = _l("", 27)
+	Tema.letra(mapa_n, 31, TINTA, "titulo")
+	mapa_n.position = Vector2(28, 14)
+	mapa2.add_child(mapa_n)
+	var x := _b("X", Vector2(52, 46), false, fecha_segunda)
+	x.position = Vector2(mapa2.size.x - 70, 14)
+	mapa2.add_child(x)
+	mapa_i = _l("", 18, Color(TINTA, 0.8))
+	mapa_i.position = Vector2(28, 566)
+	mapa2.add_child(mapa_i)
+	var col := VBoxContainer.new()
+	col.position = Vector2(684, 74)
+	col.size = Vector2(196, 0)
+	col.add_theme_constant_override("separation", 7)
+	mapa2.add_child(col)
+	var zz := HBoxContainer.new()
+	zz.add_theme_constant_override("separation", 7)
+	col.add_child(zz)
+	for q in [["+", 0.5], ["−", 2.0]]:
+		var b := _b(q[0], Vector2(0, 48), false, func(): main.bigmap.zoom(q[1]))
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 28)
+		zz.add_child(b)
+	col.add_child(_b("Onde estou", Vector2(0, 46), false, _aqui))
+	col.add_child(_b("Planeta todo", Vector2(0, 46), false, func():
+		main.bigmap.center = Vector2.ZERO
+		main.bigmap.span = main.world.HALF * 2.0 * MAPA_R.size.aspect()))
+	ir_b = _b("Ir até lá", Vector2(0, 52), true, func():
+		if main.bigmap.target.x != INF:
+			_fecha()
+			main._map_go())
+	col.add_child(ir_b)
+	for i in 5:
+		col.add_child(_b(main.World.Planets.LIST[i]["name"], Vector2(0, 40), false, func():
+			if i == main.world.planet:
+				_aqui()
+				return
+			calma = 1.2
+			main.change_planet(i)
+			_aqui()))
+
+
+func _aqui() -> void:
+	main._map_here()
+	main.bigmap.span = 12000.0
+
+
+# o livro marcou alguém ou uma largada: a folha vira o mapa e mostra onde é
+func marcou(p: Vector2) -> void:
+	if p.x == INF:
+		livro2.fill()
+		return
+	_segunda.call_deferred("mapa")
+	(func():
+		main.bigmap.center = (p + main.world.to_abs(main.player.global_position)) * 0.5
+		main.bigmap.span = clampf(p.distance_to(main.world.to_abs(main.player.global_position)) * 1.8, 2400.0, main.world.HALF * 4.0)).call_deferred()
+
+
+func _segunda(k: String) -> void:
+	if saindo or not visible or bolso:
+		return
+	if k == seg:
+		fecha_segunda()
+		return
+	if holo2 == null:
+		_faz_segunda()
+	var nova := seg == ""
+	seg = k
+	if nova:
+		seg_t = 0.0
+		holo2.acende(true)
+		main.fx.sound("an_brilho", 1.7, -10.0)
+	_mapa_casa(k != "mapa")
+	livro2.visible = k == "livro"
+	mapa2.visible = k == "mapa"
+	if k == "livro":
+		livro2.tab = 0
+		livro2.page = livro2._here()
+		livro2.fill()
+	else:
+		_aqui()
+	_pinta_bolas()
+
+
+# o mapa grande é um só: mora na tela cheia e vem emprestado para a folha
+func _mapa_casa(volta: bool) -> void:
+	var m = main.bigmap
+	var casa: Node = main.map_panel if volta else mapa2
+	if m.get_parent() == casa:
+		return
+	m.get_parent().remove_child(m)
+	casa.add_child(m)
+	m.claro = not volta
+	m.pressing = false
+	if volta:
+		casa.move_child(m, 0)
+		m.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	else:
+		m.set_anchors_preset(PRESET_TOP_LEFT)
+		m.position = MAPA_R.position
+		m.size = MAPA_R.size
+
+
+func fecha_segunda() -> void:
+	if seg == "":
+		return
+	seg = ""
+	seg_t = 0.0
+	dedo2 = -1
+	main.fx.sound("bipe", 1.1, -12.0)
+	_pinta_bolas()
+
+
+func _passo_segunda(delta: float) -> void:
+	calma -= delta
+	if holo2 == null or not holo2.ligado:
+		return
+	seg_t += delta
+	seg_v = move_toward(seg_v, 1.0 if seg != "" else 0.0, delta / 0.42)
+	holo2.passo(delta, (clampf(seg_t / 0.40, 0.0, 1.0) if seg != "" else 1.0 - clampf(seg_t / 0.22, 0.0, 1.0)) if not saindo else 1.0 - clampf(t / 0.24, 0.0, 1.0), _cor(), (1.0 if dedo >= 0 else clampf(1.0 - solta_t * 5.0, 0.0, 1.0)) * (0.30 if modo == "palma" else 1.0) if toca_h == holo2 else 0.0)
+	# a que ficou de lado não precisa se redesenhar a cada quadro
+	var ativo: bool = toca_h == holo and (dedo >= 0 or solta_t < 0.8)
+	var m := SubViewport.UPDATE_ALWAYS if ativo or seg == "" else (SubViewport.UPDATE_ONCE if Engine.get_process_frames() % 4 == 0 else SubViewport.UPDATE_DISABLED)
+	holo.sv.render_target_update_mode = m
+	if holo.espelho and aba == "equipar":
+		holo.espelho.render_target_update_mode = m
+	if seg == "" and seg_v <= 0.0:
+		_apaga_segunda()
+	elif seg == "mapa":
+		var w = main.world
+		mapa_n.text = w.data["name"]
+		var tem: bool = main.bigmap.target.x != INF
+		ir_b.disabled = not tem
+		mapa_i.text = "Destino a %.1f km." % (main.bigmap.target.distance_to(w.to_abs(main.player.global_position)) / 1000.0) if tem else "Toque para marcar um destino. Empurre para mover."
+
+
+func _apaga_segunda() -> void:
+	seg = ""
+	seg_v = 0.0
+	dedo2 = -1
+	toca_h = holo
+	if holo2:
+		_mapa_casa(true)
+		holo2.acende(false)
+
+
+func _pinta_bolas() -> void:
+	for i in ABAS.size():
+		_estilo(bolas[i], ABAS[i][0] == aba or ABAS[i][0] == seg, true)
 
 
 func _exit_tree() -> void:
-	if is_instance_valid(holo):
-		holo.queue_free()
+	for h in [holo, holo2]:
+		if is_instance_valid(h):
+			h.queue_free()
 
 
 # aberto como folha de luz, com ele livre para andar
@@ -164,6 +350,8 @@ func open_it() -> void:
 	solta_t = 9.0
 	longe = 0.0
 	modo = ""
+	toca_h = holo
+	calma = 0.0
 	olho_i = -1
 	cp = 0.0
 	pl.mao_abre = 0.0
@@ -201,6 +389,7 @@ func _fecha() -> void:
 		return
 	visible = false
 	saindo = false
+	_apaga_segunda()
 	if bolso:
 		main.talking = false
 	if joy >= 0:
@@ -229,7 +418,7 @@ func _process(delta: float) -> void:
 	var pl = main.player
 	if not bolso and not saindo:
 		# o mundo não parou: se alguém chega, se ele cai ou se começa uma conversa, a folha se apaga sozinha
-		if main.talking or pl.dead or main.player_dead or is_instance_valid(main.enemy) or pl.flying or pl.falling or pl.altitude() > 1.6 or pl.action == "hurt" or main.agua.swim or main.corte.kind != "":
+		if calma <= 0.0 and (main.talking or pl.dead or main.player_dead or is_instance_valid(main.enemy) or pl.flying or pl.falling or pl.altitude() > 1.6 or pl.action == "hurt" or main.agua.swim or main.corte.kind != ""):
 			_fecha()
 			return
 	var abre := clampf((t - 0.10) / 0.46, 0.0, 1.0) if not saindo else 1.0 - clampf(t / 0.24, 0.0, 1.0)
@@ -266,12 +455,13 @@ func _process(delta: float) -> void:
 	if joy >= 0 or main.joy_vec.length() > 0.05:
 		pl.gesto = ""
 	_vira(pl, delta)
+	_passo_segunda(delta)
 	_poe_folha(delta)
 	if dedo >= 0:
 		toque_t += delta
 		if modo == "?" and toque_t > 0.24:
 			modo = "ponta"        # segurou sem mexer: está apontando
-	holo.passo(delta, abre, _cor(), (1.0 if dedo >= 0 else clampf(1.0 - solta_t * 5.0, 0.0, 1.0)) * (0.30 if modo == "palma" else 1.0))
+	holo.passo(delta, abre, _cor(), (1.0 if dedo >= 0 else clampf(1.0 - solta_t * 5.0, 0.0, 1.0)) * (0.30 if modo == "palma" else 1.0) if toca_h != holo2 or holo2 == null else 0.0)
 	_mao(pl)
 	if saindo and t > 0.26:
 		_fecha()
@@ -306,11 +496,22 @@ func _poe_folha(delta: float) -> void:
 	var f := Vector3(-sin(yaw), 0, -cos(yaw))
 	var r := f.cross(Vector3.UP)
 	var tt := Time.get_ticks_msec() * 0.001
-	var c := pe + f * 0.66 * k + r * 0.66 * k + Vector3(0, (1.29 + 0.008 * sin(tt * 1.7)) * k, 0)
+	var v := smoothstep(0.0, 1.0, seg_v)
+	_poe_uma(holo, f, r, k, lerpf(0.66, SEG_A.x, v), lerpf(0.66, SEG_A.y, v), lerpf(-0.16, SEG_A.z, v), 0.008 * sin(tt * 1.7), lerpf(1.0, 0.85, v))
+	if holo2 and holo2.ligado:
+		# nasce atrás da primeira e desliza para a frente dele
+		_poe_uma(holo2, f, r, k, lerpf(0.72, SEG_B.x, v), lerpf(0.72, SEG_B.y, v), lerpf(-0.16, SEG_B.z, v), 0.008 * sin(tt * 1.7 + 1.1), lerpf(1.0, 1.15, v))
+
+
+# frente, lado e giro de cada folha quando as duas estão abertas
+const SEG_A := Vector3(0.40, 2.02, -0.80)
+const SEG_B := Vector3(0.56, 0.72, -0.04)
+func _poe_uma(h, f: Vector3, r: Vector3, k: float, fr_d: float, lado: float, vira: float, sobe: float, tam: float) -> void:
+	var c := pe + f * fr_d * k + r * lado * k + Vector3(0, (1.29 + sobe) * k, 0)
 	# virada para ele, com o alto um pouco para trás, como estante de leitura
-	var fr := f.rotated(Vector3.UP, -0.16)
+	var fr := f.rotated(Vector3.UP, vira)
 	var b := Basis(fr.cross(Vector3.UP), Vector3.UP, -fr).rotated(fr.cross(Vector3.UP).normalized(), -0.10)
-	holo.global_transform = Transform3D(b.scaled(Vector3.ONE * k), c)
+	h.global_transform = Transform3D(b.scaled(Vector3.ONE * k * tam), c)
 
 
 # a mão tem dois gestos. CLIQUE: o indicador encosta no ponto, cutuca e recua. ROLAR: a palma aberta empurra o ar, longe da folha,
@@ -331,6 +532,13 @@ func _mao(pl) -> void:
 	var f := Vector3(-sin(yaw), 0, -cos(yaw))
 	var r := f.cross(Vector3.UP)
 	var descansa: Vector3 = pe + (f * 0.40 + r * 0.24 + Vector3(0, 0.98, 0)) * k
+	if seg != "" and seg_t < 0.50 and dedo < 0:
+		# puxa a folha nova para a frente: a mão vai junto com a beira dela
+		pl.mao_abre = 0.8
+		holo.fio.visible = false
+		pl.dedo_em = holo2.no_mundo(Vector2(0.80, 0.55)) + holo2.global_transform.basis.z.normalized() * 0.07
+		solta_t = minf(solta_t, 0.5)
+		return
 	pl.mao_v = pl.mao_v.lerp(emp if modo == "palma" else Vector2.ZERO, 1.0 - exp(-12.0 * dt))
 	if modo == "palma":
 		pl.mao_abre = 1.0
@@ -341,12 +549,13 @@ func _mao(pl) -> void:
 			desl *= exp(-0.9 * dt)
 		emp *= exp(-7.0 * dt)
 		desl = desl.limit_length(0.42)
-		var e := pe + (f * 0.47 + r * 0.33 + Vector3(0, 1.24, 0) + r * desl.x * 0.62 - Vector3(0, desl.y * 0.62, 0)) * k
+		var e := pe + (f * 0.37 + r * 0.34 + Vector3(0, 1.36, 0) + r * desl.x * 0.62 - Vector3(0, desl.y * 0.62, 0)) * k
 		pl.dedo_em = e.lerp(descansa, smoothstep(0.45, 1.1, solta_t) if dedo < 0 else 0.0)
 		return
 	pl.mao_abre = 0.35 if modo == "?" else 0.0
-	var p: Vector3 = holo.no_mundo(ult)
-	var n: Vector3 = holo.global_transform.basis.z.normalized()
+	var h = toca_h if toca_h != null else holo
+	var p: Vector3 = h.no_mundo(ult)
+	var n: Vector3 = h.global_transform.basis.z.normalized()
 	var toca: bool = modo == "ponta" and (dedo >= 0 or solta_t < 0.15)
 	var off := 0.004 if toca else (0.055 if dedo >= 0 else lerpf(0.02, 0.10, smoothstep(0.15, 0.40, solta_t)))
 	pl.dedo_em = p + n * off
@@ -360,7 +569,7 @@ func olho(stick: float) -> Vector3:
 	var pl = main.player
 	if stick > 0.15 and dedo < 0 and solta_t > 0.8:
 		return pl.global_position - pl.global_transform.basis.z * 6.0 + Vector3(0, 1.2, 0)
-	return holo.no_mundo(ult if solta_t < 3.0 or dedo >= 0 else Vector2(0.45, 0.4))
+	return (toca_h if toca_h != null else holo).no_mundo(ult if solta_t < 3.0 or dedo >= 0 else Vector2(0.45, 0.4))
 
 
 # ---------- toque
@@ -368,8 +577,14 @@ func _uv(pos: Vector2) -> Vector2:
 	if bolso:
 		var q := (pos - chapa.position) / chapa.size
 		return q if q.x >= 0.0 and q.x <= 1.0 and q.y >= 0.0 and q.y <= 1.0 else Vector2(-1, -1)
-	var c: Camera3D = main.camera
-	return holo.acerta(c.project_ray_origin(pos), c.project_ray_normal(pos))
+	return toca_h.acerta(main.camera.project_ray_origin(pos), main.camera.project_ray_normal(pos))
+
+
+# qual das folhas está debaixo do dedo
+func _qual(pos: Vector2):
+	if seg != "" and seg_v > 0.5 and holo2.acerta(main.camera.project_ray_origin(pos), main.camera.project_ray_normal(pos)).x >= 0.0:
+		return holo2
+	return holo
 
 
 func _input(e: InputEvent) -> void:
@@ -397,8 +612,15 @@ func _input(e: InputEvent) -> void:
 
 
 func _desce(i: int, pos: Vector2) -> void:
-	var uv := _uv(pos)
 	var tela := get_viewport_rect().size
+	if dedo >= 0 and i != dedo and toca_h == holo2 and seg == "mapa" and _uv(pos).x >= 0.0:
+		dedo2 = i
+		dedo2_p = pos
+		main.bigmap.dragged = 99.0       # dois dedos nunca marcam destino
+		return
+	if dedo < 0:
+		toca_h = _qual(pos)
+	var uv := _uv(pos)
 	if uv.x >= 0.0 and dedo < 0 and t > 0.45:
 		dedo = i
 		dedo_uv = uv
@@ -409,8 +631,8 @@ func _desce(i: int, pos: Vector2) -> void:
 		toque_t = 0.0
 		desl = Vector2.ZERO
 		emp = Vector2.ZERO
-		holo.toca(uv)
-		holo.manda(uv, "desce")
+		toca_h.toca(uv)
+		toca_h.manda(uv, "desce")
 		if not bolso:
 			main.ajustes.buzz(8)
 	elif uv.x < 0.0 and bolso:
@@ -433,13 +655,25 @@ func _arrasta(i: int, pos: Vector2) -> void:
 		toque_c = pos
 		cy -= d.x * 0.0065 * main.ajustes.v["camera"]
 		cp = clampf(cp + d.y * 0.0035 * main.ajustes.v["camera"], -0.30, 0.45)
+	elif i == dedo2 or i == dedo and dedo2 >= 0:
+		# abrir e fechar os dois dedos aproxima e afasta o mapa
+		var a := toque_a.distance_to(dedo2_p)
+		if i == dedo2:
+			dedo2_p = pos
+		else:
+			toque_a = pos
+		main.bigmap.zoom(clampf(maxf(a, 20.0) / maxf(toque_a.distance_to(dedo2_p), 20.0), 0.5, 2.0))
+		solta_t = 0.0
+		modo = "palma"
 	elif i == dedo:
 		var d := (pos - toque_a) / get_viewport_rect().size.y
 		if modo == "?" and pos.distance_to(toque_o) > 14.0:
 			# barra dos ajustes se puxa com a ponta do dedo; lista se empurra com a mão
-			modo = "ponta" if aba == "ajustes" or bolso else "palma"
+			modo = "ponta" if aba == "ajustes" and toca_h == holo or bolso else "palma"
 			if modo == "palma" and not bolso:
 				main.fx.sound("dodge", 1.7, -20.0)
+				if toca_h == holo2 and seg == "livro":
+					toca_h.manda(Vector2(-1, -1), "sobe")      # larga o botão que estava debaixo: isto é virar a página
 		if modo == "palma":
 			desl += d
 			emp = emp.lerp(d / maxf(get_process_delta_time(), 0.004) * 0.5, 0.5).limit_length(1.4)
@@ -447,7 +681,8 @@ func _arrasta(i: int, pos: Vector2) -> void:
 		var uv := _uv(pos)
 		if uv.x < 0.0:
 			return
-		holo.manda(uv, "move", uv - dedo_uv)
+		if not (toca_h == holo2 and seg == "livro"):
+			toca_h.manda(uv, "move", uv - dedo_uv)
 		dedo_uv = uv
 		solta_t = 0.0
 
@@ -458,7 +693,10 @@ func _sobe(i: int, pos: Vector2) -> void:
 		main.joy_vec = Vector2.ZERO
 	elif i == olho_i:
 		olho_i = -1
+	elif i == dedo2:
+		dedo2 = -1
 	elif i == dedo:
+		dedo2 = -1
 		var uv := _uv(pos)
 		if uv.x >= 0.0:
 			dedo_uv = uv
@@ -466,7 +704,14 @@ func _sobe(i: int, pos: Vector2) -> void:
 		solta_t = 0.0
 		if modo == "?":
 			modo = "ponta"            # soltou sem arrastar: era clique, e agora ele cutuca
-		holo.manda(dedo_uv, "sobe")
+		if toca_h == holo2 and seg == "livro" and modo == "palma":
+			var dx := (pos.x - toque_o.x) / get_viewport_rect().size.y
+			var b: Button = livro2.next if dx < 0.0 else livro2.prev
+			if absf(dx) > 0.10 and b.visible and not b.disabled:
+				main.fx.sound("bipe", 2.0, -10.0)
+				b.pressed.emit()
+			return
+		toca_h.manda(dedo_uv, "sobe")
 
 
 # o direcional é o mesmo de sempre, no mesmo canto
@@ -580,11 +825,7 @@ func _aba(k: String, som := true) -> void:
 		main.fx.sound("bipe", 2.0, -10.0)
 	match k:
 		"livro", "mapa":
-			_fecha()
-			if k == "livro":
-				main.livro.open_it(0)
-			else:
-				main._open_map(true)
+			_segunda(k)
 			return
 		"sair":
 			_fecha()
@@ -594,8 +835,7 @@ func _aba(k: String, som := true) -> void:
 	holo.espelha(k == "equipar" and not bolso)
 	if holo.espelho:
 		esp.texture = holo.espelho.get_texture()
-	for i in ABAS.size():
-		_estilo(bolas[i], ABAS[i][0] == aba, true)
+	_pinta_bolas()
 	_enche()
 
 
@@ -935,6 +1175,10 @@ func frame(delta: float) -> bool:
 	var pa := o + (Vector3(0, 1.255, 0) + f * 0.66 + r * 0.33) * k
 	de = de.lerp(o + (Vector3(0, 1.72, 0) - f * 2.35 + r * 0.66) * k, u)
 	pa = pa.lerp(o + (Vector3(0, 1.10, 0) + f * 0.9 + r * 0.34) * k, u)
+	# com as duas abertas a câmera recua e abre para caberem
+	var v := smoothstep(0.0, 1.0, seg_v)
+	de += (SEG_DE.x * f + SEG_DE.y * r) * k * v
+	pa += (SEG_PA.x * f + SEG_PA.y * r) * k * v
 	de.y += cp * lerpf(0.75, 1.6, u) * k
 	pa.y -= cp * 0.55 * k
 	# parede ou barranco atrás: a câmera chega mais perto
@@ -971,6 +1215,8 @@ func frame(delta: float) -> bool:
 	return true
 
 
+const SEG_DE := Vector2(-0.52, 0.26)
+const SEG_PA := Vector2(0.0, 0.73)
 var cam0 := Transform3D.IDENTITY
 var fov0 := 65.0
 # o rosto dele na folha: de perto quando a peça é de rosto, de costas quando é de costas

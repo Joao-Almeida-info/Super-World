@@ -167,6 +167,16 @@ func _process(_d):
 				main.painel._desce(5, p7); prova("encostou: ainda não sabe", main.painel.modo == "?"); main.painel._arrasta(5, p7 - Vector2(0, 40)); main.painel._arrasta(5, p7 - Vector2(0, 80)); prova("arrastar vira palma", main.painel.modo == "palma"); main.painel._mao(P); prova("a mão abre", P.mao_abre == 1.0); main.painel._sobe(5, p7 - Vector2(0, 80)); prova("rolar não veste nada", int(P.look["acess"]) == ac0)
 				main.painel._desce(6, Vector2(2, 2)); var cy0: float = main.painel.cy; main.painel._arrasta(6, Vector2(152, 2)); prova("fora da folha gira a câmera", absf(main.painel.cy - cy0) > 0.5 and main.joy_vec == Vector2.ZERO)
 				main.painel._sobe(6, Vector2(152, 2)); var ry: float = P.rotation.y; main.painel._vira(P, 0.1); prova("e o corpo vira atrás", absf(wrapf(P.rotation.y - ry, -PI, PI)) > 0.05)
+				main.painel._aba("livro"); prova("livro abre na segunda folha, a primeira fica", main.painel.visible and main.painel.seg == "livro" and main.painel.aba == "equipar" and not main.livro.visible)
+				for q8 in 30: main.painel._passo_segunda(0.03)
+				main.painel.t = 1.0; main.painel.cy = P.rotation.y; main.painel.cp = 0.0; main.painel._poe_folha(1.0); main.painel.frame(0.03); var pag8: int = main.painel.livro2.page; var p8: Vector2 = main.camera.unproject_position(main.painel.holo2.no_mundo(Vector2(0.6, 0.6)))
+				var cb: Vector2 = main.camera.unproject_position(main.painel.holo.no_mundo(Vector2(0.03, 0.5))); prova("a segunda não tampa os botões da primeira", main.painel._qual(cb) == main.painel.holo and main.painel._qual(p8) == main.painel.holo2)
+				main.painel._desce(7, p8); main.painel._arrasta(7, p8 - Vector2(60, 0)); main.painel._arrasta(7, p8 - Vector2(200, 0)); main.painel._sobe(7, p8 - Vector2(200, 0)); prova("palma vira a página", main.painel.livro2.page == mini(pag8 + 1, 4) and main.progress.hunt == "")
+				main.painel._aba("mapa"); prova("mapa vem para a folha", main.bigmap.get_parent() == main.painel.mapa2 and not main.map_open)
+				var sp0: float = main.bigmap.span; var tg0: Vector2 = main.bigmap.target; main.painel._desce(7, p8); main.painel._desce(8, p8 - Vector2(40, 0)); main.painel._arrasta(8, p8 - Vector2(80, 0)); main.painel._sobe(8, p8); main.painel._sobe(7, p8); prova("dois dedos aproximam sem marcar destino", main.bigmap.span < sp0 * 0.7 and main.bigmap.target == tg0)
+				main.painel._aba("mapa"); for q9 in 30: main.painel._passo_segunda(0.03)
+				prova("tocou de novo: ela some e o mapa volta para casa", main.painel.seg == "" and main.bigmap.get_parent() == main.map_panel and main.painel.visible)
+				main.painel._aba("mapa")
 				main.painel._fecha(); prova("menu fecha e devolve tudo", not main.painel.visible and main.joy_vec == Vector2.ZERO and P.dedo_em == Vector3.INF)
 				# alguém na estrada: vem andando, bate o ombro, conversa, roda, e só então briga
 				main.livre.para(); P.action = ""; P.flying = false; var B = main.tromba

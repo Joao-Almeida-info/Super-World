@@ -12,23 +12,31 @@ var body: VBoxContainer
 var head: Label
 var prev: Button
 var next: Button
+var folha = null         # o menu (painel.gd), quando o livro mora na segunda folha de luz. Sem ele, é o papel do mural
+
+
+func _bt(txt: String, tam: Vector2, f: Callable) -> Button:
+	return C.btn(txt, tam, f) if folha == null else folha._b(txt.capitalize() if txt.length() > 1 else txt, tam, false, f)
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
-	visible = false
+	visible = folha != null
+	if folha != null:
+		mouse_filter = MOUSE_FILTER_IGNORE
 	var shade := ColorRect.new()
+	shade.visible = folha == null
 	shade.color = Color(0.02, 0.03, 0.08, 0.72)
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	shade.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(shade)
 	var panel := PanelContainer.new()
 	var sb := Tema.painel(Color(0.93, 0.86, 0.70, 0.98), 30.0)
-	panel.add_theme_stylebox_override("panel", sb)
+	panel.add_theme_stylebox_override("panel", sb if folha == null else folha.vidro())
 	add_child(panel)
-	panel.anchor_left = 0.10
-	panel.anchor_right = 0.90
+	panel.anchor_left = 0.10 if folha == null else 0.012
+	panel.anchor_right = 1.0 - panel.anchor_left
 	panel.anchor_top = 0.025
 	panel.anchor_bottom = 0.975
 	var v := VBoxContainer.new()
@@ -38,7 +46,7 @@ func _ready() -> void:
 	top.add_theme_constant_override("separation", 8)
 	v.add_child(top)
 	for i in TABS.size():
-		var b := C.btn(TABS[i], Vector2(178, 54), func():
+		var b := _bt(TABS[i], Vector2(178 if folha == null else 186, 54), func():
 			page = _here() if i in [0, 3] else 0
 			tab = i
 			fill())
@@ -47,10 +55,10 @@ func _ready() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = SIZE_EXPAND_FILL
 	top.add_child(sp)
-	top.add_child(C.btn("FECHAR", Vector2(150, 54), close_it))
+	top.add_child(_bt("FECHAR", Vector2(150, 54), close_it) if folha == null else _bt("X", Vector2(52, 46), close_it))
 	var nav := HBoxContainer.new()
 	v.add_child(nav)
-	prev = C.btn("<", Vector2(84, 48), func():
+	prev = _bt("<", Vector2(84, 48), func():
 		page -= 1
 		fill())
 	nav.add_child(prev)
@@ -58,7 +66,7 @@ func _ready() -> void:
 	head.size_flags_horizontal = SIZE_EXPAND_FILL
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nav.add_child(head)
-	next = C.btn(">", Vector2(84, 48), func():
+	next = _bt(">", Vector2(84, 48), func():
 		page += 1
 		fill())
 	nav.add_child(next)
@@ -70,6 +78,8 @@ func _ready() -> void:
 
 func _l(px: int, c: Color) -> Label:
 	var l := Label.new()
+	if folha != null:
+		c = Color(folha.TINTA, 0.72 if px <= 18 else 1.0)
 	l.add_theme_font_size_override("font_size", px)
 	l.add_theme_color_override("font_color", c)
 	return l
@@ -92,6 +102,9 @@ func open_it(t := 0) -> void:
 
 
 func close_it() -> void:
+	if folha != null:
+		folha.fecha_segunda()
+		return
 	visible = false
 	main.talking = false
 	main.progress.save()
@@ -99,6 +112,9 @@ func close_it() -> void:
 
 func _row(big: String, small: String, side: String, act: Callable, col := Color(0.86, 0.77, 0.58)) -> void:
 	var p := PanelContainer.new()
+	if folha != null:
+		# preso apaga; título em uso acende
+		col = Color(0.86, 0.88, 0.91, 0.75) if side == "PRESO" else (Color(1.0, 0.90, 0.72, 0.97) if side == "EM USO" or side == "ATRÁS DELE" else Color(1, 1, 1, 0.94))
 	var sb := C.style(col, 6)
 	sb.set_content_margin_all(7)
 	sb.content_margin_left = 16
@@ -118,10 +134,16 @@ func _row(big: String, small: String, side: String, act: Callable, col := Color(
 	if small != "":
 		var b := _l(18, Color(0.36, 0.24, 0.16))
 		b.text = small
-		b.clip_text = true
+		b.clip_text = folha == null
+		if folha != null:
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t.add_child(b)
 	if act.is_valid():
-		h.add_child(C.btn(side, Vector2(160, 52), act))
+		var bs := _bt(side, Vector2(160, 52), act)
+		if folha != null:
+			bs.size_flags_vertical = SIZE_SHRINK_CENTER
+			folha._estilo(bs, true)
+		h.add_child(bs)
 	elif side != "":
 		var s := _l(21, Color(0.55, 0.16, 0.10))
 		s.text = side
@@ -136,6 +158,9 @@ func fill() -> void:
 		body.remove_child(c)
 		c.queue_free()
 	for i in 4:
+		if folha != null:
+			folha._estilo(tab_b[i], i == tab)
+			continue
 		tab_b[i].add_theme_stylebox_override("normal", C.style(Tema.VERM if i == tab else Tema.FUNDO))
 	var av = main.aventura
 	var pr = main.progress
@@ -154,8 +179,11 @@ func fill() -> void:
 					_row(w[0], w[1], "PRESO", Callable(), Color(0.74, 0.69, 0.58))
 				else:
 					_row("%s   %s" % [w[0], "★".repeat(q + 1)], "%s  %s." % [w[1], A.STYLE_NAME[w[2]]], "ATRÁS DELE" if pr.hunt == str(i) else "CAÇAR", Callable() if pr.hunt == str(i) else func():
-						close_it()
-						av.hunt(i))
+						if folha == null:
+							close_it()
+						av.hunt(i)
+						if folha != null:
+							folha.marcou(av.spot(i)))
 		1:
 			var all: Array = A.TITLES.duplicate()
 			for w in A.WANTED:
@@ -182,8 +210,11 @@ func fill() -> void:
 				var b: float = main.corrida.best(i, page)
 				var here: bool = page == main.world.planet
 				_row(main.corrida.NAMES[page][i], "Ainda não correu" if b <= 0.0 else "Melhor volta: %.1f s   %s" % [b, main.corrida.MEDAL[main.corrida.medal(i, page)]], "MARCAR" if here else "", (func():
-					close_it()
+					if folha == null:
+						close_it()
 					main.bigmap.target = main.corrida.start_of(i)
+					if folha != null:
+						folha.marcou(main.bigmap.target)
 					main._msg("Largada marcada no mapa. É o aro verde.", 3.5)) if here else Callable())
 		2:
 			head.text = "%s, %s" % [main.creator.hero_name(), pr.title if pr.title != "" else pr.honor_name()]
@@ -198,7 +229,7 @@ func fill() -> void:
 			for x in g:
 				var a := _l(21, Color(0.30, 0.18, 0.10))
 				a.text = x[0]
-				a.custom_minimum_size.x = 420
+				a.custom_minimum_size.x = 420 if folha == null else 520
 				gr.add_child(a)
 				var b := _l(22, Color(0.55, 0.16, 0.10))
 				b.text = x[1]

@@ -1188,6 +1188,8 @@ func creator_button(t: String, f: Callable) -> Button:
 func _open_map(on: bool) -> void:
 	if clash or testing or espaco.on:
 		return
+	if on:
+		painel._fecha()          # o mapa é um só: se está na folha de luz, volta para casa
 	map_open = on
 	map_panel.visible = on
 	hud.visible = not on
