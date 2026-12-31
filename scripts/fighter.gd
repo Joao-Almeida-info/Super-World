@@ -3089,7 +3089,7 @@ var cruz := 0.0
 var jeito := -1
 var novo_cruz := true
 func _cruza(delta: float) -> void:
-	cruz = move_toward(cruz, 1.0 if String(anim.assigned_animation) in CRUZA else 0.0, delta * 4.5)
+	cruz = move_toward(cruz, 1.0 if String(anim.assigned_animation) in CRUZA else 0.0, delta * (2.4 if String(anim.assigned_animation) in CRUZA else 4.5))      # cruzar leva quase meio segundo
 	if cruz <= 0.0:
 		# quem desmancha a dobra da roupa é a conta de contato, logo adiante: desmanchar aqui e refazer lá mandava tudo duas vezes por quadro
 		novo_cruz = true
@@ -3588,25 +3588,34 @@ var acerto_v: Array = []
 var acerto: Array = []        # [jeito, folga da mão de cima, folga do antebraço de baixo, folga entre os dois, dedos]
 var toque
 func _poe_cruz(A: String, B: String, m: Vector3, h: float, X: Vector3, up: Vector3, fw: Vector3, w: float, mao: float, baixo: float, entre: float) -> void:
+	# quem manda é o COTOVELO: os dois caem junto das costelas, um pouco à frente, na mesma altura. Dali o antebraço vai para o outro lado
+	# até onde o tamanho dele deixa. Antes a mão era levada ao outro braço à força: em ombro largo o braço esticava e o cotovelo subia
 	var gr: float = an.braco_g if an else 0.0
 	var R := 0.046 + thick * 0.4 + gr
-	# o cotovelo cai perto das costelas; alto e aberto, o antebraço visto de trás virava um toco
-	var ab := -up * 1.05 + fw * (0.28 + R * 2.4 + entre * 6.0)
-	_arm(A, m - X * h * 0.45 - up * 0.235 + fw * (0.17 + R + entre), w, null, X * 0.62 + ab)
-	var so := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + A)).origin
-	var eo := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + A)).origin
-	_arm(B, eo + (so - eo).normalized() * 0.054 - X * (R + 0.108) + fw * (baixo - R * 0.80), w, _palm(B, X * 0.86 - fw * 0.60 + up * 0.06, -fw - X * 0.4), -X * 0.55 - up * 1.05 + fw * (0.20 + R * 2.2 + baixo * 8.0))
-	so = skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + B)).origin
-	eo = skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + B)).origin
-	# a palma deita no braço: segue a inclinação dele, com os nós dos dedos na quina de fora, de onde eles dão a volta
-	var ax := (so - eo).normalized()
-	var N := (fw - ax * fw.dot(ax)).normalized()
-	var D := N.cross(ax).normalized()
+	var SA := _ponto("upperarm_" + A)
+	var SB := _ponto("upperarm_" + B)
+	var a := SA.distance_to(_ponto("lowerarm_" + A))
+	var b := _ponto("lowerarm_" + A).distance_to(_ponto("hand_" + A))
+	# quem é largo traz os cotovelos para dentro e para a frente, até a mão chegar no braço do outro lado
+	var junta := clampf((SA.distance_to(SB) + gr - b - 0.045) * 2.0, 0.0, 0.42)
+	var lado := 0.10 + gr * 2.0 - junta
+	var EA := SA + (-up * 0.84 + fw * (0.44 + R * 0.8 + entre * 2.0 + junta * 0.75) + X * lado).normalized() * a
+	var EB := SB + (-up * 0.88 + fw * (0.36 + R * 0.6 + baixo * 3.0 + junta * 0.75) - X * lado).normalized() * a
+	var xa := (SA - EA).normalized()
+	var xb := (SB - EB).normalized()
+	# a de baixo se enfia entre o braço de cima e as costelas
+	var WB := EB + (EA + xa * 0.075 - X * (R + 0.02) + fw * (0.025 + baixo) - EB).normalized() * b
+	var volta := fw * 0.40 * (1.0 - w)      # no caminho as mãos passam pela frente da barriga, não por dentro
+	_arm(B, WB + volta, w, _palm(B, X * 0.90 - fw * 0.42 + up * 0.10, fw * 0.95 + up * 0.10), (_ponto("lowerarm_" + B) - SB).lerp(EB - SB, w))
+	# a de cima pousa no braço do outro lado e os dedos dão a volta nele, seguindo a inclinação dele
+	var N := (fw - xb * fw.dot(xb)).normalized()
+	var D := N.cross(xb).normalized()
 	if D.dot(X) > 0.0:
 		D = -D
-	D = (D + ax * 0.15).normalized()
-	_arm(A, eo + ax * 0.085 + N * (0.055 + mao) - D * 0.062, w, _palm(A, D, N), X * 0.62 + ab)
-
+	D = (D + xb * 0.22).normalized()
+	var alvo := EB + xb * 0.115 + N * (0.055 + mao + R * 0.35) - D * 0.075
+	var WA := EA + (alvo + fw * entre - EA).normalized() * b
+	_arm(A, WA + volta * 1.3, w, _palm(A, D, N), (_ponto("lowerarm_" + A) - SA).lerp(EA - SA, w))
 
 func _ponto(b: String) -> Vector3:
 	return skeleton.get_bone_global_pose(skeleton.find_bone(b)).origin

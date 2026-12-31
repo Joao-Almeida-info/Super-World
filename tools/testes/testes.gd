@@ -185,6 +185,11 @@ func _process(_d):
 					while pr.on and n0 < 200:
 						var vz: Vector3 = pr.vel(0.0167); dd += vz.length() * 0.0167; salto = maxf(salto, absf(va - vz.length())); va = vz.length(); n0 += 1
 					prova("parada a %.1f m/s: jeito, distância, sem tranco, com pose" % vv, pr.jeito == ("a" if vv < 2.4 else ("c" if vv < 8.0 else "d")) and absf(dd - pr.D) < 0.05 and salto < vv * 0.12 + 0.05 and va < 0.2 and n0 * 0.0167 < 1.5 and P.anim.has_animation(pr.pose()))
+				for jt in 2:
+					P.anim.play("p/fold"); P.anim.seek(0.5, true); P.jeito = 1 - jt; P.novo_cruz = true; P.cruz = 0.99
+					for vz2 in 60: P.anim.seek(0.5, true); P._cruza(0.02)
+					var ol: float = P._ponto("upperarm_l").y - P._ponto("lowerarm_l").y; var oR: float = P._ponto("upperarm_r").y - P._ponto("lowerarm_r").y
+					prova("braço cruzado %d: os dois cotovelos caídos e na mesma altura" % jt, ol > 0.12 and oR > 0.12 and absf(ol - oR) < 0.07)
 				main.painel._fecha(); prova("menu fecha e devolve tudo", not main.painel.visible and main.joy_vec == Vector2.ZERO and P.dedo_em == Vector3.INF)
 				# alguém na estrada: vem andando, bate o ombro, conversa, roda, e só então briga
 				main.livre.para(); P.action = ""; P.flying = false; var B = main.tromba

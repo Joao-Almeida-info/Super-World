@@ -28,6 +28,7 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
 - `cena.gd`, `filme.gd`, `capitulo1.gd`: as cenas. `story.gd`, `progress.gd`: capítulos e o que fica salvo.
 - `guilda.gd`, `masmorra.gd`, `rastro.gd`: lugares jogáveis do capítulo 1.
 - `parada.gd`: parar de andar e de correr. Planeja os últimos passos (onde e quando cada pé pousa), manda na velocidade e nas pernas; o pé pousado fica preso no chão. Tronco e braços são `p/para_a|c|d|e` + pé da frente. Voltou a andar, `larga()`. Três jeitos: andando, correndo (crava e dá um passo curto), disparada (derrapa).
+- Braço cruzado: `Fighter._poe_cruz`. Quem manda é o cotovelo (caído, junto da costela, os dois na mesma altura); a mão vai até onde o antebraço deixa. Nunca leve a mão à força: em ombro largo o cotovelo sobe.
 - `prancha.gd` (espada: nas costas, debaixo do pé, na mão), `rastro_lamina.gd` (pincelada do corte), `espadas.gd` (as que se acham pelo mundo).
 - `patas.gd`, `pedra_voo.gd`, `voo_raca.gd`: o que segura cada raça no ar. `nascer.gd`: sorteio da raça.
 - `gelo.gd`, `pegadas.gd` e `shaders/frio.gdshaderinc`: a Serra Branca (região de neve; `world.neve()` faz a mesma conta do shader).
