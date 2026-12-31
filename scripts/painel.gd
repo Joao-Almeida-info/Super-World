@@ -38,6 +38,15 @@ var joy := -1                 # dedo no direcional
 var joy_o := Vector2.ZERO
 var dedo := -1                # dedo na folha
 var dedo_uv := Vector2(-1, -1)
+var modo := ""                # "?" ainda não se sabe; "ponta" clique; "palma" rolar
+var toque_o := Vector2.ZERO
+var toque_a := Vector2.ZERO
+var toque_t := 0.0
+var desl := Vector2.ZERO      # quanto a palma já empurrou, em alturas de tela
+var emp := Vector2.ZERO       # e a que velocidade
+var olho_i := -1              # dedo na câmera
+var cy := 0.0                 # para onde a câmera olha: ela vai na frente, o corpo vira atrás
+var cp := 0.0
 var solta_t := 9.0            # há quanto tempo ninguém toca
 var ult := Vector2(0.5, 0.5)
 var longe := 0.0              # 0 por cima do ombro, 1 corpo inteiro andando
@@ -154,6 +163,10 @@ func open_it() -> void:
 	dedo = -1
 	solta_t = 9.0
 	longe = 0.0
+	modo = ""
+	olho_i = -1
+	cp = 0.0
+	pl.mao_abre = 0.0
 	visible = true
 	main.fx.sound("an_brilho", 1.5, -9.0)
 	main.fx.sound("bipe", 1.7, -10.0)
@@ -162,6 +175,7 @@ func open_it() -> void:
 	pl.gesture("p/menu")
 	_veste_caixa()
 	yaw = pl.rotation.y
+	cy = yaw
 	pe = pl.global_position
 	holo.acende(true)
 	chapa.visible = bolso
@@ -193,13 +207,14 @@ func _fecha() -> void:
 		main.joy_vec = Vector2.ZERO
 	joy = -1
 	dedo = -1
+	olho_i = -1
 	holo.acende(false)
 	main.player.dedo_em = Vector3.INF
 	main.hud.visible = main.started
 	if not bolso:
 		# a câmera de sempre continua de onde esta parou
-		main.cam_yaw = yaw
-		main.cam_pitch = 0.16
+		main.cam_yaw = cy
+		main.cam_pitch = 0.16 + cp * 0.5
 		main.cam_focus = main.player.global_position + Vector3(0, 1.4, 0)
 	main.progress.save()
 
@@ -250,11 +265,29 @@ func _process(delta: float) -> void:
 		return
 	if joy >= 0 or main.joy_vec.length() > 0.05:
 		pl.gesto = ""
+	_vira(pl, delta)
 	_poe_folha(delta)
-	holo.passo(delta, abre, _cor(), 1.0 if dedo >= 0 else clampf(1.0 - solta_t * 5.0, 0.0, 1.0))
+	if dedo >= 0:
+		toque_t += delta
+		if modo == "?" and toque_t > 0.24:
+			modo = "ponta"        # segurou sem mexer: está apontando
+	holo.passo(delta, abre, _cor(), (1.0 if dedo >= 0 else clampf(1.0 - solta_t * 5.0, 0.0, 1.0)) * (0.30 if modo == "palma" else 1.0))
 	_mao(pl)
 	if saindo and t > 0.26:
 		_fecha()
+
+
+# a câmera vai na frente e o corpo vai atrás: olha um pouco para o lado sem sair do lugar; se insiste, ou solta, os pés viram
+func _vira(pl, delta: float) -> void:
+	if olho_i < 0:
+		cp = lerpf(cp, 0.0, 1.0 - exp(-1.2 * delta))
+	if main.joy_vec.length() > 0.15:
+		if olho_i < 0:
+			cy = lerp_angle(cy, pl.rotation.y, 1.0 - exp(-3.0 * delta))
+		return
+	var dif := wrapf(cy - pl.rotation.y, -PI, PI)
+	if pl.action == "" and (absf(dif) > 0.60 or olho_i < 0 and absf(dif) > 0.01):
+		pl.rotation.y += signf(dif) * minf(absf(dif), clampf(absf(dif) * 6.0, 0.4, 3.6) * delta)
 
 
 # a luz é a dele: a cor da aura, clareada para dar leitura
@@ -280,7 +313,8 @@ func _poe_folha(delta: float) -> void:
 	holo.global_transform = Transform3D(b.scaled(Vector3.ONE * k), c)
 
 
-# a mão: encostada no ponto; depois do toque recua um palmo e fica esperando; e desce se ninguém mexe
+# a mão tem dois gestos. CLIQUE: o indicador encosta no ponto, cutuca e recua. ROLAR: a palma aberta empurra o ar, longe da folha,
+# e não tampa o que está passando. Sem ninguém mexendo, ela desce para a frente do peito e depois solta.
 func _mao(pl) -> void:
 	if t < 0.55 and not saindo or saindo or pl.gesto == "p/menu" and dedo < 0:
 		if saindo:
@@ -288,20 +322,37 @@ func _mao(pl) -> void:
 		return
 	if dedo >= 0 and dedo_uv.x >= 0.0:
 		ult = dedo_uv
-	elif solta_t > 2.6:
+	elif solta_t > 2.6 or modo == "":
 		pl.dedo_em = Vector3.INF
 		holo.fio.visible = false
 		return
+	var k: float = pl.model.scale.y
+	var dt := get_process_delta_time()
+	var f := Vector3(-sin(yaw), 0, -cos(yaw))
+	var r := f.cross(Vector3.UP)
+	var descansa: Vector3 = pe + (f * 0.40 + r * 0.24 + Vector3(0, 0.98, 0)) * k
+	pl.mao_v = pl.mao_v.lerp(emp if modo == "palma" else Vector2.ZERO, 1.0 - exp(-12.0 * dt))
+	if modo == "palma":
+		pl.mao_abre = 1.0
+		holo.fio.visible = false
+		if dedo < 0:
+			desl += emp * 0.10 * dt * 8.0      # o embalo leva a mão mais um pouco
+		else:
+			desl *= exp(-0.9 * dt)
+		emp *= exp(-7.0 * dt)
+		desl = desl.limit_length(0.42)
+		var e := pe + (f * 0.47 + r * 0.33 + Vector3(0, 1.24, 0) + r * desl.x * 0.62 - Vector3(0, desl.y * 0.62, 0)) * k
+		pl.dedo_em = e.lerp(descansa, smoothstep(0.45, 1.1, solta_t) if dedo < 0 else 0.0)
+		return
+	pl.mao_abre = 0.35 if modo == "?" else 0.0
 	var p: Vector3 = holo.no_mundo(ult)
 	var n: Vector3 = holo.global_transform.basis.z.normalized()
-	var off := 0.004 if dedo >= 0 else lerpf(0.02, 0.10, smoothstep(0.0, 0.25, solta_t))
+	var toca: bool = modo == "ponta" and (dedo >= 0 or solta_t < 0.15)
+	var off := 0.004 if toca else (0.055 if dedo >= 0 else lerpf(0.02, 0.10, smoothstep(0.15, 0.40, solta_t)))
 	pl.dedo_em = p + n * off
 	if dedo < 0:
-		# esperando: a mão desce para a frente do peito e deixa a folha livre para ler
-		var f := Vector3(-sin(yaw), 0, -cos(yaw))
-		var descansa: Vector3 = pe + (f * 0.40 + f.cross(Vector3.UP) * 0.24 + Vector3(0, 0.98, 0)) * pl.model.scale.y
-		pl.dedo_em = (pl.dedo_em as Vector3).lerp(descansa, smoothstep(0.35, 1.0, solta_t))
-	holo.liga(pl.ponta_dedo(), p, 1.0 if dedo >= 0 and pl.dedo_w > 0.8 else 0.0)
+		pl.dedo_em = (pl.dedo_em as Vector3).lerp(descansa, smoothstep(0.45, 1.1, solta_t))
+	holo.liga(pl.ponta_dedo(), p, 1.0 if toca and pl.dedo_w > 0.8 else 0.0)
 
 
 # para onde ele olha: o ponto tocado, ou o caminho quando anda
@@ -347,25 +398,52 @@ func _input(e: InputEvent) -> void:
 
 func _desce(i: int, pos: Vector2) -> void:
 	var uv := _uv(pos)
+	var tela := get_viewport_rect().size
 	if uv.x >= 0.0 and dedo < 0 and t > 0.45:
 		dedo = i
 		dedo_uv = uv
 		solta_t = 0.0
+		modo = "?"
+		toque_o = pos
+		toque_a = pos
+		toque_t = 0.0
+		desl = Vector2.ZERO
+		emp = Vector2.ZERO
 		holo.toca(uv)
 		holo.manda(uv, "desce")
 		if not bolso:
 			main.ajustes.buzz(8)
-	elif uv.x < 0.0 and joy < 0 and not bolso and pos.x < get_viewport_rect().size.x * 0.5:
+	elif uv.x < 0.0 and bolso:
+		if t > 0.4:
+			close_it()
+	elif uv.x < 0.0 and joy < 0 and pos.x < tela.x * 0.34 and pos.y > tela.y * 0.42:
 		joy = i
 		joy_o = pos
-	elif uv.x < 0.0 and bolso and t > 0.4:
-		close_it()
+	elif uv.x < 0.0 and olho_i < 0 and i != dedo:
+		olho_i = i
+		toque_c = pos
 
 
+var toque_c := Vector2.ZERO
 func _arrasta(i: int, pos: Vector2) -> void:
 	if i == joy:
 		main.joy_vec = ((pos - joy_o) / 80.0).limit_length(1.0)
+	elif i == olho_i:
+		var d := pos - toque_c
+		toque_c = pos
+		cy -= d.x * 0.0065 * main.ajustes.v["camera"]
+		cp = clampf(cp + d.y * 0.0035 * main.ajustes.v["camera"], -0.30, 0.45)
 	elif i == dedo:
+		var d := (pos - toque_a) / get_viewport_rect().size.y
+		if modo == "?" and pos.distance_to(toque_o) > 14.0:
+			# barra dos ajustes se puxa com a ponta do dedo; lista se empurra com a mão
+			modo = "ponta" if aba == "ajustes" or bolso else "palma"
+			if modo == "palma" and not bolso:
+				main.fx.sound("dodge", 1.7, -20.0)
+		if modo == "palma":
+			desl += d
+			emp = emp.lerp(d / maxf(get_process_delta_time(), 0.004) * 0.5, 0.5).limit_length(1.4)
+		toque_a = pos
 		var uv := _uv(pos)
 		if uv.x < 0.0:
 			return
@@ -378,12 +456,16 @@ func _sobe(i: int, pos: Vector2) -> void:
 	if i == joy:
 		joy = -1
 		main.joy_vec = Vector2.ZERO
+	elif i == olho_i:
+		olho_i = -1
 	elif i == dedo:
 		var uv := _uv(pos)
 		if uv.x >= 0.0:
 			dedo_uv = uv
 		dedo = -1
 		solta_t = 0.0
+		if modo == "?":
+			modo = "ponta"            # soltou sem arrastar: era clique, e agora ele cutuca
 		holo.manda(dedo_uv, "sobe")
 
 
@@ -846,13 +928,15 @@ func frame(delta: float) -> bool:
 	var anda: bool = main.joy_vec.length() > 0.15 and dedo < 0 and solta_t > 0.35
 	longe = move_toward(longe, 1.0 if anda else 0.0, delta * (1.5 if anda else 2.4))
 	var u := smoothstep(0.0, 1.0, longe)
-	var f := Vector3(-sin(yaw), 0, -cos(yaw))
+	var f := Vector3(-sin(cy), 0, -cos(cy))
 	var r := f.cross(Vector3.UP)
 	var o := pe
 	var de := o + (Vector3(0, 1.50, 0) - f * 1.02 + r * 0.76) * k
 	var pa := o + (Vector3(0, 1.255, 0) + f * 0.66 + r * 0.33) * k
 	de = de.lerp(o + (Vector3(0, 1.72, 0) - f * 2.35 + r * 0.66) * k, u)
 	pa = pa.lerp(o + (Vector3(0, 1.10, 0) + f * 0.9 + r * 0.34) * k, u)
+	de.y += cp * lerpf(0.75, 1.6, u) * k
+	pa.y -= cp * 0.55 * k
 	# parede ou barranco atrás: a câmera chega mais perto
 	var ini: Vector3 = o + (Vector3(0, 1.45, 0) + r * 0.25) * k
 	var q := PhysicsRayQueryParameters3D.create(ini, de, 1)
@@ -881,7 +965,7 @@ func frame(delta: float) -> bool:
 	c.h_offset = 0.0
 	c.v_offset = 0.0
 	# é daqui que sai "para a frente" do direcional
-	main.cam_yaw = yaw
+	main.cam_yaw = cy
 	if aba == "equipar":
 		_espelho(pl, k)
 	return true

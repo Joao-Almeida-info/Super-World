@@ -162,7 +162,11 @@ func _process(_d):
 				var uu: Vector2 = (bb.position + bb.size * 0.5) / main.painel.TAM; var pp: Vector2 = main.camera.unproject_position(hh.no_mundo(uu))
 				prova("raio acha o mesmo ponto na curva", main.painel._uv(pp).distance_to(uu) < 0.004)
 				main.painel._desce(3, pp); main.painel._sobe(3, pp); prova("tocar na folha troca de aba: %s" % main.painel.aba, main.painel.aba == "ajustes"); prova("o dedo dele vai junto", P.dedo_em != Vector3.INF or main.painel.solta_t < 0.1)
-				main.painel._desce(4, Vector2(2, 2)); main.painel._arrasta(4, Vector2(2, -60)); prova("anda com o menu aberto", main.joy_vec.y < -0.5 and main.painel.andando()); main.painel._sobe(4, Vector2(2, -60))
+				var jy: float = main.painel.get_viewport_rect().size.y * 0.95; main.painel._desce(4, Vector2(2, jy)); main.painel._arrasta(4, Vector2(2, jy - 60)); prova("anda com o menu aberto", main.joy_vec.y < -0.5 and main.painel.andando()); main.painel._sobe(4, Vector2(2, jy - 60))
+				main.painel._aba("equipar"); main.painel._process(0.01); main.painel.frame(0.03); var p7: Vector2 = main.camera.unproject_position(hh.no_mundo(Vector2(0.7, 0.8))); var ac0: int = int(P.look["acess"])
+				main.painel._desce(5, p7); prova("encostou: ainda não sabe", main.painel.modo == "?"); main.painel._arrasta(5, p7 - Vector2(0, 40)); main.painel._arrasta(5, p7 - Vector2(0, 80)); prova("arrastar vira palma", main.painel.modo == "palma"); main.painel._mao(P); prova("a mão abre", P.mao_abre == 1.0); main.painel._sobe(5, p7 - Vector2(0, 80)); prova("rolar não veste nada", int(P.look["acess"]) == ac0)
+				main.painel._desce(6, Vector2(2, 2)); var cy0: float = main.painel.cy; main.painel._arrasta(6, Vector2(152, 2)); prova("fora da folha gira a câmera", absf(main.painel.cy - cy0) > 0.5 and main.joy_vec == Vector2.ZERO)
+				main.painel._sobe(6, Vector2(152, 2)); var ry: float = P.rotation.y; main.painel._vira(P, 0.1); prova("e o corpo vira atrás", absf(wrapf(P.rotation.y - ry, -PI, PI)) > 0.05)
 				main.painel._fecha(); prova("menu fecha e devolve tudo", not main.painel.visible and main.joy_vec == Vector2.ZERO and P.dedo_em == Vector3.INF)
 				# alguém na estrada: vem andando, bate o ombro, conversa, roda, e só então briga
 				main.livre.para(); P.action = ""; P.flying = false; var B = main.tromba
