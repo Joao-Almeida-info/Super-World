@@ -1979,7 +1979,8 @@ func _passo(delta: float) -> void:
 			var turn_to := lerpf(0.32, 1.12, mk)
 			if melee > 0.3 and wrapf(cam_yaw - base, -PI, PI) < 0.0:
 				turn_to = -turn_to
-			cam_yaw = lerp_angle(cam_yaw, base + turn_to, 1.0 - exp(-lerpf(6.0, 5.0, mk) * delta))
+			if player.action != "iai":      # no saque ele passa para o outro lado: a câmera fica e vê os três na mesma linha
+				cam_yaw = lerp_angle(cam_yaw, base + turn_to, 1.0 - exp(-lerpf(6.0, 5.0, mk) * delta))
 		cam_pitch = lerpf(cam_pitch, clampf((lerpf(0.2, 0.1, mk) if dentro == null or not dentro.on else -0.02) + away.y / maxf(gap, 3.0) * 0.6, -0.6, 1.0), 1.0 - exp(-4.0 * delta))
 		focus = head.lerp(enemy.global_position + Vector3(0, 1.2, 0), lerpf(0.35 if gap < 12.0 else 0.15, 0.5, mk))
 		want_dist = lerpf(clampf(4.4 + gap * 0.25, 4.6, 7.5), clampf(3.3 + gap * 0.45, 3.6, 7.5), mk) + (1.3 if not enemy.boss.is_empty() else 0.0)
@@ -3807,6 +3808,8 @@ func _hud_state() -> void:
 	var eq: bool = player.quer_espada() and not (player.jet and player.caca)
 	if eq != esp_on:
 		esp_on = eq
+		if eq:
+			player.aquece_lamina()
 		buttons["pes"].visible = eq
 		buttons["est"].visible = eq
 		buttons["atk"].icon = buttons["espada"].icon if eq else icone_soco

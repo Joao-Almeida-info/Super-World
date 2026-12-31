@@ -2,6 +2,8 @@ extends "res://scripts/fighter.gd"
 
 const Parada = preload("res://scripts/parada.gd")
 const Fenda = preload("res://scripts/fenda.gd")
+const Rasgo = preload("res://scripts/rasgo.gd")
+const Costura = preload("res://scripts/costura.gd")
 const SPEED := 6.5
 const ANDAR := 1.5      # o passo do botão Andar
 var calmo := false
@@ -37,6 +39,7 @@ const BUSCA := {"lam_r": [8.5, 36.0], "lam_rp": [8.5, 28.0], "lam_6": [6.2, 26.0
 # golpe pesado depois de 1, 2 ou 3 cortes: joga para o alto, gira em volta, racha o chão
 const RAMO_L := ["lam_3", "lam_4", "lam_5"]
 const RAMO_P := ["lam_n2", "lam_n3", "lam_n3"]
+const FORTES := ["lam_3", "lam_4", "lam_5", "lam_n2", "lam_n3", "lam_r", "lam_rp"]      # estes racham o ar
 const FECHA := ["lam_4", "lam_5", "lam_6", "lam_n3", "lam_n6", "lam_rp"]      # depois destes o corpo precisa voltar para a guarda
 const VOLTA := 1.08          # e quanto a volta à guarda é mais curta
 const FIM_DIR := {"frente": "palm", "tras": "upper", "lado": "spin", "baixo": "hammer"}
@@ -273,6 +276,9 @@ func start_action(a: String, d: float) -> void:
 	if action == "beam" and a != "beam":
 		_stop_beam()
 	action = a
+	if not rachas.is_empty():
+		_rachas_fim(a in ["iai", "nq_solta"])
+	racha_t = 0.0
 	t = 0.0
 	dur = d
 	did_hit = false
@@ -1084,7 +1090,7 @@ func _iai_solta() -> void:
 	var main = get_parent()
 	ki -= 20.0
 	stamina = maxf(0.0, stamina - 16.0)
-	start_action("iai", 1.42)
+	start_action("iai", 1.95)
 	wooshed = false
 	iai_foe = _target(12.0)
 	var fr := -global_transform.basis.z
@@ -1094,11 +1100,11 @@ func _iai_solta() -> void:
 		face(to)
 		# passa rente, pelo lado direito dele, e para dois passos depois
 		fr = to + to.normalized().cross(Vector3.UP) * 0.75 + to.normalized() * 2.6
-		iai_foe.freeze(1.0, 0.010, to.normalized())
+		iai_foe.freeze(1.6, 0.010, to.normalized())
 	else:
 		fr *= 7.5
 	dodge_dir = fr / 0.15
-	invul = maxf(invul, 0.35)
+	invul = maxf(invul, 1.5)
 	play("p/lam_nsolta", 1.25, true, 0.02)
 	main.fx.voice("voz_impeto", tone, 1.0)
 	main.fx.sound("lam_corte", 1.35, 3.0)
@@ -1116,22 +1122,68 @@ func _cor_lam() -> Color:
 func _fenda(n: String) -> void:
 	var main = get_parent()
 	var fr := -global_transform.basis.z
-	var e: float = model.scale.y * (1.25 if pesada() else 1.0)
-	var o := global_position + Vector3(0, 1.10, 0) * model.scale.y + fr * 0.35
+	var e: float = model.scale.y * (1.22 if pesada() else 1.0)
+	var o := global_position + Vector3(0, 1.15, 0) * model.scale.y + fr * 0.3
 	var c := _cor_lam()
-	var tin := pesada()
+	var c2: Color = Costura.par(c)
 	match n:
 		"lam_r":
-			Fenda.nova(main, o, fr, -0.42, 2.0 * e, c, tin, 0.40, 3.2)
+			Fenda.nova(main, o, fr, -0.42, 2.3 * e, c, c2, 1.25, 5.0)
 		"lam_rp":
-			Fenda.nova(main, o, fr, -1.45, 2.1 * e, c, tin, 0.55, 2.6)
+			Fenda.nova(main, o + Vector3(0, 0.5, 0), fr, -1.35, 2.4 * e, c, c2, 1.35, 4.5)
 		"lam_5", "lam_n3", "crava":
-			Fenda.nova(main, o + Vector3(0, 0.15, 0), fr, 1.50, 1.9 * e, c, tin, 0.46, 2.4)
+			Fenda.nova(main, o + Vector3(0, 0.6, 0), fr, 1.42, 2.3 * e, c, c2, 1.30, 5.0)
 		"lam_4":
-			for i in 3:
-				Fenda.nova(main, o - fr * 0.35, fr.rotated(Vector3.UP, TAU * i / 3.0), PI + 0.06 * (i - 1), 1.65 * e, c, tin, 0.36, 0.8)
+			Fenda.nova(main, o, fr, 0.10, 2.1 * e, c, c2, 1.15, 3.0)
+			Fenda.nova(main, o, -fr, 0.10, 2.1 * e, c, c2, 1.15, 2.0)
 		"lam_3", "lam_n2":
-			Fenda.nova(main, o, fr, -1.10, 1.8 * e, c, tin, 0.40, 1.8)
+			Fenda.nova(main, o + Vector3(0, 0.3, 0), fr, -1.05, 2.0 * e, c, c2, 1.10, 3.0)
+		"solta":
+			Fenda.nova(main, o + Vector3(0, 0.25, 0), fr, 0.34, 3.3 * e, c, c2, 1.5, 9.0)
+
+
+# onde o golpe forte entrou, o ar fica rachado um tempo
+func _racha_ar(onde: Vector3, n: String) -> void:
+	var main = get_parent()
+	var olha: Vector3 = main.camera.global_position - onde
+	var d: float = {"lam_5": 1.45, "lam_n3": 1.45, "crava": 1.45, "lam_rp": -1.2, "lam_3": -1.05, "lam_n2": -1.05, "lam_4": 0.10, "lam_r": -0.42}.get(n, 0.5) + randf_range(-0.12, 0.12)
+	var lado: Vector3 = main.camera.global_transform.basis.x
+	Rasgo.nova(main, onde + olha.normalized() * 0.35, lado * cos(d) + Vector3.UP * sin(d), olha, (1.35 if pesada() else 1.05) * model.scale.y, (0.36 if pesada() else 0.27) * model.scale.y, _cor_lam(), Costura.par(_cor_lam()), 1.7, 0.08)
+
+
+# CARGA: enquanto ele junta força o ar em volta vai rachando. Quando solta, a bainha puxa todas de volta
+const RACHAS := [[1.75, 2.35, 1.2, -1.15, 0.90, 0.25], [-1.15, 2.95, 1.5, 0.62, 1.35, 0.38], [-2.55, 1.75, 0.6, -1.10, 1.10, 0.32], [2.65, 1.35, 0.5, 0.42, 1.15, 0.31], [0.45, 3.75, 2.0, -0.13, 1.90, 0.40], [-1.35, 0.95, 1.6, 0.30, 0.70, 0.20]]
+var rachas: Array = []
+var racha_t := 0.0
+func _rachas_passo(delta: float) -> void:
+	racha_t -= delta
+	if racha_t > 0.0 or rachas.size() >= RACHAS.size():
+		return
+	racha_t = 0.21
+	var main = get_parent()
+	var q: Array = RACHAS[rachas.size()]
+	var b: Basis = main.camera.global_transform.basis
+	var fr := -b.z
+	fr.y = 0.0
+	fr = fr.normalized()
+	var k: float = model.scale.y
+	var onde: Vector3 = global_position + (b.x * q[0] + Vector3.UP * q[1] + fr * q[2]) * k
+	var a: float = q[3] + randf_range(-0.15, 0.15)
+	rachas.append(Rasgo.nova(main, onde, b.x * cos(a) + Vector3.UP * sin(a), main.camera.global_position - onde, float(q[4]) * k, float(q[5]) * k, _cor_lam(), Costura.par(_cor_lam()), 12.0, 0.09))
+	main.fx.sound("gr_risco", 1.5 + 0.10 * rachas.size(), -9.0)
+	main.fx.shake(0.12)
+	main.ajustes.buzz(12)
+
+
+func _rachas_fim(puxa: bool) -> void:
+	for i in rachas.size():
+		if is_instance_valid(rachas[i]):
+			if puxa:
+				rachas[i].chama(func() -> Vector3: return global_transform * (Vector3(-0.24, 0.92, -0.10) * model.scale.y), 0.018 * i)
+			else:
+				rachas[i].fecha()
+	rachas.clear()
+	racha_t = 0.0
 
 
 # postura quebrada: um golpe só, com a câmera e o tempo do lado dele
@@ -1463,7 +1515,8 @@ func _nq_solta() -> void:
 	var main = get_parent()
 	ki -= 35.0
 	stamina = maxf(0.0, stamina - 22.0)
-	start_action("nq_solta", 1.70)
+	start_action("nq_solta", 2.35)
+	invul = maxf(invul, 1.9)
 	wooshed = false
 	play("p/lam_nsolta", 1.0, true, 0.03)
 	main.fx.voice("voz_impeto", tone, 1.0)
@@ -1476,18 +1529,55 @@ func _nq_risco() -> void:
 	var tem: bool = foe != null and fr.dot((foe.global_position - global_position).normalized()) > 0.25
 	var c: Vector3 = foe.global_position + Vector3(0, 1.1, 0) if tem else global_position + Vector3(0, 1.4, 0) + fr * 5.0
 	var ax := (global_transform.basis.x * 0.92 + Vector3.UP * 0.36).normalized()
-	var r = preload("res://scripts/nanquim.gd").new()
-	r.main = main
-	main.add_child(r)
+	_fenda("solta")
 	if tem:
 		# foi cortado e ainda não sentiu
-		foe.freeze(0.86, 0.012, fr)
-	r.comeca(c, ax, preload("res://scripts/prancha.gd").tinta(aura_color), foe if tem else null, c.y - main.world.ground(c.x, c.z) < 3.0 and main.masmorra == null, func():
+		foe.freeze(1.72, 0.012, fr)
+	_costura(c, ax, 1.0, 1.66, func():
 		if tem and is_instance_valid(foe) and not foe.dead:
 			foe.hold = 0.0
 			foe.anim.speed_scale = 1.0
 			main.golpe_conta(true, true)
 			foe.take_damage(dmg * 10.0 * power() * float(lamina()["dano"]), true, "", blow_on(foe, "lam_n3", 1.7)))
+
+
+# a placa de vídeo monta cada pintura na primeira vez que ela aparece, e isso trava. Mostra uma de cada, do tamanho de um grão, quando ele puxa a espada
+var aquecida := false
+func aquece_lamina() -> void:
+	if aquecida:
+		return
+	aquecida = true
+	var main = get_parent()
+	var em: Vector3 = main.camera.global_position - main.camera.global_transform.basis.z * 3.0
+	var cz: Basis = main.camera.global_transform.basis
+	Rasgo.nova(main, em, cz.x, cz.z, 0.01, 0.006, _cor_lam(), Color.BLACK, 0.3)
+	Fenda.nova(main, em, -cz.z, 0.6, 0.004, _cor_lam(), Color.BLACK, 0.3, 0.0)
+	var g := MeshInstance3D.new()
+	g.mesh = Costura._garra()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = g.mesh
+	mm.instance_count = 1
+	g.free()
+	mm.set_instance_transform(0, Transform3D(Basis().scaled(Vector3.ONE * 0.004), Vector3.ZERO))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var mt := ShaderMaterial.new()
+	mt.shader = load("res://shaders/garra_tinta.gdshader")
+	mt.set_shader_parameter("idade", 5.0)
+	mi.material_override = mt
+	main.add_child(mi)
+	mi.global_position = em
+	get_tree().create_timer(0.3).timeout.connect(mi.queue_free)
+
+
+func _costura(c: Vector3, ax: Vector3, forca: float, quando: float, golpe: Callable) -> void:
+	var main = get_parent()
+	var r = Costura.new()
+	r.main = main
+	main.add_child(r)
+	r.comeca(c, ax, _cor_lam(), forca, c.y - main.world.ground(c.x, c.z) < 3.0 and main.masmorra == null, quando, golpe)
 
 
 func quer_espada() -> bool:
@@ -1596,6 +1686,8 @@ func _ponta_no_chao(delta: float) -> void:
 
 func _espada_passo(delta: float) -> void:
 	var main = get_parent()
+	if not rachas.is_empty() and not action in ["iai_carga", "nq_carga"]:
+		_rachas_fim(false)
 	_ponta_no_chao(delta)
 	_porte_passo(delta)
 	if not armado:
@@ -1688,6 +1780,8 @@ func _do_hit() -> void:
 		if absf(to.y) < 1.6 and reaches(target, n) and (-global_transform.basis.z).dot(Vector3(to.x, 0, to.z).normalized()) > 0.2:
 			main.golpe_conta(combo == chain.size() - 1, fim_k > 1.0)
 			raiva.acertou()
+			if armado and chain[combo] in FORTES:
+				_racha_ar(target.global_position + Vector3(0, 1.15, 0) * target.model.scale.y, chain[combo])
 			target.take_damage(dmg * HITS[chain[combo]][3] * power() * fim_k * (_lamina_bate(target, n) if armado else 1.0), combo == chain.size() - 1, "", blow_on(target, n, clampf(float(HITS[chain[combo]][3]) / 2.4, 0.55, 1.6)))
 			if form > 0:
 				main.fx.fury(blow_on(target, n, 1.0)["at"], aura_color, form, combo == chain.size() - 1, grounded, global_position)
@@ -1732,6 +1826,7 @@ func _update_action(delta: float) -> void:
 				main.fx.ghost(self, aura_color, 0.22)
 			velocity += dodge_dir * lerpf(13.0, 1.5, smoothstep(0.1, 1.0, t / dur)) * run
 		"nq_carga":
+			_rachas_passo(delta)
 			var fo := _target(18.0)
 			if fo:
 				turn(fo.global_position - global_position, delta)
@@ -1748,6 +1843,7 @@ func _update_action(delta: float) -> void:
 				_nq_solta()
 			return
 		"iai_carga":
+			_rachas_passo(delta)
 			var fi := _target(18.0)
 			if fi:
 				turn(fi.global_position - global_position, delta)
@@ -1765,23 +1861,18 @@ func _update_action(delta: float) -> void:
 			elif not wooshed:
 				wooshed = true
 				var pf: Vector3 = iai_foe.global_position if is_instance_valid(iai_foe) else global_position + global_transform.basis.z * 3.6
-				var df := global_transform.basis.z
-				for q in [[-0.55, 0.0], [0.70, 0.5], [2.55, -0.4]]:
-					Fenda.nova(main, pf + Vector3(0, 1.15, 0) + df * 0.9, (-df).rotated(Vector3.UP, q[1]), q[0], 1.55, _cor_lam(), false, 0.80, 0.25)
+				_fenda("solta")
 				if grounded:
 					main.fx.dust(global_position, 6, 1.2)
-			if not did_hit and t >= 0.86:
-				# a guarda encosta: agora sim
-				did_hit = true
-				main.fx.sound("lam_toque", 1.2, 1.0)
-				if is_instance_valid(iai_foe) and not iai_foe.dead:
-					iai_foe.hold = 0.0
-					iai_foe.anim.speed_scale = 1.0
-					main.golpe_conta(true, true)
-					main.fx.shake(0.5)
-					main.ajustes.buzz(55)
-					main.fx.sound("lam_corte", 0.7, 3.0)
-					iai_foe.take_damage(dmg * 7.0 * power() * _lamina_bate(iai_foe, "lam_4"), true, "", blow_on(iai_foe, "lam_4", 1.4))
+				var alv = iai_foe
+				var ls: Vector3 = main.camera.global_transform.basis.x
+				ls.y = 0.0
+				_costura(pf + Vector3(0, 1.15, 0), ls.normalized() * 0.93 + Vector3.UP * 0.36, 0.66, 1.28, func():
+					if is_instance_valid(alv) and not alv.dead:
+						alv.hold = 0.0
+						alv.anim.speed_scale = 1.0
+						main.golpe_conta(true, true)
+						alv.take_damage(dmg * 7.0 * power() * _lamina_bate(alv, "lam_4"), true, "", blow_on(alv, "lam_4", 1.4)))
 		"mergulho":
 			var fm := _target(16.0)
 			if t < 0.16:
@@ -1811,6 +1902,7 @@ func _update_action(delta: float) -> void:
 				_fenda("crava")
 				var fc := _target(3.8)
 				if fc:
+					_racha_ar(fc.global_position + Vector3(0, 1.15, 0), "crava")
 					main.golpe_conta(true, false)
 					fc.take_damage(dmg * (6.4 if pesada() else 5.0) * power() * _lamina_bate(fc, "lam_5"), true, "", blow_on(fc, "lam_5", 1.4))
 			return

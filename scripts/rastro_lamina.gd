@@ -1,5 +1,6 @@
 extends MeshInstance3D
 # RASTRO DO CORTE: uma pincelada só, no caminho exato que a lâmina fez. Nasce grossa no fio, seca e some pela cauda.
+const Costura = preload("res://scripts/costura.gd")
 var VIDA := 0.24
 var pts: Array = []        # [base, ponta, idade]
 var im := ImmediateMesh.new()
@@ -20,15 +21,16 @@ func _init() -> void:
 
 
 # a Nanquim deixa a tinta dela parada no ar por mais tempo
-var lua := false
+var lua := true
 func tinta(sim: bool) -> void:
-	lua = sim
-	VIDA = 0.46 if sim else 0.24
-	mat.shader = load("res://shaders/rastro_tinta.gdshader" if sim else "res://shaders/rastro.gdshader")
+	VIDA = 0.52 if sim else 0.40
+	mat.shader = load("res://shaders/rastro_tinta.gdshader")
+	mat.set_shader_parameter("escuro", 1.0 if sim else 0.0)
 
 
 func cor(c: Color) -> void:
 	mat.set_shader_parameter("cor", c)
+	mat.set_shader_parameter("cor2", Costura.par(c))
 
 
 # lam: a espada no mundo. riscando: a lâmina está cortando agora
@@ -65,7 +67,7 @@ func anda(lam: Transform3D, riscando: bool, a: float, b: float, delta: float) ->
 		i_p += 1
 		# lua: pontuda nas duas pontas, gorda no meio
 		var s := float(i_p) / (pts.size() - 1)
-		var gordo := smoothstep(0.0, 0.55, s) * (1.0 - (0.75 if lua else 0.55) * smoothstep(0.72, 1.0, s))
+		var gordo := smoothstep(0.0, 0.55, s) * (1.0 - 0.75 * smoothstep(0.72, 1.0, s))
 		var k: float = clampf(p[2] / VIDA, 0.0, 1.0)
 		for v in 2:
 			im.surface_set_uv(Vector2(k, v))

@@ -1631,8 +1631,8 @@ static func _nanquim(sk: Skeleton3D, f: Callable, fr: Array, tr: Array, fr_l: Ar
 	var xz: Dictionary = f.call(Vector3(10, -50, 0), Vector3(5, -39, 5), Vector3(2, 0, 0), Vector3(-0.60, 1.38, -0.06), Vector3(-0.82, 0.27, -0.50), fundo, tr_l, false, Vector3(0.42, 0.97, -0.17))
 	var dz: Dictionary = f.call(Vector3(4, 14, 0), Vector3(4, 12, 0), Vector3(12, -4, 0), Vector3(0.12, 1.02, 0.28), Vector3(0.60, 0.10, -0.79), leve, tr, false, Vector3(0.26, 0.92, 0.12))
 	var ez: Dictionary = f.call(Vector3(3, 10, 0), Vector3(3, 8, 0), Vector3(14, -2, 0), Vector3(0.15, 0.94, 0.20), Vector3(0.48, -0.30, -0.82), leve, tr, false, Vector3(0.26, 0.92, 0.10))
-	times["lam_nsolta"] = [0.07, 0.13, 0.20, 1.90]
-	_add(sk, "lam_nsolta", [[0.0, q1], [0.07, lz, "io"], [0.13, bz, "acel"], [0.20, cz, "out"], [0.32, xz, "out"], [0.72, xz], [0.94, dz, "io"], [1.04, ez, "out"], [1.42, ez], [1.90, g, "io"]])
+	times["lam_nsolta"] = [0.07, 0.13, 0.20, 2.55]      # a bainha fecha em 1.79: é o CLIQUE da costura
+	_add(sk, "lam_nsolta", [[0.0, q1], [0.07, lz, "io"], [0.13, bz, "acel"], [0.20, cz, "out"], [0.32, xz, "out"], [1.30, xz], [1.64, dz, "io"], [1.79, ez, "out"], [2.10, ez], [2.55, g, "io"]])
 
 
 # ANDAR E CORRER COM ELA NA MÃO. São só peito e braços (as pernas são as da passada, no mesmo pé); quem lê é `Fighter.porta`.

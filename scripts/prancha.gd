@@ -255,7 +255,7 @@ func _process(delta: float) -> void:
 			corta = not n in ["lam_6", "lam_n6"] and x > tm[0] + (tm[1] - tm[0]) * 0.25 and x < tm[2] + 0.02
 	if corta or not rastro.pts.is_empty():
 		rastro.cor(cor_corte())
-		rastro.anda(global_transform, corta, (0.16 if pesada else 0.40) * esc * alvo, (1.38 if pesada else 1.0) * esc * alvo, 0.0 if f.hold > 0.0 else delta)
+		rastro.anda(global_transform, corta, (0.16 if pesada else 0.30) * esc * alvo, (1.38 if pesada else 1.0) * esc * alvo, 0.0 if f.hold > 0.0 else delta)
 	brilho.albedo_color = luz_e * (0.35 + 0.75 * maxf(k, 1.6 if corta else 0.0))
 
 
