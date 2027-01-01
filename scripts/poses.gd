@@ -511,8 +511,10 @@ static func library(sk: Skeleton3D) -> AnimationLibrary:
 		_add(sk, "para_c" + sd, [[0.0, pc0], [0.18, pc0, "io"], [0.44, pc1, "io"], [0.74, p(solto, {"spine": Vector3(4, 0, 0)}), "io"], [1.10, fim1, "io"], [1.65, p(solto, {"spine": Vector3(3, 0, 0)}), "io"], [2.05, solto, "io"]])
 		# em disparada: baixo, de lado, braços abertos para o equilíbrio, enquanto a sola derrapa
 		var pd0 := p(stand, {"y": -0.13, "hip": Vector3(-6, -20 * g1, 0), "spine": Vector3(-3, 16 * g1, 0), "head": Vector3(6, 2 * g1, 0), "fist": 0.35,
-			"a" + sd: [Vector3(0.80 * g1, -0.48, -0.36), Vector3(0.55 * g1, -0.30, 0.78)], "a" + o1: [Vector3(-0.70 * g1, -0.52, 0.49), Vector3(-0.28 * g1, 0.10, 0.95)]})
-		var pd1 := p(pd0, {"y": -0.15, "hip": Vector3(-4, -17 * g1, 0), "spine": Vector3(4, 13 * g1, 0)})
+			"a" + sd: [Vector3(0.62 * g1, -0.66, -0.42), Vector3(0.38 * g1, -0.62, 0.68)], "a" + o1: [Vector3(-0.56 * g1, -0.76, 0.32), Vector3(0.12 * g1, -0.20, 0.97)]})
+		# o corpo não congela na derrapada: ele senta, o peito vem para a frente e os braços caem com o peso
+		var pd1 := p(pd0, {"y": -0.17, "hip": Vector3(2, -12 * g1, 0), "spine": Vector3(11, 8 * g1, 0), "head": Vector3(-6, 0, 0),
+			"a" + sd: [Vector3(0.50 * g1, -0.84, -0.10), Vector3(0.24 * g1, -0.76, 0.60)], "a" + o1: [Vector3(-0.50 * g1, -0.84, 0.12), Vector3(-0.06 * g1, -0.62, 0.78)]})
 		for tp in [["d", 0.42], ["e", 0.72]]:
 			var td: float = tp[1]
 			_add(sk, "para_" + tp[0] + sd, [[0.0, pd0], [0.16, pd0, "io"], [td, pd1, "io"], [td + 0.28, pc1, "io"], [td + 0.60, p(solto, {"spine": Vector3(6, 0, 0)}), "io"], [td + 1.0, fim1, "io"], [td + 1.6, p(solto, {"spine": Vector3(4, 0, 0)}), "io"], [td + 2.0, solto, "io"]])

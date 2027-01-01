@@ -2170,6 +2170,7 @@ func _body_layers() -> void:
 	_look_at_gaze()
 	_flinch(get_process_delta_time())
 	_ginga(get_process_delta_time())
+	_cresce(get_process_delta_time())
 	_feet(get_process_delta_time())
 	_cruza(get_process_delta_time())
 	_atua(get_process_delta_time())
@@ -2178,6 +2179,7 @@ func _body_layers() -> void:
 	_contact()
 	_galho()
 	_colide(get_process_delta_time())
+	_sob_manto(get_process_delta_time())
 	_empunha(get_process_delta_time())
 	_na_bainha(get_process_delta_time())
 	_limite_coluna()
@@ -2503,6 +2505,49 @@ func _ginga(delta: float) -> void:
 	_rot("spine_01", Vector3(0.03 * sin(gi_t * 1.3) * f, g * 0.35 + 0.05 * sin(gi_t * 0.9) * f, 0))
 	_rot("spine_03", Vector3(0.03 * sin(gi_t * 2.1 + 1.0) * f, g * 0.55, 0.045 * sin(gi_t * 1.1) * f))
 	_rot("Head", Vector3(0, g * 0.60, 0))
+
+
+# O CORPO CRESCE COM A VELOCIDADE (aprendido num vídeo que o João mandou): andar, trotar e correr não são a mesma pose mais depressa.
+# O tronco deita, o braço abre e o ombro torce contra o quadril, sempre aos poucos: nenhuma marcha troca de pose de repente.
+const CRESCE := [[1.5, 0.0, 0.0, 0.0], [3.6, 0.0, 0.45, 6.0], [5.5, 6.0, 0.75, 8.0], [7.9, 10.0, 1.25, 6.0]]      # m/s, tronco, braço (quanto abre a mais), para a frente
+var cor_w := 0.0
+var cor_g := Vector3.ZERO
+func _cresce(delta: float) -> void:
+	var a: String = anim.assigned_animation
+	var v := Vector2(velocity.x, velocity.z).length()
+	cor_w = move_toward(cor_w, 1.0 if grounded and a in ["c/trota", "c/corre", "p/rush", "p/fuga"] and not is_instance_valid(carry) else 0.0, delta * 4.0)
+	if cor_w <= 0.0:
+		return
+	var q := Vector3.ZERO
+	for i in CRESCE.size():
+		if v <= CRESCE[i][0] or i == CRESCE.size() - 1:
+			var b: Array = CRESCE[i]
+			var c: Array = CRESCE[maxi(i - 1, 0)]
+			var u := clampf((v - c[0]) / maxf(b[0] - c[0], 0.01), 0.0, 1.0)
+			q = Vector3(lerpf(c[1], b[1], u), lerpf(c[2], b[2], u), lerpf(c[3], b[3], u))
+			break
+	if a in ["p/rush", "p/fuga"]:
+		q = Vector3(lerpf(5.0, 9.0, smoothstep(9.0, 14.0, v)) if a == "p/rush" else 0.0, 0.0, 0.0)      # esta já nasceu aberta
+	cor_g = cor_g.lerp(q, 1.0 - exp(-7.0 * delta))
+	var w := smoothstep(0.0, 1.0, cor_w)
+	var t := deg_to_rad(cor_g.x) * w
+	_rot("spine_01", Vector3(t * 0.45, 0, 0))
+	_rot("spine_02", Vector3(t * 0.35, 0, 0))
+	_rot("spine_03", Vector3(t * 0.20, 0, 0))
+	_rot("neck_01", Vector3(-t * 0.30, 0, 0))
+	_rot("Head", Vector3(-t * 0.45, 0, 0))      # o olho continua no caminho
+	if porte_w > 0.3 or tem_capuz:
+		return          # braço ocupado, ou debaixo do manto
+	var ang := {}
+	for sd in ["l", "r"]:
+		var c: Vector3 = skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin - skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
+		ang[sd] = atan2(c.z, maxf(-c.y, 0.02))
+	var torce: float = clampf((ang.l - ang.r) * 0.16 * cor_g.y, -0.20, 0.20) * w
+	_rot("spine_02", Vector3(0, -torce * 0.4, 0))
+	_rot("spine_03", Vector3(0, -torce * 0.6, 0))
+	_rot("Head", Vector3(0, torce * 0.8, 0))
+	for sd in ["l", "r"]:
+		_rot("upperarm_" + sd, Vector3(-((ang[sd] + 0.50) * cor_g.y + deg_to_rad(cor_g.z)) * w, 0, 0))
 
 
 # quem foge olha para trás: um relance por cima do ombro, e o medo o vira de volta mais depressa do que virou
@@ -3154,6 +3199,26 @@ func _empunha(delta: float) -> void:
 const SEGURA_CASA := ["p/lam_anda", "p/lam_corre", "p/lam_fuga", "p/lam_panda"]
 var casa_w := 0.0
 var casa_fora := {"l": 0.0, "r": 0.0}
+# de manto fechado ninguém cruza a mão nas costas: o pano (e a espada por cima dele) não deixa. O braço cai ao lado do corpo
+var sob_w := {"l": 0.0, "r": 0.0}
+func _sob_manto(delta: float) -> void:
+	if not tem_capuz:
+		return
+	var fecha := 0.0
+	for x in panos:
+		if x is Manto:
+			fecha = 1.0 - smoothstep(0.05, 0.40, x.abre)
+	for sd in ["l", "r"]:
+		var m := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
+		var c := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin
+		var o := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
+		var atras: float = maxf(smoothstep(0.03, -0.05, m.z - o.z), smoothstep(-0.05, -0.13, c.z - o.z))
+		sob_w[sd] = lerpf(sob_w[sd], atras * fecha, 1.0 - exp(-16.0 * delta))
+		if sob_w[sd] > 0.01:
+			var s := 1.0 if sd == "l" else -1.0
+			_arm(sd, Vector3(o.x + s * 0.05, o.y - 0.50, o.z + 0.09), sob_w[sd], null, Vector3(s * 0.9, -0.2, -0.25))
+
+
 func _na_bainha(delta: float) -> void:
 	if prancha == null or prancha.casas.is_empty() or prancha.dorme == "costas" or not prancha.visible or dedo_w > 0.0 or is_instance_valid(carry):
 		casa_w = 0.0

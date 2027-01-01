@@ -333,6 +333,14 @@ func _aparta(l: Array, roda: bool) -> void:
 		# longe do corpo o pano faz bico, e a curva dele corta caminho
 		var folga: float = c[1] + (FORA_PREGA + 0.07 * smoothstep(0.28, 0.60, cr) * smoothstep(0.1, -0.1, dz)) * sc
 		limite[z] = cr + folga if c[2] > 0 else cr - folga
+	# com a espada por cima, o cotovelo que vai para trás não levanta o pano além dela
+	for z in n_c:
+		if l[z][2] > 0:
+			for w in n_c:
+				if l[w][2] >= 0:
+					break          # os de fora vêm primeiro na lista
+				if absf(cy[z] - cy[w]) < 0.20 and absf(wrapf(ca[z] - ca[w], -PI, PI)) < 0.6:
+					limite[z] = minf(limite[z], limite[w])
 	var a := PackedFloat32Array()
 	var h := PackedFloat32Array()
 	var meio := PackedVector3Array()

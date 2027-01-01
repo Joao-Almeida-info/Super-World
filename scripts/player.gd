@@ -90,6 +90,7 @@ var turbo := 0.0
 var top_speed := 0.0
 var yell_t := 0.0            # grito ao soltar o ki
 var fuga := 0.0
+var regua := 0.0             # só os testes: prende a velocidade do chão
 var rush := 0.0              # 0 corrida normal, 1 disparada
 var step_t := 0.0
 var spin_t := 1.0
@@ -2369,6 +2370,10 @@ func _passo_f(delta: float) -> void:
 			speed *= clampf(1.0 - sobe * 0.42, 0.62, 1.10)
 		if charging:
 			speed = 0.0
+		if regua > 0.0:
+			speed = regua / maxf(stick, 0.01)
+			rush = 0.0
+			fuga = 0.0
 		if main.agua.swim:
 			speed *= 0.72
 		# acelera e freia aos poucos, dá peso ao corpo
