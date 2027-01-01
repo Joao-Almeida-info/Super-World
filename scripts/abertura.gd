@@ -3,20 +3,21 @@ extends Control
 #   roda: doze o cercam na chuva; ele só ameaça sacar, some e já está do outro lado      clique: fecha a bainha e os doze caem; o nome
 #   mapa: ele EXPLORA, andando de capuz, um lugar por vez e sem inimigo nenhum (pedido do João)      exercito: um corte e o clique      de_pe: puxa o capuz
 # O mapa de verdade carrega atrás das duas primeiras cenas (vistas.gd); lugar que não ficou pronto é trocado por um que ficou.
-# Tudo é calculado pelo relógio da música (110 por minuto): mudou a música, mude TEMPO e as marcas em batidas.
+# Tudo é calculado pelo relógio da música (80 por minuto): mudou a música, mude TEMPO e as marcas em batidas.
 signal ended
 const Ator := preload("res://scripts/ator.gd")
 const Look := preload("res://scripts/look.gd")
 const Luz := preload("res://scripts/luz_ki.gd")
 const Forja := preload("res://scripts/forja.gd")
-const TEMPO := 60.0 / 110.0
+const TEMPO := 60.0 / 80.0
 const ALTO := Vector3(0, 5000, 0)
 const Vistas := preload("res://scripts/vistas.gd")
 const Exercito := preload("res://scripts/exercito.gd")
+const Serra := preload("res://scripts/serra_corta.gd")
 const Jardins := preload("res://scripts/jardins.gd")
-const CENAS := [[0.0, "roda"], [21.0, "clique"], [28.0, "mapa"], [56.0, "exercito"], [81.0, "de_pe"]]
+const CENAS := [[0.0, "roda"], [21.0, "clique"], [28.0, "mapa"], [56.0, "exercito"], [85.0, "de_pe"]]
 const SOME := 16.0           # a batida em que ele some
-const FIM := 92.0
+const FIM := 93.0
 var main
 var on := false
 var t := 0.0
@@ -39,7 +40,8 @@ var tropa
 var tema_: AudioStreamPlayer
 var tocou := false
 var filmando := false        # câmera de teste: o relógio da música não vale
-var lamina: MeshInstance3D   # a folha que parte a paisagem
+var serra                    # a montanha que ele corta
+var lamina: MeshInstance3D   # a folha que escurece a paisagem
 var solto: Array = []        # poderes, páginas: somem quando a abertura acaba
 var fundo0: Array = []
 var perto0 := 0.1
@@ -160,6 +162,10 @@ func stop() -> void:
 		tropa.queue_free()
 	if is_instance_valid(lamina):
 		lamina.queue_free()
+	if is_instance_valid(serra):
+		main.world.bosque.visible = true
+		serra.queue_free()
+	serra = null
 	main.world.vistas = null
 	vistas = null
 	if is_instance_valid(tema_):
@@ -368,13 +374,13 @@ func _process(delta: float) -> void:
 			if fila.is_empty():
 				_monta_roda()
 				tema_ = AudioStreamPlayer.new()
-				tema_.stream = load("res://music/abertura2.ogg")
+				tema_.stream = load("res://music/abertura_rap.ogg")
 				tema_.bus = "Musica"
 				tema_.volume_db = -4.0
 				add_child(tema_)
 		elif espera >= 0.4:
 			t = de
-			if de > 0.0 and (vistas.falta() > 0 or not obra.is_empty() or tropa.feitos < tropa.lista.size()):      # só no teste: começa do meio com tudo pronto
+			if de > 0.0 and (vistas.falta() > 0 or not obra.is_empty() or tropa.feitos < tropa.lista.size() or serra == null):      # só no teste: começa do meio com tudo pronto
 				_ergue_mapa(delta)
 				main.world.update(base + Vector3(0, 300, 0))
 				espera = 0.0
@@ -435,21 +441,85 @@ func _entra_roda() -> void:
 	cen["roda"].get_meta("chuva").set_shader_parameter("via", via)
 
 
-var dedos_r := Vector3(-0.8, -0.4, 0.0)
-var sobe_r := 0.03
 var perto_mao := Vector3(-0.74, 0.30, -0.36)     # de onde a câmera vê as mãos: do lado da bainha
-var junta_l := 0.09
 func _maos_no_cabo(h, aperta := 1.0) -> void:
 	var s: Transform3D = h.prancha.global_transform
-	var k: float = s.basis.x.length()
-	var z := s.basis.z.normalized()
-	var cabo: Vector3 = s * Vector3(0, 0, -0.60)
 	var c: Transform3D = h.prancha.casas[0].global_transform
-	var B: Basis = h.global_transform.basis.orthonormalized()
-	_pega(h, "r", cabo + B.y * sobe_r, z, B * dedos_r, aperta)
-	h.reach["r"][5] = false
-	_pega(h, "l", c * Vector3(0, 0, -0.37) + B.x * junta_l + B.y * 0.045, -z, B.x * 0.2 - B.y * 0.9, 1.0, 1.0)
-	h.reach["l"][5] = false
+	_natural(h, "r", s * Vector3(0, 0, -0.60), s.basis.z, aperta)
+	_natural(h, "l", c * Vector3(0, 0, -0.34) + h.global_transform.basis.x * 0.022 + Vector3(0, 0.022, 0), -c.basis.z, 1.0)
+
+
+# A MÃO NUM CABO, COM O PULSO DE GENTE: os dedos seguem a linha do antebraço, e quem se ajeita é o cotovelo.
+# Experimenta o cotovelo em volta toda e fica com o lugar em que o pulso dobra e torce menos, sem entrar no corpo.
+var polo_g := {}
+func _natural(f, sd: String, cabo: Vector3, eixo: Vector3, w := 1.0, fecha := 1.0) -> void:
+	var sk: Skeleton3D = f.skeleton
+	var T := sk.global_transform
+	var k: float = f.model.scale.y
+	var S: Vector3 = T * sk.get_bone_global_pose(sk.find_bone("upperarm_" + sd)).origin
+	var ru := sk.get_bone_global_rest(sk.find_bone("upperarm_" + sd)).origin
+	var rl := sk.get_bone_global_rest(sk.find_bone("lowerarm_" + sd)).origin
+	var rh := sk.get_bone_global_rest(sk.find_bone("hand_" + sd)).origin
+	var a := ru.distance_to(rl) * k
+	var b := rl.distance_to(rh) * k
+	var z := eixo.normalized()
+	var B: Basis = f.global_transform.basis.orthonormalized()
+	var fora := B.x * (1.0 if sd == "r" else -1.0)
+	var d0 := (cabo - S).normalized()
+	var u1 := (Vector3.DOWN - d0 * Vector3.DOWN.dot(d0)).normalized()
+	var u2 := d0.cross(u1)
+	var chave := str(f.get_instance_id()) + sd
+	var antes: float = polo_g.get(chave, INF)
+	var melhor := INF
+	var r := []
+	for i in 36:
+		var g := TAU * i / 36.0
+		var q := _tenta(S, cabo, z, a, b, u1 * cos(g) + u2 * sin(g), sd, k)
+		var E: Vector3 = q[1]
+		var fr: Vector3 = q[3]
+		var dobra := absf(asin(clampf(fr.dot(z), -1.0, 1.0)))
+		# o polegar nasce do lado em que o cotovelo dobra; longe disso é torção
+		var up := (S - E).normalized()
+		up = (up - fr * up.dot(fr)).normalized()
+		var tz := (z - fr * z.dot(fr)).normalized()
+		var torce := maxf(0.0, up.angle_to(tz) - 1.2)
+		var c: float = dobra * dobra * 2.0 + torce * torce * 1.6
+		c += maxf(0.0, 0.10 - (E - S).dot(fora)) * 5.0       # cotovelo para dentro do peito, não
+		c += maxf(0.0, E.y - S.y + 0.06) * 6.0               # nem acima do ombro
+		if antes != INF:
+			c += 0.10 * absf(wrapf(g - antes, -PI, PI))
+		if c < melhor:
+			melhor = c
+			r = [g]
+	var g1: float = r[0]
+	if antes != INF:
+		g1 = antes + wrapf(g1 - antes, -PI, PI) * 0.12
+	polo_g[chave] = g1
+	var q := _tenta(S, cabo, z, a, b, u1 * cos(g1) + u2 * sin(g1), sd, k)
+	f.reach[sd] = [q[0], w, q[2], q[4], fecha, false, (q[1] - S).normalized()]
+	medida[sd] = [rad_to_deg(absf(asin(clampf((q[3] as Vector3).dot(z), -1.0, 1.0)))), melhor]
+
+
+var medida := {}
+# onde ficam pulso, cotovelo, dedos e costas da mão se o cotovelo for para aquele lado
+func _tenta(S: Vector3, cabo: Vector3, z: Vector3, a: float, b: float, polo: Vector3, sd: String, k: float) -> Array:
+	var d := (cabo - S).normalized()
+	d = (d - z * d.dot(z)).normalized()
+	var H := cabo
+	var E := S
+	var fr := d
+	var costa := Vector3.UP
+	for i in 4:
+		costa = d.cross(z) if sd == "r" else z.cross(d)
+		H = cabo - d * 0.082 * k + costa * 0.030 * k - z * 0.010 * k
+		var L := clampf(S.distance_to(H), absf(a - b) + 0.02, (a + b) * 0.995)
+		var n := (H - S).normalized()
+		var p := (polo - n * polo.dot(n)).normalized()
+		var co := clampf((a * a + L * L - b * b) / (2.0 * a * L), -1.0, 1.0)
+		E = S + n * a * co + p * a * sqrt(1.0 - co * co)
+		fr = (H - E).normalized()
+		d = (fr - z * fr.dot(z)).normalized()
+	return [H, E, d, fr, costa]
 
 
 func _roda(u: float, delta: float) -> void:
@@ -621,7 +691,7 @@ func _arruma_mapa() -> void:
 	tropa.visible = false
 	lamina = MeshInstance3D.new()
 	lamina.mesh = Luz.quad()
-	lamina.material_override = Luz.tinta("mundo_corta", {})
+	lamina.material_override = Luz.tinta("tempestade", {})
 	lamina.material_override.render_priority = -120
 	lamina.custom_aabb = AABB(Vector3(-9999, -9999, -9999), Vector3(19998, 19998, 19998))
 	lamina.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -638,6 +708,12 @@ var obra_t := 0.0
 func _ergue_mapa(delta: float) -> void:
 	var w = main.world
 	tropa.planta()
+	if serra == null and w.fuji0.x != INF:
+		var an: Dictionary = vistas.aneis[vistas.l[onde["campo"]["v"]]["anel"]]
+		if an["far"] != null and an.has("far_c"):
+			serra = Serra.new()
+			main.add_child(serra)
+			serra.monta(w, an["far"], Vector3(an["far_c"].x - w.ox, 0, an["far_c"].y - w.oz), onde["campo"]["olha"], -onde["campo"]["anda"])      # cai para a esquerda, onde não tem árvore na frente
 	if t < 0.5:      # as pinturas pesadas aparecem uma vez enquanto a tela ainda está preta, para não travar na hora delas
 		tropa.visible = true
 		lamina.visible = true
@@ -704,7 +780,7 @@ func _pisa(p: Vector3) -> Vector3:
 # [lugar, jeito da câmera, som do passo]. "lado": o passo atravessa a tela; "costas": a câmera vai atrás e ele entra na paisagem
 const LUGARES := [["neve", "lado", "passo_neve"], ["bambuzal", "costas", "passo_mato"], ["vila", "lado", "passo_chao"], ["templo", "costas", "passo_chao"],
 	["lago", "lado", "passo_mato"], ["alagado", "costas", "passo_mato"], ["susuki", "costas", "passo_mato"]]
-const PASSADA := 1.36        # metros por segundo
+const PASSADA := 0.742 / TEMPO        # metros por segundo: um passo de 74 cm por batida
 var lugar := {}
 var n_lugar := -1
 func _entra_mapa() -> void:
@@ -769,8 +845,8 @@ func _mapa(u: float, _delta: float) -> void:
 
 
 # ------------------------------------------------ 4: mil
-const CORTA := 13.0          # a batida do golpe
-const CLICA := 20.0          # a batida em que a bainha fecha
+const CORTA := 14.0          # a batida do golpe
+const CLICA := 25.0          # a batida em que a bainha fecha
 var fuji_y := 0.0
 func _entra_exercito() -> void:
 	_some_todos()
@@ -796,14 +872,36 @@ func _tempo(k: float) -> void:
 	tropa.mat.set_shader_parameter("ceu", Vector3(0.30, 0.34, 0.42) * (1.0 - 0.45 * k))
 
 
-func _linha(de_: Vector3, para: Vector3) -> Vector2:
-	# onde uma linha do mundo cruza as duas beiradas da tela
-	var c: Camera3D = main.camera
-	var z: Vector2 = get_viewport().get_visible_rect().size
-	var p := c.unproject_position(de_) / z
-	var q := c.unproject_position(para) / z
-	var m := (q.y - p.y) / maxf(q.x - p.x, 0.0001)
-	return Vector2(1.0 - (p.y - m * p.x), 1.0 - (p.y + m * (1.0 - p.x)))
+# lente longa: ele fica do tamanho dele e a montanha cresce atrás, que é ela que vai ser cortada
+func _de_longe(p: Vector3, o: Vector3, d: Vector3, dist: float) -> void:
+	var c := p - o * dist - d * dist * 0.165 + Vector3(0, 0.95, 0)
+	_olha(c, c + o * 100.0 - d * 3.0 + Vector3(0, 10.6, 0), 21.0, 0.0, 0.004)
+
+
+# o corte sai da lâmina e atravessa o campo rente ao chapéu deles, crescendo, até sumir dentro da montanha
+var risco_v: MeshInstance3D
+func _voa_risco(g: float, p: Vector3, o: Vector3, d: Vector3) -> void:
+	if risco_v == null and g > 0.0 and g < 0.5 and serra:
+		risco_v = MeshInstance3D.new()
+		risco_v.mesh = Luz.quad()
+		risco_v.material_override = Luz.tinta("risco_cena", {"cor": Color(0.72, 0.86, 1.0), "t": 0.16})
+		risco_v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		risco_v.extra_cull_margin = 16384.0
+		main.add_child(risco_v)
+		solto.append(risco_v)
+	if risco_v == null:
+		return
+	if g > 0.42 or not is_instance_valid(risco_v):
+		if is_instance_valid(risco_v):
+			risco_v.queue_free()
+		risco_v = null
+		return
+	var k := pow(clampf(g / 0.42, 0.0, 1.0), 2.2)
+	var de_ := p + o * 5.0 + Vector3(0, 1.9, 0)
+	var at: Vector3 = de_.lerp(serra.global_position - o * 420.0, k)
+	risco_v.global_transform = Transform3D(Basis(serra.desce, serra.n, serra.desce.cross(serra.n)), at)
+	risco_v.material_override.set_shader_parameter("compr", maxf(2.2, at.distance_to(p) * 0.075 * (1.0 - k)))
+	risco_v.material_override.set_shader_parameter("grosso", 0.05 + at.distance_to(p) * 0.005)
 
 
 func _exercito(u: float, delta: float) -> void:
@@ -814,8 +912,9 @@ func _exercito(u: float, delta: float) -> void:
 	var b := u / TEMPO
 	var cl := u - _bt(CLICA)
 	var m: ShaderMaterial = lamina.material_override
-	m.set_shader_parameter("tempo", t)
 	tropa.anda(delta, cl)
+	if serra:
+		serra.anda(u - _bt(CORTA), cl)
 	_tempo(0.95 - 0.95 * smoothstep(0.0, 1.2, cl))
 	main.world.update(p)
 	if b < CORTA:
@@ -824,8 +923,6 @@ func _exercito(u: float, delta: float) -> void:
 		h.prancha.sai = 0.07 * smoothstep(CORTA - 2.0, CORTA - 1.6, b)
 		_maos_no_cabo(h)
 		lamina.visible = true
-		m.set_shader_parameter("abre", 0.0)
-		m.set_shader_parameter("fio", 0.0)
 		m.set_shader_parameter("perto", 9.0)
 	m.set_shader_parameter("sombra", 1.0 - 0.6 * smoothstep(0.0, 0.5, cl))
 	if _ja(b, 1.0, "trovao"):
@@ -838,13 +935,15 @@ func _exercito(u: float, delta: float) -> void:
 		_olha(at, at + o * 14.0 + d * lerpf(9.0, 5.0, s) + Vector3(0, 0.9, 0), 50.0, 0.0, 0.01)
 	elif b < 8.0:
 		var s := (b - 4.0) / 4.0
-		_olha(p - o * lerpf(4.9, 4.1, s) + d * 1.1 + Vector3(0, 0.75, 0), p + o * 40.0 + d * 2.0 + Vector3(0, 7.5, 0), 50.0, 0.0, 0.01)
+		_de_longe(p, o, d, lerpf(12.0, 11.2, s))
 	elif b < CORTA - 1.0:
 		var s := (b - 8.0) / 4.0
 		var c: Vector3 = h.bone_at("Head")
 		_olha(c + o * lerpf(1.5, 1.15, s) - d * 0.35 + Vector3(0, -0.32, 0), c + Vector3(0, 0.02, 0), 34.0, 0.04, 0.006)
 	elif b < CLICA - 5.0:
 		if _ja(b, CORTA, "golpe"):
+			if serra:
+				serra.liga(true)
 			h.set_aura(false)
 			h.aura_size = 0.0
 			h.armado = true
@@ -858,20 +957,14 @@ func _exercito(u: float, delta: float) -> void:
 			main.fx.shake(0.35)
 		if b < CORTA:
 			_maos_no_cabo(h)
-		_olha(p - o * 4.6 + d * 1.25 + Vector3(0, 0.75, 0), p + o * 40.0 + d * 1.5 + Vector3(0, 8.5, 0), 50.0)
-		var g := u - _bt(CORTA)
-		m.set_shader_parameter("corre", clampf(g / 0.12, 0.0, 1.0) * 1.1)
-		m.set_shader_parameter("fio", 1.0 - smoothstep(0.10, 0.75, g))
-		m.set_shader_parameter("abre", 0.0)
-		var l := _linha(p + o * 500.0 - d * 200.0 + Vector3(0, 30.0, 0), p + o * 500.0 + d * 200.0 + Vector3(0, 66.0, 0))
-		m.set_shader_parameter("a", l)
+		_de_longe(p, o, d, 11.0)
+		_voa_risco(u - _bt(CORTA) - 0.10, p, o, d)
 	else:
 		# ele já deu as costas; a bainha vai fechando, e nada se mexe
 		if _ja(b, CLICA - 5.0, "costas"):
 			h.armado = false
 			_poe("heroi", p, -o, "p/lam_nguarda", 0.0, 0.50)
 			lamina.visible = true
-			m.set_shader_parameter("fio", 0.0)
 		h.prancha.sai = lerpf(0.22, 0.05, smoothstep(CLICA - 4.5, CLICA - 0.9, b))
 		if b > CLICA - 0.5:
 			h.prancha.sai = lerpf(0.05, 0.0, smoothstep(CLICA - 0.15, CLICA, b))
@@ -882,10 +975,7 @@ func _exercito(u: float, delta: float) -> void:
 		else:
 			var s := smoothstep(CLICA - 2.4, CENAS[4][0] - CENAS[3][0], b)
 			lamina.visible = true
-			_olha(p - o * lerpf(3.5, 4.1, s) + d * 1.0 + Vector3(0, 0.72, 0), p + o * 30.0 + d * 1.2 + Vector3(0, 7.0, 0), 48.0)
-			var l := _linha(p + o * 500.0 - d * 200.0 + Vector3(0, 30.0, 0), p + o * 500.0 + d * 200.0 + Vector3(0, 66.0, 0))
-			m.set_shader_parameter("a", l)
-			m.set_shader_parameter("abre", smoothstep(0.0, 0.10, cl) * (1.0 + 0.18 * exp(-cl * 5.0) * sin(cl * 24.0)))
+			_de_longe(p, o, d, lerpf(10.4, 11.0, s))
 		if _ja(b, CLICA, "clica"):
 			branco.color = Color(1, 0.98, 0.92, 0.95)
 			main.fx.sound("lam_saca", 1.35, 4.0)
@@ -914,42 +1004,41 @@ func _de_pe(u: float, delta: float) -> void:
 	var p: Vector3 = h.global_position
 	var b := u / TEMPO
 	var m: ShaderMaterial = lamina.material_override
-	m.set_shader_parameter("tempo", t)
+	if serra:
+		serra.anda(99.0, _bt(CENAS[4][0] - CENAS[3][0] - CLICA) + u)
 	tropa.anda(delta, _bt(CENAS[4][0] - CENAS[3][0] - CLICA) + u)
 	main.world.update(p)
-	if b < 5.0:
+	if b < 3.5:
 		if _ja(b, 0.0, "solta"):
 			h.reach.clear()
 			h.play("p/calm", 1.0, true, 0.6)
-		var s := b / 5.0
-		_olha(p - o * lerpf(4.1, 7.5, s) + d * 1.0 + Vector3(0, lerpf(0.72, 0.5, s), 0), p + o * 30.0 + d * 1.2 + Vector3(0, lerpf(7.0, 9.0, s), 0), 48.0)
-		m.set_shader_parameter("a", _linha(p + o * 500.0 - d * 200.0 + Vector3(0, 30.0, 0), p + o * 500.0 + d * 200.0 + Vector3(0, 66.0, 0)))
+		var s := b / 3.5
+		_de_longe(p, o, d, lerpf(11.0, 13.0, s))
 		m.set_shader_parameter("perto", 22.0)
 		return
 	var c = elenco["capuz"]
-	if _ja(b, 5.0, "perto"):
+	if _ja(b, 3.5, "perto"):
 		h.on(false)
 		_poe("capuz", p, -o, "p/calm", 1.0)
 		c.prancha.sai = 0.0
 	# as duas mãos puxam a beira do capuz; a última batida é ele já no lugar
-	var puxa := smoothstep(6.0, 9.0, b)
-	var w := 1.0 - smoothstep(9.4, 10.3, b)
-	c.solta_braco = b < 9.6
+	var puxa := smoothstep(4.2, 6.5, b)
+	var w := 1.0 - smoothstep(6.8, 7.5, b)
+	c.solta_braco = b < 7.0
 	c.gaze = q_cab(c) - o * 1.5 + Vector3(0, lerpf(0.1, -0.50, puxa), 0)
 	var r := o.cross(Vector3.UP)      # a direita dele, que está de costas para o exército
 	if c.global_transform.basis.x.dot(r) < 0.0:
 		r = -r
-	var at: Vector3 = c.bone_at("Head") + Vector3(0, lerpf(0.190, 0.115, puxa), 0) - o * lerpf(0.13, 0.165, puxa) + r * 0.045
-	c.reach["r"] = [at + r * 0.05 - o * 0.055 - Vector3(0, 0.02, 0), w, (o * 0.55 - r * 0.75 + Vector3.UP * 0.25).normalized(), (-o * 0.6 + Vector3.UP * 0.7).normalized(), 0.7, true]
-	var s := (b - 5.0) / 6.0
+	var at: Vector3 = c.bone_at("Head") + Vector3(0, lerpf(0.190, 0.115, puxa), 0) - o * lerpf(0.12, 0.155, puxa) + r * 0.065
+	_natural(c, "r", at, o, w, 0.8)
+	var s := (b - 3.5) / 4.5
 	var q: Vector3 = c.bone_at("Head")
-	_olha(q - o * lerpf(1.30, 1.50, s) + d * 0.30 + Vector3(0, -0.24, 0), q + d * 0.16 + Vector3(0, 0.02, 0), 38.0, 0.0, 0.005)
+	_olha(q - o * lerpf(1.30, 1.50, s) + d * 0.34 + Vector3(0, -0.22, 0), q - d * 0.30 + Vector3(0, 0.05, 0), 36.0, 0.0, 0.005)
 	m.set_shader_parameter("perto", 6.0)
-	m.set_shader_parameter("a", _linha(q + o * 500.0 - d * 200.0 + Vector3(0, 30.0, 0), q + o * 500.0 + d * 200.0 + Vector3(0, 66.0, 0)))
-	if _ja(b, 9.0, "ultima"):
+	if _ja(b, 6.5, "ultima"):
 		main.fx.sound("boom", 0.8, 3.0)
-	if b > 10.0:
-		preto.color.a = clampf((b - 10.0) / 0.9, 0.0, 1.0)
+	if b > 7.2:
+		preto.color.a = clampf((b - 7.2) / 0.7, 0.0, 1.0)
 
 
 func q_cab(f) -> Vector3:

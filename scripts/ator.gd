@@ -58,7 +58,7 @@ func _hands(delta: float) -> void:
 		var hand = null
 		if q.size() > 3 and q[2] != null:
 			hand = _palm(sd, inv.basis.orthonormalized() * (q[2] as Vector3), inv.basis.orthonormalized() * (q[3] as Vector3))
-		_arm(sd, inv * (q[0] as Vector3), q[1], hand)
+		_arm(sd, inv * (q[0] as Vector3), q[1], hand, inv.basis * (q[6] as Vector3) if q.size() > 6 else Vector3.ZERO)
 		# sem direção pedida, a mão continua a linha do antebraço
 		_wrist(sd, lerpf(48.0, 62.0 if hand != null else 14.0, q[1]))
 		if q.size() > 4 and q[4] == 4.0:

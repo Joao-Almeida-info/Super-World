@@ -28,4 +28,4 @@ Não apresenta personagem nenhum. Ordem final: o cerco na chuva (ideia dele: ame
 
 Roteiro: https://claude.ai/artifact/8uLELoCQv89GNFWbXxwTEW
 
-**Falta**: a música de verdade. A batida que está no jogo é provisória, feita por conta. Ele precisa dizer se quer cantada ou só instrumental e aprovar o crédito.
+**Música**: rap pesado e lento (referência de jeito: Racionais), letra dele. Aprovado em 01/01/2027, está no jogo.

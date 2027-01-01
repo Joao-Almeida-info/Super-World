@@ -253,7 +253,7 @@ func _folego() -> void:
 
 
 func _first() -> void:
-	if FileAccess.file_exists("user://viu_abertura_5.txt"):
+	if FileAccess.file_exists("user://viu_abertura_6.txt"):
 		_show_menu()
 	elif FileAccess.file_exists("user://personagem.json"):
 		play_intro()
@@ -1050,7 +1050,7 @@ func _build_ui() -> void:
 		creator.Look.save(creator.d)
 		creator.palco(false)      # o céu do ateliê não pode ir junto para a abertura
 		# a abertura é estrelada pelo herói do jogador: na primeira vez ela vem logo depois da criação
-		if FileAccess.file_exists("user://viu_abertura_5.txt"):
+		if FileAccess.file_exists("user://viu_abertura_6.txt"):
 			_show_menu()
 		else:
 			new_game = true
@@ -1067,7 +1067,7 @@ func _build_ui() -> void:
 	if devagar: await _folego()
 	intro.ended.connect(func():
 		seen_intro = true
-		for n in [4, 5]:      # o 4 diz que ele já tem herói; o 5, que viu a abertura de 2027
+		for n in [4, 6]:      # o 4 diz que ele já tem herói; o 6, que viu a abertura com o rap
 			var f := FileAccess.open("user://viu_abertura_%d.txt" % n, FileAccess.WRITE)
 			if f:
 				f.store_string("1")
