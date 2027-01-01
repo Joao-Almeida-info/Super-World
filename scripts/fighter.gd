@@ -2175,6 +2175,7 @@ func _body_layers() -> void:
 	_galho()
 	_colide(get_process_delta_time())
 	_empunha(get_process_delta_time())
+	_na_bainha(get_process_delta_time())
 	_limite_coluna()
 	for b in COLUNA:
 		osso_nosso[b] = skeleton.get_bone_pose_rotation(skeleton.find_bone(b))
@@ -3142,6 +3143,49 @@ func _empunha(delta: float) -> void:
 		emp_s[sd] = lerpf(emp_s[sd], melhor, 1.0 - exp(-12.0 * delta))
 		_arm(sd, gh.origin, 1.0, bh, polo.rotated(d, emp_s[sd] * w))
 		_fecha_mao(sd, w)
+
+
+# A BAINHA É DE VERDADE: andando com a lâmina na mão, a outra segura a bainha para ela não bater na perna (é assim que se anda
+# com espada na cintura). Nos outros movimentos, a mão que passaria por dentro dela desvia por fora.
+const SEGURA_CASA := ["p/lam_anda", "p/lam_corre", "p/lam_fuga", "p/lam_panda"]
+var casa_w := 0.0
+var casa_fora := {"l": 0.0, "r": 0.0}
+func _na_bainha(delta: float) -> void:
+	if prancha == null or prancha.casas.is_empty() or prancha.dorme == "costas" or not prancha.visible or dedo_w > 0.0 or is_instance_valid(carry):
+		casa_w = 0.0
+		return
+	var inv := skeleton.global_transform.affine_inverse()
+	var segura: bool = prancha.dorme == "quadril" and armado and porte in SEGURA_CASA and prancha.mao > 0.9 and cast_t >= 0.55
+	casa_w = move_toward(casa_w, 1.0 if segura else 0.0, delta * 4.5)
+	var w := smoothstep(0.0, 1.0, casa_w)
+	var tam: float = prancha.tam
+	for c in prancha.casas.size():
+		var T: Transform3D = inv * (prancha.descansa(1.0 if c == 0 else -1.0) as Transform3D)
+		var z := T.basis.z.normalized()
+		var x := T.basis.x.normalized()
+		var n := T.basis.y.normalized()
+		if n.dot(T.origin - skeleton.get_bone_global_pose(skeleton.find_bone("pelvis")).origin) < 0.0:
+			n = -n
+		for sd in ["l", "r"]:
+			if prancha.par and prancha.mao > 0.5 or sd == "r" and prancha.mao > 0.5:
+				continue          # mão ocupada com o cabo
+			if sd == "l" and w > 0.0:
+				continue
+			var g := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd))
+			var meio := g.origin + (skeleton.get_bone_global_pose(skeleton.find_bone("middle_01_" + sd)).origin - g.origin) * 1.35
+			var v := meio - T.origin
+			var perto: float = smoothstep(0.17, 0.09, absf(v.dot(x))) * smoothstep(-0.64 * tam, -0.50 * tam, v.dot(z)) * (1.0 - smoothstep(0.98 * tam, 1.10 * tam, v.dot(z)))
+			var falta: float = maxf(0.0, 0.085 - v.dot(n)) * perto if v.dot(n) > -0.10 else 0.0
+			casa_fora[sd] = lerpf(casa_fora[sd], falta, 1.0 - exp(-16.0 * delta))
+			if casa_fora[sd] > 0.002:
+				_arm(sd, g.origin + n * casa_fora[sd], 1.0, g.basis.orthonormalized())
+		if c == 0 and w > 0.0:
+			# a palma por fora, os dedos descendo e fechando por baixo, o polegar por cima apontando para a boca
+			var dedo_d := (x * 0.94 - n * 0.16 + z * 0.20).normalized()
+			var costa := (n - z * 0.10 - x * 0.20).normalized()
+			var pulso := T.origin - z * 0.10 * tam - x * (0.098 * tam + 0.004) + n * (0.030 * tam + 0.030)
+			_arm("l", pulso, w, _palm("l", dedo_d, costa), Vector3(0.45, -0.25, -1.0))
+			_dedos("l", [[0.10, 0.52, 0.56], [0.10, 0.56, 0.58], [0.12, 0.58, 0.58], [0.16, 0.60, 0.58], 0.32], 0.0, w)
 
 
 # fecha a mão num cabo, por cima do que a animação deixou
