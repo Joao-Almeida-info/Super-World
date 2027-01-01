@@ -561,21 +561,31 @@ func _mao(pl) -> void:
 		return
 	if dedo >= 0 and dedo_uv.x >= 0.0:
 		ult = dedo_uv
-	elif solta_t > 2.6 or modo == "":
-		pl.dedo_em = Vector3.INF
+	elif main.joy_vec.length() > 0.1:
+		pl.dedo_em = Vector3.INF      # andando, o braço volta a ser dele
 		holo.fio.visible = false
 		return
 	var k: float = pl.model.scale.y
 	var dt := get_process_delta_time()
 	var f := Vector3(-sin(yaw), 0, -cos(yaw))
 	var r := f.cross(Vector3.UP)
-	var descansa: Vector3 = pe + (f * 0.40 + r * 0.24 + Vector3(0, 0.98, 0)) * k
+	var descansa: Vector3 = pe + (f * 0.33 + r * 0.25 + Vector3(0, 1.33 + 0.006 * sin(relogio * 1.6), 0)) * k      # menu parado: a mão espera no ar, solta, na altura do peito
+	pl.mao_para = 0.0
 	if seg != "" and seg_t < 0.50 and dedo < 0:
 		# puxa a folha nova para a frente: a mão vai junto com a beira dela
 		pl.mao_abre = 0.8
 		holo.fio.visible = false
 		pl.dedo_em = holo2.no_mundo(Vector2(0.80, 0.55)) + holo2.global_transform.basis.z.normalized() * 0.07
 		solta_t = minf(solta_t, 0.5)
+		return
+	if dedo < 0 and (modo == "" or solta_t > (1.3 if modo == "palma" else 0.75)):
+		pl.mao_para = 1.0
+		pl.mao_abre = 1.0
+		pl.mao_gancho = 0.0
+		pl.mao_fase = 0.16
+		pl.mao_v = pl.mao_v.lerp(Vector2.ZERO, 1.0 - exp(-8.0 * dt))
+		holo.fio.visible = false
+		pl.dedo_em = (pl.dedo_em as Vector3).lerp(descansa, 1.0 - exp(-5.0 * dt)) if pl.dedo_em != Vector3.INF else descansa
 		return
 	var rola: bool = modo == "palma" or modo == "?" and era_palma
 	pl.mao_v = pl.mao_v.lerp(emp if rola else Vector2.ZERO, 1.0 - exp(-12.0 * dt))

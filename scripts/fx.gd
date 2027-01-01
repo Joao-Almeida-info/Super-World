@@ -55,7 +55,7 @@ func sound(n: String, pitch := 1.0, volume := 0.0) -> void:
 	next = (next + 1) % pool.size()
 	a.stream = _tomada(n)
 	a.bus = "Voz" if n.begins_with("voz") else "Efeitos"
-	a.pitch_scale = pitch * (1.0 if n == "sanfona" else randf_range(0.98, 1.02) if n.begins_with("gr_") else randf_range(0.93, 1.07))
+	a.pitch_scale = pitch * (1.0 if n == "sanfona" else randf_range(0.98, 1.02) if n.begins_with("gr_") or n.begins_with("voz") else randf_range(0.93, 1.07))
 	a.volume_db = volume
 	a.play()
 
@@ -475,7 +475,8 @@ func _process(delta: float) -> void:
 
 # voz de um lutador, no tom dele
 func voice(n: String, tone: float, volume := 0.0) -> void:
-	sound(n, tone, volume)
+	# o grito é de uma pessoa: quase não se mexe no tom, senão ela vira monstro ou esquilo. Fora disso a gravação vai crua
+	sound(n, clampf(1.0 + (tone - 1.0) * 0.45, 0.88, 1.12), volume)
 
 
 # rastro em arco do golpe

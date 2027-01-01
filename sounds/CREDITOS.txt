@@ -32,6 +32,5 @@ Ambientes, reunidos em https://github.com/rafaelmardojai/blanket:
 
 Golpes grandes (gr_*): montados em camadas por tools/camadas.py com as gravações CC0 acima e síntese própria
 
-Vozes de luta (voz_golpe*, voz_dor*, voz_impeto, voz_ki, voz_onda): gravações de gente, domínio público (CC0).
+Vozes de luta (voz_golpe*, voz_dor*, voz_impeto, voz_ki, voz_onda): gravações de gente, domínio público (CC0), cruas: só o volume foi acertado.
 - "80 CC0 creature SFX #2", rubberduck (opengameart.org)
-- "The Motion Monkey Free Retro Arcade Sounds Pack", The Motion Monkey

@@ -33,7 +33,10 @@ var primeira := true
 var texto := Control.new()
 var nome := Label.new()
 var dica := Label.new()
-var fio := ColorRect.new()
+var fio := Panel.new()
+var trilho := Panel.new()
+var faz := Label.new()          # o que está acontecendo
+var conta := Label.new()        # quantos por cento
 var ruido: ImageTexture
 var i := 0
 var era := 0
@@ -117,11 +120,37 @@ func _ready() -> void:
 		l[0].offset_top = l[2]
 		l[0].offset_bottom = l[3]
 		texto.add_child(l[0])
-	fio.color = Color(1.0, 0.80, 0.84, 0.9)
-	fio.anchor_top = 1.0
-	fio.anchor_bottom = 1.0
-	fio.offset_top = -5
-	tela.add_child(fio)
+	# a barrinha e a porcentagem: as mesmas para baixar e para abrir
+	for q in [trilho, fio]:
+		q.anchor_top = 1.0
+		q.anchor_bottom = 1.0
+		q.offset_left = 56
+		q.offset_top = -26
+		q.offset_bottom = -18
+		q.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tela.add_child(q)
+	trilho.anchor_right = 1.0
+	trilho.offset_right = -56
+	for w in [[trilho, Color(1, 1, 1, 0.20)], [fio, Color(1.0, 0.80, 0.84, 0.95)]]:
+		var b := StyleBoxFlat.new()
+		b.bg_color = w[1]
+		b.set_corner_radius_all(4)
+		w[0].add_theme_stylebox_override("panel", b)
+	for l in [[faz, 20, -56, 0.86], [conta, 34, -72, 1.0]]:
+		l[0].add_theme_font_size_override("font_size", l[1])
+		l[0].add_theme_color_override("font_color", Color(1, 1, 1, l[3]))
+		l[0].add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
+		l[0].add_theme_constant_override("shadow_offset_y", 2)
+		l[0].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		l[0].vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		l[0].anchor_left = 0.5
+		l[0].anchor_right = 1.0
+		l[0].anchor_top = 1.0
+		l[0].anchor_bottom = 1.0
+		l[0].offset_right = -56 if l[0] == conta else -146
+		l[0].offset_top = l[2] - 24
+		l[0].offset_bottom = -32 if l[0] == conta else -37
+		tela.add_child(l[0])
 	veu.color = Color(0.03, 0.04, 0.06, 0.0)
 	veu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veu.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -137,6 +166,13 @@ func _ready() -> void:
 	lados[0].q.visible = true
 	_escreve(i)
 	_pede_foto((i + 1) % CENAS.size())
+	await _atualiza()
+	_comeca()
+
+
+# daqui em diante o jogo é lido do disco. Só começa depois da atualização: o que já foi lido não se troca
+func _comeca() -> void:
+	faz.text = "Abrindo"
 	fila = PESADO.duplicate()
 	for p in PASTAS:
 		for f in DirAccess.get_files_at("res://" + p):
@@ -146,6 +182,95 @@ func _ready() -> void:
 	total = fila.size()
 	disco = Thread.new()
 	disco.start(_le_tudo)
+
+
+# ---------- ATUALIZAÇÃO, com a paisagem andando na frente
+# Quem abre o APK (boot.gd, que só muda com APK novo) também sabe atualizar, mas numa tela parada. Somando CASA ao número guardado,
+# ele entende que já está em dia e passa direto; quem compara de verdade é daqui.
+const CASA := 100000
+const PACK := "user://jogo.pck"
+const TEMP := "user://baixando.pck"
+const INFO := "user://atualizacao.json"
+var http: HTTPRequest
+var baixa := 0.0             # megas da atualização; 0: não está baixando
+func _guarda(d: Dictionary) -> void:
+	var g := FileAccess.open(INFO, FileAccess.WRITE)
+	if g:
+		g.store_string(JSON.stringify(d))
+
+
+func _atualiza() -> void:
+	if OS.has_feature("web") or not Engine.has_meta("sw_build") or not Engine.has_meta("sw_base"):
+		return
+	var tenho := int(Engine.get_meta("sw_build")) % CASA
+	Engine.set_meta("sw_build", tenho)
+	var eu = JSON.parse_string(FileAccess.get_file_as_string(INFO)) if FileAccess.file_exists(INFO) else null
+	if eu is Dictionary and int(eu.get("build", 0)) % CASA == tenho and int(eu.build) < CASA:
+		eu["build"] = tenho + CASA
+		_guarda(eu)
+	faz.text = "Procurando atualização"
+	http = HTTPRequest.new()
+	http.use_threads = true
+	http.timeout = 5.0
+	add_child(http)
+	var r := await _pede("versao.json?t=%d" % int(Time.get_unix_time_from_system()), "")
+	var la = JSON.parse_string(r.get_string_from_utf8()) if not r.is_empty() else null
+	var ruim := int(eu.get("bad", 0)) % CASA if eu is Dictionary else 0
+	if la is Dictionary and int(la.get("build", 0)) > tenho and int(la.build) != ruim and int(la.get("apk_min", 0)) <= int(ProjectSettings.get_setting("application/config/build", 0)):
+		await _baixa(la)
+	http.queue_free()
+	http = null
+	baixa = 0.0
+	alvo = 0.0
+	mostra = 0.0
+
+
+func _baixa(la: Dictionary) -> void:
+	var nova := str(la.get("name", ""))
+	baixa = maxf(float(la.get("size", 0)) / 1048576.0, 0.1)
+	http.timeout = 900.0
+	http.download_chunk_size = 262144
+	for vez_n in 2:
+		await _pede("index.pck?b=%d&n=%d" % [int(la.build), vez_n], TEMP)
+		if FileAccess.file_exists(TEMP):
+			break
+	if FileAccess.file_exists(TEMP):
+		# conferir sessenta megas leva meio segundo: em outra linha, para a paisagem não parar
+		faz.text = "Conferindo a versão " + nova
+		var c := Thread.new()
+		c.start(func() -> String: return FileAccess.get_sha256(TEMP))
+		while c.is_alive():
+			await get_tree().process_frame
+		if c.wait_to_finish() == str(la.get("sha256", "")):
+			while linha:             # ninguém pode estar lendo do jogo velho na hora da troca
+				await get_tree().process_frame
+			var para := ProjectSettings.globalize_path(PACK)
+			if FileAccess.file_exists(PACK):
+				DirAccess.remove_absolute(para)
+			if DirAccess.rename_absolute(ProjectSettings.globalize_path(TEMP), para) == OK:
+				_guarda({"build": int(la.build) + CASA, "name": nova, "tried": true, "ok": false})
+				if ProjectSettings.load_resource_pack(PACK, true):
+					Engine.set_meta("sw_version", nova)
+					Engine.set_meta("sw_build", int(la.build))
+					return
+		if FileAccess.file_exists(TEMP):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP))
+	# não deu: abre a que já está aqui, e tenta de novo da próxima vez
+	baixa = 0.0
+	faz.text = "Não deu para baixar agora. Abrindo a versão que você já tem"
+	await get_tree().create_timer(1.6).timeout
+
+
+func _pede(caminho: String, arquivo: String) -> PackedByteArray:
+	http.download_file = arquivo
+	if http.request(str(Engine.get_meta("sw_base")) + caminho) != OK:
+		return PackedByteArray()
+	var res: Array = await http.request_completed
+	if res[0] != HTTPRequest.RESULT_SUCCESS or res[1] != 200:
+		if arquivo != "" and FileAccess.file_exists(arquivo):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(arquivo))
+		return PackedByteArray()
+	return res[3]
 
 
 static func _abre(n: String) -> Image:
@@ -281,11 +406,20 @@ func _process(d: float) -> void:
 			t -= CADA
 			_pede_foto((i + 1) % CENAS.size())
 	_monta(minf(real, 0.45))
-	mostra = lerpf(mostra, alvo, 1.0 - exp(-d * 3.5))
-	fio.offset_right = get_viewport().get_visible_rect().size.x * mostra
+	if http and baixa > 0.0:
+		var ja := http.get_downloaded_bytes() / 1048576.0
+		if ja > 0.0 and faz.text.begins_with("Conferindo") == false:
+			alvo = clampf(ja / baixa, 0.0, 1.0)
+			faz.text = "Baixando a atualização   %d de %d MB" % [int(ja), ceili(baixa)]
+	mostra = lerpf(mostra, alvo, 1.0 - exp(-d * (9.0 if baixa > 0.0 else 3.5)))
+	fio.offset_right = 56.0 + maxf((get_viewport().get_visible_rect().size.x - 112.0) * mostra, 8.0)
+	conta.text = "%d%%" % roundi(mostra * 100.0)
+	conta.visible = disco != null or baixa > 0.0
 
 
 func _monta(d: float) -> void:
+	if disco == null and fase == 0:
+		return                     # ainda vendo se há versão nova
 	match fase:
 		0:      # as outras linhas leem e calculam; aqui só se olha se acabou
 			alvo = 0.70 * lidos / float(total)
@@ -351,7 +485,6 @@ func _notification(o: int) -> void:
 
 
 func _anota(k: String, v: bool) -> void:
-	const INFO := "user://atualizacao.json"
 	if fim or not Engine.has_meta("sw_build") or not FileAccess.file_exists(INFO):
 		return
 	var u = JSON.parse_string(FileAccess.get_file_as_string(INFO))

@@ -62,6 +62,10 @@ func veste(id: String) -> void:
 		corpo_e.queue_free()
 	corpo_e = modelo(id, f, brilho)
 	add_child(corpo_e)
+	medido.clear()
+	for q in tiras.values():
+		q.queue_free()
+	tiras.clear()
 	for q in casas + [par]:
 		if q:
 			q.queue_free()
@@ -158,7 +162,13 @@ func _process(delta: float) -> void:
 	var vis: bool = f.is_visible_in_tree() and f.visible and f.model.visible
 	for i in casas.size():
 		casas[i].visible = vis
+		if tiras.has(1.0 if i == 0 else -1.0):
+			tiras[1.0 if i == 0 else -1.0].visible = vis
 		if vis:
+			var ti = tiras.get(1.0 if i == 0 else -1.0)
+			if ti:
+				var ob: int = bacia
+				ti.global_transform = f.skeleton.global_transform * f.skeleton.get_bone_global_pose(ob) * f.skeleton.get_bone_global_rest(ob).affine_inverse()
 			casas[i].global_transform = (nas if i == 0 else descansa(-1.0)).scaled_local(Vector3.ONE * esc * alvo)
 	if k <= 0.0:
 		global_transform = nas.scaled_local(Vector3.ONE * esc * alvo)
@@ -239,21 +249,96 @@ func descansa(lado: float) -> Transform3D:
 		bacia = sk.find_bone("pelvis")
 	var osso := costas if dorme == "costas" else bacia
 	var e: Transform3D = sk.global_transform * sk.get_bone_global_pose(osso) * sk.get_bone_global_rest(osso).affine_inverse()
-	var eb := e.basis.orthonormalized()
-	var g: float = f.thick
+	var r := _no_corpo(lado)
+	return Transform3D(e.basis.orthonormalized() * r.basis, e * r.origin)
+
+
+# o lugar dela no corpo parado, já encostado na roupa. Cada corpo tem a sua cintura: quem diz a distância é a malha, não um número
+var medido := {}
+func _no_corpo(lado: float) -> Transform3D:
+	var l: Dictionary = f.look if f.get("look") is Dictionary else {}
+	var ch := "%s %s %s %s %s %s" % [dorme, letra, lado, l.get("cut", 0), l.get("build", 1), l.get("baixo", 0)]
+	if medido.has(ch):
+		return medido[ch]
+	medido.erase(medido.keys().filter(func(q): return q.begins_with("%s %s %s" % [dorme, letra, lado])).front() if not medido.is_empty() else null)      # trocou de corpo ou de roupa: as tiras são outras
+	var t := Transform3D()
+	var extra := 0.0
 	if dorme == "costas":
-		var fora := 0.028 if letra == "b" else 0.0
-		return Transform3D(eb * Basis(Vector3.BACK, 0.62) * Basis(Vector3.RIGHT, PI * 0.5), e * Vector3(0.05, 1.16, -0.205 - g * 0.6 - fora))
-	var z: Vector3           # para onde a ponta olha
-	var x: Vector3           # o dorso
-	var o: Vector3           # a boca da bainha
-	if dorme == "quadril":
-		z = Vector3(0.16, -0.50 if letra != "n" else -0.34, -0.86).normalized()
-		x = Vector3(0.0, -1.0, 0.0)
-		o = Vector3(0.200 + g * 1.4, 1.00, 0.13)
+		t = Transform3D(Basis(Vector3.BACK, 0.62) * Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.05, 1.16, -0.2))
+		extra = 0.012 + (0.028 if letra == "b" else 0.0)
 	else:
-		z = Vector3(0.93 * lado, -0.36, -0.02).normalized()
-		x = Vector3(0.0, -1.0, 0.0)
-		o = Vector3(-0.235 * lado, 1.09, -0.185 - g * 1.2 - (0.045 if lado < 0.0 else 0.0))
-	x = (x - z * x.dot(z)).normalized()
-	return Transform3D(eb * Basis(x, z.cross(x), z), e * (o + z * 0.44 * tam))
+		var z: Vector3           # para onde a ponta olha
+		var x := Vector3(0.0, -1.0, 0.0)           # o dorso
+		var o: Vector3           # a boca da bainha
+		if dorme == "quadril":
+			z = Vector3(0.16, -0.50 if letra != "n" else -0.34, -0.86).normalized()
+			o = Vector3(0.20, 1.03, 0.10)
+			extra = -0.014          # ela aperta a calça
+		else:
+			z = Vector3(0.93 * lado, -0.36, -0.02).normalized()
+			o = Vector3(-0.235 * lado, 1.09, -0.185)
+			extra = 0.058 * tam if lado < 0.0 else 0.0
+		x = (x - z * x.dot(z)).normalized()
+		t = Transform3D(Basis(x, z.cross(x), z), o + z * 0.44 * tam)
+	# a face que olha para fora do corpo
+	var n := t.basis.y
+	if n.dot(Vector3(t.origin.x, 0, t.origin.z) if dorme != "costas" else Vector3.FORWARD) < 0.0:
+		n = -n
+	var maior := -INF
+	var pertos := [[t * Vector3(0, 0, -0.34 * tam), INF, Vector3.ZERO], [t * Vector3(0, 0, 0.16 * tam), INF, Vector3.ZERO]]      # onde cada tira sai do cinto
+	var inv := t.affine_inverse()
+	for m in f.skeleton.find_children("*", "MeshInstance3D", true, false):
+		if m.skin == null or not m.visible or m.mesh == null or m.is_queued_for_deletion():
+			continue
+		for i in m.mesh.get_surface_count():
+			for v in (m.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				if absf(v.x) > 0.27 or v.y < 0.62 or v.y > 1.46:
+					continue
+				if v.y > 1.00 and v.y < 1.08:
+					for c in pertos:
+						var dd := Vector2(v.x - c[0].x, v.z - c[0].z).length()
+						if dd < c[1]:
+							c[1] = dd
+							c[2] = v
+				if dorme == "quadril" and v.y < 0.80:
+					continue
+				var q := inv * v
+				if absf(q.x) < 0.085 * tam / NA_MAO and q.z > -0.44 * tam and q.z < tam:
+					maior = maxf(maior, v.dot(n))
+	if maior > -INF:
+		var gordo: float = maxf(0.0, f.thick - 0.020)
+		t.origin += n * (maior + gordo + 0.032 * tam + extra - t.origin.dot(n))
+	medido[ch] = t
+	_tiras(t, n, pertos, lado)
+	return t
+
+
+# as tiras de couro: saem do cinto, dão a volta na bainha e seguram o peso dela
+var tiras := {}
+func _tiras(t: Transform3D, n: Vector3, pertos: Array, lado: float) -> void:
+	if tiras.has(lado):
+		tiras[lado].queue_free()
+		tiras.erase(lado)
+	if dorme == "costas" or pertos[0][1] == INF:
+		return
+	var pecas := []
+	var l: float = {"f": 0.118}.get(letra, 0.088) * tam
+	var h := 0.040 * tam
+	for i in 2:
+		var z: float = [-0.30, 0.16][i] * tam
+		var meio := t * Vector3(0.24 * pow(z / tam + 0.44, 2.0) / 2.07 * tam if letra == "m" else 0.0, 0, z)
+		var x := t.basis.x
+		var volta := []
+		for k in 13:
+			var a := TAU * k / 12.0
+			volta.append(meio + x * cos(a) * l * 0.95 + n * sin(a) * h)
+		pecas.append([Forja.cano(volta, volta.map(func(_q): return [0.006, 0.006]), 5), 0])
+		var topo := meio - x * l * 0.95      # o dorso olha para baixo: a beirada de cima é a outra
+		var cinto: Vector3 = pertos[i][2] + Vector3(pertos[i][2].x, 0, pertos[i][2].z).normalized() * (maxf(0.0, f.thick - 0.020) + 0.002)
+		cinto.y = 1.045
+		pecas.append([Forja.cano([cinto - Vector3(pertos[i][2].x, 0, pertos[i][2].z).normalized() * 0.03, cinto, cinto.lerp(topo, 0.5) - Vector3(0, 0.006, 0), topo], [0.0065, 0.0065, 0.0065, 0.0065], 6), 0])
+	var couro := Color(0.34, 0.20, 0.12)
+	var cor_t := Forja.junta(f, pecas, [couro, couro, couro], brilho)
+	add_child(cor_t)
+	cor_t.top_level = true
+	tiras[lado] = cor_t

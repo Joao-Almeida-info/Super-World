@@ -351,7 +351,7 @@ func _start_hit(i: int, pronta: Array = []) -> void:
 	if i == chain.size() - 1:
 		fx.voice("voz_golpe3", tone)
 	elif randf() < 0.45:
-		fx.voice("voz_golpe%d" % [1, 2, 4, 5].pick_random(), tone, -3.0)
+		fx.voice("voz_golpe%d" % [1, 2, 4].pick_random(), tone, -3.0)
 
 
 var pers_voava := false

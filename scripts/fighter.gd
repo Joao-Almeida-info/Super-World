@@ -2174,6 +2174,7 @@ func _body_layers() -> void:
 	_contact()
 	_galho()
 	_colide(get_process_delta_time())
+	_empunha(get_process_delta_time())
 	_limite_coluna()
 	for b in COLUNA:
 		osso_nosso[b] = skeleton.get_bone_pose_rotation(skeleton.find_bone(b))
@@ -3026,6 +3027,9 @@ var mao_p := 0.3               # o quanto o punho dobra agora, em radianos a par
 var mao_fase := 0.3            # 0 estendida, 1 dobrada para baixo
 var mao_gancho := 0.0          # 1: dedos curvos, a mão voltando para outra puxada
 var mao_g := 0.0
+var mao_para := 0.0            # 1: menu parado, a mão espera no ar (foto da mão do João)
+var mao_pa := 0.0
+const MAO_PARADA := [[0.13, 0.30, 0.20], [0.15, 0.33, 0.21], [0.64, 0.72, 0.46], [0.76, 0.76, 0.50]]
 var mao_at := 0.0              # o atraso dos dedos
 const MAO_DOIS := [[0.08, 0.13, 0.10], [0.13, 0.17, 0.12], [0.86, 0.80, 0.50], [0.92, 0.84, 0.52]]
 const MAO_GANCHO := [[0.36, 0.60, 0.42], [0.42, 0.64, 0.44], [0.88, 0.84, 0.54], [0.94, 0.88, 0.56]]
@@ -3063,11 +3067,12 @@ func _aponta(delta: float) -> void:
 		# DOIS DEDOS, como no vídeo do João: o punho puxa, indicador e médio varrem o ar atrás dele, anelar e mindinho ficam recolhidos.
 		# mao_fase diz ONDE o gesto está (0 estendido para a folha, 1 dobrado para baixo): dedo parado, mão parada no meio do caminho.
 		var dm := minf(delta, 0.033)
-		mao_pv += ((lerpf(-0.28, 1.18, mao_fase) - mao_p) * 210.0 - mao_pv * 21.0) * dm
+		mao_pv += ((lerpf(-0.28, 1.02, mao_fase) - mao_p) * 210.0 - mao_pv * 21.0) * dm
 		mao_p += mao_pv * dm
 		mao_yv += ((0.95 * clampf(mao_v.x, -0.8, 0.8) - mao_y) * 120.0 - mao_yv * 12.5) * dm
 		mao_y += mao_yv * dm
 		mao_g += (mao_gancho - mao_g) * (1.0 - exp(-13.0 * dm))
+		mao_pa += (mao_para - mao_pa) * (1.0 - exp(-7.0 * dm))
 		# quem manda é o antebraço: a mão dobra a partir dele, e o pulso quase não sai do lugar
 		var ante := Vector3(0, 0.35, 0.94).normalized()
 		var goal := dedo_p
@@ -3086,17 +3091,71 @@ func _aponta(delta: float) -> void:
 		for i in 5:
 			var q := smoothstep(0.0, 1.0, clampf(mao_va * 1.5 - i * 0.12, 0.0, 1.0))
 			if i == 4:
-				ded_m[4] = lerpf(ded_m[4], clampf(lerpf(0.16, 0.44, mao_g) + mao_at * 0.25, 0.05, 0.9), q)
+				ded_m[4] = lerpf(ded_m[4], clampf(lerpf(lerpf(0.16, 0.44, mao_g), 0.40, mao_pa) + mao_at * 0.25, 0.05, 0.9), q)
 				continue
 			var atr: float = mao_at * [1.0, 0.85, 0.25, 0.35][i]
 			for j in 3:
-				var ab: float = lerpf(MAO_DOIS[i][j], MAO_GANCHO[i][j], mao_g) + atr * [1.0, 0.7, 0.4][j]
+				var ab: float = lerpf(lerpf(MAO_DOIS[i][j], MAO_GANCHO[i][j], mao_g), MAO_PARADA[i][j], mao_pa) + atr * [1.0, 0.7, 0.4][j]
 				var era: float = ded_m[i][j] if ded_m[i] is Array else ded_m[i]
 				if not ded_m[i] is Array:
 					ded_m[i] = [era, era, era]
 				ded_m[i][j] = lerpf(era, ab, q)
 	_arm("r", alvo, w, mao, COTO)
 	_dedos("r", ded_m, 0.0, w)
+
+
+# QUEM SEGURA UMA ESPADA: os dedos fecham no cabo e o braço inteiro ajuda a virar a mão. Passou de uns 70 graus, o pulso dói:
+# o cotovelo procura o lugar que alivia e o antebraço leva metade do giro. A mão e a lâmina ficam onde a pose mandou.
+var emp_s := {"r": 0.0, "l": 0.0}
+func _empunha(delta: float) -> void:
+	if prancha == null or prancha.mao <= 0.0 or prancha.k >= 1.0:
+		emp_s["r"] = 0.0
+		emp_s["l"] = 0.0
+		return
+	var w: float = smoothstep(0.0, 1.0, prancha.mao)
+	for sd in (["r", "l"] if prancha.par else ["r"]):
+		var hi := skeleton.find_bone("hand_" + sd)
+		var S := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
+		var E := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin
+		var gh := skeleton.get_bone_global_pose(hi)
+		var bh := gh.basis.orthonormalized()
+		var L := bh * skeleton.get_bone_global_rest(hi).basis.orthonormalized().inverse() * Vector3(0, 0, 1)
+		var d := (gh.origin - S).normalized()
+		var polo := (E - S) - d * (E - S).dot(d)
+		var fora := Vector3(-0.7 if sd == "r" else 0.7, -0.6, -0.4)
+		if polo.length() < 0.012:
+			polo = fora - d * fora.dot(d)
+		polo = polo.normalized()
+		var lp := L - d * L.dot(d)
+		var melhor := 0.0
+		if lp.length() > 0.15:
+			var ganha := INF
+			for n in 15:
+				var g := (n - 7) * 0.20
+				var q := polo.rotated(d, g)
+				var sobra := maxf(0.0, (-q).angle_to(lp) - 1.20) * lp.length()
+				# cotovelo não entra no corpo nem sobe acima do ombro
+				var custo := sobra * sobra * 2.2 + g * g * 0.35 + maxf(0.0, q.y - 0.15) * 2.0 + maxf(0.0, -q.dot(fora) + 0.05) * 1.6
+				if custo < ganha:
+					ganha = custo
+					melhor = g
+		emp_s[sd] = lerpf(emp_s[sd], melhor, 1.0 - exp(-12.0 * delta))
+		_arm(sd, gh.origin, 1.0, bh, polo.rotated(d, emp_s[sd] * w))
+		_fecha_mao(sd, w)
+
+
+# fecha a mão num cabo, por cima do que a animação deixou
+func _fecha_mao(sd: String, w: float) -> void:
+	var antes := []
+	for f in ["index", "middle", "ring", "pinky", "thumb"]:
+		for j in 3:
+			var i := skeleton.find_bone("%s_0%d_%s" % [f, j + 1, sd])
+			if i >= 0:
+				antes.append([i, skeleton.get_bone_pose_rotation(i)])
+	_fingers(sd, 1.0)
+	if w < 1.0:
+		for q in antes:
+			skeleton.set_bone_pose_rotation(q[0], (q[1] as Quaternion).slerp(skeleton.get_bone_pose_rotation(q[0]), w))
 
 
 # a mão que aponta: indicador reto, os outros recolhidos junta por junta, o polegar deitado por cima do médio

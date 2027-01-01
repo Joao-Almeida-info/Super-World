@@ -1657,7 +1657,7 @@ static func _lamina_anda(sk: Skeleton3D, f: Callable, fr: Array, tr: Array) -> v
 					d = f.call(Vector3(9, 0, 0), Vector3(7 + 3.0 * b2, -15 + 13 * s, -3.0 * s2), Vector3(2, 0, 0), Vector3(-0.37, 0.90 - 0.020 * b2, -0.10 + 0.075 * s2), Vector3(-0.17 - 0.05 * s3, -0.27 - 0.07 * b3, -0.94), fr, tr, false,
 						Vector3(lerpf(0.10, 0.33, s * 0.5 + 0.5), lerpf(1.24, 0.98, s2 * 0.5 + 0.5), lerpf(0.36, -0.20, s * 0.5 + 0.5)))
 				"anda":
-					d = f.call(Vector3(2, 0, 0), Vector3(2, -4 + 6 * s, 0), Vector3(1, 0, 0), Vector3(-0.31, 0.83 - 0.006 * b2, 0.02 + 0.05 * s2), Vector3(-0.16, -0.60 - 0.03 * s3, -0.78), fr, tr, false,
+					d = f.call(Vector3(2, 0, 0), Vector3(2, -4 + 6 * s, 0), Vector3(1, 0, 0), Vector3(-0.31, 0.84 - 0.006 * b2, 0.03 + 0.05 * s2), Vector3(-0.22, -0.55 - 0.03 * s3, 0.80), fr, tr, false,
 						Vector3(0.29, 0.90 + 0.02 * absf(s2), 0.02 - 0.15 * s2))
 				"fuga":
 					# na última velocidade o braço vai com o vento, e a lâmina vira um leme
