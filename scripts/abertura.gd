@@ -106,8 +106,11 @@ func start() -> void:
 	var e: Environment = main.world.env
 	perto0 = main.camera.near
 	fundo0 = [e.background_mode, e.background_color, e.fog_enabled]
-	main.ajustes.now = ""
-	main.ajustes.music("")
+	# só o rap toca aqui: a música que estiver tocando sai, e nenhuma outra entra até acabar
+	main.ajustes.music("", 0.35)
+	main.ajustes.calada = true
+	for n in main.fx.loops:      # nem grilo, vento ou chuva do mundo que ficou lá fora
+		main.fx.loop_sound(n, false)
 	main.player.visible = false
 	var l: Dictionary = Look.full((main.player.look as Dictionary).duplicate())
 	ac = Look.AURAS[int(l.get("aura", 1))]
@@ -168,8 +171,14 @@ func stop() -> void:
 	serra = null
 	main.world.vistas = null
 	vistas = null
+	main.ajustes.calada = false
 	if is_instance_valid(tema_):
-		tema_.queue_free()
+		# pulou no meio: o rap abaixa em vez de cortar seco
+		var velho := tema_
+		var tw := create_tween()
+		tw.tween_property(velho, "volume_db", -50.0, 0.5)
+		tw.tween_callback(velho.queue_free)
+	tema_ = null
 	main.world.gray = 0.0
 	for k in main.world.chunks:
 		main.world.chunks[k].visible = true
