@@ -46,6 +46,19 @@ var toque_a := Vector2.ZERO
 var toque_t := 0.0
 var desl := Vector2.ZERO      # quanto a palma já empurrou, em alturas de tela
 var emp := Vector2.ZERO       # e a que velocidade
+# ROLAR: a lista gruda no dedo, solta desliza e freia sozinha, e encostar segura ela onde estiver
+var lista: ScrollContainer = null
+var l_pos := 0.0              # onde ela está, com vírgula; fora de 0..fim é o elástico da beirada
+var l_v := 0.0                # a que velocidade desliza sozinha
+var l_k := 900.0              # quanto de lista cabe em uma altura de tela, na inclinação da folha
+var l_rast: Array = []        # por onde o dedo passou no último décimo de segundo
+var relogio := 0.0
+var pegou := false            # encostou com ela andando: segura, não clica
+var g_lado := 0               # 1 puxando para baixo, -1 empurrando para cima
+var g_curso := 0.0            # onde a mão está dentro do gesto, de 0 a 1
+var enviou := Vector2.ZERO
+const L_FREIO := 0.40         # segundos: a velocidade cai para um terço nesse tempo
+const G_CURSO := 0.24         # alturas de tela para o punho dobrar inteiro
 var olho_i := -1              # dedo na câmera
 var cy := 0.0                 # para onde a câmera olha: ela vai na frente, o corpo vira atrás
 var cp := 0.0
@@ -432,6 +445,7 @@ func _fecha() -> void:
 
 
 func _process(delta: float) -> void:
+	_desliza(delta)
 	if not visible:
 		return
 	t += delta
@@ -538,8 +552,8 @@ func _poe_uma(h, f: Vector3, r: Vector3, k: float, fr_d: float, lado: float, vir
 	h.global_transform = Transform3D(b.scaled(Vector3.ONE * k * tam), c)
 
 
-# a mão tem dois gestos. CLIQUE: o indicador encosta no ponto, cutuca e recua. ROLAR: a palma aberta empurra o ar, longe da folha,
-# e não tampa o que está passando. Sem ninguém mexendo, ela desce para a frente do peito e depois solta.
+# a mão tem dois gestos. CLIQUE: o indicador encosta no ponto, cutuca e recua. ROLAR: dois dedos varrem o ar puxados pelo punho, perto da folha,
+# e não tampam o que está passando. Sem ninguém mexendo, ela desce para a frente do peito e depois solta.
 func _mao(pl) -> void:
 	if t < 0.72 and not saindo or saindo or pl.gesto == "p/menu" and dedo < 0:
 		if saindo:
@@ -567,6 +581,18 @@ func _mao(pl) -> void:
 	pl.mao_v = pl.mao_v.lerp(emp if rola else Vector2.ZERO, 1.0 - exp(-12.0 * dt))
 	if rola:
 		pl.mao_abre = 1.0
+		# segurando: a mão fica onde o dedo dele está. Soltou: termina o gesto, curva os dedos, volta e espera pronta
+		if dedo >= 0:
+			pl.mao_gancho = 0.0
+			pl.mao_fase = g_curso
+		elif solta_t < 0.24:
+			pl.mao_fase = clampf(g_curso + g_lado * minf(absf(l_v) / 900.0, 1.0), 0.0, 1.0)
+		elif solta_t < 0.62:
+			pl.mao_gancho = 1.0
+			pl.mao_fase = 0.35
+		else:
+			pl.mao_gancho = 0.45
+			pl.mao_fase = 0.22 if g_lado >= 0 else 0.60
 		holo.fio.visible = false
 		if dedo < 0:
 			desl += emp * 0.8 * dt      # o embalo leva a mão mais um pouco
@@ -574,7 +600,7 @@ func _mao(pl) -> void:
 		desl = desl.limit_length(0.30)
 		# em cima do que está rolando, na linha do dedo de quem joga, com um palmo de ar até a folha
 		var hp = toca_h if toca_h != null else holo
-		var e: Vector3 = _alcanca(pl, hp.no_mundo(uv_o.lerp(ult, 0.70)) + hp.global_transform.basis.z.normalized() * lerpf(0.13, 0.07, clampf(pl.mao_v.length() * 1.6, 0.0, 1.0)) * k + (r * desl.x - Vector3(0, desl.y, 0)) * k, -0.17)
+		var e: Vector3 = _alcanca(pl, hp.no_mundo(uv_o.lerp(ult, 0.70)) + hp.global_transform.basis.z.normalized() * 0.14 * k + (r * desl.x - Vector3(0, desl.y, 0)) * k, -0.17)
 		pl.dedo_em = e.lerp(descansa, smoothstep(0.9, 2.0, solta_t) if dedo < 0 else 0.0)
 		return
 	pl.mao_abre = 0.35 if modo == "?" else smoothstep(0.35, 0.8, solta_t)      # clicou, recuou, a mão relaxa
@@ -667,6 +693,16 @@ func _desce(i: int, pos: Vector2) -> void:
 		dedo = i
 		dedo_uv = uv
 		era_palma = modo == "palma" and solta_t < 1.8
+		pegou = false
+		if is_instance_valid(lista):
+			pegou = (absf(l_v) > 50.0 or l_pos != clampf(l_pos, 0.0, _fim_lista())) and _lista(uv) == lista
+			if not pegou:
+				l_pos = clampf(l_pos, 0.0, _fim_lista())
+				_poe_lista()
+				lista = null
+		l_v = 0.0
+		l_rast = []
+		enviou = uv
 		uv_o = uv
 		solta_t = 0.0
 		modo = "?"
@@ -676,7 +712,15 @@ func _desce(i: int, pos: Vector2) -> void:
 		desl = Vector2.ZERO
 		emp = Vector2.ZERO
 		toca_h.toca(uv)
+		if pegou:
+			modo = "palma"
+			g_curso = 0.52        # freou com a mão no meio do caminho
+			if not bolso:
+				main.ajustes.buzz(16)
+			return
 		toca_h.manda(uv, "desce")
+		if era_palma:
+			g_curso = 0.0 if g_lado >= 0 else 1.0      # já arma a próxima puxada
 		if not bolso:
 			main.ajustes.buzz(8)
 	elif uv.x < 0.0 and bolso:
@@ -713,24 +757,114 @@ func _arrasta(i: int, pos: Vector2) -> void:
 		var d := (pos - toque_a) / get_viewport_rect().size.y
 		if modo == "?" and pos.distance_to(toque_o) > 14.0:
 			# barra dos ajustes se puxa com a ponta do dedo; lista se empurra com a mão
-			modo = "ponta" if aba == "ajustes" and toca_h == holo or bolso else "palma"
-			if modo == "palma" and not bolso:
+			var em_pe: bool = absf(pos.y - toque_o.y) > absf(pos.x - toque_o.x)
+			modo = "ponta" if aba == "ajustes" and toca_h == holo and not em_pe or bolso else "palma"
+			if modo == "palma":
 				main.fx.sound("dodge", 1.7, -20.0)
-				if toca_h == holo2 and seg == "livro":
-					toca_h.manda(Vector2(-1, -1), "sobe")      # larga o botão que estava debaixo: isto é virar a página
+				_pega_lista(uv_o, em_pe)
+				g_lado = (1 if pos.y > toque_o.y else -1) if em_pe else 0
+				g_curso = [1.0, 0.35, 0.0][g_lado + 1]
 		if modo == "palma":
 			desl += d
-			if toca_h == holo2 and seg == "livro" and is_instance_valid(livro2.rolo):
-				livro2.rolo.scroll_vertical -= int(d.y * 1050.0)      # texto comprido sobe com a mão
+			if pegou and g_lado == 0 and absf(d.y) > 0.0:
+				g_lado = 1 if d.y > 0.0 else -1
+			if g_lado != 0:
+				if absf(d.y) > 0.002:
+					g_lado = 1 if d.y > 0.0 else -1
+				g_curso = clampf(g_curso + d.y / G_CURSO, 0.0, 1.0)
+			if is_instance_valid(lista):
+				l_pos -= d.y * l_k
+				l_rast.append([relogio, l_pos])
+				_poe_lista()
 			emp = emp.lerp(d / maxf(get_process_delta_time(), 0.004) * 0.5, 0.5).limit_length(1.4)
 		toque_a = pos
 		var uv := _uv(pos)
 		if uv.x < 0.0:
 			return
-		if not (toca_h == holo2 and seg == "livro"):
-			toca_h.manda(uv, "move", uv - dedo_uv)
+		if modo != "?" and not is_instance_valid(lista) and not (toca_h == holo2 and seg == "livro"):
+			toca_h.manda(uv, "move", uv - enviou)
+			enviou = uv
 		dedo_uv = uv
 		solta_t = 0.0
+
+
+# a lista que está debaixo do ponto (nenhuma: null)
+func _lista(uv: Vector2) -> ScrollContainer:
+	if toca_h == holo2:
+		return livro2.rolo if seg == "livro" and is_instance_valid(livro2.rolo) else null
+	# em cima do título também rola: a lista daquela tela é uma só
+	var p := uv * Holo.TAM * Holo.NIT
+	for x in holo.sv.find_children("*", "ScrollContainer", true, false):
+		var sc: ScrollContainer = x
+		if sc.is_visible_in_tree():
+			var q := sc.get_global_transform().affine_inverse() * p
+			if q.x >= 0.0 and q.x <= sc.size.x:
+				return sc
+	return null
+
+
+func _pega_lista(uv: Vector2, em_pe: bool) -> void:
+	lista = _lista(uv) if em_pe else null
+	if lista == null:
+		if toca_h == holo2 and seg == "livro":
+			toca_h.manda(Vector2(-1, -1), "sobe")      # larga o botão que estava debaixo: isto é virar a página
+		return
+	# larga o que estava debaixo do dedo: rolar não é clicar
+	lista.propagate_notification(Control.NOTIFICATION_SCROLL_BEGIN)
+	toca_h.manda(Vector2(-1, -1), "move")
+	toca_h.manda(Vector2(-1, -1), "sobe")
+	lista.propagate_notification(Control.NOTIFICATION_SCROLL_END)
+	l_pos = lista.scroll_vertical
+	# a folha é inclinada: a lista tem que andar o mesmo que o dedo anda NA FOLHA
+	var h := get_viewport_rect().size.y
+	var b := _uv(toque_o + Vector2(0, -h * 0.05))
+	var c := _uv(toque_o + Vector2(0, h * 0.05))
+	l_k = 900.0
+	if b.x >= 0.0 and c.x >= 0.0:
+		l_k = clampf((c.y - b.y) * Holo.TAM.y / 0.10, 400.0, 2400.0)
+
+
+func _fim_lista() -> float:
+	var b := lista.get_v_scroll_bar()
+	return maxf(b.max_value - b.page, 0.0)
+
+
+# põe a lista no lugar; passou da beirada, ela cede cada vez menos, como elástico
+func _poe_lista() -> void:
+	var fim := _fim_lista()
+	var certo := clampf(l_pos, 0.0, fim)
+	lista.scroll_vertical = roundi(certo)
+	var x := l_pos - certo
+	for q in lista.get_children():
+		if q is Control and not q is ScrollBar:
+			q.position.y = -lista.scroll_vertical - signf(x) * (1.0 - 1.0 / (absf(x) * 0.40 / lista.size.y + 1.0)) * lista.size.y
+
+
+# ela anda sozinha: freia macio, e na beirada volta
+func _desliza(dt: float) -> void:
+	relogio += dt
+	while l_rast.size() > 2 and relogio - l_rast[0][0] > 0.10:
+		l_rast.pop_front()
+	if lista == null:
+		return
+	if not is_instance_valid(lista):
+		lista = null
+		l_v = 0.0
+		return
+	if dedo >= 0 and modo == "palma":
+		return
+	var fora := l_pos - clampf(l_pos, 0.0, _fim_lista())
+	if l_v == 0.0 and fora == 0.0:
+		return
+	l_pos += l_v * L_FREIO * (1.0 - exp(-dt / L_FREIO))
+	l_v *= exp(-dt / (L_FREIO if fora == 0.0 else 0.06))
+	if absf(l_v) < 14.0:
+		l_v = 0.0
+	if fora != 0.0:
+		l_pos -= fora * (1.0 - exp(-11.0 * dt))
+		if absf(fora) < 0.6 and l_v == 0.0:
+			l_pos = clampf(l_pos, 0.0, _fim_lista())
+	_poe_lista()
 
 
 func _sobe(i: int, pos: Vector2) -> void:
@@ -751,13 +885,23 @@ func _sobe(i: int, pos: Vector2) -> void:
 		desl = Vector2.ZERO
 		if modo == "?":
 			modo = "ponta"            # soltou sem arrastar: era clique, e agora ele cutuca
-		if toca_h == holo2 and seg == "livro" and modo == "palma":
+		if toca_h == holo2 and seg == "livro" and modo == "palma" and not is_instance_valid(lista):
 			var dx := (pos.x - toque_o.x) / get_viewport_rect().size.y
 			var b: Button = livro2.next if dx < 0.0 else livro2.prev
 			if absf(dx) > 0.10 and absf(dx) > absf(pos.y - toque_o.y) / get_viewport_rect().size.y and b.visible and not b.disabled:
 				main.fx.sound("bipe", 2.0, -10.0)
 				b.pressed.emit()
 			return
+		if modo == "palma" and is_instance_valid(lista):
+			# a velocidade é a do último décimo de segundo: quem parou o dedo antes de soltar não joga a lista
+			if l_rast.size() > 1 and relogio - l_rast[-1][0] < 0.06:
+				l_v = clampf((l_rast[-1][1] - l_rast[0][1]) / maxf(relogio - l_rast[0][0], 0.016), -4200.0, 4200.0)
+			if absf(l_v) < 60.0:
+				l_v = 0.0
+			l_rast = []
+			pegou = false
+			return
+		pegou = false
 		toca_h.manda(dedo_uv, "sobe")
 
 
