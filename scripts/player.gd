@@ -305,6 +305,7 @@ func power() -> float:
 	return (1.0 + dmg_bonus) * ([1.35, 1.6, 2.0, 2.4][form] if impeto > 0.0 else 1.0)
 
 
+var volta := VOLTA
 var ramo := ""               # botão pesado ou estocada apertado no meio da sequência
 var chegou_v := 0.0            # a velocidade com que ele chegou
 func _start_hit(i: int, pronta: Array = []) -> void:
@@ -331,11 +332,16 @@ func _start_hit(i: int, pronta: Array = []) -> void:
 	stored = ""
 	var tm: Array = Poses.times[c[0].trim_prefix("p/")]   # armado, contato, fim do contato, fim
 	var arma: float = ARMA[chain[i]] * (float(lamina()["arma"]) if armado else 1.0)
+	if armado:
+		# tocou, cortou: da ponta do dedo até a lâmina chegar nunca passa disto (o João sentiu a espada lerda e apanhava armando)
+		var pes: bool = i == 0 and chain[0] in ["lam_n3", "lam_%s4" % lam_letra()]
+		arma = maxf(arma, (tm[1] - 0.015) / ((0.42 if pes else (0.28 if i == 0 else 0.33)) if pesada() else (0.36 if pes else (0.19 if i == 0 else 0.23))))
+	volta = 1.45 if armado else VOLTA
 	hit_at = (tm[1] - 0.015) / arma
 	arm_at = tm[0] / arma
-	chain_at = hit_at + (tm[2] - tm[1]) / VOLTA + 0.02
+	chain_at = hit_at + (tm[2] - tm[1]) / volta + 0.02
 	get_parent().treino.did("hit")
-	start_action("atk", hit_at + (tm[3] - tm[1]) / VOLTA - 0.10)
+	start_action("atk", hit_at + (tm[3] - tm[1]) / volta - 0.10)
 	solto = false
 	var e := _target(6.0)
 	foe_hit = e
@@ -1472,7 +1478,7 @@ func pesada() -> bool:
 	return lamina().get("pesada", false)
 
 
-# GOLPE CARREGADO (só a Nanquim): segurou o ataque enquanto armava o primeiro golpe
+# GOLPE CARREGADO (só a Nanquim): segurou o PESADO. O botão de atacar nunca carrega: tocar é cortar
 func _carrega() -> void:
 	start_action("nq_carga", 9.0)
 	stored = ""
@@ -1879,10 +1885,7 @@ func _update_action(delta: float) -> void:
 				wooshed = true
 				_nq_risco()
 		"atk":
-			if combo == 0 and t > 0.30 and t < arm_at and fim_k == 1.0 and armado and pesada() and main.btn["atk"] and ki >= 35.0:
-				_carrega()
-				return
-			if combo == 0 and armado and main.btn["pes"] and t > minf(0.17, hit_at * 0.70) and t < hit_at and fim_k == 1.0 and chain[0] in ["lam_n3", "lam_%s4" % lam_letra()]:
+			if combo == 0 and armado and main.btn["pes"] and t > hit_at * 0.74 and t < hit_at and fim_k == 1.0 and chain[0] in ["lam_n3", "lam_%s4" % lam_letra()]:
 				# segurou o pesado: em vez de descer, ela volta para o quadril
 				if lam_letra() == "n":
 					if ki >= 35.0:
@@ -1927,7 +1930,7 @@ func _update_action(delta: float) -> void:
 				_do_hit()
 			if did_hit and not solto and hold <= 0.0:
 				solto = true
-				anim.play(anim.assigned_animation, -1, VOLTA)
+				anim.play(anim.assigned_animation, -1, volta)
 			if did_hit and main.btn["blk"] and t > hit_at + 0.05 and fim_k == 1.0:
 				# defender corta a volta do golpe
 				action = ""

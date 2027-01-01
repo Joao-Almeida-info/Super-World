@@ -1,9 +1,8 @@
 extends Node3D
-# O mundo respirando: o caramelo, galinhas, passarinhos, chuva, neve, areia, grilos e galo.
+# O mundo respirando: galinhas, passarinhos, chuva, neve, areia, grilos e galo.
 const Bicho = preload("res://scripts/bicho.gd")
 const Fighter = preload("res://scripts/fighter.gd")
 var main
-var dog: Node3D
 var hens: Array = []       # [bicho, casa, alvo, espera]
 var coop := ""
 var birds: Array = []      # [nó, centro, raio, altura, giro, susto]
@@ -16,18 +15,10 @@ var turn_t := 90.0
 var kind := -1
 var song_t := 6.0
 var bolt_t := 9.0
-var bark_t := 2.0
-var act_t := 60.0
-var dog_v := Vector3.ZERO
 var crowed := false
-var gone := false
 
 
 func _ready() -> void:
-	dog = Bicho.new()
-	add_child(dog)
-	dog.build("cao")
-	dog.visible = false
 	fall = MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -45,10 +36,6 @@ func _ready() -> void:
 	add_child(fall)
 
 
-func friend() -> bool:
-	return main.progress.n.has("cao")
-
-
 # posição de mundo quando a origem muda
 func shift(by: Vector3) -> void:
 	for b in birds:
@@ -63,7 +50,6 @@ func tick(delta: float) -> void:
 		main.world.gray = 0.0
 		_ambient(delta, false)
 		return
-	_dog(delta)
 	_hens(delta)
 	_birds(delta)
 	ceu_d += delta
@@ -71,135 +57,6 @@ func tick(delta: float) -> void:
 		_sky(ceu_d)
 		_ambient(ceu_d, true)
 		ceu_d = 0.0
-
-
-# ---------- caramelo ----------
-func _dog(delta: float) -> void:
-	var p = main.player
-	var w = main.world
-	var space: bool = main.espaco.on
-	if main.in_room:
-		dog.visible = false
-		return
-	if not friend():
-		# mora na vila do começo, perto da banca
-		if main.world.planet != 0 or space or w.to_abs(p.global_position).distance_to(w.spawn) > 160.0:
-			dog.visible = false
-			return
-		if not dog.visible:
-			dog.visible = true
-			dog.global_position = Vector3(w.spawn.x + 3.0 - w.ox, 0, w.spawn.y + 10.5 - w.oz)
-		dog.global_position.y = w.ground(dog.global_position.x, dog.global_position.z)
-		var d: Vector3 = p.global_position - dog.global_position
-		dog.pose = "senta"
-		dog.wag = 1.0 if d.length() < 6.0 else 0.3
-		if d.length() < 9.0:
-			_face(d, delta)
-		dog.pace = 0.0
-		dog.animate(delta)
-		return
-	if not dog.visible:
-		dog.visible = true
-		dog.global_position = p.global_position + p.global_transform.basis.z * 3.0
-	var back: Vector3 = p.global_transform.basis.z
-	var side: Vector3 = p.global_transform.basis.x
-	var foe = main.enemy if is_instance_valid(main.enemy) and not main.enemy.dead else null
-	dog.helmet.visible = space
-	if p.flying or space:
-		# ele também voa. Ninguém ensinou
-		var goal: Vector3 = p.global_position + side * 1.3 + back * 1.1 + Vector3(0, 0.55 + sin(dog.t * 2.3) * 0.12, 0)
-		var far := dog.global_position.distance_to(goal)
-		if far > 40.0:
-			dog.global_position = goal + back * 6.0
-		dog.global_position = dog.global_position.lerp(goal, 1.0 - exp(-(5.0 + p.velocity.length() * 0.35) * delta)) + p.velocity * delta * 0.55
-		_face(-back, delta, 10.0)
-		dog.pose = "nada"
-		dog.pace = 0.0
-		dog.wag = 1.0
-		dog.animate(delta)
-		return
-	var goal: Vector3 = p.global_position + side * 1.5 + back * 1.0
-	if foe:
-		# briga: fica atrás de você, latindo
-		var away: Vector3 = p.global_position - foe.global_position
-		away.y = 0.0
-		goal = p.global_position + away.normalized() * 6.5
-		bark_t -= delta
-		if bark_t <= 0.0:
-			bark_t = randf_range(1.6, 4.0)
-			bark()
-	var to: Vector3 = goal - dog.global_position
-	to.y = 0.0
-	var gap := to.length()
-	if gap > 45.0 or absf(dog.global_position.y - p.global_position.y) > 30.0:
-		dog.global_position = p.global_position + back * 9.0
-	var speed := 0.0
-	if gap > (0.5 if dog.pace > 0.05 else 1.7):
-		speed = clampf(gap * 2.4, 1.6, 15.0)
-	dog_v = dog_v.lerp(to.normalized() * speed, 1.0 - exp(-7.0 * delta))
-	dog.global_position += dog_v * delta
-	var v := dog_v.length()
-	dog.pace = clampf(v / 9.0, 0.0, 1.0) if v > 0.25 else 0.0
-	var gy: float = w.ground(dog.global_position.x, dog.global_position.z)
-	dog.global_position.y = gy if absf(gy - dog.global_position.y) < 2.0 else move_toward(dog.global_position.y, gy, 24.0 * delta)
-	act_t -= delta
-	if dog.pace > 0.0:
-		_face(dog_v, delta, 10.0)
-		dog.pose = ""
-		if act_t < 0.0:
-			act_t = randf_range(50.0, 120.0)
-	else:
-		_face(p.global_position - dog.global_position if foe == null else foe.global_position - dog.global_position, delta, 5.0)
-		dog.pose = "senta" if foe == null and v < 0.1 else ""
-		if act_t < 0.0 and foe == null and not main.talking:
-			# parou um tempo: cava alguma coisa
-			dog.pose = "cava"
-			if Engine.get_process_frames() % 8 == 0:
-				main.fx.dust(dog.global_position + dog.global_transform.basis.z * 0.3, 1, 0.4)
-			if act_t < -2.6:
-				act_t = randf_range(80.0, 200.0)
-				_dug()
-	dog.wag = 1.0 if gap < 4.0 and foe == null else 0.3
-	dog.animate(delta)
-
-
-func _dug() -> void:
-	var r := randf()
-	main.fx.debris(dog.global_position, 4, 3.0, 0.4)
-	if r < 0.35:
-		main._msg("O caramelo desenterrou um osso. Enterrou de novo.", 3.0)
-	elif r < 0.7:
-		main._msg("O caramelo achou uma moeda antiga: +%d" % (30 + 10 * main.progress.level / 4), 3.0)
-		main.fx.sound("moeda")
-		main._gain(30 + 10 * main.progress.level / 4)
-	else:
-		main._msg("O caramelo achou uma chinela. Só o pé esquerdo.", 3.0)
-	bark()
-
-
-func bark() -> void:
-	dog.hop = 0.3
-	if dog.global_position.distance_to(main.player.global_position) < 30.0:
-		main.fx.sound("latido" if randf() < 0.6 else "latido2", 1.05, -9.0)
-
-
-func pet() -> void:
-	var first := not friend()
-	main.player.face(dog.global_position - main.player.global_position)
-	main.player.gesture("p/carinho")
-	dog.wag = 1.0
-	main.fx.sound("ganido", 1.0, -10.0)
-	if first:
-		main.progress.n["cao"] = 1
-		main._msg("O caramelo vai com você.\nEle que decidiu.", 4.0)
-		main.fx.sound("quest", 1.2, -4.0)
-		main.progress.save()
-
-
-func _face(d: Vector3, delta: float, rate := 6.0) -> void:
-	d.y = 0.0
-	if d.length() > 0.05:
-		dog.rotation.y = lerp_angle(dog.rotation.y, atan2(-d.x, -d.z), 1.0 - exp(-rate * delta))
 
 
 # ---------- galinhas da vila ----------

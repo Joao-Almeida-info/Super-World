@@ -7,14 +7,14 @@ const GH := 8
 const NU := 56
 const NV := 74
 # perfil do molde, de cima para baixo: altura, largura, fundo na frente, fundo atrás, centro, abertura da frente em graus
-const Z := [1.893, 1.885, 1.86, 1.82, 1.76, 1.68, 1.60, 1.545, 1.505, 1.470, 1.435, 1.36, 1.20, 0.80, 0.40, 0.09]
+const Z := [1.893, 1.885, 1.86, 1.82, 1.76, 1.68, 1.60, 1.545, 1.505, 1.470, 1.435, 1.36, 1.20, 0.80, 0.46, 0.25]
 const RX := [0.012, 0.045, 0.088, 0.122, 0.142, 0.147, 0.135, 0.132, 0.184, 0.230, 0.262, 0.290, 0.312, 0.335, 0.360, 0.385]
 const RY := [0.014, 0.055, 0.108, 0.150, 0.176, 0.178, 0.160, 0.142, 0.142, 0.152, 0.165, 0.185, 0.220, 0.265, 0.300, 0.325]
 const RB := [0.014, 0.055, 0.108, 0.150, 0.176, 0.190, 0.200, 0.206, 0.210, 0.204, 0.200, 0.204, 0.232, 0.275, 0.315, 0.345]
 const CY := [0.030, 0.028, 0.022, 0.012, 0.004, 0.004, 0.012, 0.022, 0.030, 0.036, 0.036, 0.034, 0.03, 0.02, 0.02, 0.02]
-const TZ := [1.9, 1.634, 1.627, 1.619, 1.610, 1.598, 1.582, 1.562, 1.540, 1.505, 1.47, 0.05]
-const TH := [0.0, 0.0, 14.0, 30.0, 45.0, 55.0, 57.0, 46.0, 26.0, 8.0, 2.5, 1.0]
-const FILAS := [1.42, 1.33, 1.17, 0.97, 0.76, 0.54, 0.31, 0.09]
+const TZ := [1.9, 1.634, 1.627, 1.619, 1.610, 1.598, 1.582, 1.562, 1.540, 1.505, 1.47, 1.36, 0.05]
+const TH := [0.0, 0.0, 14.0, 30.0, 45.0, 55.0, 57.0, 46.0, 26.0, 4.0, 0.0, -7.0, -11.0]      # abaixo de zero, uma aba passa por cima da outra
+const FILAS := [1.42, 1.33, 1.17, 0.99, 0.80, 0.61, 0.43, 0.25]
 static var malha: ArrayMesh
 var fechado := PackedVector3Array()
 var aberto := PackedVector3Array()
@@ -58,6 +58,8 @@ static func ponto(u: float, z: float, abr: float, fino := true) -> Vector3:
 		var fz := clampf((1.87 - z) / 0.08, 0.0, 1.0) * clampf((z - 1.52) / 0.05, 0.0, 1.0)
 		d = fz * (0.013 * (pow(absf(sin(a * 2.3 + g * 17.0 + 0.9 * sin(a * 1.7 + 1.0))), 0.65) - 0.68) + 0.010 * (pow(absf(sin(a * 1.6 - g * 26.0 + 2.1 + 0.7 * sin(g * 22.0))), 0.7) - 0.66)) * (1.0 - 0.55 * exp(-pow(a / 0.30, 2.0)))
 		d += 0.030 * clampf((z - 1.52) / 0.1, 0.0, 1.0) * exp(-pow((absf(a) - th) / 0.35, 2.0)) * clampf((1.86 - z) / 0.06, 0.0, 1.0)
+	if th < 0.0 and abr < 0.5:
+		d += 0.016 * (1.0 - u) * smoothstep(0.16, 0.0, minf(u, 1.0 - u)) - 0.010 * smoothstep(0.84, 1.0, u)      # a de cima fica por fora
 	return Vector3(s * (rx + d), z, c * (r + d) - _em(Z, CY, z))
 
 
@@ -67,7 +69,7 @@ static func _faz() -> ArrayMesh:
 	var zs := []
 	for j in NV:
 		# metade das fileiras no capuz e no ombro, onde a forma é que manda
-		zs.append(lerpf(1.893, 1.42, pow(j / 38.0, 0.9)) if j <= 38 else lerpf(1.42, 0.09, (j - 38) / float(NV - 1 - 38)))
+		zs.append(lerpf(1.893, 1.42, pow(j / 38.0, 0.9)) if j <= 38 else lerpf(1.42, 0.25, (j - 38) / float(NV - 1 - 38)))
 	var v := PackedVector3Array()
 	var ab := PackedFloat32Array()
 	var u1 := PackedVector2Array()
@@ -165,14 +167,16 @@ func quer_abrir() -> float:
 	# na briga e no voo a frente se afasta e o braço sai; o ombro e as costas continuam cobertos
 	if str(f.get("action") if f.get("action") != null else "") != "" or f.aura_size > 0.25 or f.get("armado") == true or f.get("guard_up") == true:
 		return 0.55
+	if f.get("solta_braco") == true:
+		return 0.42
 	var pose: String = f.anim.assigned_animation
 	if pose.begins_with("p/idle") or pose.begins_with("p/side_") or pose == "p/back" or pose.begins_with("p/lam_") or pose == "p/menu" or pose == "p/nada" or pose == "p/boia":
 		return 0.55
 	if pose in ["p/senta", "p/medita", "p/baixa", "p/deita"]:
 		return 0.5      # sentado, o pano abre no joelho e escorre para trás
 	if f.no_vento():
-		return 0.22
-	return 0.16 * corre
+		return 0.0
+	return 0.0                # andando e correndo ele fica fechado, sem fresta (pedido do João)
 
 
 func step(delta: float, caps: Array, air: Vector3, push: Vector3, gust: float, floor_y: float, hang := -9.0, gn := Vector3.UP) -> void:
@@ -195,6 +199,8 @@ func step(delta: float, caps: Array, air: Vector3, push: Vector3, gust: float, f
 				var l := o.length()
 				if l < c[2] and l > 0.001:
 					q[k] = p + o * ((c[2] - l) / l)
+	_por_fora()
+	_junta_abas()
 	send(f.global_transform.basis)
 	mat.set_shader_parameter("vento", f.wind)
 	mat.set_shader_parameter("fase", calma)
@@ -244,11 +250,57 @@ func _pende(delta: float, air: Vector3) -> void:
 				var dy: float = absf(novo.y - mp.y)
 				if dy < 0.46:
 					var falta: float = (mp.x - xf.origin.x) * n.x + (mp.z - xf.origin.z) * n.z + m[1] - ((novo.x - xf.origin.x) * n.x + (novo.z - xf.origin.z) * n.z)
-					if falta > 0.0 and (i > 1 and i < GW - 2 or corre < 0.3):      # correndo, a perna sai pela frente aberta
+					if falta > 0.0:
 						fora = maxf(fora, falta * smoothstep(0.46, 0.16, dy))
 			novo += n * fora * junto
 			old[k] = old[k].lerp(novo, 0.35 * (1.0 - abre)) + (novo - q[k]) * 0.65
 			q[k] = novo
+
+
+# a palavra final: depois que o pano puxou de volta, a perna e a mão ainda ficam do lado de dentro
+func _por_fora() -> void:
+	var junto := smoothstep(0.7, 0.55, abre)
+	if junto <= 0.0 or fresh or f.no_vento():
+		return
+	var xf: Transform3D = Transform3D(f.global_transform.basis, Vector3.ZERO) * f.model.transform * f.skeleton.transform * f.skeleton.get_bone_global_pose(bone)
+	for k in range(GW * fix, q.size()):
+		var n := Vector3(q[k].x - xf.origin.x, 0, q[k].z - xf.origin.z)
+		var r := n.length()
+		n /= maxf(r, 0.001)
+		var fora := 0.0
+		for m in f.manto_pts:
+			var dy: float = absf(q[k].y - m[0].y)
+			if dy < 0.30:
+				var v := Vector3(m[0].x - xf.origin.x, 0, m[0].z - xf.origin.z)
+				# só empurra quem está na frente do que empurra, não o pano do lado
+				var l := absf(v.x * n.z - v.z * n.x)
+				fora = maxf(fora, (v.dot(n) + m[1] - r) * smoothstep(0.30, 0.10, dy) * smoothstep(m[1] + 0.22, m[1], l))
+		if fora > 0.0:
+			q[k] += n * fora * junto
+			old[k] += n * fora * junto * 0.6
+
+
+# fechado, as duas beiras da frente são uma só: o que empurra uma empurra a outra
+func _junta_abas() -> void:
+	var k := 1.0 - smoothstep(0.0, 0.25, abre)
+	if k <= 0.0 or fresh:
+		return
+	var basis_f: Basis = f.global_transform.basis * f.model.transform.basis
+	var frente: Vector3 = (basis_f * Vector3(0, 0, 1)).normalized()
+	for j in range(1, GH):
+		for par in [[0, GW - 1, 0], [1, GW - 2, 1]]:
+			var a: int = j * GW + par[0]
+			var b: int = j * GW + par[1]
+			# a distância que elas têm no molde, virada para onde o corpo está
+			var d: Vector3 = basis_f * (fechado[a] - fechado[b])
+			var erro := (q[a] - q[b]) - d
+			# quem está mais para fora manda: se a perna empurrou uma, a outra vai junto
+			var w: float = k * (1.0 if par[2] == 0 else 0.5)
+			var fa := clampf(0.5 - erro.dot(frente) * 25.0, 0.0, 1.0)
+			q[a] -= erro * w * fa
+			q[b] += erro * w * (1.0 - fa)
+			old[a] -= erro * w * fa
+			old[b] += erro * w * (1.0 - fa)
 
 
 # no ar ele continua em volta do corpo, esticado para onde o vento corre

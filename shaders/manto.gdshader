@@ -34,10 +34,11 @@ void fragment() {
 	c = mix(c, sujo * (dentro ? 0.6 : 1.0), neve);
 	float beira = min(UV.x, 1.0 - UV.x);
 	float fw = fwidth(UV.x);
-	if (beira < fw * 1.4 && neve < 0.5 && repouso.y < 1.622) c *= 0.35;
+	if (beira < fw * 1.4 && neve < 0.5 && (repouso.y > 1.50 || abre > 0.2) && repouso.y < 1.622) c *= 0.35;
 	ALBEDO = mix(c, glow.rgb, glow.a);
 	// um fio de céu na beirada do pano escuro: sem ele o preto vira buraco
 	float rim = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 3.0);
+	rim *= max(smoothstep(0.0, 0.05, beira), max(abre, step(1.52, repouso.y)));      // fechado, a aba não vira um risco claro
 	EMISSION = glow.rgb * glow.a * 0.5 + ki.rgb * ki.a * rim + (dentro ? 0.0 : 1.0) * vec3(0.050, 0.075, 0.120) * rim;
 	ROUGHNESS = 1.0;
 }

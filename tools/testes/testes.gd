@@ -146,13 +146,13 @@ func _process(_d):
 			P.ki = P.max_ki; P.stamina = P.max_stamina
 			if f - t0 == 90: prova("Nanquim emprestada", P.pesada() and P.tem_espada()); prova("oponente do treino", is_instance_valid(E2)); return not is_instance_valid(E2)
 			if f - t0 == 91: E2.global_position = P.global_position - P.global_transform.basis.z * 2.2; P.on_button("atk")
-			if f - t0 in [115, 155]: P.on_button("atk")
+			if f - t0 in [99, 107, 115, 123]: P.on_button("atk")
 			if f - t0 > 91 and f - t0 < 360 and P.action == "atk": nq[P.chain[P.combo]] = 1
 			if f - t0 == 359: prova("três golpes pesados %s" % [nq.keys()], nq.size() == 3)
 			if f - t0 == 480:
-				E2.global_position = P.global_position - P.global_transform.basis.z * 2.4; E2.hp = E2.max_hp; main.btn["atk"] = true; P.action = ""; P.on_button("atk"); nq = {}
+				E2.global_position = P.global_position - P.global_transform.basis.z * 2.4; E2.hp = E2.max_hp; main.btn["pes"] = true; P.action = ""; P.on_button("pes"); nq = {}
 			if f - t0 > 480 and f - t0 < 760: nq[P.action] = 1; nq["hp"] = minf(E2.hp / E2.max_hp, nq.get("hp", 1.0))
-			if f - t0 == 580: main.btn["atk"] = false
+			if f - t0 == 580: main.btn["pes"] = false
 			if f - t0 == 760:
 				prova("carrega e solta %s" % nq, nq.has("nq_carga") and nq.has("nq_solta") and nq["hp"] < 0.95)
 			if f - t0 == 900:

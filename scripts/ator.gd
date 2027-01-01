@@ -3,6 +3,8 @@ extends "res://scripts/fighter.gd"
 var who := ""
 var reach := {}      # lado -> [ponto no mundo, força]: mão que vai até um lugar
 var air := false
+var flying := false
+var solta_braco := false      # o manto abre na frente para o braço sair
 var eyes_to := Vector2.INF
 var guia = null      # corpo guiado: quando existe, é ele quem manda em todos os ossos
 var guia_f := Callable()

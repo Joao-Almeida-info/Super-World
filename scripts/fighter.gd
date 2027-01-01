@@ -346,6 +346,7 @@ func apply_look(d: Dictionary) -> void:
 		_hair(style, hairc, Look.cor(d, "tipc", Color(0, 0, 0, 0)))
 	var capuz: bool = Look.ACESS[d["acess"]] == "Capuz" or Look.ACESS[int(d.get("acess2", 0))] == "Capuz"
 	tem_capuz = capuz
+	bufante = int(d.get("baixo", 0)) in [7, 8]
 	capuz_m.clear()
 	if not capuz:
 		_extra(Look.EXTRAS[d["extra"]], hairc, skin, suit[2])
@@ -4459,6 +4460,7 @@ func _soft(delta: float) -> void:
 
 
 # o que empurra o manto por dentro: braço, mão, canela e pé, com folga, porque a malha do pano é larga
+var bufante := false
 var manto_pts: Array = []      # [lugar, folga]: o pano passa sempre por fora destes pontos, em curva lisa
 func _caps_manto(at: Callable, sc: float) -> Array:
 	var l := []
@@ -4473,7 +4475,12 @@ func _caps_manto(at: Callable, sc: float) -> Array:
 		l.append([cot, pun + (pun - cot) * 0.55, (0.135 + thick * 0.5) * sc])
 		var pe := (dedo - tor).normalized()
 		manto_pts.append([pun + (pun - cot) * 0.55, 0.075 * sc])
-		manto_pts.append([joe, (0.095 + leg_thick) * sc])
+		var fofa := 0.10 if bufante else 0.0      # calça bufante ocupa muito mais do que a perna
+		manto_pts.append([joe, (0.095 + leg_thick + fofa) * sc])
+		if bufante:
+			manto_pts.append([joe.lerp(tor, 0.35), 0.180 * sc])
+			manto_pts.append([joe.lerp(tor, 0.70), 0.165 * sc])
+			manto_pts.append([joe.lerp(at.call("thigh_" + sd), 0.45), 0.180 * sc])
 		manto_pts.append([tor - pe * 0.07 * sc, 0.085 * sc])
 		manto_pts.append([dedo + pe * 0.10 * sc, 0.065 * sc])
 	return l

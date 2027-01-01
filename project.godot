@@ -5,10 +5,12 @@ config_version=5
 run/max_fps=60
 
 config/name="Super World"
-config/version="0.72.1"
-config/build=122
+config/version="0.73.0"
+config/build=123
 config/apk_min=5
 config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.03, 0.04, 0.06, 1)
+boot_splash/show_image=false
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 

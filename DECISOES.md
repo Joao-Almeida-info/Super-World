@@ -24,6 +24,8 @@ As oito foram aprovadas pelo João em 31/12/2026 e estão em `Espadas.HISTORIA` 
 ## Abertura nova (01/01/2027)
 **Decidido**: séria no jeito, mas de ação e empolgação. Nada de tristeza nem de contar a história. Feita dentro do jogo, com o personagem de quem joga, como a de hoje. Sem Blender: tira a essência do personagem. Saem a marmita, a cozinha e a música alegre.
 
-Roteiro (66 s, oito cenas): https://claude.ai/artifact/8uLELoCQv89GNFWbXxwTEW
+Não apresenta personagem nenhum. Ordem final: o cerco na chuva (ideia dele: ameaça sacar, some, e só no clique da bainha todos caem); ele explorando o mapa a pé, de capuz, SEM luta nenhuma (ele corrigiu isso: a cena das oito espadas saiu); mil homens e o corte que parte a montanha e o céu; o capuz de volta.
 
-**Falta**: ele aprovar o roteiro, dizer se a música é cantada com a letra do rascunho, e aprovar o gasto de crédito dela.
+Roteiro: https://claude.ai/artifact/8uLELoCQv89GNFWbXxwTEW
+
+**Falta**: a música de verdade. A batida que está no jogo é provisória, feita por conta. Ele precisa dizer se quer cantada ou só instrumental e aprovar o crédito.

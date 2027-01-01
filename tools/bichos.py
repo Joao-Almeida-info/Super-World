@@ -14,9 +14,6 @@ def save(n,x,g=0.8,fi=0.005,fo=0.05,loop=0.0):
     x=x/np.abs(x).max()*g
     w=wave.open(R+n+'.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((x*32767).astype('<i2').tobytes()); w.close(); print(n,len(x)/sr)
 def cut(f,a,b): return rd(f)[int(a*44100):int(b*44100)]
-save('latido',cut('1-100032-A-0',2.18,2.52))
-save('latido2',cut('3-170015-A-0',1.28,1.62))
-save('ganido',cut('5-208030-A-0',0.02,0.42))
 save('galo',cut('3-107219-A-1',0.0,1.65),0.7)
 save('galinha',cut('4-200330-A-6',0.45,1.05),0.6)
 save('passaro',cut('3-181132-A-14',0.36,1.0),0.5)

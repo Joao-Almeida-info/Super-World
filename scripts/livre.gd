@@ -68,7 +68,7 @@ func painel() -> void:
 	elif r == 5 and not main.progress.espadas.has("nanquim"):
 		main.espadas.empresta(not main.espadas.emprestada)
 		if main.espadas.emprestada:
-			main._msg("NANQUIM\nSegure Atacar para carregar, solte para cortar", 4.5)
+			main._msg("NANQUIM\nSegure Pesado para carregar, solte para cortar", 4.5)
 	elif r == 5:
 		main.espadas.usa_esta("nanquim")
 	else:

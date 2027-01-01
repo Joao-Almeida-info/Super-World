@@ -21,6 +21,7 @@ const NA_MAO := 0.78
 const Rastro = preload("res://scripts/rastro_lamina.gd")
 const Poses = preload("res://scripts/poses.gd")
 var mao := 0.0              # 1 na mão direita
+var sai := 0.0              # guardada: quantos metros da lâmina já estão fora da bainha (ameaça de saque)
 var tam := NA_MAO
 var pesada := false
 var mao_r := -1
@@ -171,7 +172,7 @@ func _process(delta: float) -> void:
 				ti.global_transform = f.skeleton.global_transform * f.skeleton.get_bone_global_pose(ob) * f.skeleton.get_bone_global_rest(ob).affine_inverse()
 			casas[i].global_transform = (nas if i == 0 else descansa(-1.0)).scaled_local(Vector3.ONE * esc * alvo)
 	if k <= 0.0:
-		global_transform = nas.scaled_local(Vector3.ONE * esc * alvo)
+		global_transform = nas.translated_local(Vector3(0, 0, -sai * esc)).scaled_local(Vector3.ONE * esc * alvo)
 	elif k >= 1.0:
 		global_transform = pe.scaled_local(Vector3.ONE * esc)
 	else:

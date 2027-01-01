@@ -15,7 +15,7 @@ const Story = preload("res://scripts/story.gd")
 const Talk = preload("res://scripts/talk.gd")
 const Ajustes = preload("res://scripts/ajustes.gd")
 const Menu = preload("res://scripts/menu.gd")
-const Intro = preload("res://scripts/intro.gd")
+const Intro = preload("res://scripts/abertura.gd")
 const HudButton = preload("res://scripts/hud_button.gd")
 const TURBO_SPEED := 170.0
 
@@ -253,7 +253,7 @@ func _folego() -> void:
 
 
 func _first() -> void:
-	if FileAccess.file_exists("user://viu_abertura_4.txt"):
+	if FileAccess.file_exists("user://viu_abertura_5.txt"):
 		_show_menu()
 	elif FileAccess.file_exists("user://personagem.json"):
 		play_intro()
@@ -1050,7 +1050,7 @@ func _build_ui() -> void:
 		creator.Look.save(creator.d)
 		creator.palco(false)      # o céu do ateliê não pode ir junto para a abertura
 		# a abertura é estrelada pelo herói do jogador: na primeira vez ela vem logo depois da criação
-		if FileAccess.file_exists("user://viu_abertura_4.txt"):
+		if FileAccess.file_exists("user://viu_abertura_5.txt"):
 			_show_menu()
 		else:
 			new_game = true
@@ -1067,9 +1067,10 @@ func _build_ui() -> void:
 	if devagar: await _folego()
 	intro.ended.connect(func():
 		seen_intro = true
-		var f := FileAccess.open("user://viu_abertura_4.txt", FileAccess.WRITE)
-		if f:
-			f.store_string("1")
+		for n in [4, 5]:      # o 4 diz que ele já tem herói; o 5, que viu a abertura de 2027
+			var f := FileAccess.open("user://viu_abertura_%d.txt" % n, FileAccess.WRITE)
+			if f:
+				f.store_string("1")
 		if new_game:
 			new_game = false
 			_begin(false)
@@ -1256,7 +1257,7 @@ func _show_menu() -> void:
 	menu.refresh()
 	hud.visible = false
 	# quem acabou de ver a abertura não ouve a mesma música de novo no menu
-	ajustes.music("voo" if seen_intro else "abertura")
+	ajustes.music("voo")
 	seen_intro = false
 
 
@@ -2601,8 +2602,6 @@ func _world_logic(delta: float) -> void:
 	use_now = places.near(player.global_position) if player.altitude() < 4.0 and not is_instance_valid(enemy) else {}
 	if in_room and not treino.on and not is_instance_valid(enemy):
 		use_now = {"kind": "camara", "id": "", "label": "Treinar"}
-	elif use_now.is_empty() and vida.dog.visible and player.grounded and not is_instance_valid(enemy) and vida.dog.global_position.distance_to(player.global_position) < 2.8 and (not vida.friend() or player.gesto in ["p/senta", "p/deita"]):
-		use_now = {"kind": "cao", "id": "", "label": "Fazer carinho"}
 	elif treino.on:
 		use_now = {"kind": "parar", "id": "", "label": "Parar"}
 	if use_now.get("kind", "") == "bau" and progress.cleared.has(use_now["id"]):
@@ -3473,8 +3472,6 @@ func _use() -> void:
 			await _job_offer(u)
 		"santuario":
 			await _shrine()
-		"cao":
-			vida.pet()
 		"dragao":
 			ceu.mount()
 		"mural":

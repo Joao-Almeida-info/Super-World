@@ -16,7 +16,7 @@ Gravações de pessoas (Freesound, via ESC-50):
 - risada_dela: "FemaleLaughing", morningfrost, CC0
 Pedra, porta, panela, moedas, camisa: rubberduck e outros, CC0, misturados com sons próprios
 
-Bichos e tempo (Freesound, via ESC-50, todos CC0): latido: nfrae; latido2: fabiopx; ganido: Mewsel; galo: keithpeter; galinha: jsbarrett; passaro e passaro2: keweldog; trovao: chrscrwfrd18; chuva: Walter_Odington; grilos: kslagerman
+Bichos e tempo (Freesound, via ESC-50, todos CC0): galo: keithpeter; galinha: jsbarrett; passaro e passaro2: keweldog; trovao: chrscrwfrd18; chuva: Walter_Odington; grilos: kslagerman
 - queda.wav: ruído moldado por conta própria (nada gravado)
 
 Dezembro de 2026: pancadas, passos, tecidos, portas, moedas, madeira, pedra, louça, correntes, água e papel trocados por gravações CC0 em várias tomadas
@@ -34,3 +34,4 @@ Golpes grandes (gr_*): montados em camadas por tools/camadas.py com as gravaçõ
 
 Vozes de luta (voz_golpe*, voz_dor*, voz_impeto, voz_ki, voz_onda): gravações de gente, domínio público (CC0), cruas: só o volume foi acertado.
 - "80 CC0 creature SFX #2", rubberduck (opengameart.org)
+Batida da abertura (music/abertura2.ogg): nossa, feita por tools/abertura/batida.py, com pau_1, pau_2 e pedrao_1 desta pasta.

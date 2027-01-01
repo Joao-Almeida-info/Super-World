@@ -1276,6 +1276,7 @@ func _mede(n: String, f: Callable) -> void:
 	Lab.medindo[n] = Lab.medindo.get(n, 0) + Time.get_ticks_usec() - t0
 
 
+var vistas = null             # a abertura: vários lugares prontos de uma vez (vistas.gd)
 var quem_era := Vector3.INF
 var olho_era := Vector3.INF
 var olho_l := Vector3.INF
@@ -1313,6 +1314,9 @@ func _atualiza(pos: Vector3) -> void:
 	_arvores_perto(ol, get_process_delta_time())
 	_mede("m_trilha", _pinta_trilhas.bind(a))
 	_mede("m_capim", campo.update.bind(pos))
+	if vistas != null:
+		vistas.passo()
+		return
 	# recebe o que ficou pronto (no máximo 2 por quadro, para não engasgar)
 	for q in 2 if chunks.size() < 9 else 1:
 		lock.lock()
