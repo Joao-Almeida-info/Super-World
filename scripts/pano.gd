@@ -134,6 +134,7 @@ func step(delta: float, caps: Array, air: Vector3, push: Vector3, gust: float, f
 	# a parte presa acompanha o corpo em todo quadro
 	for k in gw * fix:
 		q[k] = pin_x[k] if k < pin_x.size() else xf * rest[k]
+	_separa()
 	send(basis_f)
 
 
@@ -265,3 +266,197 @@ func send(basis_f: Basis) -> void:
 	for k in q.size():
 		out[k] = inv * q[k]
 	mat.set_shader_parameter("pts", out)
+
+
+# NADA ATRAVESSA O PANO. Cada coisa do corpo tem um lado: a perna e a espada da cintura ficam por dentro, a espada das costas
+# e a lâmina na mão por fora. Para cada pedaço dela, acha a casa do pano que está na mesma direção e leva só ela para o lado certo.
+const FORA_PREGA := 0.030      # as pregas do desenho entram e saem isto
+func _separa() -> void:
+	if chest and side < 0.0:
+		_aparta(f.manto_coisas(1.0), false)
+
+
+# l: [lugar, folga, lado], lado 1 fica por dentro, -1 por fora.
+# roda: o pano dá a volta no corpo (manto). Sem roda, ele é uma folha atrás das costas (capa)
+func _aparta(l: Array, roda: bool) -> void:
+	if fresh or l.is_empty():
+		return
+	l.sort_custom(func(p1, p2): return p1[2] < p2[2])      # o corpo fala por último: o que vai por cima cede
+	var sk: Skeleton3D = f.skeleton
+	var base: Transform3D = Transform3D(f.global_transform.basis, Vector3.ZERO) * f.model.transform * sk.transform
+	var xf: Transform3D = base * sk.get_bone_global_pose(bone) * rest_inv
+	# o eixo do corpo: do peito para o meio das pernas
+	var topo: Vector3 = xf * Vector3(0, 1.40, -0.03)
+	var pe: Vector3 = (base * sk.get_bone_global_pose(sk.find_bone("calf_l"))).origin.lerp((base * sk.get_bone_global_pose(sk.find_bone("calf_r"))).origin, 0.5)
+	var qd: Vector3 = (base * sk.get_bone_global_pose(sk.find_bone("pelvis"))).origin
+	var ey: Vector3 = (topo - qd).lerp(qd - pe, 0.5).normalized()
+	var ex := (xf.basis.x - ey * xf.basis.x.dot(ey)).normalized()
+	var ez := ex.cross(ey)
+	var sc := xf.basis.y.length()
+	var gw1 := gw * fix
+	var total := q.size()
+	if roda:
+		# o pano não passa pelo meio do corpo: cada ponto fica do lado em que nasceu
+		for k in range(gw1, total):
+			var m: Vector3 = self.call("molde", k)
+			var n := (ex * m.x + ez * (m.z + 0.03)).normalized()
+			var d := q[k] - topo
+			var falta := 0.15 * sc - (d - ey * d.dot(ey)).dot(n)
+			if falta > 0.0:
+				q[k] += n * falta
+				old[k] += n * falta * 0.85
+	else:
+		_folha(l, topo, ex, ey, ez, sc, base)
+		return
+	# cada coisa em volta do eixo: uma vez só, ela não muda enquanto o pano cede
+	var n_c := l.size()
+	var cy := PackedFloat32Array()
+	var ca := PackedFloat32Array()
+	var limite := PackedFloat32Array()
+	var dirs := PackedVector3Array()
+	var ativo := PackedByteArray()
+	cy.resize(n_c)
+	ca.resize(n_c)
+	limite.resize(n_c)
+	dirs.resize(n_c)
+	ativo.resize(n_c)
+	for z in n_c:
+		var c: Array = l[z]
+		var d: Vector3 = c[0] - topo
+		var dx := d.dot(ex)
+		var dz := d.dot(ez)
+		cy[z] = d.dot(ey)
+		var cr := sqrt(dx * dx + dz * dz)
+		ativo[z] = 1 if cr >= 0.03 else 0
+		ca[z] = atan2(dx, dz)
+		dirs[z] = (ex * dx + ez * dz) / maxf(cr, 0.001)
+		# longe do corpo o pano faz bico, e a curva dele corta caminho
+		var folga: float = c[1] + (FORA_PREGA + 0.07 * smoothstep(0.28, 0.60, cr) * smoothstep(0.1, -0.1, dz)) * sc
+		limite[z] = cr + folga if c[2] > 0 else cr - folga
+	var a := PackedFloat32Array()
+	var h := PackedFloat32Array()
+	var meio := PackedVector3Array()
+	a.resize(total)
+	h.resize(total)
+	meio.resize(total)
+	var r_lo := PackedFloat32Array()
+	var r_hi := PackedFloat32Array()
+	r_lo.resize(gh - 1)
+	r_hi.resize(gh - 1)
+	for vez in 4:
+		# o pano em volta do eixo: ângulo e altura de cada ponto
+		for k in total:
+			var d := q[k] - topo
+			h[k] = d.dot(ey)
+			a[k] = atan2(d.dot(ex), d.dot(ez))
+			meio[k] = topo + ey * h[k]
+		for j in gh - 1:
+			var lo := INF
+			var hi := -INF
+			for k in range(j * gw, (j + 2) * gw):
+				lo = minf(lo, h[k])
+				hi = maxf(hi, h[k])
+			r_lo[j] = lo
+			r_hi[j] = hi
+		var mexeu := false
+		for z in n_c:
+			if ativo[z] == 0:
+				continue
+			var y := cy[z]
+			var an := ca[z]
+			var lim := limite[z]
+			var dir := dirs[z]
+			var dentro: bool = l[z][2] > 0
+			var tocou := false
+			for j in gh - 1:
+				if y < r_lo[j] or y > r_hi[j]:
+					continue
+				for i in gw - 1:
+					var k := j * gw + i
+					var a0 := wrapf(a[k] - an, -PI, PI)
+					if absf(a0) > 1.5:
+						continue
+					# a casa desdobrada em volta do primeiro canto, para a emenda do círculo não cortar ninguém
+					var a1 := a0 + wrapf(a[k + 1] - a[k], -PI, PI)
+					var a2 := a0 + wrapf(a[k + gw] - a[k], -PI, PI)
+					var a3 := a0 + wrapf(a[k + gw + 1] - a[k], -PI, PI)
+					if a0 > 0.0 and a1 > 0.0 and a2 > 0.0 and a3 > 0.0 or a0 < 0.0 and a1 < 0.0 and a2 < 0.0 and a3 < 0.0:
+						continue
+					var h0 := h[k] - y
+					var h1 := h[k + 1] - y
+					var h2 := h[k + gw] - y
+					var h3 := h[k + gw + 1] - y
+					if h0 > 0.0 and h1 > 0.0 and h2 > 0.0 and h3 > 0.0 or h0 < 0.0 and h1 < 0.0 and h2 < 0.0 and h3 < 0.0:
+						continue
+					if not (_cobre(a0, h0, a1, h1, a2, h2) or _cobre(a3, h3, a2, h2, a1, h1)):
+						continue
+					tocou = true
+					# os quatro cantos da casa vão para o lado certo do plano que encosta nela: aí o pano entre eles também vai
+					for kk in [k, k + 1, k + gw, k + gw + 1]:
+						if kk < gw1 or not dentro and absf(wrapf(a[kk] - an, -PI, PI)) > 0.75:
+							continue
+						var falta := lim - (q[kk] - meio[kk]).dot(dir)
+						if falta <= 0.0 if dentro else falta >= 0.0:
+							continue
+						mexeu = true
+						var mv := dir * clampf(falta, -0.6, 0.6)
+						q[kk] += mv
+						old[kk] += mv * 0.85      # empurrado, não arremessado
+			if not tocou and vez > 0:
+				ativo[z] = 0
+		if not mexeu:
+			break
+
+
+# a capa: uma folha atrás das costas. Cada ponto dela olha o que tem na mesma altura e no mesmo lado.
+# lado 2 é a bainha na cintura, comprida e para trás: a capa não sobe nela, cai do lado de dentro
+func _folha(l: Array, topo: Vector3, ex: Vector3, ey: Vector3, ez: Vector3, sc: float, base: Transform3D) -> void:
+	var it: Array = []        # [x, altura, profundidade, folga, lado]
+	for c in l:
+		var d: Vector3 = c[0] - topo
+		if d.dot(ez) < 0.10 * sc:
+			it.append([d.dot(ex), d.dot(ey), -d.dot(ez), c[1], c[2]])
+	# a camisa nas costas também ocupa lugar
+	var sk: Skeleton3D = f.skeleton
+	for b in [["spine_03", 1.34, 0.145], ["spine_02", 1.22, 0.150], ["spine_01", 1.10, 0.150], ["pelvis", 0.98, 0.160], ["pelvis", 0.88, 0.165]]:
+		var i := sk.find_bone(b[0])
+		var t: Transform3D = base * sk.get_bone_global_pose(i) * sk.get_bone_global_rest(i).affine_inverse()
+		for x in [-0.14, 0.0, 0.14]:
+			var d: Vector3 = t * Vector3(x, b[1], -b[2] - f.thick) - topo
+			it.append([d.dot(ex), d.dot(ey), -d.dot(ez), 0.0, 1])
+	for k in range(gw * fix, q.size()):
+		var d := q[k] - topo
+		var x := d.dot(ex)
+		var y := d.dot(ey)
+		var p := -d.dot(ez)
+		var x0 := x
+		var p0 := p
+		for c in it:
+			var wy: float = smoothstep(0.24, 0.12, absf(y - c[1]))
+			if wy <= 0.0:
+				continue
+			if c[4] == 2:
+				var s := signf(c[0])
+				var passa: float = x * s - (c[0] * s - c[3] - 0.03)
+				if passa > 0.0:
+					x -= s * minf(passa, 0.25) * wy
+				continue
+			var w: float = wy * smoothstep(0.20, 0.10, absf(x - c[0]))
+			if w <= 0.0:
+				continue
+			if c[4] > 0:
+				p += maxf(0.0, c[2] + c[3] + 0.028 * sc - p) * w
+			else:
+				p -= maxf(0.0, p - (c[2] - c[3] - 0.022 * sc)) * w
+		if x != x0 or p != p0:
+			var mv := ex * (x - x0) - ez * (p - p0)
+			q[k] += mv
+			old[k] += mv * 0.85
+
+
+# o ponto (0, 0) cai dentro deste triângulo?
+static func _cobre(ax: float, ay: float, bx: float, by: float, cx: float, cy_: float) -> bool:
+	var d1 := ax * by - bx * ay
+	var d2 := bx * cy_ - cx * by
+	var d3 := cx * ay - ax * cy_
+	return d1 >= -0.002 and d2 >= -0.002 and d3 >= -0.002 or d1 <= 0.002 and d2 <= 0.002 and d3 <= 0.002

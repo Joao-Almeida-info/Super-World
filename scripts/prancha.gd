@@ -83,6 +83,10 @@ func veste(id: String) -> void:
 		add_child(c)
 		c.top_level = true
 		casas.append(c)
+	# a forma dela em fatias: o manto precisa saber por onde passa
+	fl = _fatias("l" + id, Forja.pecas(id))
+	fc = _fatias("c" + id, Forja.casa(id))
+	vai = [fl[0][0].z, fl[fl.size() - 1][0].z, fc[fc.size() - 1][0].z]
 	luz_e = Espadas.de(id)["luz"]
 	pesada = Espadas.de(id).get("pesada", false)
 	tam = NA_MAO * float(Espadas.de(id).get("tam", 1.0))
@@ -164,7 +168,7 @@ func _process(delta: float) -> void:
 	for i in casas.size():
 		casas[i].visible = vis
 		if tiras.has(1.0 if i == 0 else -1.0):
-			tiras[1.0 if i == 0 else -1.0].visible = vis
+			tiras[1.0 if i == 0 else -1.0].visible = vis and not f.tem_capuz      # debaixo do manto ninguém vê a correia
 		if vis:
 			var ti = tiras.get(1.0 if i == 0 else -1.0)
 			if ti:
@@ -242,6 +246,68 @@ func pega_e() -> Transform3D:
 	return Transform3D(b * Basis(Vector3.BACK, PI), h.origin + b * Vector3(0.082, -0.030, 0.010) * esc + b.z * 0.575 * tam * esc)
 
 
+# a espada e a bainha em pedaços, para o manto saber por onde passar: [lugar, folga, lado]
+var sob := {}
+var vai := [-0.9, 1.0, 1.05]
+func coisas(o: Vector3) -> Array:
+	var l := []
+	var lado := -1 if dorme == "costas" else (2 if dorme == "quadril" and not f.tem_capuz else 1)
+	var t: float = f.skeleton.global_transform.basis.y.length() * tam      # o corpo já andou neste quadro: a conta é com o lugar de agora
+	var fora: bool = mao > 0.0 and visible and k <= 0.0
+	for i in casas.size():
+		if f.model.visible and f.visible:
+			var d: Transform3D = descansa(1.0 if i == 0 else -1.0).scaled_local(Vector3.ONE * t)
+			_pedacos(l, d, o, fc, -9.0, lado)
+			if visible and not fora:
+				_pedacos(l, d, o, fl.slice(0, 5), -9.0, lado)
+	if fora and mao > 0.6:
+		for sd in (["r", "l"] if par else ["r"]):
+			# a mão que foi para trás está debaixo do manto, e a lâmina junto: ele cai por cima dela. Na frente, a lâmina corre por fora
+			var m: float = f.skeleton.get_bone_global_pose(f.skeleton.find_bone("hand_" + sd)).origin.z
+			sob[sd] = m < (0.10 if sob.get(sd, false) else 0.02)
+			_pedacos(l, (pega() if sd == "r" else pega_e()).scaled_local(Vector3.ONE * t), o, fl, -0.64, 1 if sob[sd] else -1)
+	return l
+
+
+var fl: Array = []
+var fc: Array = []
+static var fatiadas := {}
+# o meio e a grossura da peça, do cabo à ponta
+static func _fatias(ch: String, pecas: Array) -> Array:
+	if fatiadas.has(ch):
+		return fatiadas[ch]
+	var v := PackedVector3Array()
+	for p in pecas:
+		if p[0] is Mesh:
+			for i in p[0].get_surface_count():
+				v.append_array(p[0].surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+	var lo := INF
+	var hi := -INF
+	for p in v:
+		lo = minf(lo, p.z)
+		hi = maxf(hi, p.z)
+	var r := []
+	for i in 14:
+		var z := lerpf(lo, hi, i / 13.0)
+		var a := Vector2(INF, INF)
+		var b := Vector2(-INF, -INF)
+		for p in v:
+			if absf(p.z - z) < (hi - lo) / 20.0:
+				a = Vector2(minf(a.x, p.x), minf(a.y, p.y))
+				b = Vector2(maxf(b.x, p.x), maxf(b.y, p.y))
+		if b.x > -INF:
+			r.append([Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, z), maxf(b.x - a.x, b.y - a.y) * 0.5])
+	fatiadas[ch] = r
+	return r
+
+
+func _pedacos(l: Array, t: Transform3D, o: Vector3, q: Array, z0: float, lado: int) -> void:
+	var e := t.basis.x.length()
+	for p in q:
+		if p[0].z >= z0:
+			l.append([t * p[0] - o, p[1] * e, lado])
+
+
 # onde ela dorme no corpo. lado -1: a segunda, cruzada por cima da primeira
 var bacia := -1
 func descansa(lado: float) -> Transform3D:
@@ -254,11 +320,16 @@ func descansa(lado: float) -> Transform3D:
 	return Transform3D(e.basis.orthonormalized() * r.basis, e * r.origin)
 
 
+# de manto: o quanto ela desce em pé para caber inteira entre a gola e o chão
+func _cai() -> float:
+	return clampf(1.02 / ((vai[2] - vai[0]) * tam), 0.0, 0.88)
+
+
 # o lugar dela no corpo parado, já encostado na roupa. Cada corpo tem a sua cintura: quem diz a distância é a malha, não um número
 var medido := {}
 func _no_corpo(lado: float) -> Transform3D:
 	var l: Dictionary = f.look if f.get("look") is Dictionary else {}
-	var ch := "%s %s %s %s %s %s" % [dorme, letra, lado, l.get("cut", 0), l.get("build", 1), l.get("baixo", 0)]
+	var ch := "%s %s %s %s %s %s" % [dorme, letra, lado, l.get("cut", 0), l.get("build", 1), l.get("baixo", 0)] + (" manto" if f.tem_capuz else " %d" % l.get("acc", 0))
 	if medido.has(ch):
 		return medido[ch]
 	medido.erase(medido.keys().filter(func(q): return q.begins_with("%s %s %s" % [dorme, letra, lado])).front() if not medido.is_empty() else null)      # trocou de corpo ou de roupa: as tiras são outras
@@ -275,9 +346,14 @@ func _no_corpo(lado: float) -> Transform3D:
 			z = Vector3(0.16, -0.50 if letra != "n" else -0.34, -0.86).normalized()
 			o = Vector3(0.20, 1.03, 0.10)
 			extra = -0.014          # ela aperta a calça
+			if f.tem_capuz:
+				# debaixo do manto ela desce em pé, rente à perna, e só a ponteira aparece embaixo da barra
+				var cai := _cai()
+				z = Vector3(0.10, -cai, -sqrt(maxf(1.0 - cai * cai - 0.01, 0.0))).normalized()
+				o = Vector3(0.20, 1.15 - (-0.44 - vai[0]) * tam * cai, -0.11)
 		else:
-			z = Vector3(0.93 * lado, -0.36, -0.02).normalized()
-			o = Vector3(-0.235 * lado, 1.09, -0.185)
+			z = Vector3(0.93 * lado, -0.36, -0.02).normalized() if not f.tem_capuz else Vector3(0.50 * lado, -_cai(), -0.06).normalized()
+			o = Vector3((-0.235 if not f.tem_capuz else -0.13) * lado, 1.09 if not f.tem_capuz else 1.15 - (-0.44 - vai[0]) * tam * _cai(), -0.185)
 			extra = 0.058 * tam if lado < 0.0 else 0.0
 		x = (x - z * x.dot(z)).normalized()
 		t = Transform3D(Basis(x, z.cross(x), z), o + z * 0.44 * tam)
@@ -306,6 +382,38 @@ func _no_corpo(lado: float) -> Transform3D:
 				var q := inv * v
 				if absf(q.x) < 0.085 * tam / NA_MAO and q.z > -0.44 * tam and q.z < tam:
 					maior = maxf(maior, v.dot(n))
+	if dorme == "costas":
+		# a capa e a mochila também são corpo: a espada vai por cima delas
+		for p in f.panos:
+			if p.chest and not p.has_method("molde"):
+				for i in p.rest.size():
+					var v: Vector3 = p.rest_inv.affine_inverse() * p.rest[i]
+					var q := inv * v
+					if absf(q.x) < 0.16 and q.z > -0.95 * tam and q.z < tam:
+						maior = maxf(maior, v.dot(n) + 0.03)
+		var sk: Skeleton3D = f.skeleton
+		var de: Transform3D = sk.get_bone_global_rest(costas) * sk.get_bone_global_pose(costas).affine_inverse() * sk.global_transform.affine_inverse()
+		for p in f.atras:
+			if not is_instance_valid(p) or p.is_queued_for_deletion():
+				continue
+			for mi in p.find_children("*", "MeshInstance3D", true, false):
+				if mi.skin == null and mi.mesh and not mi in f.panos:
+					var ao: Transform3D = de * mi.global_transform
+					for v0 in mi.mesh.get_faces():
+						var v: Vector3 = ao * v0
+						var q := inv * v
+						if absf(q.x) < 0.085 * tam / NA_MAO and q.z > -0.44 * tam and q.z < tam:
+							maior = maxf(maior, v.dot(n))
+	if f.tem_capuz and dorme == "costas":
+		# de manto, ela vai por cima dele: o pano também é corpo
+		for mt in f.panos:
+			if mt.has_method("quer_abrir"):
+				for i in 26:
+					for j in 30:
+						var v: Vector3 = mt.ponto(i / 25.0, lerpf(1.86, 0.62, j / 29.0), 0.0) * Vector3(mt.larga if j > 9 else 1.0, 1, mt.larga if j > 9 else 1.0)
+						var q := inv * v
+						if absf(q.x) < 0.085 * tam / NA_MAO and q.z > -0.95 * tam and q.z < tam:
+							maior = maxf(maior, v.dot(n) + 0.012)
 	if maior > -INF:
 		var gordo: float = maxf(0.0, f.thick - 0.020)
 		t.origin += n * (maior + gordo + 0.032 * tam + extra - t.origin.dot(n))

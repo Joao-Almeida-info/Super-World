@@ -38,6 +38,14 @@ static func _em(zs: Array, l: Array, z: float) -> float:
 	return l[l.size() - 1]
 
 
+func molde(k: int) -> Vector3:
+	return fechado[k].lerp(aberto[k], abre)
+
+
+func _separa() -> void:
+	pass             # o manto separa depois, com as abas já juntas
+
+
 # um ponto do molde. u vai de uma beira da frente à outra, dando a volta pelas costas
 static func ponto(u: float, z: float, abr: float, fino := true) -> Vector3:
 	var th := deg_to_rad(_em(TZ, TH, z))
@@ -164,6 +172,9 @@ func _molda(k: float) -> void:
 func quer_abrir() -> float:
 	if f.get("dead") == true or f.get("caido") == true:
 		return 0.55
+	# lâmina na mão pede espaço: o manto vai para trás dos ombros e o lado fica livre para o corte
+	if f.get("armado") == true and f.is_on_floor():
+		return 0.9
 	# na briga e no voo a frente se afasta e o braço sai; o ombro e as costas continuam cobertos
 	if str(f.get("action") if f.get("action") != null else "") != "" or f.aura_size > 0.25 or f.get("armado") == true or f.get("guard_up") == true:
 		return 0.55
@@ -201,6 +212,7 @@ func step(delta: float, caps: Array, air: Vector3, push: Vector3, gust: float, f
 					q[k] = p + o * ((c[2] - l) / l)
 	_por_fora()
 	_junta_abas()
+	_aparta(f.manto_coisas(abre), true)
 	send(f.global_transform.basis)
 	mat.set_shader_parameter("vento", f.wind)
 	mat.set_shader_parameter("fase", calma)
@@ -210,7 +222,7 @@ func step(delta: float, caps: Array, air: Vector3, push: Vector3, gust: float, f
 # Pano pesado no vento não bate na barra: ele pende inteiro, numa linha só do ombro ao pé,
 # e uma onda comprida desce por ele devagar
 func _pende(delta: float, air: Vector3) -> void:
-	var quer := (Vector3(air.x, 0, air.z) * lerpf(0.056, 0.092, corre)).limit_length(lerpf(0.34, 0.60, corre))
+	var quer := (Vector3(air.x, 0, air.z) * lerpf(0.056, 0.080, corre)).limit_length(lerpf(0.34, 0.46, corre))
 	# e nunca pende parado: vai e volta de lado, sem pressa
 	quer += Vector3(-quer.z, 0, quer.x) * 0.38 * (1.0 - 0.7 * corre) * sin(calma * 0.55) + quer * 0.22 * (1.0 - 0.5 * corre) * sin(calma * 0.8 + 1.0)
 	inclina = inclina.lerp(quer, 1.0 - exp(-1.5 * delta))

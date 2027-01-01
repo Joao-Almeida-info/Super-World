@@ -252,11 +252,21 @@ func _folego() -> void:
 	await get_tree().process_frame
 
 
+# quem já criou o herói tem esta marca (o nome do arquivo vem da abertura, que o João cancelou em 01/01/2027)
+func _tem_heroi() -> bool:
+	return FileAccess.file_exists("user://viu_abertura_4.txt") or FileAccess.file_exists("user://viu_abertura_6.txt")
+
+
+func _marca_heroi() -> void:
+	var a := FileAccess.open("user://viu_abertura_4.txt", FileAccess.WRITE)
+	if a:
+		a.store_string("1")
+
+
 func _first() -> void:
-	if FileAccess.file_exists("user://viu_abertura_6.txt"):
+	if _tem_heroi() or FileAccess.file_exists("user://personagem.json"):
+		_marca_heroi()
 		_show_menu()
-	elif FileAccess.file_exists("user://personagem.json"):
-		play_intro()
 	else:
 		ajustes.music("estrada")
 		hud.visible = false
@@ -1048,13 +1058,13 @@ func _build_ui() -> void:
 	creator.visible = false
 	creator.done.connect(func():
 		creator.Look.save(creator.d)
-		creator.palco(false)      # o céu do ateliê não pode ir junto para a abertura
-		# a abertura é estrelada pelo herói do jogador: na primeira vez ela vem logo depois da criação
-		if FileAccess.file_exists("user://viu_abertura_6.txt"):
+		creator.palco(false)      # o céu do ateliê não pode ir junto
+		if _tem_heroi():
 			_show_menu()
 		else:
-			new_game = true
-			play_intro())
+			_marca_heroi()
+			creator.visible = false
+			_begin(false))
 	menu = Menu.new()
 	menu.main = self
 	menu.visible = false
@@ -1067,10 +1077,7 @@ func _build_ui() -> void:
 	if devagar: await _folego()
 	intro.ended.connect(func():
 		seen_intro = true
-		for n in [4, 6]:      # o 4 diz que ele já tem herói; o 6, que viu a abertura com o rap
-			var f := FileAccess.open("user://viu_abertura_%d.txt" % n, FileAccess.WRITE)
-			if f:
-				f.store_string("1")
+		_marca_heroi()
 		if new_game:
 			new_game = false
 			_begin(false)

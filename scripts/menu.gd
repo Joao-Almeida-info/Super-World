@@ -323,7 +323,6 @@ func _scenes() -> void:
 		_watch(0 if at_scene + 1 >= SCENES.size() else at_scene + 1))
 	all.add_theme_stylebox_override("normal", Tema.pincel(Tema.VERM, 26.0))
 	body.add_child(all)
-	body.add_child(C.btn("ABERTURA", Vector2(300, 56), func(): main.play_intro()))
 	var warn := _text("Contém a história inteira, inclusive o final.", 17, Color(1.0, 0.75, 0.6))
 	body.add_child(warn)
 	var g := GridContainer.new()

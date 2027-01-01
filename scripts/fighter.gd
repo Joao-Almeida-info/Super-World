@@ -2141,7 +2141,10 @@ func _body_layers() -> void:
 						# correndo: o cotovelo de trás não sobe, quem trabalha é o antebraço, na abertura da frente
 						for vez in 2:
 							cot = skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin - om
-							_rot("upperarm_" + sd, Vector3(clampf(atan2(cot.z, maxf(-cot.y, 0.02)), -1.4, 1.4) * (0.62 if cot.z < 0.0 else 0.20) * x.corre, 0, 0))
+							if vez == 0:      # e o punho vai mais baixo, debaixo do pano
+								var ia := skeleton.find_bone("lowerarm_" + sd)
+								skeleton.set_bone_pose_rotation(ia, skeleton.get_bone_pose_rotation(ia).slerp(skeleton.get_bone_rest(ia).basis.get_rotation_quaternion(), 0.72 * x.corre))
+							_rot("upperarm_" + sd, Vector3(clampf(atan2(cot.z, maxf(-cot.y, 0.02)), -1.4, 1.4) * (0.62 if cot.z < 0.0 else 0.80) * x.corre, 0, 0))
 					elif mao.y < -0.2:
 						_rot("upperarm_" + sd, Vector3(atan2(mao.z, -mao.y) * 0.72 * (1.0 - x.abre), 0, 0))
 					_rot("upperarm_" + sd, Vector3(0, 0, -j if sd == "l" else j))
@@ -4483,6 +4486,34 @@ func _caps_manto(at: Callable, sc: float) -> Array:
 			manto_pts.append([joe.lerp(at.call("thigh_" + sd), 0.45), 0.180 * sc])
 		manto_pts.append([tor - pe * 0.07 * sc, 0.085 * sc])
 		manto_pts.append([dedo + pe * 0.10 * sc, 0.065 * sc])
+	return l
+
+
+# tudo o que divide espaço com o manto: [lugar, folga, lado]. Lado 1 fica por dentro dele, -1 por cima
+func manto_coisas(abre: float) -> Array:
+	var l := []
+	var o := global_position
+	var sc := model.scale.x
+	for sd in ["l", "r"]:
+		var cox: Vector3 = bone_at("thigh_" + sd) - o
+		var joe: Vector3 = bone_at("calf_" + sd) - o
+		var tor: Vector3 = bone_at("foot_" + sd) - o
+		var ded: Vector3 = bone_at("ball_" + sd) - o
+		var g := leg_thick + (0.07 if bufante else 0.0)
+		if abre < 0.3:      # fechado, o braço anda por dentro dele
+			var pul: Vector3 = bone_at("hand_" + sd) - o
+			var cot: Vector3 = bone_at("lowerarm_" + sd) - o
+			for z in [0.0, 0.5, 1.0, 1.5]:
+				l.append([cot.lerp(pul, z), 0.050 * sc, 1])
+		l.append([cox.lerp(joe, 0.35), (0.090 + g) * sc, 1])
+		l.append([cox.lerp(joe, 0.68), (0.080 + g) * sc, 1])
+		l.append([joe, (0.065 + g) * sc, 1])
+		l.append([joe.lerp(tor, 0.33), (0.060 + g) * sc, 1])
+		l.append([joe.lerp(tor, 0.66), (0.055 + g) * sc, 1])
+		l.append([tor, 0.055 * sc, 1])
+		l.append([ded + (ded - tor) * 0.5, 0.03 * sc, 1])
+	if prancha and is_instance_valid(prancha):
+		l += prancha.coisas(o)
 	return l
 
 
