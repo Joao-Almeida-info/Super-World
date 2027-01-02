@@ -72,7 +72,7 @@ func _feel(delta: float) -> void:
 	var calm: bool = out and p.flying and sp > 12.0 and pts < 12.0 and not main.talking and not is_instance_valid(main.enemy) and main.msg_timer <= 0.0
 	still = still + delta if calm else 0.0
 	fade = move_toward(fade, 1.0 if still > 6.0 else 0.0, delta * (0.5 if still > 6.0 else 4.0))
-	main.hud.modulate.a = 1.0 - fade
+	main.hud.modulate.a = (1.0 - fade) * (0.0 if main.player.formas.plano >= 0 else 1.0)
 	for m in main.ajustes.players:
 		if is_instance_valid(m) and fade > 0.0:
 			m.volume_db = lerpf(-5.0, -19.0, fade)

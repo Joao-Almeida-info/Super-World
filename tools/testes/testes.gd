@@ -171,7 +171,7 @@ func _process(_d):
 				main.livre.para(); P.action = ""; P.flying = true; main.painel.open_it(); prova("menu não abre voando", not main.painel.visible)
 				P.flying = false; P.falling = false; P.global_position.y = main.world.ground(P.global_position.x, P.global_position.z); P.grounded = true; main.painel.open_it()
 				prova("menu abre no chão e o mundo segue", main.painel.visible and not main.talking); main.painel.t = 1.0; main.painel.frame(0.03)
-				var hh = main.painel.holo; var bb: Button = main.painel.bolas[5]; main.painel._process(0.01); main.painel.frame(0.03)
+				var hh = main.painel.holo; var bb: Button = main.painel.bolas[6]; main.painel._process(0.01); main.painel.frame(0.03)
 				var uu: Vector2 = (bb.position + bb.size * 0.5) / main.painel.TAM; var pp: Vector2 = main.camera.unproject_position(hh.no_mundo(uu))
 				prova("raio acha o mesmo ponto na curva", main.painel._uv(pp).distance_to(uu) < 0.004)
 				main.painel._desce(3, pp); main.painel._sobe(3, pp); prova("tocar na folha troca de aba: %s" % main.painel.aba, main.painel.aba == "ajustes"); prova("o dedo dele vai junto", P.dedo_em != Vector3.INF or main.painel.solta_t < 0.1)
@@ -268,7 +268,7 @@ func _process(_d):
 			for g in main.player.NO_PASSO + ["p/lam_ar", "p/lam_par", "p/lam_mergulha", "p/lam_crava"]: prova("pose " + g, main.player.anim.has_animation(g))
 			main.progress.n["lamina"] = 1; main.agua.swim = false; main._hud_state()
 			prova("botões da espada na tela", main.esp_on and main.buttons["pes"].visible and main.buttons["est"].visible)
-			var vis: Array = ["atk", "pulo", "blk", "dodge", "fly", "ki", "blast", "beam", "tp", "pes", "est", "espada"]
+			var vis: Array = ["atk", "pulo", "blk", "dodge", "fly", "ki", "blast", "beam", "tp", "pes", "est", "espada", "forma"]
 			for i in vis.size():
 				for j in i:
 					var b1 = main.buttons[vis[i]]; var b2 = main.buttons[vis[j]]

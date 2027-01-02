@@ -885,6 +885,7 @@ func _luta_brann() -> void:
 		main.talking = true
 		await get_tree().create_timer(0.9, true, false, true).timeout
 		main._gain(160)
+		main.dons.caiu("Brann", 5.0, e.global_position)
 		main._remove_enemy()
 		main.fight = {}
 		em_cena = true

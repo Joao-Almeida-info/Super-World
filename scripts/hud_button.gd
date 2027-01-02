@@ -45,7 +45,7 @@ const CEL := 160
 static var folha: ImageTexture
 static var casa := {}          # ícone -> lugar na folha
 static func _monta(icones: Array) -> void:
-	var im := Image.create(CEL * 6, CEL * 4, false, Image.FORMAT_RGBA8)
+	var im := Image.create(CEL * 6, CEL * 5, false, Image.FORMAT_RGBA8)
 	for k in 2:
 		for y in CEL:
 			for x in CEL:

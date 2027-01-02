@@ -52,6 +52,9 @@ var casos
 var irmaos
 var vigias
 var espadas
+const Dons = preload("res://scripts/dons.gd")
+var dons
+var icone_poder := {}
 var gelo
 var foto
 var aventura
@@ -189,6 +192,7 @@ func _ready() -> void:
 		degrau = clampi(int(ajustes.v["degrau"]), _chao(), ESCADA.size() - 1)
 		gfx = ESCADA[degrau][0]
 	progress.load_file()
+	Dons.herda(progress, forms())
 	world = World.new()
 	add_child(world)
 	world.set_quality(gfx)
@@ -922,13 +926,16 @@ func _build_ui() -> void:
 	joy2_knob.visible = false
 	hud.add_child(joy2_knob)
 
-	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["espada", Color(0.62, 0.88, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["foto", Color(0.75, 0.95, 0.65)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Tema.OURO], ["menu", Color(0.8, 0.85, 1.0)], ["andar", Color(0.85, 0.95, 0.8)], ["mundo", Color(0.95, 0.93, 0.86)], ["pes", Color(1.0, 0.32, 0.30)], ["est", Color(0.62, 0.88, 1.0)]]:
+	for b in [["atk", Color(1.0, 0.42, 0.15)], ["dodge", Color(0.25, 0.9, 0.7)], ["blk", Color(0.35, 0.65, 1.0)], ["pulo", Color(0.5, 0.95, 0.5)], ["ki", Color(1.0, 0.85, 0.2)], ["tp", Color(0.3, 0.85, 0.95)], ["blast", Color(1.0, 0.6, 0.25)], ["beam", Color(1.0, 0.5, 0.5)], ["fly", Color(0.75, 0.6, 1.0)], ["caca", Color(1.0, 0.45, 0.25)], ["lock", Color(1.0, 0.35, 0.35)], ["ficha", Color(0.45, 0.95, 1.0)], ["espada", Color(0.62, 0.88, 1.0)], ["gesto", Color(1.0, 0.65, 0.95)], ["foto", Color(0.75, 0.95, 0.65)], ["heal", Color(1.0, 0.45, 0.65)], ["use", Tema.OURO], ["menu", Color(0.8, 0.85, 1.0)], ["andar", Color(0.85, 0.95, 0.8)], ["mundo", Color(0.95, 0.93, 0.86)], ["pes", Color(1.0, 0.32, 0.30)], ["est", Color(0.62, 0.88, 1.0)], ["forma", Color(1.0, 0.55, 0.30)]]:
 		var h = HudButton.new()
 		h.key = b[0]
 		h.color = b[1]
 		h.icon = load("res://icons/%s.svg" % b[0])
 		buttons[b[0]] = h
-	HudButton._monta(buttons.values().map(func(b): return b.icon))
+	for x in Dons.ORDEM_P:
+		icone_poder[x] = load("res://icons/pod_%s.svg" % x) if x != "onda" else buttons["beam"].icon
+	buttons["beam"].icon = icone_poder[progress.poder]
+	HudButton._monta(buttons.keys().filter(func(k): return k != "beam").map(func(k): return buttons[k].icon) + icone_poder.values())
 	for b in buttons.values():
 		hud.add_child(b)
 	hud.add_child(HudButton.Legendas.new(buttons.values()))
@@ -938,6 +945,7 @@ func _build_ui() -> void:
 	icone_soco = buttons["atk"].icon
 	buttons["pes"].visible = false
 	buttons["est"].visible = false
+	buttons["forma"].visible = false
 
 	if devagar: await _folego()
 	_build_map()
@@ -1002,6 +1010,9 @@ func _build_ui() -> void:
 	sulco = load("res://scripts/sulco.gd").new()
 	sulco.main = self
 	add_child(sulco)
+	dons = Dons.new()
+	dons.main = self
+	add_child(dons)
 	espadas = load("res://scripts/espadas.gd").new()
 	espadas.main = self
 	add_child(espadas)
@@ -1130,6 +1141,7 @@ func _layout() -> void:
 		put.call(e[0], hub + Vector2(cos(deg_to_rad(e[1])), -sin(deg_to_rad(e[1]))) * arco * k, 84)
 	put.call("pes", hub + Vector2(cos(deg_to_rad(159.0)), -sin(deg_to_rad(159.0))) * 247.0 * k, 92)
 	put.call("est", hub + Vector2(cos(deg_to_rad(182.0)), -sin(deg_to_rad(182.0))) * 247.0 * k, 92)
+	put.call("forma", hub + Vector2(cos(deg_to_rad(135.0)), -sin(deg_to_rad(135.0))) * 354.0 * k, 88)
 	put.call("caca", hub + Vector2(-24.0, -346.0) * k, 84)
 	put.call("mundo", hub + Vector2(-24.0, -346.0) * k, 96)      # no lugar da Caça: um só aparece voando livre, o outro só na luta
 	put.call("lock", Vector2(s.x - 138, 48), 66)
@@ -1141,11 +1153,18 @@ func _layout() -> void:
 	put.call("heal", Vector2(272 * k, s.y - 74 * k), 78)
 	put.call("andar", Vector2(302 * k, s.y - 166 * k), 74)
 	put.call("use", Vector2(s.x * 0.5, s.y - 112), 116)
-	var names := {"pes": "Pesado", "est": "Estocada", "atk": "Cortar" if esp_on else "Atacar", "dodge": "Esquiva", "blk": "Defesa", "pulo": "Pular", "ki": "Ki", "tp": "Teleporte", "blast": "Corte de ki" if esp_on else "Rajada", "beam": "Onda", "fly": "Voar", "caca": "Caça", "andar": "Andar", "lock": "Mira", "mundo": "Terreiro"}
+	var names := {"pes": "Pesado", "est": "Estocada", "atk": "Cortar" if esp_on else "Atacar", "dodge": "Esquiva", "blk": "Defesa", "pulo": "Pular", "ki": "Ki", "tp": "Teleporte", "blast": "Corte de ki" if esp_on else "Rajada", "beam": Dons.PODERES[progress.poder]["nome"], "forma": "Transformar", "fly": "Voar", "caca": "Caça", "andar": "Andar", "lock": "Mira", "mundo": "Terreiro"}
 	for n in names:
 		buttons[n].set_caption(names[n] if ajustes.v["legendas"] > 0.5 else "")
 	perf.label.visible = ajustes.v["fps"] > 0.5 or testing
 	clash_bar.position = Vector2(s.x * 0.5 - 280, 170)
+
+
+# o botão do poder mostra o poder que está em uso
+func poder_botao() -> void:
+	if buttons.has("beam"):
+		buttons["beam"].icon = icone_poder[progress.poder]
+		_layout()
 
 
 func _circle(color: Color, radius: float) -> StyleBoxFlat:
@@ -2252,8 +2271,8 @@ func _process(delta: float) -> void:
 		# velocidade e distância mudam a cada quadro, e redesenhar letra é caro: cinco vezes por segundo dá para ler igual
 		letra_t = 0.2
 		status_label.text = ""
-		if player.impeto > 0.0:
-			status_label.text += "ÍMPETO %d s" % ceili(player.impeto)
+		if player.formas.on() and not player.flying:
+			status_label.text += player.formas.de()["nome"]
 		if espaco.on:
 			status_label.text += espaco.status()
 		elif player.flying:
@@ -3741,6 +3760,8 @@ func on_enemy_defeated(dead_enemy: Node3D) -> void:
 		fx.slowmo(0.22, 1.1)
 		fx.explosion(dead_enemy.global_position + Vector3(0, 1.2, 0), player.aura_color, 1.2)
 		fx.sound("sonic", 0.6)
+		if not livre.on and dead_enemy.get("remoto") != true:
+			dons.caiu(str(dead_enemy.boss["name"]), float(dead_enemy.boss.get("hp", 2.0)), dead_enemy.global_position)
 	enemy = null
 	if dead_enemy.boss.is_empty() and randf() < 0.35:
 		bark([Story.MOB_BYE[randi() % Story.MOB_BYE.size()]])
@@ -3822,7 +3843,9 @@ func _hud_state() -> void:
 	buttons["pes"].set_ready(player.stamina / 16.0)
 	buttons["est"].set_ready(player.stamina / 14.0)
 	buttons["blast"].set_ready(player.ki / 12.0)
-	buttons["beam"].set_ready(player.ki / 35.0)
+	buttons["beam"].set_ready(player.ki / player.poderes.custo())
+	buttons["forma"].visible = progress.forma != "" and (not in_room or masmorra != null)
+	buttons["forma"].set_ready(player.formas.pronto())
 	buttons["tp"].set_ready(minf(player.ki / 15.0, 1.0 - player.tp_cd))
 	buttons["dodge"].set_ready(player.stamina / player.dodge_cost)
 	buttons["ki"].set_ready(player.ki / player.max_ki)

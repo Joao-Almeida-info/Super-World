@@ -10,6 +10,7 @@ var age := 0.0
 
 var grande := 1.0
 var vermelha := false
+var reta := false            # pingo da Chuva: cai onde mirou, sem perseguir
 var enfeite := false         # tiro do amigo: só desenho, quem conta o acerto é o celular dele
 static var bola: ArrayMesh
 static var tintas := {}
@@ -112,7 +113,9 @@ func _passo(delta: float) -> void:
 		return
 	var main = get_parent()
 	age += delta
-	if from_player:
+	if reta:
+		speed = 30.0
+	elif from_player:
 		# teleguiada: procura o peito do inimigo, prevendo para onde ele vai; solta a curva depois de sair da mão
 		var foe = main.enemy
 		if is_instance_valid(foe) and not foe.dead:
@@ -153,6 +156,11 @@ func _passo(delta: float) -> void:
 			queue_free()
 			return
 	if life <= 0.0 or global_position.y < main.world.ground(global_position.x, global_position.z):
-		if life > 0.0:
+		if life > 0.0 and reta:
+			preload("res://scripts/luz_ki.gd").pisca(main, global_position + Vector3(0, 0.4, 0), cor(), 1.5)
+			main.fx.ring(global_position + Vector3(0, 0.15, 0), cor(), 2.2, 0.35)
+			main.fx.debris(global_position, 2, 4.0, 0.2)
+			main.fx.dust(global_position, 2, 0.8)
+		elif life > 0.0:
 			main.fx.smash_ground(global_position, 0.8)
 		queue_free()

@@ -122,7 +122,6 @@ var charge_t := 0.0
 var chain: Array = COMBOS[0]
 var chain_i := 0
 var charge_time := 0.0
-var impeto := 0.0      # segundos restantes do estado de ímpeto
 var tp_to := Vector3.ZERO
 var last_yaw := 0.0
 var was_turbo := false
@@ -303,7 +302,7 @@ func _target(radius: float) -> Node3D:
 
 
 func power() -> float:
-	return (1.0 + dmg_bonus) * ([1.35, 1.6, 2.0, 2.4][form] if impeto > 0.0 else 1.0)
+	return (1.0 + dmg_bonus) * formas.forca()
 
 
 var volta := VOLTA
@@ -974,6 +973,8 @@ func toggle_fly() -> void:
 
 
 var raiva = preload("res://scripts/raiva.gd").new(self)
+var formas = preload("res://scripts/formas.gd").new(self)
+var poderes = preload("res://scripts/poderes.gd").new(self)
 func on_button(key: String) -> void:
 	var main = get_parent()
 	if main.dentro != null and main.dentro.botao(key):
@@ -994,7 +995,7 @@ func on_button(key: String) -> void:
 		return
 	if key in ["atk", "blast", "beam"] and action == "atk" and did_hit and t < hit_at + 0.45:
 		# depois que o golpe encostou, o corpo está livre para emendar em ki
-		if key == "blast" and ki >= 8.0 or key == "beam" and ki >= 35.0 and combo >= 1:
+		if key == "blast" and ki >= 8.0 or key == "beam" and ki >= poderes.custo() and combo >= 1:
 			action = ""
 	elif action in ["hurt", "appear", "vanish", "dodge", "brake", "land"] or action == "atk" and key in ["blast", "beam"]:
 		if key in ["atk", "dodge", "tp", "beam", "blast", "pes", "est"] and not (action == "dodge" and key == "dodge"):
@@ -1045,8 +1046,12 @@ func on_button(key: String) -> void:
 			if quer_espada() and _corte_ki():
 				return
 			_rajada()
+		"forma":
+			formas.botao()
 		"beam":
-			if not busy() and ki >= 35.0:
+			if main.progress.poder != "onda":
+				poderes.solta()
+			elif not busy() and ki >= 35.0:
 				ki -= 35.0
 				start_action("beam", 1.9)
 				play("p/beam_charge", 0.85, true, 0.12)
@@ -1280,7 +1285,7 @@ func take_hit(amount: float, from: Vector3, unblockable: bool, blow := {}) -> vo
 		return
 	if main.dentro != null and main.dentro.on and main.dentro.apara(from, amount):
 		return
-	amount *= armor
+	amount *= armor * formas.casca()
 	some_n = 0
 	main.golpes_zera()
 	if main.btn["blk"] and not busy() and stamina > 0.0 and (-global_transform.basis.z).dot(to) > 0.0:
@@ -1341,7 +1346,7 @@ func revive() -> void:
 	dead = false
 	action = ""
 	idle_t = 0.0
-	impeto = 0.0
+	formas.zera()
 	set_form(0)
 	hair_glow(Color(0, 0, 0, 0))
 	face_mat.set_shader_parameter("eye_style", float(look.get("eyes", 0)))
@@ -1969,6 +1974,13 @@ func _update_action(delta: float) -> void:
 			return
 		"ferve":
 			velocity = Vector3.ZERO
+		"forma":
+			formas.acao(delta)
+			return
+		"poder":
+			poderes.acao(delta)
+		"sem_ki":
+			velocity = Vector3.ZERO if grounded else Vector3(0, velocity.y - 14.0 * delta, 0)
 		"flurry":
 			var e := _target(9.0)
 			foe_hit = e
@@ -2311,6 +2323,7 @@ func _passo_f(delta: float) -> void:
 	pulo_was = main.btn["pulo"]
 	_segura(delta)
 	raiva.passo(delta)
+	formas.passo(delta)
 	_espada_passo(delta)
 	# qualquer comando corta o grito
 	yell_t = maxf(0.0, yell_t - delta) if free and stick < 0.15 and not main.btn["blk"] and not main.btn["pulo"] and not main.btn["ki"] else 0.0
@@ -2349,7 +2362,7 @@ func _passo_f(delta: float) -> void:
 		if anim.assigned_animation in ["p/fly", "p/fly_fast", "p/fly_1", "p/fly_2", "p/fly_3", "p/fly_fast_1", "p/fly_fast_2", "p/fly_fast_3"] and velocity.length() > 1.0 and not jet:
 			pitch_goal = -asin(clampf(velocity.y / velocity.length(), -0.95, 0.95)) * 0.9
 	else:
-		var speed := SPEED * run / gravity_mult * (0.35 if blocking else 1.0)
+		var speed: float = SPEED * run * formas.veloz() / gravity_mult * (0.35 if blocking else 1.0)
 		# correndo reto por um tempo ele dispara
 		# meio dedo é andar de verdade; dali em diante ele corre, e com 90% do dedo já é tudo
 		calmo = (main.progress.n.get("andar", 0) == 1 or main.painel.andando()) and foe == null and not main.agua.swim and grounded
@@ -2670,8 +2683,6 @@ func _passo_f(delta: float) -> void:
 			if grounded:
 				main.fx.dust(global_position, 9, 2.6)
 				main.fx.ring(global_position + Vector3(0, 0.15, 0), aura_color, 4.0, 0.5)
-		if ki >= max_ki and impeto <= 0.0 and charge_time > 1.6:
-			_impeto(main)
 		charge_t += delta
 		if charge_t > 0.3:
 			charge_t = 0.0
@@ -2682,28 +2693,26 @@ func _passo_f(delta: float) -> void:
 	var strength := clampf((charge_time - 0.2) / 1.6, 0.15, 1.0) if charging and charge_time > 0.2 else 0.0
 	main.fx.charging(global_position, strength, aura_color, delta)
 	was_charging = charging
-	if impeto > 0.0:
-		impeto -= delta
-		if impeto <= 0.0:
-			main._msg("O ímpeto acabou" if form == 0 else "Você voltou ao normal", 1.5)
-			set_form(0)
-			hair_glow(Color(0, 0, 0, 0))
 	if grounded or flying:
 		falling = false
 	var fast := flying and velocity.length() > 7.0
 	var size := 0.55
 	if charging:
 		size = 0.0 if charge_time < 0.2 else 0.95 + 0.35 * strength
-	elif impeto > 0.0:
-		size = (0.4 if not fast else 0.55) + 0.22 * form
+	elif formas.cena():
+		size = 0.0 if formas.grau() == 5 and formas.ct < 2.2 else 0.35 + [0.0, 0.5, 0.7, 0.8, 1.0, 1.2][formas.grau()] * clampf(formas.ct / 3.0, 0.2, 1.0)
+	elif formas.on():
+		size = formas.tam_aura() + (0.12 if fast else 0.0)
 	if yell_t > 0.3:
 		size = 1.35
 	if raiva.on():
 		size = 0.95 if action != "ferve" else 1.3
-	set_aura(raiva.on() or size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or boost or fast or impeto > 0.0 or action in ["dash", "beam", "takeoff", "flurry", "coil"] or action == "leap" and t > 0.4), aura_color if not raiva.on() else raiva.COR, size)
+	set_aura(raiva.on() or size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or boost or fast or formas.on() or formas.cena() or action in ["dash", "beam", "takeoff", "flurry", "coil"] or action == "leap" and t > 0.4), raiva.COR if raiva.on() else formas.cor if formas.on() or formas.cena() else aura_color, size)
 	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/wave": "happy", "p/none": ""}.get(gesto, Atos.cara(gesto, ato_t)) if gesto != "" else ("wow" if anim.assigned_animation == "p/drop" and cai == 7 or anim.assigned_animation == "p/q_solta" and cai_t < 1.1 else Atos.cara(CAIR[cai][0], ato_t)) if falling and free else Atos.cara("p/retoma", volta_t) if flying and volta_t < 2.2 and action == "" and foe == null else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
 	if raiva.on() and not dead:
 		feel = "yell" if action in ["ferve", "furia"] else "rage"
+	if (formas.cena() or formas.on() and formas.grau() == 5 and feel == "") and not dead:
+		feel = formas.cara()
 	# quem foge tem cara de quem foge: concentrado correndo, assustado quando olha para trás, força na mola, alívio no ar
 	if feel == "" and gesto == "" and foe == null and not dead:
 		if medo_t < 0.9 and medo_t > 0.15 and (lua.fase > 0 or fuga > 0.8):
@@ -2730,9 +2739,10 @@ func _passo_f(delta: float) -> void:
 	if form == 0 and look.get("aurat", 0) == 1 and (aura_size > 0.1 or bolts != null):
 		crackle(delta, clampf(aura_size, 0.0, 1.0) * 0.5, second_color())
 	elif form > 0:
-		crackle(delta, (0.45 if form == 1 else 0.95) * (1.0 if form < 3 else 0.35), aura_color)
+		if not formas.cena():
+			crackle(delta, [0.0, 0.0, 0.22, 1.0, 0.7, 0.5][formas.grau()] if formas.on() else 0.45, formas.cor if formas.on() else aura_color)
 
-	if not charging:
+	if not charging and not formas.on():
 		ki = minf(max_ki, ki + 2.5 * delta)
 	if not blocking and not action in ["atk", "dodge"]:
 		stamina = minf(max_stamina, stamina + 24.0 * folego_k * delta)
@@ -2954,7 +2964,7 @@ func _colchao(delta: float, hz: float, stick: float) -> void:
 # junta, abre e segura; na pose de segurar o corpo treme sem parar
 func _charge_pose(delta: float) -> void:
 	if charge_time > 0.2 or was_charging == false:
-		ki = minf(max_ki, ki + ki_charge_rate * delta * (1.0 if charge_time > 0.2 else 0.0))
+		ki = minf(max_ki, ki + ki_charge_rate * (0.25 if formas.on() else 1.0) * delta * (1.0 if charge_time > 0.2 else 0.0))
 	if not was_charging:
 		play("p/charge_in", 1.0, true, 0.06)
 	elif anim.assigned_animation == "p/charge_in" and anim.is_playing():
@@ -2963,34 +2973,15 @@ func _charge_pose(delta: float) -> void:
 		play("p/charge", 1.0, false, 0.12)
 
 
-# vira a forma já despertada na história
+# a história acorda a forma na hora, sem cena e sem pedir ki
 func transform_to(main, n: int, quiet := false) -> void:
-	impeto = 45.0 if n == 1 else 75.0
-	set_form(n, aura_color)
+	formas.vem = ""
+	formas.id = "primeira" if n == 1 else "segunda"
+	formas.cor = aura_color
+	formas.pinta(formas.id, aura_color)
+	ki = max_ki
 	if quiet:
 		return
 	main.fx.voice("voz_impeto", tone, 3.0)
 	main.fx.sound("boom")
-	main.fx.sound("raio", 0.9, 2.0)
 	main.fx.explosion(global_position + Vector3(0, 0.6, 0), aura_color, 0.9)
-	main.fx.smash_ground(global_position, 2.8 + n)
-	main.fx.ring(global_position + Vector3(0, 0.3, 0), Color(1, 1, 1, 0.9), 13.0, 0.6)
-	main.fx.shake(1.0)
-	main._msg(["", "PRIMEIRA FORMA", "SEGUNDA FORMA", "..."][n], 2.0)
-
-
-# ímpeto: ki cheio e ainda carregando. Mais dano por alguns segundos
-func _impeto(main) -> void:
-	impeto = 22.0
-	if main.forms() > 0:
-		transform_to(main, main.forms())
-		return
-	main.fx.voice("voz_impeto", tone, 2.0)
-	main.fx.sound("boom")
-	main.fx.explosion(global_position + Vector3(0, 0.6, 0), aura_color, 0.6)
-	main.fx.smash_ground(global_position, 2.4)
-	main.fx.ring(global_position + Vector3(0, 0.3, 0), Color(1, 1, 1, 0.9), 11.0, 0.6)
-	main.fx.shake(0.8)
-	hair_glow(Color(0.82, 0.95, 1.0, 0.4))
-	face_mat.set_shader_parameter("shine", 1.0)
-	main._msg("ÍMPETO! Golpes 35% mais fortes", 2.5)

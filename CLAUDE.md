@@ -45,6 +45,12 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
   - Soco: `estalo.gd` + `golpe.gdshader` (clarão, estrela, linhas de foco), `faisca`, `anel`.
   - Raio: `carga.gd` (a esfera nas mãos), `beam.gd` + `onda.gdshader`. Rajada: `blast.gd` + `ki_gota.gdshader`.
   - Pintura nova entra na lista de `elenco.gd`, senão trava na primeira vez.
+- TRANSFORMAÇÕES E PODERES (pedido do João em 01/01/2027: caem de chefe, moram no inventário, transformar é botão; não existe mais Ímpeto). `dons.gd` é o catálogo (`FORMAS`, `PODERES`, `grau` de 1 a 5) e a luz que o chefe deixa (`caiu`, chamado em `main.on_enemy_defeated` e no fim da masmorra). `progress.dons/forma/poder/solto` guardam.
+  - `formas.gd`: o botão, a cena e o que fica ligado. O GRAU manda no tamanho da cena: tempo, quantas vezes a força trava, quantos cortes de câmera (`_planos`), céu (`world.escuro`, `world.raio`), pedra que sobe. Tocar no meio adianta. Gasta ki; acabou o ki, acabou a forma, e ele fica fraco um tempo. O cabelo nunca vira ouro. `formas_poses.gd`: o corpo (`forma_1` a `forma_5`, `pod_*`), com a hora de romper em `ROMPE`. O grau 5 é casado com `music/presenca.ogg`: não mexa num sem o outro.
+  - `poderes.gd`: o botão que era só da Onda. Poder novo precisa de corpo, ícone `icons/pod_<id>.svg` e foto.
+  - `arsenal.gd`: a tela (menu, aba das espadas cruzadas). Regra dele: BATER O OLHO E JÁ SABER. Foto em tudo, tocou está em uso, três medidas em pontinhos. Fotos em `texturas/arsenal`: `tools/fotos_arsenal.gd` e depois `tools/fotos_arsenal.py`. Lista de botão com nome ele chamou de preguiçoso.
+  - Confira com `tools/testes/dons.gd` (0 ruins), `tools/formas.gd` (filma) e `tools/poses_lados.gd` (qualquer pose de todos os lados; `MAO=1` mão de perto, `ROSTO=1` rosto, `ARMA=nanquim`).
+- Polegar: `Poses.polegar` parte de onde a PELE aponta (`POLE_PELE`), não do osso. Pelo osso, todo punho fechado do jogo ficava de polegar esticado, e o João viu.
 - Histórias das espadas: `Espadas.HISTORIA`, na aba Espadas do Livro. Aprovadas pelo João palavra por palavra.
 - Vozes de luta (`voz_*`) são gravações livres de gente, CRUAS: só o volume foi acertado. Não engrosse, distorça, corte nem estique, e não fabrique voz no computador: o João percebe e acha horrível. `fx.voice` quase não mexe no tom.
 - `patas.gd`, `pedra_voo.gd`, `voo_raca.gd`: o que segura cada raça no ar. `nascer.gd`: sorteio da raça.

@@ -682,7 +682,8 @@ func brilho(cor: Color) -> void:
 
 func aura(k: Color) -> void:
 	for m in mats:
-		m.set_shader_parameter("ki", k)
+		# no rosto a borda acesa pegava o lábio e virava batom
+		m.set_shader_parameter("ki", Color(k.r, k.g, k.b, k.a * (0.12 if m == pele_r else 0.0 if m.shader == S_BOCA else 1.0)))
 
 
 func vento(pull: Vector3, wind: float, gust: float) -> void:
@@ -827,7 +828,7 @@ var bs_era := {}
 func _bs(n: String, v: float) -> void:
 	# rosto parado não é redobrado: só avisa a placa de vídeo quando a expressão muda de verdade
 	if bs.has(n):
-		v = clampf(v, 0.0, 1.0)
+		v = clampf(v, 0.0, 1.7 if n == "MTH_A" else 1.0)
 		var era: float = bs_era.get(n, -1.0)
 		if absf(era - v) > 0.004 or (v == 0.0 or v == 1.0) and era != v:
 			bs_era[n] = v
@@ -896,10 +897,14 @@ func expressao(n: Array, pisca: float, olhar: Vector2, junto: float, presa: floa
 	var o_: float = fala * clampf(-larga, 0.0, 1.0)
 	var e_: float = fala * clampf(larga, 0.0, 1.0) * 0.8
 	var grito: float = clampf((ab - 0.8) * 1.6, 0.0, 1.0)
+	# berro: o queixo passa do "A" da fala e a boca vira um buraco
+	var berro: float = clampf((ab - 1.55) * 2.0, 0.0, 1.0)
+	o_ *= 1.0 - berro
+	e_ *= 1.0 - berro
 	_bs("MTH_O", o_ * (0.4 + 0.6 * minf(ab, 1.0)))
 	_bs("MTH_U", o_ * 0.35 * (1.0 - minf(ab, 1.0)))
 	_bs("MTH_E", e_ * (1.0 - grito))
-	_bs("MTH_A", clampf(fala - o_ - e_, 0.0, 1.0) + grito * 0.3)
+	_bs("MTH_A", lerpf(clampf(fala - o_ - e_, 0.0, 1.0) + grito * 0.3, 1.75, berro))
 	_bs("MTH_Angry", clampf(n[10], 0.0, 1.0) * (0.9 if n[7] <= 0.2 else 0.3))
 	_bs("MTH_I", clampf(n[10], 0.0, 1.0) * 0.35)
 	_bs("MTH_Fun", clampf(n[7] * 1.3, 0.0, 1.0) * (0.95 if ab < 0.3 else 0.35))

@@ -10,7 +10,8 @@ const Look = preload("res://scripts/look.gd")
 const TINTA := Color(0.17, 0.19, 0.24)        # a cor da letra
 const AMBAR := Color(0.98, 0.58, 0.07)
 const VIDRO := Color(0.965, 0.975, 0.99)
-const ABAS := [["equipar", "m_equipar", "Equipar"], ["status", "m_status", "Status"], ["livro", "m_livro", "Livro"], ["mapa", "m_mapa", "Mapa"], ["online", "m_online", "Jogar junto"], ["ajustes", "m_ajustes", "Ajustes"], ["sair", "m_sair", "Sair"]]
+const Arsenal = preload("res://scripts/arsenal.gd")
+const ABAS := [["equipar", "m_equipar", "Equipar"], ["arsenal", "m_arsenal", "Arsenal"], ["status", "m_status", "Status"], ["livro", "m_livro", "Livro"], ["mapa", "m_mapa", "Mapa"], ["online", "m_online", "Jogar junto"], ["ajustes", "m_ajustes", "Ajustes"], ["sair", "m_sair", "Sair"]]
 # parte do corpo -> [nome, lista]
 const PARTES := [["acess", "Rosto"], ["acess2", "Mais um"], ["extra", "Cabeça"], ["pescoco", "Pescoço"], ["acc", "Costas"], ["cinto", "Cinto"], ["luva", "Braços"]]
 var main
@@ -18,6 +19,8 @@ var t := 0.0             # tempo desde que abriu
 var saindo := false
 var aba := "equipar"
 var parte := "acess"
+var ars := "espadas"     # o lado aberto do Arsenal
+var ars_sel := "?"
 var bolas: Array = []    # botões redondos da coluna
 var caixa: PanelContainer
 var corpo: VBoxContainer
@@ -301,7 +304,7 @@ func _passo_segunda(delta: float) -> void:
 	var ativo: bool = toca_h == holo and (dedo >= 0 or solta_t < 0.8)
 	var m := SubViewport.UPDATE_ALWAYS if ativo or seg == "" else (SubViewport.UPDATE_ONCE if Engine.get_process_frames() % 4 == 0 else SubViewport.UPDATE_DISABLED)
 	holo.sv.render_target_update_mode = m
-	if holo.espelho and aba == "equipar":
+	if holo.espelho and aba in ["equipar", "arsenal"]:
 		holo.espelho.render_target_update_mode = m
 	if seg == "" and seg_v <= 0.0:
 		_apaga_segunda()
@@ -408,7 +411,7 @@ func open_it() -> void:
 	_poe_folha(1.0)
 	for i in bolas.size():
 		bolas[i].visible = not bolso or i == 0
-	_aba("equipar" if bolso else (aba if aba in ["equipar", "ajustes", "online", "status"] else "equipar"), false)
+	_aba("equipar" if bolso else (aba if aba in ["equipar", "arsenal", "ajustes", "online", "status"] else "equipar"), false)
 
 
 func close_it() -> void:
@@ -425,6 +428,8 @@ func _fecha() -> void:
 		return
 	visible = false
 	saindo = false
+	if main.player.formas.provando:
+		main.player.formas.prova("")
 	_apaga_segunda()
 	if bolso:
 		main.talking = false
@@ -460,7 +465,7 @@ func _process(delta: float) -> void:
 			return
 	# a folha nasce do risco: a luz desce junto com os dois dedos (p/menu, de 0,31 a 0,54)
 	var abre := clampf((t - 0.29) / 0.50, 0.0, 1.0) if not saindo else 1.0 - clampf(t / 0.24, 0.0, 1.0)
-	var foco_e: bool = aba == "equipar" and not bolso
+	var foco_e: bool = aba in ["equipar", "arsenal"] and not bolso
 	var x0 := 104.0
 	caixa.position = Vector2(x0, 14)
 	caixa.size = Vector2(586.0 if foco_e else TAM.x - x0 - 14.0, TAM.y - 28.0)
@@ -477,7 +482,7 @@ func _process(delta: float) -> void:
 	var w := clampf((t - 0.64) / 0.20, 0.0, 1.0) if not saindo else 1.0
 	w = 1.0 - pow(1.0 - w, 3.0)
 	caixa.modulate.a = w
-	esp.modulate.a = w
+	esp.self_modulate.a = w
 	esp_f.modulate.a = w
 	linha.queue_redraw()
 	queue_redraw()
@@ -1033,7 +1038,11 @@ func _aba(k: String, som := true) -> void:
 			main._to_menu()
 			return
 	aba = k
-	holo.espelha(k == "equipar" and not bolso)
+	holo.espelha(k in ["equipar", "arsenal"] and not bolso)
+	esp.modulate = Color.WHITE
+	if k != "arsenal":
+		if main.player.formas.provando:
+			main.player.formas.prova("")
 	if holo.espelho:
 		esp.texture = holo.espelho.get_texture()
 	_pinta_bolas()
@@ -1043,6 +1052,9 @@ func _aba(k: String, som := true) -> void:
 func _enche() -> void:
 	for c in corpo.get_children():
 		c.queue_free()
+	if aba == "arsenal" and not bolso:
+		Arsenal.enche(self)
+		return
 	var topo := HBoxContainer.new()
 	corpo.add_child(topo)
 	nome = _l({"equipar": "Equipar" if not bolso else "Bolso", "online": "Jogar junto", "status": main.creator.hero_name()}.get(aba, "Ajustes"), 27)
@@ -1081,17 +1093,6 @@ func _equipar() -> void:
 	var com: bool = int(d["acess"]) == cap or int(d.get("acess2", 0)) == cap
 	var bc := _b("Tirar o capuz" if com else "Pôr o capuz", Vector2(0, 50), com, func(): _capuz(cap, com))
 	corpo.add_child(bc)
-	var minhas: Array = main.espadas.ORDEM.filter(func(x): return main.espadas.tem(x))
-	if minhas.size() > 0:
-		var fe := HFlowContainer.new()
-		fe.add_theme_constant_override("h_separation", 6)
-		fe.add_theme_constant_override("v_separation", 6)
-		corpo.add_child(fe)
-		for x in minhas:
-			fe.add_child(_b(main.espadas.de(x)["nome"], Vector2(215, 46), main.progress.espada == x, func():
-				main.espadas.usa_esta(x)
-				main.fx.sound("lam_saca", 1.0, -5.0)
-				_enche.call_deferred()))
 	var fila := HFlowContainer.new()
 	fila.add_theme_constant_override("h_separation", 6)
 	fila.add_theme_constant_override("v_separation", 6)
@@ -1364,7 +1365,8 @@ func _ajustes() -> void:
 			toques = 0
 			main.espadas.todas()
 			main.fx.sound("lam_saca", 0.8, 2.0)
-			main._msg("Todas as espadas estão em Equipar.", 4.0)))
+			main.dons.tudo()
+			main._msg("Todas as espadas, poderes e transformações estão no Arsenal.", 4.0)))
 
 
 # a câmera: por cima do ombro para ler; andando, recua e mostra o corpo inteiro com a folha na frente
@@ -1426,7 +1428,7 @@ func frame(delta: float) -> bool:
 	c.v_offset = 0.0
 	# é daqui que sai "para a frente" do direcional
 	main.cam_yaw = cy
-	if aba == "equipar":
+	if aba == "equipar" or aba == "arsenal" and ars == "formas":
 		_espelho(pl, k)
 		if seg == "":
 			holo.espelho.render_target_update_mode = SubViewport.UPDATE_ONCE if Engine.get_process_frames() % 2 == 0 else SubViewport.UPDATE_DISABLED
@@ -1439,9 +1441,9 @@ var cam0 := Transform3D.IDENTITY
 var fov0 := 65.0
 # o rosto dele na folha: de perto quando a peça é de rosto, de costas quando é de costas
 func _espelho(pl, k: float) -> void:
-	var perto := 1.0 if parte in ["acess", "acess2", "extra", "pescoco"] else 0.0
+	var perto := 1.0 if parte in ["acess", "acess2", "extra", "pescoco"] and aba == "equipar" else 0.0
 	foco = lerpf(foco, perto, 0.12)
-	giro = lerp_angle(giro, PI if parte == "acc" else 0.0, 0.10)
+	giro = lerp_angle(giro, PI if parte == "acc" and aba == "equipar" else 0.0, 0.10)
 	var f: Vector3 = (-pl.global_transform.basis.z).rotated(Vector3.UP, giro)
 	var mid: Vector3 = pl.global_position + Vector3(0, lerpf(0.98, 1.46, foco) * k, 0)
 	holo.esp_cam.fov = 40.0

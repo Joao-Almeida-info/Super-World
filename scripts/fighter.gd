@@ -55,6 +55,7 @@ var gust := 0.0
 var last_pos := Vector3.INF
 var last_vel := Vector3.ZERO
 var vento_falso := Vector3.ZERO
+var vento_forma := 0.0        # o estouro de quem se transforma sopra a própria roupa
 var vento_de := ""
 var skip := 0
 var thick := 0.0           # quanto a roupa deste corte engrossa o tronco
@@ -1454,6 +1455,9 @@ func _face(delta: float) -> void:
 			want = [0.80, 0.74, 0.7, -1.0, 1.45, 0.0, 1.2, -0.45, 0.6 + 0.06 * sin(clock * 38.0), 0.0, 1.0, 0.0]
 		"yell":
 			want = [0.62, 0.55, 0.85, -0.5, 1.2, 0.0, 1.25, 0.05, 1.45 + 0.07 * sin(clock * 36.0), 0.0, 0.0, 0.0]
+		"berro":
+			# garganta rasgando: o queixo cai tudo, o olho aperta
+			want = [0.50, 0.46, 0.95, -0.9, 1.45, 0.0, 1.30, 0.0, 2.15 + 0.10 * sin(clock * 39.0), 0.0, 0.0, 0.0]
 		"shout":
 			want = [1.0, 0.94, 0.4, -0.6, 1.2, 0.0, 1.3, 0.1, 1.25 + 0.08 * sin(clock * 34.0), 0.0, 0.0, 0.0]
 		"hurt":
@@ -1525,7 +1529,7 @@ func _face(delta: float) -> void:
 			want[8] = 0.35 + 0.2 * sin(breath)
 	if face_now.is_empty():
 		face_now = want.duplicate()
-	var k := 1.0 - exp(-(22.0 if feel in ["hurt", "effort", "shout", "rage", "yell"] else 11.0) * delta)
+	var k := 1.0 - exp(-(22.0 if feel in ["hurt", "effort", "shout", "rage", "yell", "berro"] else 11.0) * delta)
 	for i in want.size():
 		face_now[i] = lerpf(face_now[i], want[i], 1.0 - exp(-30.0 * delta) if lip.x >= 0.0 and i in [6, 8, 9] else k)
 	# piscada: fecha rápido, abre mais devagar; às vezes pisca duas vezes
@@ -1533,7 +1537,7 @@ func _face(delta: float) -> void:
 	if blink_t < -0.2:
 		blink_t = 0.12 if randf() < 0.18 else randf_range(1.6, 5.0)
 	var b := 1.0
-	if blink_t < 0.0 and not feel in ["effort", "shout", "rage", "yell", "hate", "gone", "dorme", "boceja"]:
+	if blink_t < 0.0 and not feel in ["effort", "shout", "rage", "yell", "berro", "hate", "gone", "dorme", "boceja"]:
 		b = smoothstep(0.0, 1.0, absf(blink_t + 0.07) / (0.07 if blink_t > -0.07 else 0.13))
 	var n := face_now
 	# no desenho o corpo clássico está invisível: pintar o que ninguém vê era conta jogada fora em todo quadro
@@ -1545,7 +1549,7 @@ func _face(delta: float) -> void:
 		face_mat.set_shader_parameter("mouth", Vector4(n[6], n[7], maxf(n[8], 0.0), n[9]))
 		face_mat.set_shader_parameter("teeth", n[10])
 	# o mesmo rosto, agora na malha
-	bocav = Vector4(clampf(n[8] * 0.85, 0.0, 1.25), clampf((n[6] - 1.0) * 2.2, -1.0, 1.0), clampf(n[7] * 0.85, -1.0, 1.0), press_now)
+	bocav = Vector4(clampf(n[8] * 0.85, 0.0, 1.25 if fe != "berro" else 1.9), clampf((n[6] - 1.0) * 2.2, -1.0, 1.0), clampf(n[7] * 0.85, -1.0, 1.0), press_now)
 	testav = Vector4(clampf(n[3], -1.0, 1.0), clampf(n[4], 0.0, 1.5), clampf(n[2] * 0.5 + maxf(n[7], 0.0) * 0.4, 0.0, 1.0), bite_now)
 	if pinta:
 		face_mat.set_shader_parameter("boca_l", tongue_now)
@@ -4430,14 +4434,14 @@ func _soft(delta: float) -> void:
 	last_vel = last_vel.lerp(vel, 1.0 - exp(-14.0 * delta))
 	var sp := last_vel.length()
 	var ar_l := brisa if not no_vento() else Vector3.ZERO
-	wind = lerpf(wind, clampf(sp / 13.0 + ar_l.length() * 0.11, 0.0, 1.8) + aura_size * 0.55, 1.0 - exp(-6.0 * delta))
+	wind = lerpf(wind, clampf(sp / 13.0 + ar_l.length() * 0.11, 0.0, 1.8) + aura_size * 0.55 + vento_forma * 1.1, 1.0 - exp(-6.0 * delta))
 	# fase acumulada: se fosse tempo x vento, cada mudança de velocidade dava um tranco no pano
 	var voando := no_vento()
 	jato = lerpf(jato, smoothstep(12.0, 70.0, sp) if voando else 0.0, 1.0 - exp(-4.0 * delta))
 	gust = fmod(gust + minf(delta, 0.05) * (2.2 + 5.5 * minf(wind, 1.6) + 7.0 * jato), TAU * 100.0)
 	var goal := Vector3.DOWN / (1.0 + sp * 0.03) - last_vel.limit_length(26.0) * 0.05 - acc * 0.011
 	# o ki empurra tudo para cima
-	goal += Vector3.UP * aura_size * (1.75 if sp < 4.0 else 0.4)
+	goal += Vector3.UP * (aura_size * (1.75 if sp < 4.0 else 0.4) + vento_forma * 0.9)
 	goal += Vector3.UP * rise + ar_l * (0.075 + 0.030 * sin(gust * 0.7))
 	if jato > 0.01:
 		# o ar não é liso: rajadas de tamanhos diferentes puxam o cabelo para os lados

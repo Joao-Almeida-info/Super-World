@@ -1928,6 +1928,8 @@ func _make_props() -> void:
 	prop_mesh = [st.commit(), rock.commit(), tm, bone.commit(), ring.commit(), tower.commit()]
 
 
+var escuro := 0.0      # formas.gd: o céu pesa durante a transformação
+var raio := 0.0        # clarão de relâmpago
 var gray := 0.0        # céu fechado: 0 limpo, 1 tempestade
 
 # dia e noite: um dia dura 16 minutos
@@ -1953,6 +1955,7 @@ func advance(delta: float) -> void:
 	top = top.lerp(Color(0.02, 0.03, 0.1), night * 0.92)
 	top = top.lerp(Color(0.34, 0.36, 0.60), dusk * 0.55)
 	hor = hor.lerp(Color(1.0, 0.60, 0.26), dusk * 0.92).lerp(Color(0.09, 0.12, 0.26), night * 0.9)
+	var gray := clampf(maxf(self.gray, escuro), 0.0, 1.0)
 	if gray > 0.0:
 		var g := hor.lerp(top, 0.5).get_luminance()
 		var dull := Color(g, g, g * 1.06).lerp(hor, 0.25)
@@ -1960,6 +1963,15 @@ func advance(delta: float) -> void:
 		hor = hor.lerp(dull * 0.88, gray)
 		sun.light_energy *= 1.0 - 0.38 * gray
 		sun.light_color = sun.light_color.lerp(Color(0.86, 0.90, 1.0), gray * 0.7)
+	# quem se transforma puxa a noite para perto (formas.gd); o raio devolve o dia por um instante
+	if escuro > 0.0:
+		top = top.lerp(Color(0.03, 0.03, 0.06), escuro * 0.72)
+		hor = hor.lerp(Color(0.10, 0.09, 0.12), escuro * 0.62)
+		sun.light_energy *= 1.0 - 0.45 * escuro
+	if raio > 0.0:
+		top = top.lerp(Color(0.80, 0.86, 1.0), raio * 0.7)
+		hor = hor.lerp(Color(0.92, 0.95, 1.0), raio * 0.8)
+		sun.light_energy += raio * 0.9
 	sky_mat.sky_top_color = top
 	sky_mat.sky_horizon_color = hor
 	sky_mat.ground_horizon_color = hor

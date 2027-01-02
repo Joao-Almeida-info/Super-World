@@ -23,6 +23,10 @@ var rest := {}          # último santuário: planeta, x, z
 var lost := {}          # essência caída: planeta, x, z, valor
 var espadas: Array = []  # as que ele achou pelo mundo
 var espada := ""         # a que está em uso ("" = a dele)
+var dons: Array = []     # transformações e poderes ganhos de chefe (dons.gd)
+var forma := ""          # a transformação do botão
+var poder := "onda"      # o poder do botão
+var solto := ""          # caiu de um chefe e ainda não foi recolhido
 var job := {}           # pedido de vila em andamento
 
 
@@ -66,7 +70,7 @@ func mult(k: String) -> float:
 func save() -> void:
 	var f := FileAccess.open(FILE, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"lv": lv, "level": level, "xp": xp, "points": points, "gym": gym, "found": found, "n": n, "wanted": wanted, "hunt": hunt, "titles": titles, "title": title, "honor": honor, "flasks": flasks, "chapter": chapter, "step": step, "ended": ended, "spared": spared, "cleared": cleared, "rest": rest, "lost": lost, "job": job, "espadas": espadas, "espada": espada}))
+		f.store_string(JSON.stringify({"lv": lv, "level": level, "xp": xp, "points": points, "gym": gym, "found": found, "n": n, "wanted": wanted, "hunt": hunt, "titles": titles, "title": title, "honor": honor, "flasks": flasks, "chapter": chapter, "step": step, "ended": ended, "spared": spared, "cleared": cleared, "rest": rest, "lost": lost, "job": job, "espadas": espadas, "espada": espada, "dons": dons, "forma": forma, "poder": poder, "solto": solto}))
 
 
 func load_file() -> void:
@@ -106,6 +110,14 @@ func load_file() -> void:
 	lost = d.get("lost", {})
 	job = d.get("job", {})
 	espadas = d.get("espadas", [])
+	dons = d.get("dons", [])
+	forma = str(d.get("forma", ""))
+	if not dons.has(forma):
+		forma = ""
+	poder = str(d.get("poder", "onda"))
+	if not dons.has(poder):
+		poder = "onda"
+	solto = str(d.get("solto", ""))
 	espada = str(d.get("espada", ""))
 	if espada == "nanquim" and not "nanquim" in d.get("espadas", []):
 		espada = ""          # era emprestada do treino
@@ -150,6 +162,10 @@ func reset() -> void:
 	job = {}
 	espadas = []
 	espada = ""
+	dons = []
+	forma = ""
+	poder = "onda"
+	solto = ""
 	save()
 
 

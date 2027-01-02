@@ -118,7 +118,7 @@ func veste() -> void:
 
 var visual_pronto := {}       # para o amigo desenhar o mesmo capanga
 func anim_set() -> Array:
-	return ["tromba_l", "tromba_r", "idle", "jab", "cross", "hook", "upper", "body", "kick", "knee", "palm", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "trote", "run", "rush", "rush", "fold",
+	return ["a_joelho", "tromba_l", "tromba_r", "idle", "jab", "cross", "hook", "upper", "body", "kick", "knee", "palm", "spin", "hammer", "slam", "glide", "fly", "fly_fast", "hover", "beam_charge", "beam_fire", "side_l", "side_r", "back", "trote", "run", "rush", "rush", "fold",
 		"caido", "ergue", "hurt_head", "hurt_l", "hurt_r", "dobrado", "hurt_gut", "hurt_up", "hurt_down", "hurt_back", "tired", "block", "dodge_l", "dodge_r", "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Hit_Knockback", "Death01"]
 
 

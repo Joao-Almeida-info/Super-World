@@ -5,8 +5,8 @@ config_version=5
 run/max_fps=60
 
 config/name="Super World"
-config/version="0.75.0"
-config/build=126
+config/version="0.76.0"
+config/build=127
 config/apk_min=5
 config/icon="res://icon.svg"
 boot_splash/bg_color=Color(0.03, 0.04, 0.06, 1)

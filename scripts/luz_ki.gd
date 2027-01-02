@@ -99,3 +99,13 @@ static func faiscas(lista: Array, c: Color, vida: float, dentro := false, peso :
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3.ONE * -6.0, Vector3.ONE * 12.0)
 	return mi
+
+
+# um clarão que acende e some sozinho: bater, nascer, recolher
+static func pisca(onde: Node, at: Vector3, c: Color, tam: float, tempo := 0.25) -> void:
+	var b := clarao(c, tam, 1.0, 0.7, false)
+	onde.add_child(b)
+	b.global_position = at
+	var tw := b.create_tween()
+	tw.tween_property(b, "scale", Vector3.ONE * tam * 0.05, tempo).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(b.queue_free)

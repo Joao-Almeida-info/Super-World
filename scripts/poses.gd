@@ -6,21 +6,22 @@ const FINGERS := ["index", "middle", "ring", "pinky"]
 
 # quanto cada junta do dedo dobra no punho: a da ponta dobra menos, senão a unha fura a palma
 const DOBRA := [1.02, 1.12, 0.62]
-# no punho o polegar deita por cima dos outros dedos. Direção de cada falange, com a mão espalmada para baixo (lado esquerdo)
-const POLEGAR := [Vector3(0.80, -0.50, 0.22), Vector3(0.46, -0.56, -0.62), Vector3(0.08, -0.14, -0.98)]
-static func polegar(sk: Skeleton3D, sd: String, j: int, curl: float) -> Basis:
+# no punho o polegar deita por cima dos outros dedos. Direção de cada falange, com a mão espalmada para baixo (lado esquerdo).
+# A conta parte de onde a PELE do polegar aponta, não o osso: nos dois corpos anime o osso desce e a pele vai para a frente,
+# e girando pelo osso o punho do jogo inteiro ficava de polegar esticado.
+const POLEGAR := [Vector3(0.72, -0.56, 0.40), Vector3(0.84, -0.50, -0.20), Vector3(0.30, 0.02, -0.95)]
+const POLE_PELE := [Vector3(0.84, 0.03, 0.54), Vector3(0.62, -0.06, 0.78), Vector3(0.52, -0.12, 0.84)]
+static func polegar(_sk: Skeleton3D, sd: String, j: int, curl: float) -> Basis:
 	var acc := Basis.IDENTITY
 	var c := Basis.IDENTITY
+	var lado := Vector3(1.0 if sd == "l" else -1.0, 1.0, 1.0)
 	for q in mini(j, 2) + 1:
-		var i := sk.find_bone("thumb_0%d_%s" % [q + 1, sd])
-		var ch := sk.find_bone("thumb_0%d_%s" % [q + 2, sd])
-		var g := sk.get_bone_global_rest(i)
-		var d: Vector3 = (sk.get_bone_global_rest(ch).origin - g.origin).normalized() if ch >= 0 else (g.origin - sk.get_bone_global_rest(sk.get_bone_parent(i)).origin).normalized()
-		var alvo: Vector3 = (POLEGAR[q] as Vector3).normalized() * Vector3(1.0 if sd == "l" else -1.0, 1.0, 1.0)
+		var d: Vector3 = (POLE_PELE[q] as Vector3).normalized() * lado
+		var alvo: Vector3 = (POLEGAR[q] as Vector3).normalized() * lado
 		var para := d.slerp(alvo, pow(clampf(curl, 0.0, 1.0), 1.7))
 		c = Basis(Quaternion(d, (acc.inverse() * para).normalized()))
 		acc = acc * c
-	return c
+	return c if j < 3 else Basis.IDENTITY
 
 
 static var cache: AnimationLibrary
@@ -1544,6 +1545,7 @@ static func _lamina(sk: Skeleton3D) -> void:
 	_lamina_anda(sk, f, fr, tr)
 	_lamina_golpes(sk, f, fr, tr, fr_l, tr_l)
 	load("res://scripts/estilos.gd").monta(sk, f, fr, tr, fr_l, tr_l)
+	load("res://scripts/formas_poses.gd").monta(sk)
 	_dentro(sk, g0, fr, tr, fr_l, tr_l)
 	# saca: a mão vai ao ombro, puxa por cima e assenta na guarda
 	var s1: Dictionary = p(g, {})
