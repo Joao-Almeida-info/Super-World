@@ -150,6 +150,32 @@ func set_look(d: Dictionary) -> void:
 	stamina = max_stamina
 
 
+# atalho do João: troca o sangue e deixa a cara, o nível e tudo que foi ganho
+func troca_raca(r: String) -> void:
+	if r == race or not Look.DEFAULTS.has(r):
+		return
+	var main = get_parent()
+	formas.zera()
+	if flying:
+		toggle_fly()
+	if apoio:
+		apoio.queue_free()       # o que segurava a raça antiga no ar
+		apoio = null
+	var d: Dictionary = look.duplicate()
+	d["race"] = r
+	d["nasceu"] = r
+	d["tail"] = Look.DEFAULTS[r]["tail"]
+	set_look(d)
+	if not tem_espada() and prancha:
+		armado = false
+		main.progress.n["lamina"] = 0
+		prancha.queue_free()
+		prancha = null
+	main.creator.d = d
+	Look.save(d)
+	main.online.trocou_roupa()
+
+
 # raça + atributos
 var gym := ""            # exercício no ritmo, dentro da câmara
 var armor := 1.0
@@ -973,6 +999,54 @@ func toggle_fly() -> void:
 
 
 var raiva = preload("res://scripts/raiva.gd").new(self)
+# A GARGANTA DO HERÓI: o grito 5, que o João escolheu. Toca enquanto a boca está aberta e para quando ela fecha.
+# É voz de homem; a heroína fica com os gritos curtos dela
+var goela: AudioStreamPlayer
+var goelas: Array[AudioStreamPlayer] = []
+var grito_n := ""
+func garganta() -> bool:
+	return int(look.get("sex", 0)) == 0
+
+
+func grita(n: String, db := 0.0) -> void:
+	var antes := goela if grito_n != "" else null
+	# são duas gargantas em revezamento: a voz nova entra por cima e a velha sai por baixo, sem emenda
+	for i in range(goelas.size(), 2):
+		var a := AudioStreamPlayer.new()
+		a.bus = "Voz"
+		add_child(a)
+		a.finished.connect(func():
+			if goela == a:
+				grito_n = "")
+		goelas.append(a)
+	goela = goelas[1] if goela == goelas[0] else goelas[0]
+	if antes:
+		_some(antes, 0.08, 1.0)
+	if goela.has_meta("tw"):
+		(goela.get_meta("tw") as Tween).kill()
+	goela.stream = get_parent().fx._tomada(n)
+	goela.volume_db = db
+	goela.pitch_scale = 1.0
+	goela.play()
+	grito_n = n
+
+
+# interrompido no meio: a nota cai e a força acaba junto. Nunca um corte
+func cala_grito(tempo := 0.45) -> void:
+	if grito_n == "":
+		return
+	grito_n = ""
+	_some(goela, tempo, 0.66)
+
+
+func _some(a: AudioStreamPlayer, tempo: float, nota: float) -> void:
+	var tw := create_tween()
+	a.set_meta("tw", tw)
+	tw.tween_property(a, "volume_db", -46.0, tempo).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(a, "pitch_scale", nota, tempo).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(a.stop)
+
+
 var formas = preload("res://scripts/formas.gd").new(self)
 var poderes = preload("res://scripts/poderes.gd").new(self)
 func on_button(key: String) -> void:
@@ -2659,14 +2733,19 @@ func _passo_f(delta: float) -> void:
 					top_speed = out.length()
 					walk_anim(out.length(), 0.16)
 
+	if was_charging and not charging and grito_n == "grito_ki" and not (charge_time > 0.6 and free and stick < 0.15):
+		cala_grito(0.45)
 	if was_charging and not charging and charge_time > 0.6 and free and stick < 0.15:
 		# terminou: levanta gritando para o céu
 		yell_t = 1.4
 		play("p/charge_out", 1.0, true, 0.08)
-		main.fx.voice("voz_ki", tone, 1.0)
+		if garganta():
+			grita("grito_solta")
+		else:
+			main.fx.voice("voz_ki", tone, 1.0)
 		get_tree().create_timer(0.24).timeout.connect(func():
 			if yell_t > 0.0:
-				main.fx.sound("kistart", 1.1)
+				main.fx.sound("ki_abre", 0.9)
 				main.fx.ring(global_position + Vector3(0, 0.3, 0), aura_color, 7.0, 0.5)
 				main.fx.shake(0.5))
 	if charging and not was_charging:
@@ -2676,8 +2755,11 @@ func _passo_f(delta: float) -> void:
 		charge_time += delta
 		if before < 0.2 and charge_time >= 0.2:
 			# a aura abre no instante em que o corpo se abre
-			main.fx.sound("kistart")
-			main.fx.voice("voz_golpe3", tone * 0.9)
+			main.fx.sound("ki_abre")
+			if garganta():
+				grita("grito_ki")
+			else:
+				main.fx.voice("voz_golpe3", tone * 0.9)
 			main.fx.ring(global_position + Vector3(0, 0.2, 0), aura_color, 5.5, 0.45)
 			main.fx.shake(0.4)
 			if grounded:
@@ -2708,7 +2790,7 @@ func _passo_f(delta: float) -> void:
 	if raiva.on():
 		size = 0.95 if action != "ferve" else 1.3
 	set_aura(raiva.on() or size > 0.0 and (gesto == "p/medita" or yell_t > 0.3 or charging or boost or fast or formas.on() or formas.cena() or action in ["dash", "beam", "takeoff", "flurry", "coil"] or action == "leap" and t > 0.4), raiva.COR if raiva.on() else formas.cor if formas.on() or formas.cena() else aura_color, size)
-	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/wave": "happy", "p/none": ""}.get(gesto, Atos.cara(gesto, ato_t)) if gesto != "" else ("wow" if anim.assigned_animation == "p/drop" and cai == 7 or anim.assigned_animation == "p/q_solta" and cai_t < 1.1 else Atos.cara(CAIR[cai][0], ato_t)) if falling and free else Atos.cara("p/retoma", volta_t) if flying and volta_t < 2.2 and action == "" and foe == null else "hurt" if action == "hurt" else ("yell" if yell_t > 0.35 else "rage" if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
+	feel = {"p/ri": "smile", "Dance_Loop": "happy", "p/wave": "happy", "p/none": ""}.get(gesto, Atos.cara(gesto, ato_t)) if gesto != "" else ("wow" if anim.assigned_animation == "p/drop" and cai == 7 or anim.assigned_animation == "p/q_solta" and cai_t < 1.1 else Atos.cara(CAIR[cai][0], ato_t)) if falling and free else Atos.cara("p/retoma", volta_t) if flying and volta_t < 2.2 and action == "" and foe == null else "hurt" if action == "hurt" else (("berro" if garganta() and yell_t > 0.80 else "yell") if yell_t > 0.12 else ("berro" if grito_n == "grito_ki" and charge_time < 4.6 else "rage") if charging else "shout" if action == "beam" else ("effort" if action in ["atk", "takeoff", "leap", "coil", "flurry", "pursue"] else ("focus" if foe else "")))
 	if raiva.on() and not dead:
 		feel = "yell" if action in ["ferve", "furia"] else "rage"
 	if (formas.cena() or formas.on() and formas.grau() == 5 and feel == "") and not dead:

@@ -50,6 +50,8 @@ Jogo de luta 3D de mundo aberto para Android, em Godot 4.3 (GDScript, renderizad
   - `poderes.gd`: o botão que era só da Onda. Poder novo precisa de corpo, ícone `icons/pod_<id>.svg` e foto.
   - `arsenal.gd`: a tela (menu, aba das espadas cruzadas). Regra dele: BATER O OLHO E JÁ SABER. Foto em tudo, tocou está em uso, três medidas em pontinhos. Fotos em `texturas/arsenal`: `tools/fotos_arsenal.gd` e depois `tools/fotos_arsenal.py`. Lista de botão com nome ele chamou de preguiçoso.
   - Confira com `tools/testes/dons.gd` (0 ruins), `tools/formas.gd` (filma) e `tools/poses_lados.gd` (qualquer pose de todos os lados; `MAO=1` mão de perto, `ROSTO=1` rosto, `ARMA=nanquim`).
+- O GRITO (escolhido pelo João: o 5, em `tools/fontes/grito_5.mp3`): carregar ki, soltar e transformar. `tools/grito_ki.py` gera; `player.grita` e `cala_grito` tocam. Regras dele: um fôlego só, sobe até romper, a nota vem DESCENDO e acaba na catedral, e a pancada ecoa na mesma igreja. Corte seco ou pedaço colado ele chama de ridículo. A boca abre e fecha com a voz (`formas.BOCA`): mudou um, mude o outro. Só herói homem; a heroína ainda usa os gritos curtos.
+- `player.troca_raca` (Ajustes do menu do jogo, sete toques na versão): troca a raça sem perder nada.
 - Polegar: `Poses.polegar` parte de onde a PELE aponta (`POLE_PELE`), não do osso. Pelo osso, todo punho fechado do jogo ficava de polegar esticado, e o João viu.
 - Histórias das espadas: `Espadas.HISTORIA`, na aba Espadas do Livro. Aprovadas pelo João palavra por palavra.
 - Vozes de luta (`voz_*`) são gravações livres de gente, CRUAS: só o volume foi acertado. Não engrosse, distorça, corte nem estique, e não fabrique voz no computador: o João percebe e acha horrível. `fx.voice` quase não mexe no tom.

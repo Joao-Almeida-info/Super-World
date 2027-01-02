@@ -36,3 +36,4 @@ Vozes de luta (voz_golpe*, voz_dor*, voz_impeto, voz_ki, voz_onda): gravações 
 - "80 CC0 creature SFX #2", rubberduck (opengameart.org)
 Rap da abertura (music/abertura_rap.ogg): letra de João Pedro; música e voz geradas no ElevenLabs Music para este jogo.
 Transformação Presença (music/presenca*.ogg): grito, guitarras, baixo e bateria gerados no ElevenLabs para este jogo, montados por nós; o eco de catedral é calculado. As pancadas de pedra são as gravações CC0 acima.
+Grito de carregar ki, de soltar e das transformações (grito_*.ogg): voz gerada no ElevenLabs para este jogo, escolhida pelo João, só cortada (tools/grito_ki.py). O chão tremendo (charge.wav) e a pancada (ki_abre.ogg) são as pedras e o trovão CC0 acima.

@@ -51,12 +51,13 @@ func _process(_d: float) -> bool:
 	var P = main.player
 	main.fight_wait = 99.0
 	P.hp = P.max_hp
+	P.raiva.espera = 99.0
 	if i < 0:
 		passos = ["chefe", "recolhe"]
 		for x in main.Dons.ORDEM_F: passos.append("f:" + x)
 		passos += ["pula", "voando", "sem_ki", "morre"]
 		for x in main.Dons.ORDEM_P: passos.append("p:" + x)
-		passos += ["fim"]
+		passos += ["raca", "ki", "fim"]
 		i = 0
 	var q: String = passos[i]
 	var fim := false
@@ -97,11 +98,15 @@ func _process(_d: float) -> bool:
 			main.enemy.global_position = P.global_position - P.global_transform.basis.z * 3.0
 			g["d"] = P.power()
 			P.on_button("forma")
+			if not P.formas.cena(): print("# por que não: ", [P.action, P.ki, P.max_ki, P.falling, P.dead, P.raiva.on(), main.clash, main.progress.forma, P.formas.id, P.flying])
 			prova(id + " começou", P.formas.cena() and P.action == "forma")
-		if P.formas.cena(): P.on_button("atk")
+		if P.formas.cena():
+			P.on_button("atk")
+			if P.formas.grau() < 5 and c > 3 and not P.grito_n.begins_with("grito_forma"): g["mudo"] = 1
 		if c > 5 and not P.formas.cena() and not g.has("t"):
 			g["t"] = c
 			limpo(id)
+			prova(id + " com a voz dela", not g.has("mudo"))
 			prova(id + " ligada", P.formas.id == id)
 			prova(id + " bate mais forte", P.power() > float(g["d"]) * 1.2)
 			prova(id + " demora o que promete", absf(c / 60.0 - load("res://scripts/formas_poses.gd").FIM[P.formas.grau()]) < 0.9)
@@ -196,6 +201,38 @@ func _process(_d: float) -> bool:
 		if c == 200:
 			prova(id + " machuca", not is_instance_valid(main.enemy) or main.enemy.hp < float(g["hp"]))
 			prova(id + " devolve o corpo", P.action in ["", "hurt"])
+			fim = true
+	elif q == "raca":
+		if c == 0:
+			P.action = ""
+			g["n"] = [main.progress.level, main.progress.dons.size(), P.look["hair"], P.look["face"] if P.look.has("face") else 0]
+			P.troca_raca("Áureo")
+			prova("vira Hikarijin com rabo", P.race == "Áureo" and load("res://scripts/look.gd").rabo(P.look) == 1 and P.tails.size() > 0)
+			prova("guarda a raça", load("res://scripts/look.gd").load_saved()["race"] == "Áureo")
+			prova("não perde nada", g["n"] == [main.progress.level, main.progress.dons.size(), P.look["hair"], P.look["face"] if P.look.has("face") else 0])
+			P.toggle_fly()
+		if c == 90: prova("Hikarijin voa", P.flying)
+		if c == 95: P.troca_raca("Rochoso")
+		if c == 100: P.toggle_fly()
+		if c == 190:
+			prova("troca voando não quebra", P.race == "Rochoso")
+			P.troca_raca("Humano")
+			P.flying = false
+			P.global_position.y = main.world.ground(P.global_position.x, P.global_position.z)
+			prova("humano sem rabo", P.tails.size() == 0)
+			fim = true
+	elif q == "ki":
+		if c == 0:
+			P.action = ""
+			P.formas.fraco = 0.0
+			P.ki = 0.0
+			if is_instance_valid(main.enemy): main._remove_enemy()
+		if c >= 20 and c < 140: main.btn["ki"] = true
+		if c == 80:
+			prova("grito do ki de boca aberta", P.grito_n == "grito_ki" and P.goela.playing and P.feel == "berro")
+		if c == 140: main.btn["ki"] = false
+		if c == 160: prova("soltou, grita de novo", P.grito_n == "grito_solta")
+		if c == 440:
 			fim = true
 	else:
 		main.progress.save()

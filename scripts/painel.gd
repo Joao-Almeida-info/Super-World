@@ -1307,9 +1307,25 @@ func _teclado() -> void:
 
 static var pino: ImageTexture
 var toques := 0
+var atalho := false       # sete toques na versão: aparece a troca de raça
 func _ajustes() -> void:
 	var a = main.ajustes
-	for r in [["Música", "musica", 0.0, 1.0], ["Efeitos", "efeitos", 0.0, 1.0], ["Vozes", "voz", 0.0, 1.0], ["Câmera", "camera", 0.4, 2.0]]:
+	if atalho:
+		corpo.add_child(_l("Raça", 22))
+		var rf := GridContainer.new()
+		rf.columns = 4
+		rf.add_theme_constant_override("h_separation", 7)
+		rf.add_theme_constant_override("v_separation", 7)
+		corpo.add_child(rf)
+		for r in Look.RACES:
+			var b := _b(Look.RACE_NAME[r], Vector2(0, 46), main.player.race == r, func():
+				main.player.troca_raca(r)
+				holo.marca.call_deferred()
+				main.fx.sound("ki_abre", 1.1, -4.0)
+				_enche.call_deferred())
+			b.size_flags_horizontal = SIZE_EXPAND_FILL
+			rf.add_child(b)
+	for r in [] if atalho else [["Música", "musica", 0.0, 1.0], ["Efeitos", "efeitos", 0.0, 1.0], ["Vozes", "voz", 0.0, 1.0], ["Câmera", "camera", 0.4, 2.0]]:
 		var h := HBoxContainer.new()
 		var l := _l(r[0], 20)
 		l.custom_minimum_size.x = 120
@@ -1366,6 +1382,8 @@ func _ajustes() -> void:
 			main.espadas.todas()
 			main.fx.sound("lam_saca", 0.8, 2.0)
 			main.dons.tudo()
+			atalho = true
+			_enche.call_deferred()
 			main._msg("Todas as espadas, poderes e transformações estão no Arsenal.", 4.0)))
 
 

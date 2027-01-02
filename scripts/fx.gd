@@ -2,7 +2,7 @@ extends Node3D
 # Efeitos visuais e sons.
 
 var shake_amount := 0.0
-const TOMADAS := {"gr_risco": 0, "gr_abre": 0, "gr_vento": 0, "gr_machado": 0, "gr_tinta": 0, "gr_papel": 0, "hit": 5, "hit2": 4, "heavy": 5, "block": 4, "tapa": 3, "corpo": 4, "joelho": 3, "osso": 3, "crack": 3, "pau_quebra": 2, "pau": 3, "pedrao": 3, "whoosh": 5, "dodge": 3, "passo_mato": 5, "passo_chao": 5, "passo_neve": 5, "passo_madeira": 5, "pisada": 5, "pano": 4, "couro": 3, "porta_abre": 2, "porta_fecha": 4, "range": 3, "moeda": 4, "moeda_cai": 2, "caneca": 5, "panela": 3, "chave": 3, "fechadura": 2, "corrente": 3, "grade": 2, "pagina": 3, "rasga": 2, "splat": 3, "campainha": 2, "sino": 1, "mergulho": 3, "agua": 4, "trovao": 2, "torcida": 2, "chuva": 0, "grilos": 0, "vento": 0, "mar": 0, "queda": 0, "fire": 0, "ferve": 0, "taverna": 0, "gruta": 0, "goteira": 0, "passaros": 0}
+const TOMADAS := {"grito_ki": 0, "grito_forma_1": 0, "grito_forma_2": 0, "grito_forma_3": 0, "grito_forma_4": 0, "grito_solta": 3, "ki_abre": 0, "gr_risco": 0, "gr_abre": 0, "gr_vento": 0, "gr_machado": 0, "gr_tinta": 0, "gr_papel": 0, "hit": 5, "hit2": 4, "heavy": 5, "block": 4, "tapa": 3, "corpo": 4, "joelho": 3, "osso": 3, "crack": 3, "pau_quebra": 2, "pau": 3, "pedrao": 3, "whoosh": 5, "dodge": 3, "passo_mato": 5, "passo_chao": 5, "passo_neve": 5, "passo_madeira": 5, "pisada": 5, "pano": 4, "couro": 3, "porta_abre": 2, "porta_fecha": 4, "range": 3, "moeda": 4, "moeda_cai": 2, "caneca": 5, "panela": 3, "chave": 3, "fechadura": 2, "corrente": 3, "grade": 2, "pagina": 3, "rasga": 2, "splat": 3, "campainha": 2, "sino": 1, "mergulho": 3, "agua": 4, "trovao": 2, "torcida": 2, "chuva": 0, "grilos": 0, "vento": 0, "mar": 0, "queda": 0, "fire": 0, "ferve": 0, "taverna": 0, "gruta": 0, "goteira": 0, "passaros": 0}
 var streams := {}
 var ultima := {}
 var pool: Array = []
@@ -44,7 +44,7 @@ func _ready() -> void:
 			s.loop = true
 		var a := AudioStreamPlayer.new()
 		a.stream = s
-		a.volume_db = {"ferve": -17.0, "suga": -3.0, "chuva": -15.0, "grilos": -24.0}.get(n, -5.0)
+		a.volume_db = {"ferve": -17.0, "charge": -8.0, "suga": -3.0, "chuva": -15.0, "grilos": -24.0}.get(n, -5.0)
 		a.bus = "Efeitos"
 		add_child(a)
 		loops[n] = a
@@ -54,7 +54,7 @@ func sound(n: String, pitch := 1.0, volume := 0.0) -> void:
 	var a: AudioStreamPlayer = pool[next]
 	next = (next + 1) % pool.size()
 	a.stream = _tomada(n)
-	a.bus = "Voz" if n.begins_with("voz") else "Efeitos"
+	a.bus = "Voz" if n.begins_with("voz") or n.begins_with("grito") else "Efeitos"
 	a.pitch_scale = pitch * (1.0 if n == "sanfona" else randf_range(0.98, 1.02) if n.begins_with("gr_") or n.begins_with("voz") else randf_range(0.93, 1.07))
 	a.volume_db = volume
 	a.play()

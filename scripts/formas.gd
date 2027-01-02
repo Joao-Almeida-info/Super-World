@@ -56,14 +56,20 @@ func casca() -> float:
 	return float(de()["casca"]) if on() else 1.0
 
 
+# quando a boca abre e fecha, por grau, no relógio da cena. O grito 5 foi cortado nestes tempos (tools/grito_ki.py): mudou aqui, rode lá
+# [abre, começa a fechar, fechou]: um fôlego só por cena
+const BOCA := {1: [0.60, 1.55, 2.10], 2: [1.02, 2.45, 2.85], 3: [1.90, 3.75, 4.28], 4: [2.05, 5.00, 5.80], 5: [0.30, 6.59, 6.59]}
 # o rosto da cena: dente cerrado enquanto segura, garganta aberta quando rompe
 func cara() -> String:
 	if not cena():
 		return "focus" if on() and grau() == 5 else ""
 	var g := grau()
+	var q: Array = BOCA[g]
+	if ct >= q[0] and ct < q[2]:
+		return "berro" if ct < q[1] else "yell"      # a nota desce e o queixo vem junto
 	if g == 5:
-		return "berro" if ct > 0.30 and ct < FP.ROMPE[5] else ("" if ct < 8.0 else "rage")
-	return "effort" if ct < FP.ROMPE[g] * 0.72 else ("berro" if ct < FP.ROMPE[g] + [0, 0.3, 0.6, 0.8, 0.9][g] else "focus")
+		return "" if ct < 8.0 else "rage"
+	return "effort" if ct < FP.ROMPE[g] else "focus"
 
 
 func tam_aura() -> float:
@@ -86,6 +92,9 @@ func botao() -> void:
 		volta(false)
 		return
 	var qual: String = main.progress.forma
+	if p.raiva.on() and qual != "":
+		main._msg("Com raiva ele não se controla. Espera passar", 1.4)
+		return
 	if qual == "" or p.dead or main.clash or p.falling or p.action in ["hurt", "beam", "takeoff", "leap", "poder"] or p.raiva.on():
 		return
 	if p.ki < p.max_ki * PEDE:
@@ -111,7 +120,7 @@ func comeca(qual: String) -> void:
 	p.start_action("forma", FP.FIM[g] + 0.4)
 	p.play("p/forma_%d" % g, 1.0, true, 0.12)
 	p.gesto = ""
-	main.fx.sound("kistart", 1.25 - 0.1 * g, -3.0)
+	main.fx.sound("ki_abre", 1.1 - 0.06 * g, -2.0)
 	if g >= 2:
 		_afasta(4.5 + g)
 	if g == 5:
@@ -123,6 +132,8 @@ func comeca(qual: String) -> void:
 		_toca("presenca" if int(p.look.get("sex", 0)) == 0 else "presenca_sem", 15.784)
 		if int(p.look.get("sex", 0)) != 0:
 			main.fx.voice("voz_impeto", p.tone, 2.0)
+	elif p.garganta():
+		p.grita("grito_forma_%d" % g)
 	elif g >= 2:
 		main.fx.voice("voz_golpe3", p.tone * 0.9, -2.0)
 	# contra um amigo ninguém fica cinco segundos parado olhando
@@ -154,6 +165,8 @@ func _adianta() -> void:
 	p.anim.seek(ct, true)
 	if g == 5 and som:
 		som.seek(ct)
+	elif p.grito_n != "":
+		p.goela.seek(ct)
 
 
 # quem está na frente é empurrado e segura a guarda: ninguém bate em quem está nascendo, mas também ninguém finge que não viu
@@ -273,7 +286,8 @@ func _rompe() -> void:
 		_liga()
 		main.fx.slowmo([0, 0.5, 0.35, 0.28, 0.22][g], [0, 0.10, 0.22, 0.30, 0.42][g])
 		main.fx.sound("boom", 1.15 - 0.1 * g, 0.5 * g)
-		main.fx.voice("voz_ki" if g == 1 else "voz_impeto", p.tone, float(g))
+		if not p.garganta():
+			main.fx.voice("voz_ki" if g == 1 else "voz_impeto", p.tone, float(g))
 		main.fx.explosion(o + Vector3(0, 0.9, 0), cor, 0.35 + 0.12 * g)
 		if p.grounded and g >= 2:
 			main.fx.smash_ground(o, 1.0 + 0.7 * g)
@@ -357,6 +371,7 @@ func passo(delta: float) -> void:
 		vem = ""
 		_sai_camera()
 		_solta_pedras(true)
+		p.cala_grito()
 		_cala(false)
 	if not cena():
 		_pedras_caem(delta)
@@ -409,6 +424,7 @@ func zera() -> void:
 	id = ""
 	vem = ""
 	fraco = 0.0
+	p.cala_grito(0.05)
 	_sai_camera()
 	_cala(false)
 	_solta_pedras(false)

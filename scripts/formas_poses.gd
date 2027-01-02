@@ -4,7 +4,7 @@ extends RefCounted
 const Poses = preload("res://scripts/poses.gd")
 # segundo em que rompe e segundo em que a cena acaba, por grau. O 5 é casado com o som (music/presenca.ogg): não mexa num sem o outro
 const ROMPE := [0.0, 0.85, 1.9, 3.1, 4.3, 6.59]
-const FIM := [0.0, 1.45, 2.9, 4.3, 5.9, 8.9]
+const FIM := [0.0, 2.25, 2.9, 4.3, 5.9, 8.9]
 
 
 static func monta(sk: Skeleton3D) -> void:
@@ -52,8 +52,8 @@ static func monta(sk: Skeleton3D) -> void:
 	a.append([0.62, Poses.p(meio, {"y": -0.06, "ll": de_pe["ll"], "lr": de_pe["lr"]}), "io"])
 	a.append([0.78, Poses.p(meio, {"y": -0.10}), "io"])
 	a.append([0.88, abre, "out"])
-	segura.call(a, abre, 0.95, 1.25, 1.0, 0.4)
-	a.append([1.45, de_pe, "io"])
+	segura.call(a, abre, 0.95, 1.60, 1.3, 0.4)
+	a.append([2.25, de_pe, "io"])
 	Poses._add(sk, "forma_1", a)
 
 	# 2: trava uma vez
